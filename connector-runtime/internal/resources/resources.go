@@ -238,6 +238,10 @@ func BuildDeployment(cr *cloudconnectorsv1.OdigosCloudConnector, p DeploymentPar
 	if ManagesCollectors(cr) && p.ManagedCollectorImage != "" {
 		env = append(env, corev1.EnvVar{Name: "ODIGOS_COLLECTOR_IMAGE", Value: p.ManagedCollectorImage})
 	}
+	// Stamped only when set, so an unset field keeps the connector's default (environment delivery).
+	if delivery := cr.Spec.DestinationHeaders.Delivery; delivery != "" {
+		env = append(env, corev1.EnvVar{Name: "ODIGOS_DESTINATION_HEADERS_DELIVERY", Value: delivery})
+	}
 
 	// The install's enterprise licence token, from the same odigos-central secret every other enterprise
 	// component reads. A connector needs it for ONE thing: a managed Collector refuses to start without

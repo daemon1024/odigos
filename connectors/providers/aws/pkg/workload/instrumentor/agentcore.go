@@ -38,6 +38,7 @@ type agentCoreStore interface {
 // route resolver or health input: collector failures cannot change application instrumentation.
 type AgentCore struct {
 	store     agentCoreStore
+	cache     *awsclient.Cache
 	client    agentcore.Factory
 	installer agentCoreInstaller
 	// waiting remembers, per runtime ARN, what was inspected when its artifact was last found to carry no SDK.
@@ -45,6 +46,12 @@ type AgentCore struct {
 	// or source configuration changes, the answer cannot change either.
 	mu      sync.Mutex
 	waiting map[string]agentCoreWaitingEntry
+	// roles remembers each runtime's execution role, so a pass grants the roles it knows before any runtime starts
+	// reading the headers secret.
+	roles map[string]string
+	// secrets keeps the destination headers in a Secrets Manager secret per region, which the Odigos bootstraps
+	// read at startup; nil puts them in the environment (see DeliverHeadersBySecret).
+	secrets *headersSecrets
 	// confirmFor bounds how long a pass waits, after updating a runtime, for DEFAULT to serve the new version so
 	// the runtime reads as instrumented in the same pass. Zero leaves confirmation to the next pass.
 	confirmFor, confirmEvery time.Duration
@@ -58,11 +65,47 @@ type agentCoreWaitingEntry struct{ key, hint string }
 const agentCoreArtifactNote = "agentcore-artifact-change"
 
 func NewAgentCore(st agentCoreStore, cache *awsclient.Cache) *AgentCore {
-	return &AgentCore{store: st, client: agentcore.NewFactory(cache), installer: &agentCoreArtifactInstaller{io: newAgentCoreAWSArtifacts(cache)},
+	return &AgentCore{store: st, cache: cache, client: agentcore.NewFactory(cache), installer: &agentCoreArtifactInstaller{io: newAgentCoreAWSArtifacts(cache)},
 		confirmFor: 3 * time.Minute, confirmEvery: 10 * time.Second}
 }
 
 func (r *AgentCore) Reconcile(ctx context.Context) error { return r.run(ctx, false) }
+
+// DeliverHeadersBySecret keeps the destination headers in a Secrets Manager secret per region, which only the
+// execution roles of the runtimes that read it may read, instead of in each runtime's environment.
+func (r *AgentCore) DeliverHeadersBySecret(connector string) {
+	r.secrets = newHeadersSecrets(r.cache, connector, "agentcore")
+}
+
+func (r *AgentCore) rememberRole(arn, role string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.roles == nil {
+		r.roles = map[string]string{}
+	}
+	r.roles[arn] = role
+}
+
+// headersPass converges the headers secret of every region with enabled runtimes, granting the execution roles
+// already known. Nil when headers travel in the environment.
+func (r *AgentCore) headersPass(ctx context.Context, runtimes []agentcore.Runtime, enabled map[string]basestore.SourceRecord, headers map[string]string) *headersSecretPass {
+	if r.secrets == nil || len(headers) == 0 {
+		return nil
+	}
+	regional, roles := map[string]map[string]string{}, map[string][]string{}
+	r.mu.Lock()
+	for _, rt := range runtimes {
+		if _, want := enabled[rt.ARN]; !want {
+			continue
+		}
+		regional[rt.Region] = headers
+		if role := r.roles[rt.ARN]; role != "" {
+			roles[rt.Region] = append(roles[rt.Region], role)
+		}
+	}
+	r.mu.Unlock()
+	return r.secrets.pass(ctx, regional, roles)
+}
 
 // AgentCoreObserver deliberately exposes only Observe to the coordinator's manual-mode registry.
 // Its execution never enters the mutation branch, including when a connector-owned marker exists.
@@ -99,6 +142,10 @@ func (r *AgentCore) run(ctx context.Context, observe bool) error {
 	if headerErr != nil {
 		targetErr = headerErr
 	}
+	var pass *headersSecretPass
+	if !observe && targetErr == nil {
+		pass = r.headersPass(ctx, runtimes, enabled, headers)
+	}
 	started := time.Now()
 	budget := &agentCoreBudget{left: agentCoreUpdatesPerPass}
 	errs := make([]error, len(runtimes))
@@ -107,7 +154,7 @@ func (r *AgentCore) run(ctx context.Context, observe bool) error {
 	for range min(agentCoreConcurrency, len(runtimes)) {
 		workers.Go(func() {
 			for i := range jobs {
-				errs[i] = r.runOne(ctx, runtimes[i], enabled, observe, target, targetErr, headers, budget)
+				errs[i] = r.runOne(ctx, runtimes[i], enabled, observe, target, targetErr, headers, pass, budget)
 			}
 		})
 	}
@@ -131,7 +178,7 @@ const (
 
 // runOne reconciles or observes one runtime and records its outcome on the workload.
 func (r *AgentCore) runOne(ctx context.Context, record agentcore.Runtime, enabled map[string]basestore.SourceRecord, observe bool,
-	target dest.OTLPTarget, targetErr error, headers map[string]string, budget *agentCoreBudget) error {
+	target dest.OTLPTarget, targetErr error, headers map[string]string, pass *headersSecretPass, budget *agentCoreBudget) error {
 	src, want := enabled[record.ARN]
 	if !want && record.Origin == "" {
 		return nil
@@ -149,7 +196,7 @@ func (r *AgentCore) runOne(ctx context.Context, record agentcore.Runtime, enable
 	defer slot.release()
 	// Reading a large image's layers from outside AWS can take minutes; the layer cache makes a retry quick.
 	operationCtx, cancel := context.WithTimeout(ctx, 10*time.Minute)
-	err := r.process(operationCtx, record, src, want, observe, target, headers, slot)
+	err := r.process(operationCtx, record, src, want, observe, target, headers, pass, slot)
 	cancel()
 	if err == nil {
 		return nil
@@ -283,7 +330,7 @@ func (r *AgentCore) rememberWaiting(arn, key, hint string) {
 	r.waiting[arn] = agentCoreWaitingEntry{key: key, hint: hint}
 }
 
-func (r *AgentCore) process(ctx context.Context, record agentcore.Runtime, src basestore.SourceRecord, want, observe bool, target dest.OTLPTarget, headers map[string]string, budget *agentCoreSlot) error {
+func (r *AgentCore) process(ctx context.Context, record agentcore.Runtime, src basestore.SourceRecord, want, observe bool, target dest.OTLPTarget, headers map[string]string, pass *headersSecretPass, budget *agentCoreSlot) error {
 	client, err := r.client(ctx, record.Region)
 	if err != nil {
 		return err
@@ -430,7 +477,20 @@ func (r *AgentCore) process(ctx context.Context, record agentcore.Runtime, src b
 	} else if owned != nil && (owned.SDK != "" || owned.Mode != "") {
 		sdk = agentCoreSnapshotSDK(*owned)
 	}
-	desired := agentCoreRecipe(sdk, distro, service, target, headers)
+	recipeHeaders, secret := headers, headersSecretRef{}
+	if pass != nil && len(headers) > 0 {
+		if sdk == agentCoreSDKADOT {
+			return fmt.Errorf("%w: destination headers are delivered by secret, which only the Odigos SDK reads, not ADOT", ErrUnsupportedInstrumentation)
+		}
+		role := aws.ToString(live.RoleArn)
+		r.rememberRole(current.ARN, role)
+		if secret, err = pass.ref(ctx, record.Region, role); err != nil {
+			return err
+		}
+		recipeHeaders = nil
+	}
+	desired := agentCoreRecipe(sdk, distro, service, target, recipeHeaders)
+	agentCoreHeadersSecretEnv(desired, secret)
 	if installation != nil {
 		maps.Copy(desired, installation.LoaderEnv)
 		marker, _ := json.Marshal(installation.Package)
@@ -443,6 +503,12 @@ func (r *AgentCore) process(ctx context.Context, record agentcore.Runtime, src b
 		}
 	}
 	if observe {
+		if live.EnvironmentVariables[envOTLPHeadersSecret] != "" {
+			// The customer's IaC keeps the headers in its own secret, whose value cannot be read to compare.
+			for _, key := range []string{envOTLPHeaders, envOTLPHeadersSecret, envOTLPHeadersVersion} {
+				delete(desired, key)
+			}
+		}
 		// A self-managed runtime's own configuration must also start the SDK its contract declares.
 		return r.observe(ctx, current, live.EnvironmentVariables, desired, agentCoreManualStartsSDK(live, sdk))
 	}
@@ -485,14 +551,14 @@ func (r *AgentCore) process(ctx context.Context, record agentcore.Runtime, src b
 	if err := r.setState(ctx, current.ARN, map[string]any{"instrumentation_error": "", "instrumentation_phase": baseapi.PhaseInstrumenting, "settling": true}); err != nil {
 		return err
 	}
-	return r.confirm(ctx, client, record, src, target, headers)
+	return r.confirm(ctx, client, record, src, target, headers, pass)
 }
 
 // confirm waits for DEFAULT to serve the version an update just created, then observes the runtime so it reads as
 // instrumented in this pass rather than the next. The observation runs with no budget: it can report, never change.
 // A runtime that does not settle in time keeps settling, and the next pass observes it.
 func (r *AgentCore) confirm(ctx context.Context, client agentcore.Client, record agentcore.Runtime, src basestore.SourceRecord,
-	target dest.OTLPTarget, headers map[string]string) error {
+	target dest.OTLPTarget, headers map[string]string, pass *headersSecretPass) error {
 	if r.confirmFor <= 0 {
 		return nil
 	}
@@ -502,7 +568,7 @@ func (r *AgentCore) confirm(ctx context.Context, client agentcore.Client, record
 			if endpoints, err := agentcore.Endpoints(ctx, client, record.ID); err == nil && agentCoreDefaultServes(endpoints, aws.ToString(live.AgentRuntimeVersion)) {
 				agentCoreLog.Info("agentcore DEFAULT serves the update", "runtime", record.Name, "version", aws.ToString(live.AgentRuntimeVersion),
 					"after", time.Since(started).String())
-				return r.process(ctx, record, src, true, false, target, headers, &agentCoreSlot{})
+				return r.process(ctx, record, src, true, false, target, headers, pass, &agentCoreSlot{})
 			}
 		}
 		if time.Since(started)+r.confirmEvery > r.confirmFor {

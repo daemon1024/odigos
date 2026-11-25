@@ -27,6 +27,7 @@ type CreateConnectorParams struct {
 	DisplayName        string
 	AccountID          string
 	BootstrapRegion    string
+	HeadersDelivery    string
 	AccountDisplayName string
 	Workloads          []cloudconnectorsv1.CloudConnectorWorkloadCapability
 	ComputePlatforms   []cloudconnectorsv1.CloudConnectorComputePlatformCapability
@@ -76,9 +77,10 @@ func (svc *CloudConnectorService) CreateConnector(ctx context.Context, params Cr
 			CredentialsSecretRef: cloudconnectorsv1.CloudConnectorCredentialsSecretRef{
 				Name: secretName,
 			},
-			Workloads:        params.Workloads,
-			ComputePlatforms: params.ComputePlatforms,
-			Collectors:       params.Collectors,
+			Workloads:          params.Workloads,
+			ComputePlatforms:   params.ComputePlatforms,
+			Collectors:         params.Collectors,
+			DestinationHeaders: cloudconnectorsv1.CloudConnectorDestinationHeaders{Delivery: params.HeadersDelivery},
 		},
 	}
 

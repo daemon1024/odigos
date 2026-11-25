@@ -7,6 +7,7 @@ type CloudConnectorProvider {
   displayName: String!
   connectorFields: [CloudConnectorField!]!
   bootstrapRegion: CloudConnectorBootstrapRegion!
+  destinationHeaders: CloudConnectorDestinationHeaders!
   auth: CloudConnectorAuth!
   features: [CloudConnectorFeature!]!
   # Declarative onboarding artifacts (e.g. the IAM policy preview). Provider-owned
@@ -19,6 +20,12 @@ type CloudConnectorProvider {
 type CloudConnectorBootstrapRegion {
   defaultRegion: String!
   supportedRegions: [String!]!
+}
+
+# Where, besides each workload's configuration, the provider can keep the destination headers.
+type CloudConnectorDestinationHeaders {
+  # The provider's secret store, for display; "" when the provider has none.
+  secretStore: String!
 }
 
 type CloudConnectorSetup {
@@ -210,6 +217,9 @@ input CreateCloudConnectorInput {
   # Account boundary id; "" -> use the identity resolved during verification.
   expectedAccountId: String!
   bootstrapRegion: String
+  # "secret" keeps the destination headers in the provider's secret store instead of in each workload's
+  # configuration (spec.destinationHeaders.delivery); omitted or "environment" keeps the default.
+  destinationHeadersDelivery: String
   capabilities: [CloudConnectorCapabilityInput!]!
   collectors: [CloudConnectorCollectorCapabilityInput!]
 }

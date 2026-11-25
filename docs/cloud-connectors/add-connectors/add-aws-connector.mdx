@@ -287,6 +287,12 @@ For the self-managed path, artifact preloading, and per-language CDK/CloudFormat
     </Warning>
 
     To change the bootstrap region after creation, edit `spec.bootstrapRegion` on the `OdigosCloudConnector` resource.
+
+    ### Destination headers (advanced)
+
+    The advanced credential fields also include **Destination headers**. Turn on **Read from AWS Secrets Manager** to
+    keep the destination's headers, such as an API key, out of instrumented workloads' configuration. See
+    [Destination headers](/cloud-connectors/aws/overview#destination-headers).
   </Step>
 
   <Step title="Verify and create">
@@ -357,6 +363,11 @@ Adds Odigos-managed instrumentation for Lambda, Fargate and existing AgentCore r
 | Read AgentCore source artifacts | `s3:GetObject`, `s3:GetObjectVersion` (ZIP artifacts), or the ECR actions below plus `ecr:BatchCheckLayerAvailability` (container artifacts) |
 | Access container images in Amazon ECR | `ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` |
 | Set up CloudWatch Application Signals (ADOT + Application Signals distros only) | `iam:GetPolicy`, `iam:ListAttachedRolePolicies`, `iam:AttachRolePolicy`, `iam:GetRole`, `application-signals:StartDiscovery`, `iam:CreateServiceLinkedRole`, `cloudtrail:CreateServiceLinkedChannel` |
+| Keep destination headers in Secrets Manager (`spec.destinationHeaders.delivery: secret` only) | `secretsmanager:CreateSecret`, `secretsmanager:DescribeSecret`, `secretsmanager:PutSecretValue`, `secretsmanager:TagResource`, `secretsmanager:RestoreSecret`, `secretsmanager:PutResourcePolicy`, `secretsmanager:DeleteResourcePolicy` |
+
+The Secrets Manager actions are used only when the connector keeps destination headers in a secret, on the
+`odigos/workload/<CONNECTOR_NAME>/*` secrets. The connector never reads those secrets: it has no
+`secretsmanager:GetSecretValue`. See [Destination headers](/cloud-connectors/aws/overview#destination-headers).
 
 The ECR actions are optional for Fargate: the connector uses them only to read a Fargate container's image configuration for language detection. The regional Collector's image is pulled by the Collector task execution role, not by the connector, and a Collector image from ECR Public needs no ECR permissions.
 

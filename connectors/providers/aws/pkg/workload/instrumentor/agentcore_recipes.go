@@ -105,13 +105,7 @@ func agentCoreOdigosEnv(d baseapi.InstrumentationDistro, service string, t dest.
 		// Removal is important: signal-specific auth otherwise overrides the shared header.
 		env["OTEL_EXPORTER_OTLP_"+signal+"_HEADERS"] = ""
 	}
-	var headerParts []string
-	for key, value := range headers {
-		encode := func(s string) string { return strings.ReplaceAll(url.QueryEscape(s), "+", "%20") }
-		headerParts = append(headerParts, encode(key)+"="+encode(value))
-	}
-	sort.Strings(headerParts)
-	env["OTEL_EXPORTER_OTLP_HEADERS"] = strings.Join(headerParts, ",")
+	env["OTEL_EXPORTER_OTLP_HEADERS"] = otlpHeadersList(headers)
 	if d.Language == "python" {
 		if strings.HasSuffix(d.Name, "-adot") {
 			env["OTEL_PYTHON_DISTRO"] = "aws_distro"
@@ -136,6 +130,29 @@ func agentCoreADOTEnv(d baseapi.InstrumentationDistro, service string, t dest.OT
 	env[agentcore.DistroEnv] = ""
 	env["OTEL_PROPAGATORS"] = "tracecontext,baggage"
 	return env
+}
+
+// otlpHeadersList is headers as an OTEL_EXPORTER_OTLP_HEADERS list, percent-encoded with %20 for a space: every
+// OTel SDK decodes it, where a + would read as a plus sign in all but Java.
+func otlpHeadersList(headers map[string]string) string {
+	var headerParts []string
+	for key, value := range headers {
+		encode := func(s string) string { return strings.ReplaceAll(url.QueryEscape(s), "+", "%20") }
+		headerParts = append(headerParts, encode(key)+"="+encode(value))
+	}
+	sort.Strings(headerParts)
+	return strings.Join(headerParts, ",")
+}
+
+// envOTLPHeadersSecret names the secret the Odigos AgentCore bootstraps read the destination headers from at
+// startup (aws-connector-artifacts/agentcore/bootstrap).
+const envOTLPHeadersSecret = "ODIGOS_OTLP_HEADERS_SECRET"
+
+// agentCoreHeadersSecretEnv points the environment at secret. Without one it removes any earlier reference, so a
+// runtime never keeps reading headers the destination no longer has.
+func agentCoreHeadersSecretEnv(env map[string]string, secret headersSecretRef) {
+	env[envOTLPHeadersSecret] = secret.ARN
+	env[envOTLPHeadersVersion] = secret.Version
 }
 
 // agentCoreRecipe is the environment adoption applies for the SDK it starts.

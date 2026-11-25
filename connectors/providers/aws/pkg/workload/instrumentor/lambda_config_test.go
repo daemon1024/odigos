@@ -65,7 +65,7 @@ func TestCompactLambdaEnvironmentDoesNotStoreCollectorConfig(t *testing.T) {
 	target := domaindest.OTLPTarget{Endpoint: "collector:4317", Traces: true}
 	manifest := buildManifest(env, "layer")
 	applyHandlerEnv(env, "nodejs22.x", "", "checkout", target, false, "yaml:{full: collector-config}")
-	if err := compactLambdaEnvironment(env, manifest, false, "nodejs22.x", "", "checkout", target, nil, false); err != nil {
+	if err := compactLambdaEnvironment(env, manifest, false, "nodejs22.x", "", "checkout", target, nil, false, headersSecretRef{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, found := env[EnvCollectorConfigURI]; found {

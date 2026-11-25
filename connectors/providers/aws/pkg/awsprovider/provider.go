@@ -171,10 +171,18 @@ func (p *Provider) ComputePlatformDetectors() map[string]baseapi.Detector {
 // the service to it.
 func (p *Provider) Reconcilers() map[string]baseapi.Reconciler {
 	regionalRoutes := regionalRouteResolver{provider: p}
+	agentCore := workloadinstrumentor.NewAgentCore(p.workloadStdb, p.cache)
+	lambda := workloadinstrumentor.NewLambda(p.workloadStdb, p.cache, p.layers, p.debugTelemetry, regionalRoutes)
+	fargate := workloadinstrumentor.NewECSFargate(p.workloadStdb, p.cache, p.cfg.FargateAgentsImage, p.debugEcsTelemetry, p.ecrImages, regionalRoutes)
+	if p.cfg.HeadersDelivery == baseconfig.HeadersDeliverySecret {
+		agentCore.DeliverHeadersBySecret(p.cfg.ConnectorName)
+		lambda.DeliverHeadersBySecret(p.cfg.ConnectorName)
+		fargate.DeliverHeadersBySecret(p.cfg.ConnectorName)
+	}
 	return map[string]baseapi.Reconciler{
-		types.AgentCore:   workloadinstrumentor.NewAgentCore(p.workloadStdb, p.cache),
-		types.Lambda:      workloadinstrumentor.NewLambda(p.workloadStdb, p.cache, p.layers, p.debugTelemetry, regionalRoutes),
-		types.FargateTask: workloadinstrumentor.NewECSFargate(p.workloadStdb, p.cache, p.cfg.FargateAgentsImage, p.debugEcsTelemetry, p.ecrImages, regionalRoutes),
+		types.AgentCore:   agentCore,
+		types.Lambda:      lambda,
+		types.FargateTask: fargate,
 	}
 }
 

@@ -218,6 +218,8 @@ func (o *ECSFargateObserver) observeService(ctx context.Context, client *ecs.Cli
 	targets, excluded, selectErr := o.selectTargets(ctx, td, src, svc, routing.Target)
 	for idx := range targets {
 		targets[idx].export.headers = routing.Headers
+		// Manual mode: the customer's IaC may keep the headers in its own secret, which cannot be read to compare.
+		targets[idx].export.anyHeadersSecret = true
 	}
 	// Record the container inventory even when nothing could be targeted: that is exactly when an operator
 	// needs to see each container and why it was skipped. In manual mode this is the whole container layer of

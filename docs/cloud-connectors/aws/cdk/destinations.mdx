@@ -63,10 +63,44 @@ Two more optional settings:
   <Warning>
     Both are plain-text environment variables on the workload — readable by
     anyone who can describe the function or task definition, and visible in the AWS
-    console. For a long-lived credential, prefer a destination that authenticates by
-    network position (a private VPC endpoint, or mTLS), or send telemetry to a
-    collector you run that holds the real credential.
+    console. A CloudFormation dynamic reference doesn't help: CloudFormation resolves it at deploy time and
+    writes the plain value. To keep the values out of the configuration, use `destination.headersSecret`.
   </Warning>
+</ParamField>
+
+<ParamField path="destination.headersSecret" type="secretsmanager.ISecret">
+  A Secrets Manager secret holding the headers, which the workload reads when it starts. Use it instead of
+  `headers`; setting both stops the build. The secret's value is a JSON object whose `otlp_headers` field is an
+  `OTEL_EXPORTER_OTLP_HEADERS` list, with names and values percent-encoded (a space is `%20`):
+
+  ```json
+  {"otlp_headers": "api-key=abc123,x-tenant=acme"}
+  ```
+
+  ```ts
+  const headersSecret = secretsmanager.Secret.fromSecretNameV2(this, 'OtlpHeaders', 'odigos/otlp-headers');
+  new OdigosLambdaInstrumentation(this, 'Odigos', {
+    destination: { httpEndpoint: 'https://otlp.example.com:4318', headersSecret },
+    functions: [fn],
+  });
+  ```
+
+  The construct grants the role that reads the secret access to it:
+
+  | Workload | Read by | Role granted read access | If the secret can't be read |
+  | --- | --- | --- | --- |
+  | Lambda | The layer, at cold start. `ODIGOS_LAMBDA_CONFIG` carries only the secret's ARN. | Each instrumented function's role | The function runs and exports without the headers. The layer logs why. |
+  | Fargate | ECS, when the task starts, through a `secrets` entry for `OTEL_EXPORTER_OTLP_HEADERS` | The task execution role | The task doesn't start. |
+  | AgentCore | The Odigos bootstrap, when the agent starts. `ODIGOS_OTLP_HEADERS_SECRET` carries the secret's ARN. | The runtime's role | The agent runs and exports without the headers. |
+
+  - A changed value reaches a Lambda sandbox, a Fargate task or an AgentCore session when it next starts.
+  - Lambda needs a layer release that reads `headersSecret`; an older layer exports without the headers.
+  - AgentCore needs the Odigos package (`sdk: ODIGOS`). `sdk: ADOT` stops the build, because ADOT doesn't read
+    the secret.
+  - On Fargate, remove any `OTEL_EXPORTER_OTLP_HEADERS` the container sets itself, in `environment` or `secrets`.
+    The construct refuses to combine them.
+  - The workload reaches Secrets Manager over the network. In a subnet with no route to the internet, add a
+    Secrets Manager VPC endpoint.
 </ParamField>
 
 ## Choosing which signals to send
@@ -147,7 +181,8 @@ On Lambda, the Java lightweight wrappers and Ruby collect logs from the function
 
 | Added by `destination` | After removal |
 | --- | --- |
-| Endpoint, transport, enabled signals, and optional headers in the workload configuration | Old Lambda versions, ECS task revisions, and IaC or build history can still hold these values, including headers. |
+| Endpoint, transport, enabled signals, and optional headers (or a reference to `headersSecret`) in the workload configuration | Old Lambda versions, ECS task revisions, and IaC or build history can still hold these values, including headers. |
+| With `headersSecret`, read access to that secret for each workload's role | Removing the construct removes the grants. The secret itself is yours and stays. |
 | A reference to an existing receiver or regional Collector | The constructs don't create the receiver, a regional Collector, or backend credentials. |
 
 Changing the CDK `destination` doesn't change the matching destination in Central, or delete telemetry already ingested.

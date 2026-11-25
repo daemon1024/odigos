@@ -459,14 +459,14 @@ func TestInstrumentedAsDesiredUsesReportedServiceName(t *testing.T) {
 	layers := []string{layerARN}
 
 	applySignalActivation(env, dest, "python")
-	if !inst.instrumentedAsDesired(false, fn, env, layers, layerARN, dest, false, "custom-service", cfg, "") {
+	if !inst.instrumentedAsDesired(false, fn, env, layers, layerARN, dest, false, "custom-service", cfg, "", headersDelivery{}) {
 		t.Error("expected converged with custom reported service name")
 	}
-	if inst.instrumentedAsDesired(false, fn, env, layers, layerARN, dest, false, "other-service", cfg, "") {
+	if inst.instrumentedAsDesired(false, fn, env, layers, layerARN, dest, false, "other-service", cfg, "", headersDelivery{}) {
 		t.Error("expected not converged when reported service name override changed")
 	}
 	env[EnvServiceName] = "aws-fn"
-	if inst.instrumentedAsDesired(false, fn, env, layers, layerARN, dest, false, "custom-service", cfg, "") {
+	if inst.instrumentedAsDesired(false, fn, env, layers, layerARN, dest, false, "custom-service", cfg, "", headersDelivery{}) {
 		t.Error("expected not converged when live env still has stale service name")
 	}
 }

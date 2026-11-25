@@ -172,6 +172,82 @@ The regional Collector also supports [actions](/cloud-connectors/aws/regional-co
 Which signals each workload exports (traces, metrics, logs) follows the signals enabled on the destination.
 See [Destination signals](/cloud-connectors/instrument-workloads#destination-signals).
 
+## Destination headers
+
+A destination's headers usually hold its credential, such as an API key. By default the connector writes them
+into the configuration of each Odigos-managed workload that exports directly to the destination: the `headers`
+field of `ODIGOS_LAMBDA_CONFIG` on Lambda, and `OTEL_EXPORTER_OTLP_HEADERS` in the task definition on Fargate
+and in the runtime's environment on AgentCore. Anyone who can read that configuration can read the headers.
+
+To keep them in AWS Secrets Manager instead, turn on **Read from AWS Secrets Manager** under **Destination headers**
+in the advanced credential fields when you
+[create the connector](/cloud-connectors/add-connectors/add-aws-connector#destination-headers-advanced). For an
+existing connector, set `spec.destinationHeaders.delivery` to `secret` on the `OdigosCloudConnector` resource:
+
+```bash
+kubectl patch odigoscloudconnector <CONNECTOR_NAME> -n odigos-central --type merge \
+  -p '{"spec":{"destinationHeaders":{"delivery":"secret"}}}'
+```
+
+The connector restarts with the new setting and moves its workloads to the secret on its next pass. The
+default, `environment`, keeps the headers in the configuration as described above. The connector needs the
+Secrets Manager actions listed in
+[IAM permissions](/cloud-connectors/add-connectors/add-aws-connector#iam-permissions).
+
+### How secret delivery works
+
+For each region and workload type, the connector keeps one secret named
+`odigos/workload/<CONNECTOR_NAME>/<lambda|fargate|agentcore>/otlp-headers`. Its value is a JSON object whose
+`otlp_headers` field is an `OTEL_EXPORTER_OTLP_HEADERS` list, with names and values percent-encoded. The
+secret's resource policy allows `secretsmanager:GetSecretValue` only to the roles of the workloads that read it,
+and blocks public access. The connector writes the secret, and has no permission to read it back.
+
+| Workload | Its configuration holds | Read by | Role granted read access | If the secret can't be read |
+| --- | --- | --- | --- | --- |
+| Lambda | `headersSecret` (the secret's ARN) and `headersVersion` in `ODIGOS_LAMBDA_CONFIG` | The layer, at each cold start | The function's execution role | The function runs and exports without the headers. The layer logs why. |
+| Fargate | A `secrets` entry for `OTEL_EXPORTER_OTLP_HEADERS`, and `ODIGOS_OTLP_HEADERS_VERSION` | ECS, when the task starts | The task execution role | The task doesn't start. |
+| AgentCore | `ODIGOS_OTLP_HEADERS_SECRET` (the secret's ARN) and `ODIGOS_OTLP_HEADERS_VERSION` | The Odigos package's bootstrap, when the agent starts | The runtime's execution role | The agent runs and exports without the headers. |
+
+When the destination's headers change, the connector updates the secret and the version, and the new version
+makes each workload read the new value: Lambda starts new sandboxes, the Fargate service rolls to a new task
+definition revision, and AgentCore deploys a new runtime version.
+
+Workloads that export through a [Regional Collector](/cloud-connectors/aws/regional-collector) don't carry
+destination headers, so they don't read the secret.
+
+### Requirements and limits
+
+- **Network.** Workloads reach Secrets Manager over the network. In a subnet with no route to the internet,
+  add a Secrets Manager VPC endpoint. On Lambda the read adds a Secrets Manager call to every cold start, and
+  gives up after 3 seconds.
+- **Lambda.** The layer must be a release that reads `headersSecret`. The layer the connector publishes is.
+  If you [preload your own layer](/cloud-connectors/aws/workloads/lambda/preload), an older one ignores the
+  secret and exports without the headers.
+- **Fargate.** The task definition needs a task execution role. A container that already reads
+  `OTEL_EXPORTER_OTLP_HEADERS` from its own secret is reported as unsupported.
+- **AgentCore.** Only runtimes that start the Odigos package (`odigos-agentcore` or `@odigos/agentcore`) can read
+  the secret. A runtime that carries only ADOT is reported as unsupported. The connector can't tell which
+  package release an artifact carries: an older release ignores `ODIGOS_OTLP_HEADERS_SECRET` and exports
+  without the headers, so update the package in your agents before you switch.
+- **Earlier configuration.** Switching to the secret doesn't remove headers already stored in earlier Lambda
+  versions, ECS task definition revisions or AgentCore runtime versions. Rotate the credential if that matters.
+- **Switching back.** Setting `delivery` back to `environment` writes the headers into the configuration again
+  and leaves the secrets in place. Delete them yourself when no workload uses them.
+
+### Self-managed workloads
+
+A self-managed workload can read the headers from a secret you own, with the same `otlp_headers` field. Grant
+its role read access. Odigos accepts the reference in place of the headers, but can't compare the secret's value
+with the destination's headers.
+
+- **Lambda:** set `headersSecret` to the secret's ARN in `ODIGOS_LAMBDA_CONFIG`, instead of `headers`. See the
+  [ODIGOS_LAMBDA_CONFIG reference](/cloud-connectors/aws/workloads/lambda/instrument#odigos_lambda_config-reference).
+- **Fargate:** add a container `secrets` entry named `OTEL_EXPORTER_OTLP_HEADERS` with `valueFrom` set to
+  `<SECRET_ARN>:otlp_headers::`, and don't set the variable in `environment`.
+- **AgentCore:** set `ODIGOS_OTLP_HEADERS_SECRET` to the secret's ARN, instead of `OTEL_EXPORTER_OTLP_HEADERS`.
+- **AWS CDK:** pass the secret as `destination.headersSecret`. See
+  [Destinations](/cloud-connectors/aws/cdk/destinations).
+
 ## Bootstrap region
 
 The connector makes its first API calls (the account identity check and listing enabled regions) through a

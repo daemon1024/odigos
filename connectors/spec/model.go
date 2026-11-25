@@ -581,8 +581,31 @@ func (c Capabilities) computePlatformInstallation() map[string]bool {
 
 // ConnectorConfig is non-auth connector configuration surfaced in the onboarding UI.
 type ConnectorConfig struct {
-	BootstrapRegion BootstrapRegionConfig `yaml:"bootstrapRegion"`
-	Fields          []Field               `yaml:"fields"`
+	BootstrapRegion    BootstrapRegionConfig    `yaml:"bootstrapRegion"`
+	DestinationHeaders DestinationHeadersConfig `yaml:"destinationHeaders"`
+	Fields             []Field                  `yaml:"fields"`
+}
+
+// DestinationHeadersConfig declares where, besides each workload's configuration, the provider can keep the
+// destination headers: the OdigosCloudConnector's spec.destinationHeaders.delivery.
+type DestinationHeadersConfig struct {
+	// SecretStore names the provider's secret store for display; empty when the provider has none.
+	SecretStore string `yaml:"secretStore"`
+}
+
+// Resolve validates a requested delivery ("" keeps the default, environment).
+func (c DestinationHeadersConfig) Resolve(delivery string) (string, error) {
+	switch delivery {
+	case "", "environment":
+		return delivery, nil
+	case "secret":
+		if c.SecretStore == "" {
+			return "", fmt.Errorf("this provider cannot keep destination headers in a secret store")
+		}
+		return delivery, nil
+	default:
+		return "", fmt.Errorf("unknown destination headers delivery %q; use environment or secret", delivery)
+	}
 }
 
 // AuthConfig holds authentication permission probes and supported methods.

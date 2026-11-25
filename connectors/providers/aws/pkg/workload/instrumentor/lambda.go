@@ -72,6 +72,36 @@ type LambdaInstrumentor struct {
 	// debug returns the current debug-telemetry toggle (DB-backed live config): when true, instrumented
 	// functions get OTEL_LOG_LEVEL=debug. A getter so a config change applies without a restart.
 	debug func() bool
+	// secrets keeps the destination headers in Secrets Manager rather than in each function's configuration;
+	// nil puts them in the configuration (see DeliverHeadersBySecret).
+	secrets *headersSecrets
+}
+
+// DeliverHeadersBySecret keeps the destination headers in a Secrets Manager secret per region, which only the
+// instrumented functions' roles may read, instead of in each function's configuration.
+func (i *LambdaInstrumentor) DeliverHeadersBySecret(connector string) {
+	i.secrets = newHeadersSecrets(i.cache, connector, "lambda")
+}
+
+// headersSecretRefs converges the headers secret of every region with enabled functions that export straight to
+// a destination with headers, granting those functions' roles read access. Nil when headers travel in the
+// configuration.
+func (i *LambdaInstrumentor) headersSecretRefs(ctx context.Context, functions []store.LambdaFunction, enabled map[string]enabledLambdaSource, routes map[string]domaindest.Routing) (map[string]headersSecretRef, map[string]error) {
+	if i.secrets == nil {
+		return nil, nil
+	}
+	headers, roles := map[string]map[string]string{}, map[string][]string{}
+	for _, fn := range functions {
+		routing, ok := routes[fn.FunctionARN]
+		if _, want := enabled[fn.FunctionARN]; !want || !ok || len(routing.Headers) == 0 {
+			continue
+		}
+		headers[fn.Region] = routing.Headers
+		if fn.RoleARN != "" {
+			roles[fn.Region] = append(roles[fn.Region], fn.RoleARN)
+		}
+	}
+	return i.secrets.regional(ctx, headers, roles)
 }
 
 // NewLambda builds the Lambda instrumentor over the AWS store, config cache, layer resolver and a getter
@@ -200,6 +230,7 @@ func (i *LambdaInstrumentor) Reconcile(ctx context.Context) error {
 	// the returned error and carries on, but the shutdown drain propagates it so a function that failed to
 	// roll back is never reported as cleanly drained (see coordinator.Shutdown).
 	var errs []error
+	secretRefs, secretErrs := i.headersSecretRefs(ctx, functions, enabled, routes)
 	for _, fn := range functions {
 		_, want := enabled[fn.FunctionARN]
 		if want {
@@ -236,7 +267,18 @@ func (i *LambdaInstrumentor) Reconcile(ctx context.Context) error {
 			if serr := i.store.SetLambdaRouting(ctx, fn.FunctionARN, fn.RoutingVia, lambdaSignalRoutingNote(routing, fn.Runtime, enabled[fn.FunctionARN].distro)); serr != nil {
 				log.Warn("set lambda routing note failed", "function", fn.FunctionName, "error", serr)
 			}
-			if err := i.instrument(ctx, fn, routing.Target, routing.Headers, enabled[fn.FunctionARN]); err != nil {
+			headers, secret := routing.Headers, headersSecretRef{}
+			if i.secrets != nil && len(headers) > 0 {
+				// Secret delivery was asked for: a secret that could not be converged must not fall back to
+				// putting the headers in the configuration.
+				if err := secretErrs[fn.Region]; err != nil {
+					_ = i.store.SetLambdaInstrumentationError(ctx, fn.FunctionARN, err.Error())
+					errs = append(errs, fmt.Errorf("instrument %s: %w", fn.FunctionName, err))
+					continue
+				}
+				headers, secret = nil, secretRefs[fn.Region]
+			}
+			if err := i.instrument(ctx, fn, routing.Target, headers, enabled[fn.FunctionARN], secret); err != nil {
 				if errors.Is(err, errLambdaSettling) {
 					continue
 				}
@@ -449,7 +491,7 @@ func exporterFor(supported bool) string {
 	return domaindest.ExporterFor(supported)
 }
 
-func (i *LambdaInstrumentor) instrument(ctx context.Context, fn store.LambdaFunction, dest domaindest.OTLPTarget, destHeaders map[string]string, src enabledLambdaSource) error {
+func (i *LambdaInstrumentor) instrument(ctx context.Context, fn store.LambdaFunction, dest domaindest.OTLPTarget, destHeaders map[string]string, src enabledLambdaSource, secret headersSecretRef) error {
 	reportedServiceName := src.serviceName
 	if reportedServiceName == "" {
 		reportedServiceName = fn.FunctionName
@@ -568,7 +610,7 @@ func (i *LambdaInstrumentor) instrument(ctx context.Context, fn store.LambdaFunc
 			}
 		}
 		// Already instrumented and settled: mark converged without churning a version.
-		if (tags[store.TagLambdaManaged] != "" || tags[store.TagLambdaPending] != "") && env[store.EnvOdigosManaged] != "" && lambdaConfigFromEnvironment(env) != "" && recordedCollectorLayer(env) == collectorLayerARN && i.instrumentedAsDesired(webServer, fn, env, layers, layerARN, dest, debug, reportedServiceName, collectorCfg, src.distro) {
+		if (tags[store.TagLambdaManaged] != "" || tags[store.TagLambdaPending] != "") && env[store.EnvOdigosManaged] != "" && lambdaConfigFromEnvironment(env) != "" && recordedCollectorLayer(env) == collectorLayerARN && i.instrumentedAsDesired(webServer, fn, env, layers, layerARN, dest, debug, reportedServiceName, collectorCfg, src.distro, headersDelivery{secret: secret}) {
 			if reference, ok := parseManifest(env[store.EnvOdigosManaged]); ok && reference.SnapshotID != "" && (tags[store.TagLambdaPending] != "" || tags[store.TagLambdaSDK] != reference.Layer || tags[store.TagLambdaCollector] != reference.CollectorLayer) {
 				if err := i.promoteLambdaTags(ctx, client, fn.FunctionARN, reference); err != nil {
 					return err
@@ -632,7 +674,7 @@ func (i *LambdaInstrumentor) instrument(ctx context.Context, fn store.LambdaFunc
 		} else {
 			applyHandlerEnv(env, fn.Runtime, src.distro, reportedServiceName, dest, debug, collectorCfg)
 		}
-		if err := compactLambdaEnvironment(env, manifest, webServer, fn.Runtime, src.distro, reportedServiceName, dest, destHeaders, debug); err != nil {
+		if err := compactLambdaEnvironment(env, manifest, webServer, fn.Runtime, src.distro, reportedServiceName, dest, destHeaders, debug, secret); err != nil {
 			return err
 		}
 		layers = normalized
@@ -833,7 +875,7 @@ const (
 //
 // It is a pure function of (observed env, observed layers, desired inputs) so the observer can call it on a
 // live read without touching the instrumentor's state or making a single mutating call.
-func instrumentationDiff(webServer bool, fn store.LambdaFunction, env map[string]string, layers []string, layerARN string, dest domaindest.OTLPTarget, debug bool, reportedServiceName, collectorCfg, distro string) []string {
+func instrumentationDiff(webServer bool, fn store.LambdaFunction, env map[string]string, layers []string, layerARN string, dest domaindest.OTLPTarget, debug bool, reportedServiceName, collectorCfg, distro string, delivery headersDelivery) []string {
 	// No marker of either kind: nothing here is attributable to Odigos, so there is nothing to compare
 	// against. Reporting the individual components as missing would describe an uninstrumented function as a
 	// broken one — including a customer's own unrelated OpenTelemetry setup.
@@ -854,8 +896,22 @@ func instrumentationDiff(webServer bool, fn store.LambdaFunction, env map[string
 		if err != nil || c.Signals != signalMask(dest) || c.Debug != (debug && !webServer) || c.ApplicationSignals != recipe.ApplicationSignals || c.NoCollector != recipe.NoCollector || c.FunctionLogs != lambdaFunctionLogsEnabled(dest, webServer, fn.Runtime, distro) || (c.WebWrapper != nil) != webServer {
 			return []string{componentCollectorExport}
 		}
+		wantCfg := collectorCfg
+		if c.HeadersSecret != "" {
+			// The layer reads the headers from the secret at cold start, so the configuration carries only the
+			// reference. The connector's own secret must match exactly; a customer's (manual mode) is accepted as
+			// it is, since its value cannot be read to compare.
+			if !delivery.anySecret && (c.HeadersSecret != delivery.secret.ARN || c.HeadersVersion != delivery.secret.Version) {
+				return []string{componentCollectorExport}
+			}
+			if wantCfg, err = renderCollectorConfig(dest, nil); err != nil {
+				return []string{componentCollectorExport}
+			}
+		} else if delivery.secret.ARN != "" {
+			return []string{componentCollectorExport}
+		}
 		cfg, err := renderCollectorConfig(c.target(), c.Headers)
-		if err != nil || cfg != collectorCfg {
+		if err != nil || cfg != wantCfg {
 			return []string{componentCollectorExport}
 		}
 		expectedWrapper := execWrapperForRuntime(fn.Runtime, distro)
@@ -869,7 +925,7 @@ func instrumentationDiff(webServer bool, fn store.LambdaFunction, env map[string
 		if err != nil {
 			return []string{componentCollectorExport}
 		}
-		return instrumentationDiff(webServer, fn, virtual, layers, layerARN, dest, debug, reportedServiceName, collectorCfg, distro)
+		return instrumentationDiff(webServer, fn, virtual, layers, layerARN, dest, debug, reportedServiceName, wantCfg, distro, delivery)
 	}
 	var diff []string
 	if reportedServiceName == "" {
@@ -932,8 +988,8 @@ func instrumentationDiff(webServer bool, fn store.LambdaFunction, env map[string
 // mode, so the update can be skipped (avoiding a new function version every reconcile). A missing marker,
 // stale collector/service vars, a missing/duplicate layer, leftover legacy vars, or (per mode) a missing
 // loader / wrong-or-stale handler wrapper all force a re-instrument to converge.
-func (i *LambdaInstrumentor) instrumentedAsDesired(webServer bool, fn store.LambdaFunction, env map[string]string, layers []string, layerARN string, dest domaindest.OTLPTarget, debug bool, reportedServiceName, collectorCfg, distro string) bool {
-	return len(instrumentationDiff(webServer, fn, env, layers, layerARN, dest, debug, reportedServiceName, collectorCfg, distro)) == 0
+func (i *LambdaInstrumentor) instrumentedAsDesired(webServer bool, fn store.LambdaFunction, env map[string]string, layers []string, layerARN string, dest domaindest.OTLPTarget, debug bool, reportedServiceName, collectorCfg, distro string, delivery headersDelivery) bool {
+	return len(instrumentationDiff(webServer, fn, env, layers, layerARN, dest, debug, reportedServiceName, collectorCfg, distro, delivery)) == 0
 }
 
 func (i *LambdaInstrumentor) rollback(ctx context.Context, fn store.LambdaFunction) error {

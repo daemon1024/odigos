@@ -311,3 +311,12 @@ func TestCloudConnectorBootstrapRegionCatalog(t *testing.T) {
 	}
 	t.Fatal("AWS region missing from catalog")
 }
+
+func TestCloudConnectorDestinationHeadersCatalog(t *testing.T) {
+	if got := cloudConnectorProviderFromSpec(spec.MustGet("aws")).DestinationHeaders; got == nil || got.SecretStore == "" {
+		t.Fatalf("AWS does not offer keeping destination headers in a secret store: %+v", got)
+	}
+	if got := cloudConnectorProviderFromSpec(spec.MustGet("gcp")).DestinationHeaders; got == nil || got.SecretStore != "" {
+		t.Fatalf("GCP offers a secret store it does not implement: %+v", got)
+	}
+}

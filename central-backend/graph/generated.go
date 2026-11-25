@@ -76,6 +76,10 @@ type ComplexityRoot struct {
 		Type       func(childComplexity int) int
 	}
 
+	CloudConnectorDestinationHeaders struct {
+		SecretStore func(childComplexity int) int
+	}
+
 	CloudConnectorFeature struct {
 		Description func(childComplexity int) int
 		DisplayName func(childComplexity int) int
@@ -99,13 +103,14 @@ type ComplexityRoot struct {
 	}
 
 	CloudConnectorProvider struct {
-		Auth            func(childComplexity int) int
-		BootstrapRegion func(childComplexity int) int
-		ConnectorFields func(childComplexity int) int
-		DisplayName     func(childComplexity int) int
-		Features        func(childComplexity int) int
-		Provider        func(childComplexity int) int
-		Setup           func(childComplexity int) int
+		Auth               func(childComplexity int) int
+		BootstrapRegion    func(childComplexity int) int
+		ConnectorFields    func(childComplexity int) int
+		DestinationHeaders func(childComplexity int) int
+		DisplayName        func(childComplexity int) int
+		Features           func(childComplexity int) int
+		Provider           func(childComplexity int) int
+		Setup              func(childComplexity int) int
 	}
 
 	CloudConnectorSetup struct {
@@ -567,6 +572,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.CloudConnectorCollectorCapability.Type(childComplexity), true
 
+	case "CloudConnectorDestinationHeaders.secretStore":
+		if e.ComplexityRoot.CloudConnectorDestinationHeaders.SecretStore == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorDestinationHeaders.SecretStore(childComplexity), true
+
 	case "CloudConnectorFeature.description":
 		if e.ComplexityRoot.CloudConnectorFeature.Description == nil {
 			break
@@ -683,6 +695,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.CloudConnectorProvider.ConnectorFields(childComplexity), true
+	case "CloudConnectorProvider.destinationHeaders":
+		if e.ComplexityRoot.CloudConnectorProvider.DestinationHeaders == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorProvider.DestinationHeaders(childComplexity), true
 	case "CloudConnectorProvider.displayName":
 		if e.ComplexityRoot.CloudConnectorProvider.DisplayName == nil {
 			break
@@ -2116,6 +2134,14 @@ func (ec *executionContext) childFields_CloudConnectorCollectorCapability(ctx co
 	return nil, fmt.Errorf("no field named %q was found under type CloudConnectorCollectorCapability", field.Name)
 }
 
+func (ec *executionContext) childFields_CloudConnectorDestinationHeaders(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "secretStore":
+		return ec.fieldContext_CloudConnectorDestinationHeaders_secretStore(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CloudConnectorDestinationHeaders", field.Name)
+}
+
 func (ec *executionContext) childFields_CloudConnectorFeature(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "key":
@@ -2170,6 +2196,8 @@ func (ec *executionContext) childFields_CloudConnectorProvider(ctx context.Conte
 		return ec.fieldContext_CloudConnectorProvider_connectorFields(ctx, field)
 	case "bootstrapRegion":
 		return ec.fieldContext_CloudConnectorProvider_bootstrapRegion(ctx, field)
+	case "destinationHeaders":
+		return ec.fieldContext_CloudConnectorProvider_destinationHeaders(ctx, field)
 	case "auth":
 		return ec.fieldContext_CloudConnectorProvider_auth(ctx, field)
 	case "features":
@@ -2735,7 +2763,7 @@ func (ec *executionContext) field_Mutation_createCloudConnector_args(ctx context
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.CreateCloudConnectorInput, error) {
-			return ec.unmarshalNCreateCloudConnectorInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorInput(ctx, v)
+			return ec.unmarshalNCreateCloudConnectorInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2749,7 +2777,7 @@ func (ec *executionContext) field_Mutation_createGroupRoleMapping_args(ctx conte
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteGroupRoleMappingInput, error) {
-			return ec.unmarshalNWriteGroupRoleMappingInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteGroupRoleMappingInput(ctx, v)
+			return ec.unmarshalNWriteGroupRoleMappingInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteGroupRoleMappingInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2763,7 +2791,7 @@ func (ec *executionContext) field_Mutation_createTeam_args(ctx context.Context, 
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteTeamInput, error) {
-			return ec.unmarshalNWriteTeamInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteTeamInput(ctx, v)
+			return ec.unmarshalNWriteTeamInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteTeamInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2777,7 +2805,7 @@ func (ec *executionContext) field_Mutation_createUser_args(ctx context.Context, 
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteUserInput, error) {
-			return ec.unmarshalNWriteUserInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteUserInput(ctx, v)
+			return ec.unmarshalNWriteUserInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteUserInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2805,7 +2833,7 @@ func (ec *executionContext) field_Mutation_deleteGroupRoleMapping_args(ctx conte
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "providerId",
 		func(ctx context.Context, v any) (model.AuthProviderID, error) {
-			return ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
+			return ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2869,7 +2897,7 @@ func (ec *executionContext) field_Mutation_ensureOidcIdentityProvider_args(ctx c
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.OidcIdentityProviderInput, error) {
-			return ec.unmarshalNOidcIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐOidcIdentityProviderInput(ctx, v)
+			return ec.unmarshalNOidcIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐOidcIdentityProviderInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2883,7 +2911,7 @@ func (ec *executionContext) field_Mutation_ensureSamlIdentityProvider_args(ctx c
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.SamlIdentityProviderInput, error) {
-			return ec.unmarshalNSamlIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSamlIdentityProviderInput(ctx, v)
+			return ec.unmarshalNSamlIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSamlIdentityProviderInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2971,7 +2999,7 @@ func (ec *executionContext) field_Mutation_testCloudConnectorConnection_args(ctx
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.TestCloudConnectorConnectionInput, error) {
-			return ec.unmarshalNTestCloudConnectorConnectionInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTestCloudConnectorConnectionInput(ctx, v)
+			return ec.unmarshalNTestCloudConnectorConnectionInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTestCloudConnectorConnectionInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -2993,7 +3021,7 @@ func (ec *executionContext) field_Mutation_updateCloudConnectorCollectors_args(c
 	args["connectorId"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "collectors",
 		func(ctx context.Context, v any) ([]*model.CloudConnectorCollectorCapabilityInput, error) {
-			return ec.unmarshalNCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx, v)
+			return ec.unmarshalNCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3015,7 +3043,7 @@ func (ec *executionContext) field_Mutation_updateComputePlatform_args(ctx contex
 	args["id"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteComputePlatformInput, error) {
-			return ec.unmarshalNWriteComputePlatformInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteComputePlatformInput(ctx, v)
+			return ec.unmarshalNWriteComputePlatformInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteComputePlatformInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3037,7 +3065,7 @@ func (ec *executionContext) field_Mutation_updateGroupRoleMapping_args(ctx conte
 	args["id"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteGroupRoleMappingInput, error) {
-			return ec.unmarshalNWriteGroupRoleMappingInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteGroupRoleMappingInput(ctx, v)
+			return ec.unmarshalNWriteGroupRoleMappingInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteGroupRoleMappingInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3059,7 +3087,7 @@ func (ec *executionContext) field_Mutation_updateTeam_args(ctx context.Context, 
 	args["teamID"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteTeamInput, error) {
-			return ec.unmarshalNWriteTeamInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteTeamInput(ctx, v)
+			return ec.unmarshalNWriteTeamInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteTeamInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3081,7 +3109,7 @@ func (ec *executionContext) field_Mutation_updateUser_args(ctx context.Context, 
 	args["userID"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.WriteUserInput, error) {
-			return ec.unmarshalNWriteUserInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteUserInput(ctx, v)
+			return ec.unmarshalNWriteUserInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteUserInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3145,7 +3173,7 @@ func (ec *executionContext) field_Query_diagnose_args(ctx context.Context, rawAr
 	args["proxyID"] = arg0
 	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (*model.DiagnoseInput, error) {
-			return ec.unmarshalODiagnoseInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseInput(ctx, v)
+			return ec.unmarshalODiagnoseInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3167,7 +3195,7 @@ func (ec *executionContext) field_Query_groupRoleMappings_args(ctx context.Conte
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "providerId",
 		func(ctx context.Context, v any) (model.AuthProviderID, error) {
-			return ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
+			return ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3241,7 +3269,7 @@ func (ec *executionContext) field_Query_signInUrl_args(ctx context.Context, rawA
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "providerId",
 		func(ctx context.Context, v any) (model.AuthProviderID, error) {
-			return ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
+			return ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -3429,7 +3457,7 @@ func (ec *executionContext) _BackendHealthStatus_redisStatus(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ServicesStatus) graphql.Marshaler {
-			return ec.marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx, selections, v)
+			return ec.marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3461,7 +3489,7 @@ func (ec *executionContext) _BackendHealthStatus_keycloakStatus(ctx context.Cont
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ServicesStatus) graphql.Marshaler {
-			return ec.marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx, selections, v)
+			return ec.marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3493,7 +3521,7 @@ func (ec *executionContext) _BackendHealthStatus_sseStatus(ctx context.Context, 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ServicesStatus) graphql.Marshaler {
-			return ec.marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx, selections, v)
+			return ec.marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3571,7 +3599,7 @@ func (ec *executionContext) _CloudConnectorAuth_methods(ctx context.Context, fie
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorAuthMethod) graphql.Marshaler {
-			return ec.marshalNCloudConnectorAuthMethod2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethodᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorAuthMethod2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethodᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3695,7 +3723,7 @@ func (ec *executionContext) _CloudConnectorAuthMethod_fields(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorField) graphql.Marshaler {
-			return ec.marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFieldᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFieldᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -3852,6 +3880,29 @@ func (ec *executionContext) fieldContext_CloudConnectorCollectorCapability_mode(
 	return graphql.NewScalarFieldContext("CloudConnectorCollectorCapability", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _CloudConnectorDestinationHeaders_secretStore(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorDestinationHeaders) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorDestinationHeaders_secretStore(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SecretStore, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorDestinationHeaders_secretStore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorDestinationHeaders", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _CloudConnectorFeature_key(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorFeature) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3980,7 +4031,7 @@ func (ec *executionContext) _CloudConnectorFeature_types(ctx context.Context, fi
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorType) graphql.Marshaler {
-			return ec.marshalNCloudConnectorType2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTypeᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorType2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTypeᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4288,7 +4339,7 @@ func (ec *executionContext) _CloudConnectorProvider_connectorFields(ctx context.
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorField) graphql.Marshaler {
-			return ec.marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFieldᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFieldᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4320,7 +4371,7 @@ func (ec *executionContext) _CloudConnectorProvider_bootstrapRegion(ctx context.
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorBootstrapRegion) graphql.Marshaler {
-			return ec.marshalNCloudConnectorBootstrapRegion2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorBootstrapRegion(ctx, selections, v)
+			return ec.marshalNCloudConnectorBootstrapRegion2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorBootstrapRegion(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4339,6 +4390,38 @@ func (ec *executionContext) fieldContext_CloudConnectorProvider_bootstrapRegion(
 	return fc, nil
 }
 
+func (ec *executionContext) _CloudConnectorProvider_destinationHeaders(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorProvider) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorProvider_destinationHeaders(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DestinationHeaders, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorDestinationHeaders) graphql.Marshaler {
+			return ec.marshalNCloudConnectorDestinationHeaders2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorDestinationHeaders(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorProvider_destinationHeaders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CloudConnectorProvider",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CloudConnectorDestinationHeaders(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _CloudConnectorProvider_auth(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorProvider) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -4352,7 +4435,7 @@ func (ec *executionContext) _CloudConnectorProvider_auth(ctx context.Context, fi
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorAuth) graphql.Marshaler {
-			return ec.marshalNCloudConnectorAuth2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuth(ctx, selections, v)
+			return ec.marshalNCloudConnectorAuth2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuth(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4384,7 +4467,7 @@ func (ec *executionContext) _CloudConnectorProvider_features(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorFeature) graphql.Marshaler {
-			return ec.marshalNCloudConnectorFeature2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeatureᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorFeature2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeatureᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4416,7 +4499,7 @@ func (ec *executionContext) _CloudConnectorProvider_setup(ctx context.Context, f
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorSetup) graphql.Marshaler {
-			return ec.marshalNCloudConnectorSetup2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetup(ctx, selections, v)
+			return ec.marshalNCloudConnectorSetup2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetup(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4471,7 +4554,7 @@ func (ec *executionContext) _CloudConnectorSetup_artifacts(ctx context.Context, 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorSetupArtifact) graphql.Marshaler {
-			return ec.marshalNCloudConnectorSetupArtifact2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifactᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorSetupArtifact2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifactᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -4963,7 +5046,7 @@ func (ec *executionContext) _CloudConnectorTestResult_checks(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorTestCheck) graphql.Marshaler {
-			return ec.marshalNCloudConnectorTestCheck2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheckᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorTestCheck2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheckᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5202,7 +5285,7 @@ func (ec *executionContext) _ClusterSnapshot_namespaces(ctx context.Context, fie
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.NamespaceSnapshot) graphql.Marshaler {
-			return ec.marshalNNamespaceSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshotᚄ(ctx, selections, v)
+			return ec.marshalNNamespaceSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshotᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5418,7 +5501,7 @@ func (ec *executionContext) _ComputePlatform_users(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.User) graphql.Marshaler {
-			return ec.marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
+			return ec.marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5450,7 +5533,7 @@ func (ec *executionContext) _ComputePlatform_teams(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.Team) graphql.Marshaler {
-			return ec.marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx, selections, v)
+			return ec.marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5482,7 +5565,7 @@ func (ec *executionContext) _ComputePlatform_stats(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ComputePlatformStats) graphql.Marshaler {
-			return ec.marshalOComputePlatformStats2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformStats(ctx, selections, v)
+			return ec.marshalOComputePlatformStats2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformStats(ctx, selections, v)
 		},
 		true,
 		false,
@@ -5514,7 +5597,7 @@ func (ec *executionContext) _ComputePlatform_collectors(ctx context.Context, fie
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorCollectorCapability) graphql.Marshaler {
-			return ec.marshalNCloudConnectorCollectorCapability2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorCollectorCapability2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5753,7 +5836,7 @@ func (ec *executionContext) _CreateCloudConnectorResult_test(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorTestResult) graphql.Marshaler {
-			return ec.marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestResult(ctx, selections, v)
+			return ec.marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -5854,7 +5937,7 @@ func (ec *executionContext) _DiagnoseResponse_stats(ctx context.Context, field g
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.DiagnoseStats) graphql.Marshaler {
-			return ec.marshalNDiagnoseStats2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseStats(ctx, selections, v)
+			return ec.marshalNDiagnoseStats2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseStats(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6116,7 +6199,7 @@ func (ec *executionContext) _GroupRoleMapping_providerId(ctx context.Context, fi
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.AuthProviderID) graphql.Marshaler {
-			return ec.marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, selections, v)
+			return ec.marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6185,7 +6268,7 @@ func (ec *executionContext) _GroupRoleMapping_role(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.Role) graphql.Marshaler {
-			return ec.marshalNRole2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, selections, v)
+			return ec.marshalNRole2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6231,7 +6314,7 @@ func (ec *executionContext) _HealthQuery_backend(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.BackendHealthStatus) graphql.Marshaler {
-			return ec.marshalNBackendHealthStatus2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐBackendHealthStatus(ctx, selections, v)
+			return ec.marshalNBackendHealthStatus2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐBackendHealthStatus(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6263,7 +6346,7 @@ func (ec *executionContext) _IdentityProvider_providerId(ctx context.Context, fi
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.AuthProviderID) graphql.Marshaler {
-			return ec.marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, selections, v)
+			return ec.marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6286,7 +6369,7 @@ func (ec *executionContext) _IdentityProvider_protocol(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.IdentityProviderProtocol) graphql.Marshaler {
-			return ec.marshalNIdentityProviderProtocol2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderProtocol(ctx, selections, v)
+			return ec.marshalNIdentityProviderProtocol2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderProtocol(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6585,7 +6668,7 @@ func (ec *executionContext) _MultiClusterWorkloadsView_clusters(ctx context.Cont
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.ClusterSnapshot) graphql.Marshaler {
-			return ec.marshalNClusterSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshotᚄ(ctx, selections, v)
+			return ec.marshalNClusterSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshotᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6687,7 +6770,7 @@ func (ec *executionContext) _Mutation_ensureOidcIdentityProvider(ctx context.Con
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.IdentityProviderResult) graphql.Marshaler {
-			return ec.marshalNIdentityProviderResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderResult(ctx, selections, v)
+			return ec.marshalNIdentityProviderResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6731,7 +6814,7 @@ func (ec *executionContext) _Mutation_ensureSamlIdentityProvider(ctx context.Con
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.IdentityProviderResult) graphql.Marshaler {
-			return ec.marshalNIdentityProviderResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderResult(ctx, selections, v)
+			return ec.marshalNIdentityProviderResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6775,7 +6858,7 @@ func (ec *executionContext) _Mutation_signIn(ctx context.Context, field graphql.
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SignInResult) graphql.Marshaler {
-			return ec.marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInResult(ctx, selections, v)
+			return ec.marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6819,7 +6902,7 @@ func (ec *executionContext) _Mutation_setInitialPassword(ctx context.Context, fi
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SignInResult) graphql.Marshaler {
-			return ec.marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInResult(ctx, selections, v)
+			return ec.marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6863,7 +6946,7 @@ func (ec *executionContext) _Mutation_verifyToken(ctx context.Context, field gra
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6907,7 +6990,7 @@ func (ec *executionContext) _Mutation_updateComputePlatform(ctx context.Context,
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6951,7 +7034,7 @@ func (ec *executionContext) _Mutation_createUser(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CreateUserResult) graphql.Marshaler {
-			return ec.marshalNCreateUserResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateUserResult(ctx, selections, v)
+			return ec.marshalNCreateUserResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateUserResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -6995,7 +7078,7 @@ func (ec *executionContext) _Mutation_updateUser(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7039,7 +7122,7 @@ func (ec *executionContext) _Mutation_deleteUser(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7083,7 +7166,7 @@ func (ec *executionContext) _Mutation_resetUserPassword(ctx context.Context, fie
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ResetUserPasswordResult) graphql.Marshaler {
-			return ec.marshalNResetUserPasswordResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐResetUserPasswordResult(ctx, selections, v)
+			return ec.marshalNResetUserPasswordResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐResetUserPasswordResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7127,7 +7210,7 @@ func (ec *executionContext) _Mutation_createTeam(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7171,7 +7254,7 @@ func (ec *executionContext) _Mutation_updateTeam(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7215,7 +7298,7 @@ func (ec *executionContext) _Mutation_deleteTeam(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7259,7 +7342,7 @@ func (ec *executionContext) _Mutation_createGroupRoleMapping(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7303,7 +7386,7 @@ func (ec *executionContext) _Mutation_updateGroupRoleMapping(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7347,7 +7430,7 @@ func (ec *executionContext) _Mutation_deleteGroupRoleMapping(ctx context.Context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7391,7 +7474,7 @@ func (ec *executionContext) _Mutation_deleteProxyConnection(ctx context.Context,
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7435,7 +7518,7 @@ func (ec *executionContext) _Mutation_testCloudConnectorConnection(ctx context.C
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorTestResult) graphql.Marshaler {
-			return ec.marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestResult(ctx, selections, v)
+			return ec.marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7479,7 +7562,7 @@ func (ec *executionContext) _Mutation_createCloudConnector(ctx context.Context, 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.CreateCloudConnectorResult) graphql.Marshaler {
-			return ec.marshalNCreateCloudConnectorResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorResult(ctx, selections, v)
+			return ec.marshalNCreateCloudConnectorResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7523,7 +7606,7 @@ func (ec *executionContext) _Mutation_updateCloudConnectorCollectors(ctx context
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7567,7 +7650,7 @@ func (ec *executionContext) _Mutation_deleteCloudConnector(ctx context.Context, 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
-			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
+			return ec.marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7656,7 +7739,7 @@ func (ec *executionContext) _NamespaceSnapshot_workloads(ctx context.Context, fi
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.WorkloadSnapshot) graphql.Marshaler {
-			return ec.marshalNWorkloadSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshotᚄ(ctx, selections, v)
+			return ec.marshalNWorkloadSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshotᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7733,7 +7816,7 @@ func (ec *executionContext) _Query_remoteMultiFetch(ctx context.Context, field g
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.RemoteFetchResult) graphql.Marshaler {
-			return ec.marshalNRemoteFetchResult2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResultᚄ(ctx, selections, v)
+			return ec.marshalNRemoteFetchResult2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResultᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7776,7 +7859,7 @@ func (ec *executionContext) _Query_systemConfig(ctx context.Context, field graph
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.SystemConfig) graphql.Marshaler {
-			return ec.marshalNSystemConfig2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSystemConfig(ctx, selections, v)
+			return ec.marshalNSystemConfig2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSystemConfig(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7808,7 +7891,7 @@ func (ec *executionContext) _Query_apiTokens(ctx context.Context, field graphql.
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.APIToken) graphql.Marshaler {
-			return ec.marshalNApiToken2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAPITokenᚄ(ctx, selections, v)
+			return ec.marshalNApiToken2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAPITokenᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7840,7 +7923,7 @@ func (ec *executionContext) _Query_configuredIdentityProviders(ctx context.Conte
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []model.AuthProviderID) graphql.Marshaler {
-			return ec.marshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderIDᚄ(ctx, selections, v)
+			return ec.marshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderIDᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7863,7 +7946,7 @@ func (ec *executionContext) _Query_identityProviders(ctx context.Context, field 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.IdentityProvider) graphql.Marshaler {
-			return ec.marshalNIdentityProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderᚄ(ctx, selections, v)
+			return ec.marshalNIdentityProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -7983,7 +8066,7 @@ func (ec *executionContext) _Query_computePlatforms(ctx context.Context, field g
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.ComputePlatform) graphql.Marshaler {
-			return ec.marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx, selections, v)
+			return ec.marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8015,7 +8098,7 @@ func (ec *executionContext) _Query_users(ctx context.Context, field graphql.Coll
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.User) graphql.Marshaler {
-			return ec.marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
+			return ec.marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8047,7 +8130,7 @@ func (ec *executionContext) _Query_teams(ctx context.Context, field graphql.Coll
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.Team) graphql.Marshaler {
-			return ec.marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx, selections, v)
+			return ec.marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8080,7 +8163,7 @@ func (ec *executionContext) _Query_groupRoleMappings(ctx context.Context, field 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.GroupRoleMapping) graphql.Marshaler {
-			return ec.marshalNGroupRoleMapping2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMappingᚄ(ctx, selections, v)
+			return ec.marshalNGroupRoleMapping2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMappingᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8123,7 +8206,7 @@ func (ec *executionContext) _Query_health(ctx context.Context, field graphql.Col
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.HealthQuery) graphql.Marshaler {
-			return ec.marshalNHealthQuery2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthQuery(ctx, selections, v)
+			return ec.marshalNHealthQuery2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthQuery(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8155,7 +8238,7 @@ func (ec *executionContext) _Query_cloudConnectorProviders(ctx context.Context, 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.CloudConnectorProvider) graphql.Marshaler {
-			return ec.marshalNCloudConnectorProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProviderᚄ(ctx, selections, v)
+			return ec.marshalNCloudConnectorProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProviderᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8188,7 +8271,7 @@ func (ec *executionContext) _Query_diagnose(ctx context.Context, field graphql.C
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.DiagnoseResponse) graphql.Marshaler {
-			return ec.marshalNDiagnoseResponse2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseResponse(ctx, selections, v)
+			return ec.marshalNDiagnoseResponse2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseResponse(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8232,7 +8315,7 @@ func (ec *executionContext) _Query_clusterSnapshot(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.ClusterSnapshot) graphql.Marshaler {
-			return ec.marshalOClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx, selections, v)
+			return ec.marshalOClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx, selections, v)
 		},
 		true,
 		false,
@@ -8275,7 +8358,7 @@ func (ec *executionContext) _Query_allClusterSnapshots(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.MultiClusterWorkloadsView) graphql.Marshaler {
-			return ec.marshalNMultiClusterWorkloadsView2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐMultiClusterWorkloadsView(ctx, selections, v)
+			return ec.marshalNMultiClusterWorkloadsView2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐMultiClusterWorkloadsView(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8544,7 +8627,7 @@ func (ec *executionContext) _ServicesStatus_status(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.HealthStatus) graphql.Marshaler {
-			return ec.marshalNHealthStatus2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthStatus(ctx, selections, v)
+			return ec.marshalNHealthStatus2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthStatus(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8636,7 +8719,7 @@ func (ec *executionContext) _SignInResult_user(ctx context.Context, field graphq
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *model.User) graphql.Marshaler {
-			return ec.marshalOUser2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx, selections, v)
+			return ec.marshalOUser2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx, selections, v)
 		},
 		true,
 		false,
@@ -8668,7 +8751,7 @@ func (ec *executionContext) _SignInResult_status(ctx context.Context, field grap
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.SignInStatus) graphql.Marshaler {
-			return ec.marshalNSignInStatus2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInStatus(ctx, selections, v)
+			return ec.marshalNSignInStatus2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInStatus(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8806,7 +8889,7 @@ func (ec *executionContext) _Team_users(ctx context.Context, field graphql.Colle
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.User) graphql.Marshaler {
-			return ec.marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
+			return ec.marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8838,7 +8921,7 @@ func (ec *executionContext) _Team_computePlatforms(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.ComputePlatform) graphql.Marshaler {
-			return ec.marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx, selections, v)
+			return ec.marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -8985,7 +9068,7 @@ func (ec *executionContext) _User_role(ctx context.Context, field graphql.Collec
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.Role) graphql.Marshaler {
-			return ec.marshalNRole2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, selections, v)
+			return ec.marshalNRole2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, selections, v)
 		},
 		true,
 		true,
@@ -9054,7 +9137,7 @@ func (ec *executionContext) _User_teams(ctx context.Context, field graphql.Colle
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.Team) graphql.Marshaler {
-			return ec.marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx, selections, v)
+			return ec.marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -9086,7 +9169,7 @@ func (ec *executionContext) _User_computePlatforms(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v []*model.ComputePlatform) graphql.Marshaler {
-			return ec.marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx, selections, v)
+			return ec.marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx, selections, v)
 		},
 		true,
 		true,
@@ -10500,7 +10583,7 @@ func (ec *executionContext) unmarshalInputCreateCloudConnectorInput(ctx context.
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"provider", "displayName", "credentials", "expectedAccountId", "bootstrapRegion", "capabilities", "collectors"}
+	fieldsInOrder := [...]string{"provider", "displayName", "credentials", "expectedAccountId", "bootstrapRegion", "destinationHeadersDelivery", "capabilities", "collectors"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -10542,16 +10625,23 @@ func (ec *executionContext) unmarshalInputCreateCloudConnectorInput(ctx context.
 				return it, err
 			}
 			it.BootstrapRegion = data
+		case "destinationHeadersDelivery":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("destinationHeadersDelivery"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DestinationHeadersDelivery = data
 		case "capabilities":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("capabilities"))
-			data, err := ec.unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInputᚄ(ctx, v)
+			data, err := ec.unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.Capabilities = data
 		case "collectors":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("collectors"))
-			data, err := ec.unmarshalOCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx, v)
+			data, err := ec.unmarshalOCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -10632,7 +10722,7 @@ func (ec *executionContext) unmarshalInputOidcIdentityProviderInput(ctx context.
 		switch k {
 		case "providerId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
-			data, err := ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
+			data, err := ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -10690,7 +10780,7 @@ func (ec *executionContext) unmarshalInputSamlIdentityProviderInput(ctx context.
 		switch k {
 		case "providerId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
-			data, err := ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
+			data, err := ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -10769,14 +10859,14 @@ func (ec *executionContext) unmarshalInputTestCloudConnectorConnectionInput(ctx 
 			it.BootstrapRegion = data
 		case "capabilities":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("capabilities"))
-			data, err := ec.unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInputᚄ(ctx, v)
+			data, err := ec.unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.Capabilities = data
 		case "collectors":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("collectors"))
-			data, err := ec.unmarshalOCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx, v)
+			data, err := ec.unmarshalOCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -10857,7 +10947,7 @@ func (ec *executionContext) unmarshalInputWriteGroupRoleMappingInput(ctx context
 		switch k {
 		case "providerId":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("providerId"))
-			data, err := ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
+			data, err := ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -10878,7 +10968,7 @@ func (ec *executionContext) unmarshalInputWriteGroupRoleMappingInput(ctx context
 			it.ClaimValue = data
 		case "role":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("role"))
-			data, err := ec.unmarshalNRole2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, v)
+			data, err := ec.unmarshalNRole2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -10994,7 +11084,7 @@ func (ec *executionContext) unmarshalInputWriteUserInput(ctx context.Context, ob
 			it.Password = data
 		case "role":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("role"))
-			data, err := ec.unmarshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, v)
+			data, err := ec.unmarshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -11343,6 +11433,44 @@ func (ec *executionContext) _CloudConnectorCollectorCapability(ctx context.Conte
 	return out
 }
 
+var cloudConnectorDestinationHeadersImplementors = []string{"CloudConnectorDestinationHeaders"}
+
+func (ec *executionContext) _CloudConnectorDestinationHeaders(ctx context.Context, sel ast.SelectionSet, obj *model.CloudConnectorDestinationHeaders) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, cloudConnectorDestinationHeadersImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CloudConnectorDestinationHeaders")
+		case "secretStore":
+			out.Values[i] = ec._CloudConnectorDestinationHeaders_secretStore(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var cloudConnectorFeatureImplementors = []string{"CloudConnectorFeature"}
 
 func (ec *executionContext) _CloudConnectorFeature(ctx context.Context, sel ast.SelectionSet, obj *model.CloudConnectorFeature) graphql.Marshaler {
@@ -11518,6 +11646,11 @@ func (ec *executionContext) _CloudConnectorProvider(ctx context.Context, sel ast
 			}
 		case "bootstrapRegion":
 			out.Values[i] = ec._CloudConnectorProvider_bootstrapRegion(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "destinationHeaders":
+			out.Values[i] = ec._CloudConnectorProvider_destinationHeaders(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -14137,11 +14270,11 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
-func (ec *executionContext) marshalNApiToken2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAPITokenᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.APIToken) graphql.Marshaler {
+func (ec *executionContext) marshalNApiToken2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAPITokenᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.APIToken) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNApiToken2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAPIToken(ctx, sel, v[i])
+		return ec.marshalNApiToken2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAPIToken(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14153,7 +14286,7 @@ func (ec *executionContext) marshalNApiToken2ᚕᚖgithubᚗcomᚋodigosᚑioᚋ
 	return ret
 }
 
-func (ec *executionContext) marshalNApiToken2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAPIToken(ctx context.Context, sel ast.SelectionSet, v *model.APIToken) graphql.Marshaler {
+func (ec *executionContext) marshalNApiToken2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAPIToken(ctx context.Context, sel ast.SelectionSet, v *model.APIToken) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14163,23 +14296,23 @@ func (ec *executionContext) marshalNApiToken2ᚖgithubᚗcomᚋodigosᚑioᚋcen
 	return ec._ApiToken(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx context.Context, v any) (model.AuthProviderID, error) {
+func (ec *executionContext) unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx context.Context, v any) (model.AuthProviderID, error) {
 	var res model.AuthProviderID
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx context.Context, sel ast.SelectionSet, v model.AuthProviderID) graphql.Marshaler {
+func (ec *executionContext) marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx context.Context, sel ast.SelectionSet, v model.AuthProviderID) graphql.Marshaler {
 	return v
 }
 
-func (ec *executionContext) unmarshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderIDᚄ(ctx context.Context, v any) ([]model.AuthProviderID, error) {
+func (ec *executionContext) unmarshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderIDᚄ(ctx context.Context, v any) ([]model.AuthProviderID, error) {
 	vSlice := graphql.CoerceList(v)
 	var err error
 	res := make([]model.AuthProviderID, len(vSlice))
 	for i := range vSlice {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, vSlice[i])
+		res[i], err = ec.unmarshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, vSlice[i])
 		if err != nil {
 			return nil, err
 		}
@@ -14187,11 +14320,11 @@ func (ec *executionContext) unmarshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑ
 	return res, nil
 }
 
-func (ec *executionContext) marshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderIDᚄ(ctx context.Context, sel ast.SelectionSet, v []model.AuthProviderID) graphql.Marshaler {
+func (ec *executionContext) marshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderIDᚄ(ctx context.Context, sel ast.SelectionSet, v []model.AuthProviderID) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, sel, v[i])
+		return ec.marshalNAuthProviderId2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐAuthProviderID(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14203,7 +14336,7 @@ func (ec *executionContext) marshalNAuthProviderId2ᚕgithubᚗcomᚋodigosᚑio
 	return ret
 }
 
-func (ec *executionContext) marshalNBackendHealthStatus2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐBackendHealthStatus(ctx context.Context, sel ast.SelectionSet, v *model.BackendHealthStatus) graphql.Marshaler {
+func (ec *executionContext) marshalNBackendHealthStatus2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐBackendHealthStatus(ctx context.Context, sel ast.SelectionSet, v *model.BackendHealthStatus) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14229,7 +14362,7 @@ func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.Se
 	return res
 }
 
-func (ec *executionContext) marshalNCloudConnectorAuth2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuth(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorAuth) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorAuth2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuth(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorAuth) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14239,11 +14372,11 @@ func (ec *executionContext) marshalNCloudConnectorAuth2ᚖgithubᚗcomᚋodigos�
 	return ec._CloudConnectorAuth(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorAuthMethod2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethodᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorAuthMethod) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorAuthMethod2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethodᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorAuthMethod) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorAuthMethod2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethod(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorAuthMethod2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethod(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14255,7 +14388,7 @@ func (ec *executionContext) marshalNCloudConnectorAuthMethod2ᚕᚖgithubᚗcom�
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorAuthMethod2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethod(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorAuthMethod) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorAuthMethod2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorAuthMethod(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorAuthMethod) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14265,7 +14398,7 @@ func (ec *executionContext) marshalNCloudConnectorAuthMethod2ᚖgithubᚗcomᚋo
 	return ec._CloudConnectorAuthMethod(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorBootstrapRegion2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorBootstrapRegion(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorBootstrapRegion) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorBootstrapRegion2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorBootstrapRegion(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorBootstrapRegion) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14275,13 +14408,13 @@ func (ec *executionContext) marshalNCloudConnectorBootstrapRegion2ᚖgithubᚗco
 	return ec._CloudConnectorBootstrapRegion(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInputᚄ(ctx context.Context, v any) ([]*model.CloudConnectorCapabilityInput, error) {
+func (ec *executionContext) unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInputᚄ(ctx context.Context, v any) ([]*model.CloudConnectorCapabilityInput, error) {
 	vSlice := graphql.CoerceList(v)
 	var err error
 	res := make([]*model.CloudConnectorCapabilityInput, len(vSlice))
 	for i := range vSlice {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNCloudConnectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInput(ctx, vSlice[i])
+		res[i], err = ec.unmarshalNCloudConnectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInput(ctx, vSlice[i])
 		if err != nil {
 			return nil, err
 		}
@@ -14289,16 +14422,16 @@ func (ec *executionContext) unmarshalNCloudConnectorCapabilityInput2ᚕᚖgithub
 	return res, nil
 }
 
-func (ec *executionContext) unmarshalNCloudConnectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInput(ctx context.Context, v any) (*model.CloudConnectorCapabilityInput, error) {
+func (ec *executionContext) unmarshalNCloudConnectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCapabilityInput(ctx context.Context, v any) (*model.CloudConnectorCapabilityInput, error) {
 	res, err := ec.unmarshalInputCloudConnectorCapabilityInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNCloudConnectorCollectorCapability2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorCollectorCapability) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorCollectorCapability2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorCollectorCapability) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorCollectorCapability2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapability(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorCollectorCapability2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapability(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14310,7 +14443,7 @@ func (ec *executionContext) marshalNCloudConnectorCollectorCapability2ᚕᚖgith
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorCollectorCapability2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapability(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorCollectorCapability) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorCollectorCapability2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapability(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorCollectorCapability) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14320,13 +14453,13 @@ func (ec *executionContext) marshalNCloudConnectorCollectorCapability2ᚖgithub�
 	return ec._CloudConnectorCollectorCapability(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx context.Context, v any) ([]*model.CloudConnectorCollectorCapabilityInput, error) {
+func (ec *executionContext) unmarshalNCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx context.Context, v any) ([]*model.CloudConnectorCollectorCapabilityInput, error) {
 	vSlice := graphql.CoerceList(v)
 	var err error
 	res := make([]*model.CloudConnectorCollectorCapabilityInput, len(vSlice))
 	for i := range vSlice {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNCloudConnectorCollectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInput(ctx, vSlice[i])
+		res[i], err = ec.unmarshalNCloudConnectorCollectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInput(ctx, vSlice[i])
 		if err != nil {
 			return nil, err
 		}
@@ -14334,16 +14467,26 @@ func (ec *executionContext) unmarshalNCloudConnectorCollectorCapabilityInput2ᚕ
 	return res, nil
 }
 
-func (ec *executionContext) unmarshalNCloudConnectorCollectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInput(ctx context.Context, v any) (*model.CloudConnectorCollectorCapabilityInput, error) {
+func (ec *executionContext) unmarshalNCloudConnectorCollectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInput(ctx context.Context, v any) (*model.CloudConnectorCollectorCapabilityInput, error) {
 	res, err := ec.unmarshalInputCloudConnectorCollectorCapabilityInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNCloudConnectorFeature2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeatureᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorFeature) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorDestinationHeaders2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorDestinationHeaders(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorDestinationHeaders) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CloudConnectorDestinationHeaders(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCloudConnectorFeature2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeatureᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorFeature) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorFeature2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeature(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorFeature2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeature(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14355,7 +14498,7 @@ func (ec *executionContext) marshalNCloudConnectorFeature2ᚕᚖgithubᚗcomᚋo
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorFeature2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeature(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorFeature) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorFeature2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFeature(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorFeature) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14365,11 +14508,11 @@ func (ec *executionContext) marshalNCloudConnectorFeature2ᚖgithubᚗcomᚋodig
 	return ec._CloudConnectorFeature(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFieldᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorField) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorFieldᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorField) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorField2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorField(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorField2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorField(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14381,7 +14524,7 @@ func (ec *executionContext) marshalNCloudConnectorField2ᚕᚖgithubᚗcomᚋodi
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorField2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorField(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorField) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorField2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorField(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorField) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14391,11 +14534,11 @@ func (ec *executionContext) marshalNCloudConnectorField2ᚖgithubᚗcomᚋodigos
 	return ec._CloudConnectorField(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProviderᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorProvider) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProviderᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorProvider) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorProvider2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProvider(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorProvider2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProvider(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14407,7 +14550,7 @@ func (ec *executionContext) marshalNCloudConnectorProvider2ᚕᚖgithubᚗcomᚋ
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorProvider2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProvider(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorProvider) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorProvider2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorProvider(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorProvider) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14417,7 +14560,7 @@ func (ec *executionContext) marshalNCloudConnectorProvider2ᚖgithubᚗcomᚋodi
 	return ec._CloudConnectorProvider(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorSetup2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetup(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorSetup) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorSetup2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetup(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorSetup) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14427,11 +14570,11 @@ func (ec *executionContext) marshalNCloudConnectorSetup2ᚖgithubᚗcomᚋodigos
 	return ec._CloudConnectorSetup(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorSetupArtifact2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifactᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorSetupArtifact) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorSetupArtifact2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifactᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorSetupArtifact) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorSetupArtifact2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifact(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorSetupArtifact2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifact(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14443,7 +14586,7 @@ func (ec *executionContext) marshalNCloudConnectorSetupArtifact2ᚕᚖgithubᚗc
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorSetupArtifact2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifact(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorSetupArtifact) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorSetupArtifact2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorSetupArtifact(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorSetupArtifact) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14453,11 +14596,11 @@ func (ec *executionContext) marshalNCloudConnectorSetupArtifact2ᚖgithubᚗcom�
 	return ec._CloudConnectorSetupArtifact(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorTestCheck2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheckᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorTestCheck) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorTestCheck2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheckᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorTestCheck) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorTestCheck2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheck(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorTestCheck2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheck(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14469,7 +14612,7 @@ func (ec *executionContext) marshalNCloudConnectorTestCheck2ᚕᚖgithubᚗcom�
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorTestCheck2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheck(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorTestCheck) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorTestCheck2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestCheck(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorTestCheck) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14479,7 +14622,7 @@ func (ec *executionContext) marshalNCloudConnectorTestCheck2ᚖgithubᚗcomᚋod
 	return ec._CloudConnectorTestCheck(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestResult(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorTestResult) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTestResult(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorTestResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14489,11 +14632,11 @@ func (ec *executionContext) marshalNCloudConnectorTestResult2ᚖgithubᚗcomᚋo
 	return ec._CloudConnectorTestResult(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCloudConnectorType2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTypeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorType) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorType2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorTypeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CloudConnectorType) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNCloudConnectorType2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorType(ctx, sel, v[i])
+		return ec.marshalNCloudConnectorType2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorType(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14505,7 +14648,7 @@ func (ec *executionContext) marshalNCloudConnectorType2ᚕᚖgithubᚗcomᚋodig
 	return ret
 }
 
-func (ec *executionContext) marshalNCloudConnectorType2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorType(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorType) graphql.Marshaler {
+func (ec *executionContext) marshalNCloudConnectorType2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorType(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorType) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14515,11 +14658,11 @@ func (ec *executionContext) marshalNCloudConnectorType2ᚖgithubᚗcomᚋodigos�
 	return ec._CloudConnectorType(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNClusterSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ClusterSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalNClusterSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ClusterSnapshot) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx, sel, v[i])
+		return ec.marshalNClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14531,7 +14674,7 @@ func (ec *executionContext) marshalNClusterSnapshot2ᚕᚖgithubᚗcomᚋodigos�
 	return ret
 }
 
-func (ec *executionContext) marshalNClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.ClusterSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalNClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.ClusterSnapshot) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14541,11 +14684,11 @@ func (ec *executionContext) marshalNClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑi
 	return ec._ClusterSnapshot(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ComputePlatform) graphql.Marshaler {
+func (ec *executionContext) marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ComputePlatform) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNComputePlatform2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatform(ctx, sel, v[i])
+		return ec.marshalNComputePlatform2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatform(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14557,7 +14700,7 @@ func (ec *executionContext) marshalNComputePlatform2ᚕᚖgithubᚗcomᚋodigos�
 	return ret
 }
 
-func (ec *executionContext) marshalNComputePlatform2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatform(ctx context.Context, sel ast.SelectionSet, v *model.ComputePlatform) graphql.Marshaler {
+func (ec *executionContext) marshalNComputePlatform2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatform(ctx context.Context, sel ast.SelectionSet, v *model.ComputePlatform) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14567,12 +14710,12 @@ func (ec *executionContext) marshalNComputePlatform2ᚖgithubᚗcomᚋodigosᚑi
 	return ec._ComputePlatform(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNCreateCloudConnectorInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorInput(ctx context.Context, v any) (model.CreateCloudConnectorInput, error) {
+func (ec *executionContext) unmarshalNCreateCloudConnectorInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorInput(ctx context.Context, v any) (model.CreateCloudConnectorInput, error) {
 	res, err := ec.unmarshalInputCreateCloudConnectorInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNCreateCloudConnectorResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorResult(ctx context.Context, sel ast.SelectionSet, v *model.CreateCloudConnectorResult) graphql.Marshaler {
+func (ec *executionContext) marshalNCreateCloudConnectorResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateCloudConnectorResult(ctx context.Context, sel ast.SelectionSet, v *model.CreateCloudConnectorResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14582,7 +14725,7 @@ func (ec *executionContext) marshalNCreateCloudConnectorResult2ᚖgithubᚗcom�
 	return ec._CreateCloudConnectorResult(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNCreateUserResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateUserResult(ctx context.Context, sel ast.SelectionSet, v *model.CreateUserResult) graphql.Marshaler {
+func (ec *executionContext) marshalNCreateUserResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCreateUserResult(ctx context.Context, sel ast.SelectionSet, v *model.CreateUserResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14592,7 +14735,7 @@ func (ec *executionContext) marshalNCreateUserResult2ᚖgithubᚗcomᚋodigosᚑ
 	return ec._CreateUserResult(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNDiagnoseResponse2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseResponse(ctx context.Context, sel ast.SelectionSet, v *model.DiagnoseResponse) graphql.Marshaler {
+func (ec *executionContext) marshalNDiagnoseResponse2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseResponse(ctx context.Context, sel ast.SelectionSet, v *model.DiagnoseResponse) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14602,7 +14745,7 @@ func (ec *executionContext) marshalNDiagnoseResponse2ᚖgithubᚗcomᚋodigosᚑ
 	return ec._DiagnoseResponse(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNDiagnoseStats2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseStats(ctx context.Context, sel ast.SelectionSet, v *model.DiagnoseStats) graphql.Marshaler {
+func (ec *executionContext) marshalNDiagnoseStats2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseStats(ctx context.Context, sel ast.SelectionSet, v *model.DiagnoseStats) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14612,7 +14755,7 @@ func (ec *executionContext) marshalNDiagnoseStats2ᚖgithubᚗcomᚋodigosᚑio�
 	return ec._DiagnoseStats(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx context.Context, sel ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
+func (ec *executionContext) marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGeneralResult(ctx context.Context, sel ast.SelectionSet, v *model.GeneralResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14622,11 +14765,11 @@ func (ec *executionContext) marshalNGeneralResult2ᚖgithubᚗcomᚋodigosᚑio�
 	return ec._GeneralResult(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNGroupRoleMapping2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMappingᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.GroupRoleMapping) graphql.Marshaler {
+func (ec *executionContext) marshalNGroupRoleMapping2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMappingᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.GroupRoleMapping) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNGroupRoleMapping2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMapping(ctx, sel, v[i])
+		return ec.marshalNGroupRoleMapping2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMapping(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14638,7 +14781,7 @@ func (ec *executionContext) marshalNGroupRoleMapping2ᚕᚖgithubᚗcomᚋodigos
 	return ret
 }
 
-func (ec *executionContext) marshalNGroupRoleMapping2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMapping(ctx context.Context, sel ast.SelectionSet, v *model.GroupRoleMapping) graphql.Marshaler {
+func (ec *executionContext) marshalNGroupRoleMapping2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐGroupRoleMapping(ctx context.Context, sel ast.SelectionSet, v *model.GroupRoleMapping) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14648,7 +14791,7 @@ func (ec *executionContext) marshalNGroupRoleMapping2ᚖgithubᚗcomᚋodigosᚑ
 	return ec._GroupRoleMapping(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNHealthQuery2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthQuery(ctx context.Context, sel ast.SelectionSet, v *model.HealthQuery) graphql.Marshaler {
+func (ec *executionContext) marshalNHealthQuery2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthQuery(ctx context.Context, sel ast.SelectionSet, v *model.HealthQuery) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14658,21 +14801,21 @@ func (ec *executionContext) marshalNHealthQuery2ᚖgithubᚗcomᚋodigosᚑioᚋ
 	return ec._HealthQuery(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNHealthStatus2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthStatus(ctx context.Context, v any) (model.HealthStatus, error) {
+func (ec *executionContext) unmarshalNHealthStatus2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthStatus(ctx context.Context, v any) (model.HealthStatus, error) {
 	var res model.HealthStatus
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNHealthStatus2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthStatus(ctx context.Context, sel ast.SelectionSet, v model.HealthStatus) graphql.Marshaler {
+func (ec *executionContext) marshalNHealthStatus2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐHealthStatus(ctx context.Context, sel ast.SelectionSet, v model.HealthStatus) graphql.Marshaler {
 	return v
 }
 
-func (ec *executionContext) marshalNIdentityProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.IdentityProvider) graphql.Marshaler {
+func (ec *executionContext) marshalNIdentityProvider2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.IdentityProvider) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNIdentityProvider2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProvider(ctx, sel, v[i])
+		return ec.marshalNIdentityProvider2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProvider(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14684,7 +14827,7 @@ func (ec *executionContext) marshalNIdentityProvider2ᚕᚖgithubᚗcomᚋodigos
 	return ret
 }
 
-func (ec *executionContext) marshalNIdentityProvider2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProvider(ctx context.Context, sel ast.SelectionSet, v *model.IdentityProvider) graphql.Marshaler {
+func (ec *executionContext) marshalNIdentityProvider2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProvider(ctx context.Context, sel ast.SelectionSet, v *model.IdentityProvider) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14694,17 +14837,17 @@ func (ec *executionContext) marshalNIdentityProvider2ᚖgithubᚗcomᚋodigosᚑ
 	return ec._IdentityProvider(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNIdentityProviderProtocol2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderProtocol(ctx context.Context, v any) (model.IdentityProviderProtocol, error) {
+func (ec *executionContext) unmarshalNIdentityProviderProtocol2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderProtocol(ctx context.Context, v any) (model.IdentityProviderProtocol, error) {
 	var res model.IdentityProviderProtocol
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNIdentityProviderProtocol2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderProtocol(ctx context.Context, sel ast.SelectionSet, v model.IdentityProviderProtocol) graphql.Marshaler {
+func (ec *executionContext) marshalNIdentityProviderProtocol2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderProtocol(ctx context.Context, sel ast.SelectionSet, v model.IdentityProviderProtocol) graphql.Marshaler {
 	return v
 }
 
-func (ec *executionContext) marshalNIdentityProviderResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderResult(ctx context.Context, sel ast.SelectionSet, v *model.IdentityProviderResult) graphql.Marshaler {
+func (ec *executionContext) marshalNIdentityProviderResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐIdentityProviderResult(ctx context.Context, sel ast.SelectionSet, v *model.IdentityProviderResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14768,7 +14911,7 @@ func (ec *executionContext) marshalNJSON2map(ctx context.Context, sel ast.Select
 	return res
 }
 
-func (ec *executionContext) marshalNMultiClusterWorkloadsView2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐMultiClusterWorkloadsView(ctx context.Context, sel ast.SelectionSet, v *model.MultiClusterWorkloadsView) graphql.Marshaler {
+func (ec *executionContext) marshalNMultiClusterWorkloadsView2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐMultiClusterWorkloadsView(ctx context.Context, sel ast.SelectionSet, v *model.MultiClusterWorkloadsView) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14778,11 +14921,11 @@ func (ec *executionContext) marshalNMultiClusterWorkloadsView2ᚖgithubᚗcomᚋ
 	return ec._MultiClusterWorkloadsView(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNNamespaceSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.NamespaceSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalNNamespaceSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.NamespaceSnapshot) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNNamespaceSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshot(ctx, sel, v[i])
+		return ec.marshalNNamespaceSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshot(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14794,7 +14937,7 @@ func (ec *executionContext) marshalNNamespaceSnapshot2ᚕᚖgithubᚗcomᚋodigo
 	return ret
 }
 
-func (ec *executionContext) marshalNNamespaceSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.NamespaceSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalNNamespaceSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐNamespaceSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.NamespaceSnapshot) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14804,16 +14947,16 @@ func (ec *executionContext) marshalNNamespaceSnapshot2ᚖgithubᚗcomᚋodigos�
 	return ec._NamespaceSnapshot(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNOidcIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐOidcIdentityProviderInput(ctx context.Context, v any) (model.OidcIdentityProviderInput, error) {
+func (ec *executionContext) unmarshalNOidcIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐOidcIdentityProviderInput(ctx context.Context, v any) (model.OidcIdentityProviderInput, error) {
 	res, err := ec.unmarshalInputOidcIdentityProviderInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNRemoteFetchResult2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResultᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RemoteFetchResult) graphql.Marshaler {
+func (ec *executionContext) marshalNRemoteFetchResult2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResultᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RemoteFetchResult) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNRemoteFetchResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResult(ctx, sel, v[i])
+		return ec.marshalNRemoteFetchResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResult(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14825,7 +14968,7 @@ func (ec *executionContext) marshalNRemoteFetchResult2ᚕᚖgithubᚗcomᚋodigo
 	return ret
 }
 
-func (ec *executionContext) marshalNRemoteFetchResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResult(ctx context.Context, sel ast.SelectionSet, v *model.RemoteFetchResult) graphql.Marshaler {
+func (ec *executionContext) marshalNRemoteFetchResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRemoteFetchResult(ctx context.Context, sel ast.SelectionSet, v *model.RemoteFetchResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14835,7 +14978,7 @@ func (ec *executionContext) marshalNRemoteFetchResult2ᚖgithubᚗcomᚋodigos�
 	return ec._RemoteFetchResult(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNResetUserPasswordResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐResetUserPasswordResult(ctx context.Context, sel ast.SelectionSet, v *model.ResetUserPasswordResult) graphql.Marshaler {
+func (ec *executionContext) marshalNResetUserPasswordResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐResetUserPasswordResult(ctx context.Context, sel ast.SelectionSet, v *model.ResetUserPasswordResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14845,22 +14988,22 @@ func (ec *executionContext) marshalNResetUserPasswordResult2ᚖgithubᚗcomᚋod
 	return ec._ResetUserPasswordResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNRole2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, v any) (model.Role, error) {
+func (ec *executionContext) unmarshalNRole2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, v any) (model.Role, error) {
 	var res model.Role
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNRole2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, sel ast.SelectionSet, v model.Role) graphql.Marshaler {
+func (ec *executionContext) marshalNRole2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, sel ast.SelectionSet, v model.Role) graphql.Marshaler {
 	return v
 }
 
-func (ec *executionContext) unmarshalNSamlIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSamlIdentityProviderInput(ctx context.Context, v any) (model.SamlIdentityProviderInput, error) {
+func (ec *executionContext) unmarshalNSamlIdentityProviderInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSamlIdentityProviderInput(ctx context.Context, v any) (model.SamlIdentityProviderInput, error) {
 	res, err := ec.unmarshalInputSamlIdentityProviderInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx context.Context, sel ast.SelectionSet, v *model.ServicesStatus) graphql.Marshaler {
+func (ec *executionContext) marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐServicesStatus(ctx context.Context, sel ast.SelectionSet, v *model.ServicesStatus) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14870,7 +15013,7 @@ func (ec *executionContext) marshalNServicesStatus2ᚖgithubᚗcomᚋodigosᚑio
 	return ec._ServicesStatus(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInResult(ctx context.Context, sel ast.SelectionSet, v *model.SignInResult) graphql.Marshaler {
+func (ec *executionContext) marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInResult(ctx context.Context, sel ast.SelectionSet, v *model.SignInResult) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14880,13 +15023,13 @@ func (ec *executionContext) marshalNSignInResult2ᚖgithubᚗcomᚋodigosᚑio�
 	return ec._SignInResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNSignInStatus2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInStatus(ctx context.Context, v any) (model.SignInStatus, error) {
+func (ec *executionContext) unmarshalNSignInStatus2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInStatus(ctx context.Context, v any) (model.SignInStatus, error) {
 	var res model.SignInStatus
 	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNSignInStatus2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInStatus(ctx context.Context, sel ast.SelectionSet, v model.SignInStatus) graphql.Marshaler {
+func (ec *executionContext) marshalNSignInStatus2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSignInStatus(ctx context.Context, sel ast.SelectionSet, v model.SignInStatus) graphql.Marshaler {
 	return v
 }
 
@@ -14935,7 +15078,7 @@ func (ec *executionContext) marshalNString2ᚕstringᚄ(ctx context.Context, sel
 	return ret
 }
 
-func (ec *executionContext) marshalNSystemConfig2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐSystemConfig(ctx context.Context, sel ast.SelectionSet, v *model.SystemConfig) graphql.Marshaler {
+func (ec *executionContext) marshalNSystemConfig2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐSystemConfig(ctx context.Context, sel ast.SelectionSet, v *model.SystemConfig) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14945,11 +15088,11 @@ func (ec *executionContext) marshalNSystemConfig2ᚖgithubᚗcomᚋodigosᚑio�
 	return ec._SystemConfig(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Team) graphql.Marshaler {
+func (ec *executionContext) marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTeamᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Team) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNTeam2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTeam(ctx, sel, v[i])
+		return ec.marshalNTeam2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTeam(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14961,7 +15104,7 @@ func (ec *executionContext) marshalNTeam2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcent
 	return ret
 }
 
-func (ec *executionContext) marshalNTeam2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTeam(ctx context.Context, sel ast.SelectionSet, v *model.Team) graphql.Marshaler {
+func (ec *executionContext) marshalNTeam2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTeam(ctx context.Context, sel ast.SelectionSet, v *model.Team) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -14971,16 +15114,16 @@ func (ec *executionContext) marshalNTeam2ᚖgithubᚗcomᚋodigosᚑioᚋcentral
 	return ec._Team(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNTestCloudConnectorConnectionInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐTestCloudConnectorConnectionInput(ctx context.Context, v any) (model.TestCloudConnectorConnectionInput, error) {
+func (ec *executionContext) unmarshalNTestCloudConnectorConnectionInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐTestCloudConnectorConnectionInput(ctx context.Context, v any) (model.TestCloudConnectorConnectionInput, error) {
 	res, err := ec.unmarshalInputTestCloudConnectorConnectionInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.User) graphql.Marshaler {
+func (ec *executionContext) marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUserᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.User) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNUser2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx, sel, v[i])
+		return ec.marshalNUser2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -14992,7 +15135,7 @@ func (ec *executionContext) marshalNUser2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcent
 	return ret
 }
 
-func (ec *executionContext) marshalNUser2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
+func (ec *executionContext) marshalNUser2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -15002,11 +15145,11 @@ func (ec *executionContext) marshalNUser2ᚖgithubᚗcomᚋodigosᚑioᚋcentral
 	return ec._User(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNWorkloadSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.WorkloadSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalNWorkloadSnapshot2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshotᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.WorkloadSnapshot) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNWorkloadSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshot(ctx, sel, v[i])
+		return ec.marshalNWorkloadSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshot(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -15018,7 +15161,7 @@ func (ec *executionContext) marshalNWorkloadSnapshot2ᚕᚖgithubᚗcomᚋodigos
 	return ret
 }
 
-func (ec *executionContext) marshalNWorkloadSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.WorkloadSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalNWorkloadSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWorkloadSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.WorkloadSnapshot) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
 			graphql.AddErrorf(ctx, "the requested element is null which the schema does not allow")
@@ -15028,22 +15171,22 @@ func (ec *executionContext) marshalNWorkloadSnapshot2ᚖgithubᚗcomᚋodigosᚑ
 	return ec._WorkloadSnapshot(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNWriteComputePlatformInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteComputePlatformInput(ctx context.Context, v any) (model.WriteComputePlatformInput, error) {
+func (ec *executionContext) unmarshalNWriteComputePlatformInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteComputePlatformInput(ctx context.Context, v any) (model.WriteComputePlatformInput, error) {
 	res, err := ec.unmarshalInputWriteComputePlatformInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalNWriteGroupRoleMappingInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteGroupRoleMappingInput(ctx context.Context, v any) (model.WriteGroupRoleMappingInput, error) {
+func (ec *executionContext) unmarshalNWriteGroupRoleMappingInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteGroupRoleMappingInput(ctx context.Context, v any) (model.WriteGroupRoleMappingInput, error) {
 	res, err := ec.unmarshalInputWriteGroupRoleMappingInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalNWriteTeamInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteTeamInput(ctx context.Context, v any) (model.WriteTeamInput, error) {
+func (ec *executionContext) unmarshalNWriteTeamInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteTeamInput(ctx context.Context, v any) (model.WriteTeamInput, error) {
 	res, err := ec.unmarshalInputWriteTeamInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalNWriteUserInput2githubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteUserInput(ctx context.Context, v any) (model.WriteUserInput, error) {
+func (ec *executionContext) unmarshalNWriteUserInput2githubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐWriteUserInput(ctx context.Context, v any) (model.WriteUserInput, error) {
 	res, err := ec.unmarshalInputWriteUserInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
@@ -15218,7 +15361,7 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	return res
 }
 
-func (ec *executionContext) unmarshalOCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx context.Context, v any) ([]*model.CloudConnectorCollectorCapabilityInput, error) {
+func (ec *executionContext) unmarshalOCloudConnectorCollectorCapabilityInput2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInputᚄ(ctx context.Context, v any) ([]*model.CloudConnectorCollectorCapabilityInput, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -15227,7 +15370,7 @@ func (ec *executionContext) unmarshalOCloudConnectorCollectorCapabilityInput2ᚕ
 	res := make([]*model.CloudConnectorCollectorCapabilityInput, len(vSlice))
 	for i := range vSlice {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNCloudConnectorCollectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInput(ctx, vSlice[i])
+		res[i], err = ec.unmarshalNCloudConnectorCollectorCapabilityInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorCollectorCapabilityInput(ctx, vSlice[i])
 		if err != nil {
 			return nil, err
 		}
@@ -15235,21 +15378,21 @@ func (ec *executionContext) unmarshalOCloudConnectorCollectorCapabilityInput2ᚕ
 	return res, nil
 }
 
-func (ec *executionContext) marshalOClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.ClusterSnapshot) graphql.Marshaler {
+func (ec *executionContext) marshalOClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.ClusterSnapshot) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	return ec._ClusterSnapshot(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalOComputePlatformStats2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformStats(ctx context.Context, sel ast.SelectionSet, v *model.ComputePlatformStats) graphql.Marshaler {
+func (ec *executionContext) marshalOComputePlatformStats2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐComputePlatformStats(ctx context.Context, sel ast.SelectionSet, v *model.ComputePlatformStats) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	return ec._ComputePlatformStats(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalODiagnoseInput2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseInput(ctx context.Context, v any) (*model.DiagnoseInput, error) {
+func (ec *executionContext) unmarshalODiagnoseInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐDiagnoseInput(ctx context.Context, v any) (*model.DiagnoseInput, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -15293,7 +15436,7 @@ func (ec *executionContext) marshalOJSON2map(ctx context.Context, sel ast.Select
 	return res
 }
 
-func (ec *executionContext) unmarshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, v any) (*model.Role, error) {
+func (ec *executionContext) unmarshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, v any) (*model.Role, error) {
 	if v == nil {
 		return nil, nil
 	}
@@ -15302,7 +15445,7 @@ func (ec *executionContext) unmarshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋcentr
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, sel ast.SelectionSet, v *model.Role) graphql.Marshaler {
+func (ec *executionContext) marshalORole2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐRole(ctx context.Context, sel ast.SelectionSet, v *model.Role) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
@@ -15391,7 +15534,7 @@ func (ec *executionContext) marshalOString2ᚖstring(ctx context.Context, sel as
 	return res
 }
 
-func (ec *executionContext) marshalOUser2ᚖgithubᚗcomᚋodigosᚑioᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
+func (ec *executionContext) marshalOUser2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐUser(ctx context.Context, sel ast.SelectionSet, v *model.User) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}

@@ -356,3 +356,24 @@ func containsStr(xs []string, want string) bool {
 	}
 	return false
 }
+
+// Only AWS implements keeping destination headers in a secret store, so only it may be asked to.
+func TestDestinationHeadersDelivery(t *testing.T) {
+	aws := MustGet("aws").Connector.DestinationHeaders
+	if aws.SecretStore == "" {
+		t.Fatal("aws should declare the secret store it keeps destination headers in")
+	}
+	for _, delivery := range []string{"", "environment", "secret"} {
+		if got, err := aws.Resolve(delivery); err != nil || got != delivery {
+			t.Errorf("aws Resolve(%q) = %q, %v", delivery, got, err)
+		}
+	}
+	if _, err := aws.Resolve("s3"); err == nil {
+		t.Error("an unknown delivery was accepted")
+	}
+	for _, provider := range []string{"gcp", "azure", "mulesoft"} {
+		if _, err := MustGet(provider).Connector.DestinationHeaders.Resolve("secret"); err == nil {
+			t.Errorf("%s accepted secret delivery it does not implement", provider)
+		}
+	}
+}

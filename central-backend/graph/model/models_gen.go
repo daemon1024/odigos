@@ -61,6 +61,10 @@ type CloudConnectorCollectorCapabilityInput struct {
 	Deployment bool   `json:"deployment"`
 }
 
+type CloudConnectorDestinationHeaders struct {
+	SecretStore string `json:"secretStore"`
+}
+
 type CloudConnectorFeature struct {
 	Key         string                `json:"key"`
 	Enabled     bool                  `json:"enabled"`
@@ -84,13 +88,14 @@ type CloudConnectorField struct {
 }
 
 type CloudConnectorProvider struct {
-	Provider        string                         `json:"provider"`
-	DisplayName     string                         `json:"displayName"`
-	ConnectorFields []*CloudConnectorField         `json:"connectorFields"`
-	BootstrapRegion *CloudConnectorBootstrapRegion `json:"bootstrapRegion"`
-	Auth            *CloudConnectorAuth            `json:"auth"`
-	Features        []*CloudConnectorFeature       `json:"features"`
-	Setup           *CloudConnectorSetup           `json:"setup"`
+	Provider           string                            `json:"provider"`
+	DisplayName        string                            `json:"displayName"`
+	ConnectorFields    []*CloudConnectorField            `json:"connectorFields"`
+	BootstrapRegion    *CloudConnectorBootstrapRegion    `json:"bootstrapRegion"`
+	DestinationHeaders *CloudConnectorDestinationHeaders `json:"destinationHeaders"`
+	Auth               *CloudConnectorAuth               `json:"auth"`
+	Features           []*CloudConnectorFeature          `json:"features"`
+	Setup              *CloudConnectorSetup              `json:"setup"`
 }
 
 type CloudConnectorSetup struct {
@@ -170,13 +175,14 @@ type ComputePlatformStats struct {
 }
 
 type CreateCloudConnectorInput struct {
-	Provider          string                                    `json:"provider"`
-	DisplayName       string                                    `json:"displayName"`
-	Credentials       map[string]any                            `json:"credentials"`
-	ExpectedAccountID string                                    `json:"expectedAccountId"`
-	BootstrapRegion   *string                                   `json:"bootstrapRegion,omitempty"`
-	Capabilities      []*CloudConnectorCapabilityInput          `json:"capabilities"`
-	Collectors        []*CloudConnectorCollectorCapabilityInput `json:"collectors,omitempty"`
+	Provider                   string                                    `json:"provider"`
+	DisplayName                string                                    `json:"displayName"`
+	Credentials                map[string]any                            `json:"credentials"`
+	ExpectedAccountID          string                                    `json:"expectedAccountId"`
+	BootstrapRegion            *string                                   `json:"bootstrapRegion,omitempty"`
+	DestinationHeadersDelivery *string                                   `json:"destinationHeadersDelivery,omitempty"`
+	Capabilities               []*CloudConnectorCapabilityInput          `json:"capabilities"`
+	Collectors                 []*CloudConnectorCollectorCapabilityInput `json:"collectors,omitempty"`
 }
 
 type CreateCloudConnectorResult struct {

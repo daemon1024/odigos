@@ -244,6 +244,37 @@ Credentials are never stored in the CRD itself (see the security model).</p>
 </tbody>
 </table>
 
+## `CloudConnectorDestinationHeaders` <a id="CloudConnectorDestinationHeaders"></a>
+
+
+**Appears in:**
+
+- [OdigosCloudConnectorSpec](#OdigosCloudConnectorSpec)
+
+<p>CloudConnectorDestinationHeaders configures how the destination's headers, which usually carry its
+credentials, reach instrumented workloads.</p>
+
+<table class="table">
+<thead><tr><th width="30%">Field</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+
+
+<tr>
+<td>
+<code>delivery</code> <B>[Required]</B>
+</td>
+<td>
+<code>string</code>
+</td>
+<td>
+   <p>Delivery is &quot;environment&quot; (the default) to write the headers into each workload's configuration, or
+&quot;secret&quot; to keep them in the provider's secret store (AWS Secrets Manager), which workloads read when they
+start, so their values never appear in a workload's configuration.</p>
+</td>
+</tr>
+</tbody>
+</table>
+
 ## `CloudConnectorDiscovery` <a id="CloudConnectorDiscovery"></a>
 
 
@@ -692,6 +723,17 @@ understands it.</p>
 </td>
 <td>
    <p>Discovery configures provider resource discovery behavior.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>destinationHeaders</code> <B>[Required]</B>
+</td>
+<td>
+<a href="#CloudConnectorDestinationHeaders"><code>CloudConnectorDestinationHeaders</code></a>
+</td>
+<td>
+   <p>DestinationHeaders configures how the destination's headers reach instrumented workloads.</p>
 </td>
 </tr>
 </tbody>

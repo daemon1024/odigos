@@ -63,6 +63,11 @@ When the artifact carries both, Odigos picks in this order:
 Detection only reads names and a few small metadata files (package manifests, the entry point and working
 directory configuration). It never executes the ZIP, the image or anything inside them.
 
+When the connector [keeps destination headers in a secret](/cloud-connectors/aws/overview#destination-headers),
+the runtime's environment holds `ODIGOS_OTLP_HEADERS_SECRET` and `ODIGOS_OTLP_HEADERS_VERSION` in place of
+`OTEL_EXPORTER_OTLP_HEADERS`, and the package's bootstrap reads the headers when the agent starts. Only the Odigos
+package reads the secret: a runtime that would start ADOT is reported as unsupported.
+
 ### The Odigos package
 
 Add the package to the agent's dependencies and redeploy: `odigos-agentcore[adot]` or
@@ -217,7 +222,8 @@ Only the ADOT distribution can be used on route B.
     variable, and the CDK construct an `sdk` option. Values for that runtime (distribution, service name,
     destination, signals) are already filled in. Destination authentication stays a placeholder,
     `<OTLP_AUTH_HEADERS>`: supply it through your deployment's secret mechanism, or leave it empty when the
-    destination needs none.
+    destination needs none. On route A you can instead set `ODIGOS_OTLP_HEADERS_SECRET` to a Secrets Manager
+    secret the runtime's role can read; see [Destination headers](/cloud-connectors/aws/overview#self-managed-workloads).
   </Step>
 
   <Step title="Roll out">
@@ -291,6 +297,7 @@ EnvironmentVariables:
 | `OTEL_PROPAGATORS` | `tracecontext,baggage,xray` on route A, where the bootstrap roots the invocation; `tracecontext,baggage` on route B, so that the agent's span becomes a root when the caller is not instrumented. |
 | `DISABLE_ADOT_OBSERVABILITY`, `AGENT_OBSERVABILITY_ENABLED` | Turn off AgentCore's built-in ADOT defaults, which would otherwise export to CloudWatch and X-Ray. |
 | `OTEL_EXPORTER_OTLP_*`, `OTEL_*_EXPORTER` | Export over OTLP/HTTP to the destination, per signal. The per-signal `*_HEADERS` keys are removed because they would replace the shared authentication. |
+| `ODIGOS_OTLP_HEADERS_SECRET` | Optional, route A only, in place of `OTEL_EXPORTER_OTLP_HEADERS`: the Secrets Manager secret the bootstrap reads the headers from when the agent starts. See [Destination headers](/cloud-connectors/aws/overview#self-managed-workloads). |
 | `OTEL_SERVICE_NAME` | The service name Odigos expects: the source's reported service name, or the runtime name. |
 | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`, `TRACELOOP_TRACE_CONTENT` | Keep prompt and response capture off. |
 | `OTEL_PYTHON_*` (Python) | Select the distribution's configurator and disable instrumentations it would duplicate. |
@@ -392,7 +399,9 @@ execution role, plus read access to the artifact so it can detect the SDK. Scope
 - **Containers:** `ecr:GetAuthorizationToken`, `ecr:BatchGetImage`, `ecr:GetDownloadUrlForLayer` and
   `ecr:BatchCheckLayerAvailability` in the existing repository.
 
-Nothing else is needed: Odigos never writes to your bucket or repository.
+Nothing else is needed: Odigos never writes to your bucket or repository. Keeping destination headers in a
+secret adds the Secrets Manager actions listed in
+[IAM permissions](/cloud-connectors/add-connectors/add-aws-connector#iam-permissions).
 
 The connector does not edit
 execution-role policies. SSE-KMS artifact buckets also require the relevant KMS key permissions. The runtime's

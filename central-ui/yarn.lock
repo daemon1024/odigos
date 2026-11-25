@@ -709,10 +709,10 @@
   resolved "https://registry.yarnpkg.com/@nolyfill/is-core-module/-/is-core-module-1.0.39.tgz#3dc35ba0f1e66b403c00b39344f870298ebb1c8e"
   integrity sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA==
 
-"@odigos/ui-kit@npm:@odigos-io/ui-kit@0.0.333":
-  version "0.0.333"
-  resolved "https://npm.pkg.github.com/download/@odigos-io/ui-kit/0.0.333/2a21225502de763aba076bfe18d36b5e65b9a4d3#2a21225502de763aba076bfe18d36b5e65b9a4d3"
-  integrity sha512-tbwjUhG5o5TmAspAAXZsQnggI+jmHnJN1NC6jNrwR8/USIGITPusZHWD9L3peG+ojbCEigMt20VcS1qS4WfcNw==
+"@odigos/ui-kit@npm:@odigos-io/ui-kit@0.0.335":
+  version "0.0.335"
+  resolved "https://npm.pkg.github.com/download/@odigos-io/ui-kit/0.0.335/667c308e9f9600e2ae33639b64c14d92c74ce639#667c308e9f9600e2ae33639b64c14d92c74ce639"
+  integrity sha512-K2lMO4kpVuIsjVfzDGMTb7pti5Ua/mNg6bKrcDtIC+bW3IDuhGHAIY0DbiCAPzjtsnXoFFTtarm1NgOUr9kwLw==
   dependencies:
     "@base-ui/react" "^1.8.0"
     "@xyflow/react" "^12.12.0"

@@ -434,6 +434,11 @@ Merge these properties into your task definition. Only the exact agent path, act
     If your destination needs headers (for example an API key), set `OTEL_EXPORTER_OTLP_HEADERS` to a
     comma-separated `key=value` list, sorted by key, with both names and values URL-encoded (a space becomes
     `+`). It's compared exactly like the endpoint. If the destination has no headers, don't set the variable.
+
+    To keep the headers out of the task definition, read the variable from a secret instead: add a container
+    `secrets` entry named `OTEL_EXPORTER_OTLP_HEADERS` with `valueFrom` set to `<SECRET_ARN>:otlp_headers::`, and
+    grant the task execution role read access. Odigos accepts the reference but can't compare the secret's value.
+    See [Destination headers](/cloud-connectors/aws/overview#destination-headers).
   </Accordion>
 
   <Accordion title="One odigos-agent container serves the whole task">

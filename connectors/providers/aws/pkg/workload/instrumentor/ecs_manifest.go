@@ -57,7 +57,7 @@ func ecsManagedEnvKeys(recipe agentRecipe) []string {
 	keys := []string{
 		store.EnvOdigosManaged,
 		EnvServiceName, envResourceAttributes,
-		envOTLPEndpoint, envOTLPHeaders, EnvOtlpProtocol,
+		envOTLPEndpoint, envOTLPHeaders, envOTLPHeadersVersion, EnvOtlpProtocol,
 		EnvTracesExporter, EnvMetricsExporter, EnvLogsExporter,
 		EnvOtelLogLevel,
 	}

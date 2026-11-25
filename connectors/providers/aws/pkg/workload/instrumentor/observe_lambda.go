@@ -248,7 +248,8 @@ func (o *LambdaObserver) observation(ctx context.Context, fn store.LambdaFunctio
 	}
 	obs.DesiredPrint = desiredPrint(webServer, fn, pinnedLayerARN, debug, reportedServiceName, collectorCfg, src.distro)
 
-	diff := instrumentationDiff(webServer, fn, env, layers, pinnedLayerARN, dest, debug, reportedServiceName, collectorCfg, src.distro)
+	// Manual mode: the customer's IaC may keep the headers in its own secret, which cannot be read to compare.
+	diff := instrumentationDiff(webServer, fn, env, layers, pinnedLayerARN, dest, debug, reportedServiceName, collectorCfg, src.distro, headersDelivery{anySecret: true})
 	// An unpinned marker (a customer's own IaC, or an Odigos artifact predating the recorded layer) leaves NO
 	// version to hold the function to, so the check falls back from identity to signature: an Odigos layer is
 	// attached, or none is.

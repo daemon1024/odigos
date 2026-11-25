@@ -13,6 +13,9 @@ export const GET_CLOUD_CONNECTOR_PROVIDERS = gql`
         defaultRegion
         supportedRegions
       }
+      destinationHeaders {
+        secretStore
+      }
       connectorFields {
         name
         displayName

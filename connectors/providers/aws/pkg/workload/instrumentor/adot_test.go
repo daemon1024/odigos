@@ -108,10 +108,10 @@ func TestADOTCollectorConformanceAndGC(t *testing.T) {
 	manifest := buildManifest(map[string]string{}, sdk)
 	manifest.CollectorLayer = collector
 	env[store.EnvOdigosManaged], _ = marshalManifest(manifest)
-	if diff := instrumentationDiff(false, fn, env, fn.Layers, sdk, dest, false, "service", "collector", "python-lambda-adot"); len(diff) != 0 {
+	if diff := instrumentationDiff(false, fn, env, fn.Layers, sdk, dest, false, "service", "collector", "python-lambda-adot", headersDelivery{}); len(diff) != 0 {
 		t.Fatal(diff)
 	}
-	if diff := instrumentationDiff(false, fn, env, []string{sdk}, sdk, dest, false, "service", "collector", "python-lambda-adot"); len(diff) == 0 {
+	if diff := instrumentationDiff(false, fn, env, []string{sdk}, sdk, dest, false, "service", "collector", "python-lambda-adot", headersDelivery{}); len(diff) == 0 {
 		t.Fatal("missing collector layer reported conformant")
 	}
 	if desiredPrint(false, fn, sdk, false, "service", "collector", "python-lambda-adot") == desiredPrint(false, fn, sdk, false, "service", "collector", "python-lambda-adot-application-signals") {

@@ -3,6 +3,7 @@ package instrumentor
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -20,8 +21,11 @@ import (
 // SDK/agent exports OTLP to its resolved global or regional target. OTEL_EXPORTER_OTLP_ENDPOINT is the
 // same var Lambda strips as legacy (envLegacyOTLPEndpoint) — here it is the primary export target.
 const (
-	envOTLPEndpoint       = "OTEL_EXPORTER_OTLP_ENDPOINT"
-	envOTLPHeaders        = "OTEL_EXPORTER_OTLP_HEADERS"
+	envOTLPEndpoint = "OTEL_EXPORTER_OTLP_ENDPOINT"
+	envOTLPHeaders  = "OTEL_EXPORTER_OTLP_HEADERS"
+	// envOTLPHeadersVersion changes with the value of the headers secret, so a new value makes a new revision and
+	// new tasks: ECS reads a secret only when a task starts.
+	envOTLPHeadersVersion = "ODIGOS_OTLP_HEADERS_VERSION"
 	envResourceAttributes = "OTEL_RESOURCE_ATTRIBUTES"
 )
 
@@ -46,9 +50,14 @@ type ecsExportTarget struct {
 	endpoint string // scheme://host:port
 	protocol string // "grpc" | "http/protobuf"
 	headers  map[string]string
-	traces   bool
-	metrics  bool
-	logs     bool
+	// headersSecret delivers headers through the task definition's secrets instead of its environment.
+	headersSecret headersSecretRef
+	// anyHeadersSecret accepts a secrets entry for the headers in place of their value: in manual mode the
+	// customer's IaC owns that secret, and its value cannot be read to compare.
+	anyHeadersSecret bool
+	traces           bool
+	metrics          bool
+	logs             bool
 }
 
 func (t ecsExportTarget) signals() domaindest.OTLPTarget {
@@ -162,10 +171,18 @@ func instrumentContainer(app *ecstypes.ContainerDefinition, t containerTarget, s
 	setContainerEnv(app, EnvServiceName, serviceName)
 	setContainerEnv(app, envResourceAttributes, ecsResourceAttributes(region))
 	setContainerEnv(app, envOTLPEndpoint, t.export.endpoint)
-	if headers := otlpHeadersEnv(t.export.headers); headers != "" {
-		setContainerEnv(app, envOTLPHeaders, headers)
-	} else {
+	if ref := t.export.headersSecret; ref.ARN != "" {
 		deleteContainerEnv(app, envOTLPHeaders)
+		setContainerSecret(app, envOTLPHeaders, headersSecretValueFrom(ref.ARN))
+		setContainerEnv(app, envOTLPHeadersVersion, ref.Version)
+	} else {
+		deleteOdigosHeadersSecret(app)
+		deleteContainerEnv(app, envOTLPHeadersVersion)
+		if headers := otlpHeadersEnv(t.export.headers); headers != "" {
+			setContainerEnv(app, envOTLPHeaders, headers)
+		} else {
+			deleteContainerEnv(app, envOTLPHeaders)
+		}
 	}
 	setContainerEnv(app, EnvOtlpProtocol, t.export.protocol)
 	for key, value := range t.export.signals().SignalActivation(t.recipe.lang) {
@@ -386,7 +403,7 @@ func containerDiff(app *ecstypes.ContainerDefinition, t containerTarget, service
 		diff = append(diff, componentResourceAttributes)
 	}
 	if env[envOTLPEndpoint] != t.export.endpoint ||
-		env[envOTLPHeaders] != otlpHeadersEnv(t.export.headers) ||
+		!containerHeadersAsDesired(app, env, t.export) ||
 		env[EnvOtlpProtocol] != t.export.protocol ||
 		!t.export.signals().SignalConfigurationMatches(env, t.recipe.lang) {
 		diff = append(diff, componentCollectorExport)
@@ -519,6 +536,7 @@ func rollbackContainer(app *ecstypes.ContainerDefinition) bool {
 		}
 	}
 	deleteContainerEnv(app, store.EnvOdigosManaged)
+	deleteOdigosHeadersSecret(app)
 	// The mount and the startup dependency are removed only if this container is not still instrumented by
 	// the customer's own IaC. The snapshot cannot decide this on its own: ensureAppMount and ensureDependsOn
 	// are idempotent, so a container that already had them when the connector took it over recorded no
@@ -899,4 +917,54 @@ func grpcEndpointURL(endpoint string, insecure bool) string {
 		scheme = "http"
 	}
 	return scheme + "://" + endpoint
+}
+
+// headersSecretValueFrom references the field of a headers secret that holds the OTEL_EXPORTER_OTLP_HEADERS list.
+func headersSecretValueFrom(arn string) string { return arn + ":" + headersSecretField + "::" }
+
+// isOdigosHeadersSecret reports whether a secrets reference is one of the connector's headers secrets, which
+// are the only entries the connector adds or removes.
+func isOdigosHeadersSecret(valueFrom string) bool {
+	return strings.Contains(valueFrom, ":secret:"+headersSecretPrefix)
+}
+
+// containerHeadersAsDesired reports whether a container receives the destination headers the way export says.
+func containerHeadersAsDesired(app *ecstypes.ContainerDefinition, env map[string]string, export ecsExportTarget) bool {
+	valueFrom, hasSecret := containerSecretValueFrom(app, envOTLPHeaders)
+	switch {
+	case export.headersSecret.ARN != "":
+		return env[envOTLPHeaders] == "" && valueFrom == headersSecretValueFrom(export.headersSecret.ARN) &&
+			env[envOTLPHeadersVersion] == export.headersSecret.Version
+	case hasSecret && export.anyHeadersSecret:
+		return env[envOTLPHeaders] == ""
+	default:
+		return !(hasSecret && isOdigosHeadersSecret(valueFrom)) && env[envOTLPHeaders] == otlpHeadersEnv(export.headers)
+	}
+}
+
+func containerSecretValueFrom(c *ecstypes.ContainerDefinition, name string) (string, bool) {
+	for _, s := range c.Secrets {
+		if aws.ToString(s.Name) == name {
+			return aws.ToString(s.ValueFrom), true
+		}
+	}
+	return "", false
+}
+
+// setContainerSecret sets a secrets entry, replacing an existing one of the same name.
+func setContainerSecret(c *ecstypes.ContainerDefinition, name, valueFrom string) {
+	for i := range c.Secrets {
+		if aws.ToString(c.Secrets[i].Name) == name {
+			c.Secrets[i].ValueFrom = aws.String(valueFrom)
+			return
+		}
+	}
+	c.Secrets = append(c.Secrets, ecstypes.Secret{Name: aws.String(name), ValueFrom: aws.String(valueFrom)})
+}
+
+// deleteOdigosHeadersSecret removes the headers secrets entry the connector added, leaving a customer's own.
+func deleteOdigosHeadersSecret(c *ecstypes.ContainerDefinition) {
+	c.Secrets = slices.DeleteFunc(c.Secrets, func(s ecstypes.Secret) bool {
+		return aws.ToString(s.Name) == envOTLPHeaders && isOdigosHeadersSecret(aws.ToString(s.ValueFrom))
+	})
 }

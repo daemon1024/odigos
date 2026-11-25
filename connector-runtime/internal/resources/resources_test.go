@@ -277,3 +277,31 @@ func TestConnectorGetsTheOnPremToken(t *testing.T) {
 		t.Error("ODIGOS_ONPREM_TOKEN is a required keyRef; a community install has no odigos-central token and the connector pod would never start")
 	}
 }
+
+// An unset field must not stamp the variable, so the connector keeps its default and an older connector image
+// sees no change.
+func TestBuildDeploymentStampsHeadersDeliveryOnlyWhenSet(t *testing.T) {
+	delivery := func(cr *cloudconnectorsv1.OdigosCloudConnector) (string, bool) {
+		dep := BuildDeployment(cr, DeploymentParams{Namespace: "odigos-central", WorkloadName: "w", Image: "img", DBSecretName: "db", DBSecretKey: "dsn", SchemaName: "connector_aws"})
+		for _, e := range dep.Spec.Template.Spec.Containers[0].Env {
+			if e.Name == "ODIGOS_DESTINATION_HEADERS_DELIVERY" {
+				return e.Value, true
+			}
+		}
+		return "", false
+	}
+	cr := &cloudconnectorsv1.OdigosCloudConnector{
+		ObjectMeta: metav1.ObjectMeta{Name: "prod", Namespace: "odigos-central"},
+		Spec: cloudconnectorsv1.OdigosCloudConnectorSpec{
+			Provider: "aws", Account: cloudconnectorsv1.CloudConnectorAccount{ID: "123456789012"},
+			CredentialsSecretRef: cloudconnectorsv1.CloudConnectorCredentialsSecretRef{Name: "prod-creds"},
+		},
+	}
+	if v, ok := delivery(cr); ok {
+		t.Fatalf("stamped %q without spec.destinationHeaders.delivery", v)
+	}
+	cr.Spec.DestinationHeaders.Delivery = "secret"
+	if v, ok := delivery(cr); !ok || v != "secret" {
+		t.Fatalf("delivery = %q (stamped %v), want secret", v, ok)
+	}
+}

@@ -77,7 +77,7 @@ func TestCollectorlessFunctionConvergesAgainstADualEndpointDestination(t *testin
 			env := map[string]string{}
 			m := buildManifest(env, "sdk")
 			applyHandlerEnv(env, runtime, recipe.Name, "service", target, false, cfg)
-			if err := compactLambdaEnvironment(env, m, false, runtime, recipe.Name, "service", target, headers, false); err != nil {
+			if err := compactLambdaEnvironment(env, m, false, runtime, recipe.Name, "service", target, headers, false, headersSecretRef{}); err != nil {
 				t.Fatal(err)
 			}
 			c, err := parseLambdaConfig(env[EnvLambdaConfig])
@@ -89,11 +89,11 @@ func TestCollectorlessFunctionConvergesAgainstADualEndpointDestination(t *testin
 			}
 			env[store.EnvOdigosManaged], _ = marshalManifest(m)
 			fn := store.LambdaFunction{Runtime: runtime, FunctionName: "service", Architecture: "x86_64"}
-			if diff := instrumentationDiff(false, fn, env, nil, "", target, false, "service", cfg, recipe.Name); len(diff) != 0 {
+			if diff := instrumentationDiff(false, fn, env, nil, "", target, false, "service", cfg, recipe.Name, headersDelivery{}); len(diff) != 0 {
 				t.Fatalf("converged function drifts: %v", diff)
 			}
 			collector := "arn:aws:lambda:us-east-1:0:layer:" + publishedLayerName("adot-collector", "x86_64") + ":1"
-			if diff := instrumentationDiff(false, fn, env, []string{collector}, "", target, false, "service", cfg, recipe.Name); !slices.Contains(diff, componentInstrumentationLayer) {
+			if diff := instrumentationDiff(false, fn, env, []string{collector}, "", target, false, "service", cfg, recipe.Name, headersDelivery{}); !slices.Contains(diff, componentInstrumentationLayer) {
 				t.Fatalf("leftover collector layer not reported: %v", diff)
 			}
 		})

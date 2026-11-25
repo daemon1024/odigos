@@ -61,6 +61,8 @@ key names and needs layers **v0.0.19 or newer**.
 | `http` | No | `true` when `endpoint` is an OTLP/HTTP endpoint. Omit for gRPC. Must match the destination. |
 | `insecure` | No | `true` for an insecure (no TLS) connection. gRPC only. Must match the destination. |
 | `headers` | No | Map of headers sent to the destination, for example `{"x-api-key":"..."}`. Must match the headers configured on the destination. |
+| `headersSecret` | No | ARN of a Secrets Manager secret holding the headers, instead of `headers`. The layer reads its `otlp_headers` field at cold start with the function's role. See [Destination headers](/cloud-connectors/aws/overview#self-managed-workloads). |
+| `headersVersion` | No | Set by the connector next to `headersSecret`, so that a changed secret value starts new sandboxes. Optional on a self-managed function. |
 | `applicationSignals` | No | `true` for the ADOT + Application Signals preset. Requires both `"traces"` and `"metrics"` in `signals`. See [Distros](/cloud-connectors/aws/workloads/lambda/distros#adot-with-application-signals). |
 | `functionLogs` | No | `true` to collect the function's stdout and stderr as logs. Set it **exactly when** the destination enables logs **and** the function is in handler mode **and** runs Ruby or a lightweight Java wrapper **with** a collector. Leave it out otherwise — Odigos checks it. |
 | `noCollector` | Collector-less | `true` for a [collector-less distro](/cloud-connectors/aws/workloads/lambda/distros#collector-less-distros): the SDK exports straight to `endpoint`. Requires `"http": true`. Set it exactly when the selected distro ID ends in `-no-collector` — Odigos checks it. |
@@ -106,7 +108,8 @@ key names and needs layers **v0.0.19 or newer**.
 
 <Warning>
   Values in `headers` are stored as **plain text** in the function's configuration, and anyone who can read the
-  function configuration can read them. They also count toward the 4096-byte environment limit.
+  function configuration can read them. They also count toward the 4096-byte environment limit. To keep them out
+  of the configuration, use `headersSecret`. See [Destination headers](/cloud-connectors/aws/overview#destination-headers).
 </Warning>
 
 ## Exec wrapper per distro

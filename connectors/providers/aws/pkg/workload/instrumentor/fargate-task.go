@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
@@ -94,6 +95,80 @@ func newECSInspector(st *store.Store, cache *awsclient.Cache, image string, debu
 // left untouched.
 type ECSFargateInstrumentor struct {
 	*ecsInspector
+	// secrets keeps the destination headers in Secrets Manager rather than in each task definition's
+	// environment; nil puts them in the environment (see DeliverHeadersBySecret).
+	secrets *headersSecrets
+	// execRoles remembers each task definition's execution role, the role ECS reads secrets with. Task
+	// definition revisions are immutable, so an entry never goes stale.
+	execRoles   map[string]string
+	execRolesMu sync.Mutex
+}
+
+// DeliverHeadersBySecret keeps the destination headers in a Secrets Manager secret per region, which only the
+// instrumented services' execution roles may read, instead of in each task definition's environment.
+func (i *ECSFargateInstrumentor) DeliverHeadersBySecret(connector string) {
+	i.secrets = newHeadersSecrets(i.cache, connector, "fargate")
+}
+
+func (i *ECSFargateInstrumentor) rememberExecutionRole(taskDefinition, role string) {
+	i.execRolesMu.Lock()
+	defer i.execRolesMu.Unlock()
+	if i.execRoles == nil {
+		i.execRoles = map[string]string{}
+	}
+	i.execRoles[taskDefinition] = role
+}
+
+// headersPass converges the headers secret of every region with enabled services that export straight to a
+// destination with headers, granting the execution roles already known. Nil when headers travel in the
+// environment.
+func (i *ECSFargateInstrumentor) headersPass(ctx context.Context, services []store.ECSService, enabled map[string]enabledFargateSource, routes map[string]domaindest.Routing) *headersSecretPass {
+	if i.secrets == nil {
+		return nil
+	}
+	headers, roles := map[string]map[string]string{}, map[string][]string{}
+	i.execRolesMu.Lock()
+	for _, svc := range services {
+		routing, ok := routes[fargateServiceRef(svc)]
+		if _, want := enabled[fargateServiceRef(svc)]; !want || !ok || len(routing.Headers) == 0 {
+			continue
+		}
+		headers[svc.Region] = routing.Headers
+		if role := i.execRoles[svc.TaskDefinition]; role != "" {
+			roles[svc.Region] = append(roles[svc.Region], role)
+		}
+	}
+	i.execRolesMu.Unlock()
+	return i.secrets.pass(ctx, headers, roles)
+}
+
+// deliverHeaders sets how the targets receive the destination headers: in their environment, or, when the pass
+// delivers by secret, through the task definition's secrets, which ECS reads with the task's execution role.
+func (i *ECSFargateInstrumentor) deliverHeaders(ctx context.Context, td *ecstypes.TaskDefinition, svc store.ECSService, targets []containerTarget, headers map[string]string, pass *headersSecretPass) error {
+	if pass == nil || len(headers) == 0 {
+		for idx := range targets {
+			targets[idx].export.headers = headers
+		}
+		return nil
+	}
+	role := aws.ToString(td.ExecutionRoleArn)
+	if role == "" {
+		return fmt.Errorf("%w: destination headers are delivered by secret, which ECS reads with the task's execution role, and this task definition has none", ErrUnsupportedInstrumentation)
+	}
+	for _, t := range targets {
+		if valueFrom, ok := containerSecretValueFrom(&td.ContainerDefinitions[t.idx], envOTLPHeaders); ok && !isOdigosHeadersSecret(valueFrom) {
+			return fmt.Errorf("%w: container %s already reads %s from its own secret", ErrUnsupportedInstrumentation, t.name, envOTLPHeaders)
+		}
+	}
+	i.rememberExecutionRole(aws.ToString(td.TaskDefinitionArn), role)
+	ref, err := pass.ref(ctx, svc.Region, role)
+	if err != nil {
+		return err
+	}
+	for idx := range targets {
+		targets[idx].export.headersSecret = ref
+	}
+	return nil
 }
 
 // NewECSFargate builds the Fargate instrumentor over the workload store, shared config cache, the
@@ -227,6 +302,7 @@ func (i *ECSFargateInstrumentor) Reconcile(ctx context.Context) error {
 	// roll back is never reported as cleanly drained.
 	var errs []error
 	matched := make(map[string]bool, len(enabled))
+	pass := i.headersPass(ctx, services, enabled, routes)
 	for _, svc := range services {
 		extID := fargateServiceRef(svc)
 		src, want := enabled[extID]
@@ -258,7 +334,7 @@ func (i *ECSFargateInstrumentor) Reconcile(ctx context.Context) error {
 				errs = append(errs, fmt.Errorf("instrument %s: %w", svc.ServiceName, err))
 				continue
 			}
-			err := i.instrument(ctx, svc, src, routing)
+			err := i.instrument(ctx, svc, src, routing, pass)
 			if err != nil {
 				log.Error("instrument fargate service failed", "cluster", svc.ClusterARN, "service", svc.ServiceName, "region", svc.Region, "error", err)
 				if serr := i.store.SetECSServiceInstrumentationError(ctx, svc.ClusterARN, svc.ServiceName, err.Error()); serr != nil {
@@ -316,7 +392,7 @@ func workloadRoutingNote(routing domaindest.Routing) *baseapi.WorkloadRoutingNot
 	return &baseapi.WorkloadRoutingNote{Code: string(routing.Reason), Message: routing.Note, Transient: true}
 }
 
-func (i *ECSFargateInstrumentor) instrument(ctx context.Context, svc store.ECSService, src enabledFargateSource, routing domaindest.Routing) error {
+func (i *ECSFargateInstrumentor) instrument(ctx context.Context, svc store.ECSService, src enabledFargateSource, routing domaindest.Routing, pass *headersSecretPass) error {
 	// The ECS service name is the DEFAULT reported service.name, not a last resort — see enabledSources for
 	// why the source's own "<cluster>-<service>" name is not it. Same resolution as the observer's
 	// ecsOwnedDiff, so what this writes is exactly what that judges.
@@ -360,14 +436,14 @@ func (i *ECSFargateInstrumentor) instrument(ctx context.Context, svc store.ECSSe
 		return fmt.Errorf("%w: task definition targets OS family %s; the Odigos Fargate agents bundle is Linux-only", ErrUnsupportedInstrumentation, os)
 	}
 	targets, excluded, err := i.selectTargets(ctx, td, src, svc, routing.Target)
-	for idx := range targets {
-		targets[idx].export.headers = routing.Headers
-	}
 	// Record the container inventory even when nothing could be targeted: that is precisely when an
 	// operator needs to see each container and why it was skipped, and returning early would leave the
 	// report showing nothing.
 	i.recordContainers(ctx, td, src, svc, targets, excluded)
 	if err != nil {
+		return err
+	}
+	if err := i.deliverHeaders(ctx, td, svc, targets, routing.Headers, pass); err != nil {
 		return err
 	}
 	// Persist the workload-level runtime for the flat report fields. With several languages in one task

@@ -18,18 +18,22 @@ const lambdaConfigVersion = 2
 // safely observing and migrating functions instrumented by an older release.
 // Pipeline definitions and SDK defaults live in the layer, not in the Lambda environment.
 type lambdaBootstrapConfig struct {
-	Version            int               `json:"version"`
-	Service            string            `json:"service"`
-	Signals            lambdaSignals     `json:"signals"`
-	Endpoint           string            `json:"endpoint"`
-	HTTP               bool              `json:"http,omitempty"`
-	Insecure           bool              `json:"insecure,omitempty"`
-	Headers            map[string]string `json:"headers,omitempty"`
-	ApplicationSignals bool              `json:"applicationSignals,omitempty"`
-	FunctionLogs       bool              `json:"functionLogs,omitempty"`
-	Debug              bool              `json:"debug,omitempty"`
-	WebWrapper         *string           `json:"webWrapper,omitempty"`
-	NoCollector        bool              `json:"noCollector,omitempty"`
+	Version  int               `json:"version"`
+	Service  string            `json:"service"`
+	Signals  lambdaSignals     `json:"signals"`
+	Endpoint string            `json:"endpoint"`
+	HTTP     bool              `json:"http,omitempty"`
+	Insecure bool              `json:"insecure,omitempty"`
+	Headers  map[string]string `json:"headers,omitempty"`
+	// HeadersSecret is the ARN of the Secrets Manager secret holding the headers in place of Headers; the layer
+	// reads it at cold start. HeadersVersion changes with its value, so new sandboxes read the new value.
+	HeadersSecret      string  `json:"headersSecret,omitempty"`
+	HeadersVersion     string  `json:"headersVersion,omitempty"`
+	ApplicationSignals bool    `json:"applicationSignals,omitempty"`
+	FunctionLogs       bool    `json:"functionLogs,omitempty"`
+	Debug              bool    `json:"debug,omitempty"`
+	WebWrapper         *string `json:"webWrapper,omitempty"`
+	NoCollector        bool    `json:"noCollector,omitempty"`
 }
 
 // The wire format names signals explicitly. Bit flags remain an implementation
@@ -144,9 +148,9 @@ func parseLambdaConfig(raw string) (lambdaBootstrapConfig, error) {
 	}
 	return c, nil
 }
-func compactLambdaEnvironment(env map[string]string, m managedManifest, webServer bool, runtime, distro, service string, target domaindest.OTLPTarget, headers map[string]string, debug bool) error {
+func compactLambdaEnvironment(env map[string]string, m managedManifest, webServer bool, runtime, distro, service string, target domaindest.OTLPTarget, headers map[string]string, debug bool, secret headersSecretRef) error {
 	recipe := recipeFor(LanguageFromRuntime(runtime), distro)
-	c := lambdaBootstrapConfig{Version: lambdaConfigVersion, Service: service, Signals: signalMask(target), Endpoint: target.Endpoint, Insecure: target.Insecure, Headers: headers, Debug: debug && !webServer, ApplicationSignals: recipe.ApplicationSignals, NoCollector: recipe.NoCollector}
+	c := lambdaBootstrapConfig{Version: lambdaConfigVersion, Service: service, Signals: signalMask(target), Endpoint: target.Endpoint, Insecure: target.Insecure, Headers: headers, HeadersSecret: secret.ARN, HeadersVersion: secret.Version, Debug: debug && !webServer, ApplicationSignals: recipe.ApplicationSignals, NoCollector: recipe.NoCollector}
 	c.FunctionLogs = lambdaFunctionLogsEnabled(target, webServer, runtime, distro)
 	if c.Endpoint == "" {
 		c.Endpoint = target.HTTPEndpoint

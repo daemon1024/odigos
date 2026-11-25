@@ -214,6 +214,21 @@ type OdigosCloudConnectorSpec struct {
 	// Discovery configures provider resource discovery behavior.
 	// +kubebuilder:validation:Optional
 	Discovery CloudConnectorDiscovery `json:"discovery,omitempty"`
+
+	// DestinationHeaders configures how the destination's headers reach instrumented workloads.
+	// +kubebuilder:validation:Optional
+	DestinationHeaders CloudConnectorDestinationHeaders `json:"destinationHeaders,omitempty"`
+}
+
+// CloudConnectorDestinationHeaders configures how the destination's headers, which usually carry its
+// credentials, reach instrumented workloads.
+type CloudConnectorDestinationHeaders struct {
+	// Delivery is "environment" (the default) to write the headers into each workload's configuration, or
+	// "secret" to keep them in the provider's secret store (AWS Secrets Manager), which workloads read when they
+	// start, so their values never appear in a workload's configuration.
+	// +kubebuilder:validation:Optional
+	// +kubebuilder:validation:Enum=environment;secret
+	Delivery string `json:"delivery,omitempty"`
 }
 
 // CloudConnectorRuntimeStatus mirrors runtime-authoritative liveness into the CRD status cache.

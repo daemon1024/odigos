@@ -190,14 +190,14 @@ func TestInstrumentationDiffNamesWhatIsWrong(t *testing.T) {
 			layerARN := observedLayerARN
 			c.mutate(env, &layers, &layerARN)
 
-			got := instrumentationDiff(false, observedFn(), env, layers, layerARN, observeDest, false, "checkout", observeCollectorCfg(), "")
+			got := instrumentationDiff(false, observedFn(), env, layers, layerARN, observeDest, false, "checkout", observeCollectorCfg(), "", headersDelivery{})
 			if !sameSet(got, c.want) {
 				t.Errorf("diff = %v, want %v", got, c.want)
 			}
 			// The mutating path's predicate must stay exactly "the diff is empty", so observation and
 			// instrumentation can never disagree about what "correctly instrumented" means.
 			inst := &LambdaInstrumentor{}
-			asDesired := inst.instrumentedAsDesired(false, observedFn(), env, layers, layerARN, observeDest, false, "checkout", observeCollectorCfg(), "")
+			asDesired := inst.instrumentedAsDesired(false, observedFn(), env, layers, layerARN, observeDest, false, "checkout", observeCollectorCfg(), "", headersDelivery{})
 			if asDesired != (len(got) == 0) {
 				t.Errorf("instrumentedAsDesired = %v but diff = %v; the two must agree", asDesired, got)
 			}
@@ -228,26 +228,26 @@ func TestInstrumentationDiffWebServerMode(t *testing.T) {
 	if !usesLambdaWebAdapter(layers) {
 		t.Fatal("test setup: the adapter layer must be recognized, or this exercises handler mode")
 	}
-	if got := instrumentationDiff(true, fn, base(), layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), ""); len(got) != 0 {
+	if got := instrumentationDiff(true, fn, base(), layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), "", headersDelivery{}); len(got) != 0 {
 		t.Errorf("conformant web-server function: diff = %v, want none", got)
 	}
 
 	// The loader dropped from PYTHONPATH: the agent is no longer loaded even though everything else survived.
 	env := base()
 	delete(env, EnvPythonPath)
-	if got := instrumentationDiff(true, fn, env, layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), ""); !sameSet(got, []string{componentAgentLoader}) {
+	if got := instrumentationDiff(true, fn, env, layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), "", headersDelivery{}); !sameSet(got, []string{componentAgentLoader}) {
 		t.Errorf("missing loader: diff = %v, want [%s]", got, componentAgentLoader)
 	}
 
 	// Python's HTTP protocol pin removed: the loader is there but the SDK cannot export.
 	env = base()
 	delete(env, EnvOtlpProtocol)
-	if got := instrumentationDiff(true, fn, env, layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), ""); !sameSet(got, []string{componentCollectorExport}) {
+	if got := instrumentationDiff(true, fn, env, layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), "", headersDelivery{}); !sameSet(got, []string{componentCollectorExport}) {
 		t.Errorf("missing protocol pin: diff = %v, want [%s]", got, componentCollectorExport)
 	}
 
 	// A handler-mode function must NOT be judged by web-server rules either: the exec wrapper is what it needs.
-	if got := instrumentationDiff(false, fn, base(), layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), ""); !sameSet(got, []string{componentExecWrapper}) {
+	if got := instrumentationDiff(false, fn, base(), layers, observedLayerARN, observeDest, false, "web", observeCollectorCfg(), "", headersDelivery{}); !sameSet(got, []string{componentExecWrapper}) {
 		t.Errorf("handler-mode rules over web-server env: diff = %v, want [%s]", got, componentExecWrapper)
 	}
 }
@@ -657,16 +657,16 @@ func TestCompactConfigurationServiceMismatchIsServiceName(t *testing.T) {
 	env := map[string]string{}
 	m := buildManifest(env, "sdk")
 	applyHandlerEnv(env, runtime, distro, "my-svc", observeDest, false, cfg)
-	if err := compactLambdaEnvironment(env, m, false, runtime, distro, "my-svc", observeDest, nil, false); err != nil {
+	if err := compactLambdaEnvironment(env, m, false, runtime, distro, "my-svc", observeDest, nil, false, headersSecretRef{}); err != nil {
 		t.Fatal(err)
 	}
 	env[store.EnvOdigosManaged], _ = marshalManifest(m)
 	fn := store.LambdaFunction{FunctionName: "stack-Fn-AbC123", Runtime: runtime, Architecture: "x86_64"}
-	if diff := instrumentationDiff(false, fn, env, nil, "", observeDest, false, "my-svc", cfg, distro); len(diff) != 0 {
+	if diff := instrumentationDiff(false, fn, env, nil, "", observeDest, false, "my-svc", cfg, distro, headersDelivery{}); len(diff) != 0 {
 		t.Fatalf("test setup: a source reporting the configured name must be conformant, got %v", diff)
 	}
 	// A source with no name falls back to the function name, which the configuration does not carry.
-	if diff := instrumentationDiff(false, fn, env, nil, "", observeDest, false, "", cfg, distro); !slices.Equal(diff, []string{componentServiceName}) {
+	if diff := instrumentationDiff(false, fn, env, nil, "", observeDest, false, "", cfg, distro, headersDelivery{}); !slices.Equal(diff, []string{componentServiceName}) {
 		t.Fatalf("diff = %v, want [%s]", diff, componentServiceName)
 	}
 }

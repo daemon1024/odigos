@@ -161,6 +161,20 @@ spec:
                 required:
                 - name
                 type: object
+              destinationHeaders:
+                description: DestinationHeaders configures how the destination's headers
+                  reach instrumented workloads.
+                properties:
+                  delivery:
+                    description: |-
+                      Delivery is "environment" (the default) to write the headers into each workload's configuration, or
+                      "secret" to keep them in the provider's secret store (AWS Secrets Manager), which workloads read when they
+                      start, so their values never appear in a workload's configuration.
+                    enum:
+                    - environment
+                    - secret
+                    type: string
+                type: object
               discovery:
                 description: Discovery configures provider resource discovery behavior.
                 properties:

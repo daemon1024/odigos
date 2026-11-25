@@ -33,10 +33,11 @@ func cloudConnectorProvidersFromSpecs(specs []spec.CloudConnectorSpec) []*model.
 
 func cloudConnectorProviderFromSpec(s spec.CloudConnectorSpec) *model.CloudConnectorProvider {
 	return &model.CloudConnectorProvider{
-		Provider:        s.Provider,
-		DisplayName:     s.DisplayName,
-		ConnectorFields: cloudConnectorFields(s.Connector.Fields),
-		BootstrapRegion: &model.CloudConnectorBootstrapRegion{DefaultRegion: s.Connector.BootstrapRegion.DefaultRegion, SupportedRegions: nonNilStrings(s.Connector.BootstrapRegion.SupportedRegions)},
+		Provider:           s.Provider,
+		DisplayName:        s.DisplayName,
+		ConnectorFields:    cloudConnectorFields(s.Connector.Fields),
+		BootstrapRegion:    &model.CloudConnectorBootstrapRegion{DefaultRegion: s.Connector.BootstrapRegion.DefaultRegion, SupportedRegions: nonNilStrings(s.Connector.BootstrapRegion.SupportedRegions)},
+		DestinationHeaders: &model.CloudConnectorDestinationHeaders{SecretStore: s.Connector.DestinationHeaders.SecretStore},
 		Auth: &model.CloudConnectorAuth{
 			Permissions:   nonNilStrings(s.Auth.Permissions),
 			DefaultMethod: s.Auth.DefaultMethod,

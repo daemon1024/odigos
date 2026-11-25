@@ -101,6 +101,14 @@ func (r *mutationResolver) CreateCloudConnector(ctx context.Context, input model
 	if err != nil {
 		return nil, err
 	}
+	var requestedDelivery string
+	if input.DestinationHeadersDelivery != nil {
+		requestedDelivery = *input.DestinationHeadersDelivery
+	}
+	headersDelivery, err := spec.MustGet(input.Provider).Connector.DestinationHeaders.Resolve(requestedDelivery)
+	if err != nil {
+		return nil, err
+	}
 	workloads, computePlatforms := crdCapabilitiesFromInput(input.Provider, input.Capabilities)
 	persistCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -109,6 +117,7 @@ func (r *mutationResolver) CreateCloudConnector(ctx context.Context, input model
 		DisplayName:        input.DisplayName,
 		AccountID:          accountID,
 		BootstrapRegion:    bootstrapRegion,
+		HeadersDelivery:    headersDelivery,
 		AccountDisplayName: input.DisplayName,
 		Workloads:          workloads,
 		ComputePlatforms:   computePlatforms,

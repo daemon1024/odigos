@@ -87,7 +87,18 @@ type Config struct {
 	// Empty on a community install and on a connector whose Deployment was not stamped with it. That is
 	// reported per Collector rather than refused at startup: every other domain works without it.
 	OnPremToken collectorcredential.Secret
+	// HeadersDelivery is how the destination's headers reach instrumented workloads, from the CRD's
+	// spec.destinationHeaders.delivery: HeadersDeliveryEnvironment or HeadersDeliverySecret.
+	HeadersDelivery string
 }
+
+// Destination header delivery modes (see Config.HeadersDelivery).
+const (
+	// HeadersDeliveryEnvironment writes the headers into each workload's configuration.
+	HeadersDeliveryEnvironment = "environment"
+	// HeadersDeliverySecret keeps them in the provider's secret store, which workloads read when they start.
+	HeadersDeliverySecret = "secret"
+)
 
 // FromEnv builds the generic Config from environment variables, validating the universally-required
 // values (connector name, database URL). Providers call this, then read their own env vars.
@@ -129,6 +140,12 @@ func FromEnv() (Config, error) {
 		if err := c.Capabilities.Validate(); err != nil {
 			return c, fmt.Errorf("invalid ODIGOS_CAPABILITIES: %w", err)
 		}
+	}
+
+	c.HeadersDelivery = GetenvDefault("ODIGOS_DESTINATION_HEADERS_DELIVERY", HeadersDeliveryEnvironment)
+	if c.HeadersDelivery != HeadersDeliveryEnvironment && c.HeadersDelivery != HeadersDeliverySecret {
+		return c, fmt.Errorf("ODIGOS_DESTINATION_HEADERS_DELIVERY must be %q or %q, got %q",
+			HeadersDeliveryEnvironment, HeadersDeliverySecret, c.HeadersDelivery)
 	}
 
 	c.RuntimeID = c.PodName

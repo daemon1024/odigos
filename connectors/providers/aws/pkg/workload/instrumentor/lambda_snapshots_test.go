@@ -124,7 +124,7 @@ func TestADOTRealisticExistingEnvironmentBudget(t *testing.T) {
 			distro := lang + "-lambda-adot-application-signals"
 			reconcileCustomerEdits(&m, env, desiredLambdaSharedEnv(&LambdaInstrumentor{}, false, runtime, distro, "odimall-lambda-"+lang, target, false, cfg))
 			applyHandlerEnv(env, runtime, distro, "odimall-lambda-"+lang, target, false, cfg)
-			if err := compactLambdaEnvironment(env, m, false, runtime, distro, "odimall-lambda-"+lang, target, nil, false); err != nil {
+			if err := compactLambdaEnvironment(env, m, false, runtime, distro, "odimall-lambda-"+lang, target, nil, false, headersSecretRef{}); err != nil {
 				t.Fatal(err)
 			}
 			i := &LambdaInstrumentor{snapshots: memorySnapshots{}}
@@ -200,7 +200,7 @@ func TestEveryLambdaDistroCompactEnvironmentAndCustomerIsolation(t *testing.T) {
 					t.Fatal(err)
 				}
 				applyHandlerEnv(env, runtime, recipe.Name, "service", target, false, cfg)
-				if err := compactLambdaEnvironment(env, m, false, runtime, recipe.Name, "service", target, headers, false); err != nil {
+				if err := compactLambdaEnvironment(env, m, false, runtime, recipe.Name, "service", target, headers, false, headersSecretRef{}); err != nil {
 					t.Fatal(err)
 				}
 				for key, value := range original {
@@ -236,7 +236,7 @@ func TestEveryLambdaDistroCompactEnvironmentAndCustomerIsolation(t *testing.T) {
 				if !lambdaSignalConfigurationMatches(virtual, target, recipe.Language, recipe.Name) {
 					t.Fatal("compact config did not preserve SDK signal policy")
 				}
-				if diff := instrumentationDiff(false, fn, env, nil, "", target, false, "service", cfg, recipe.Name); len(diff) != 0 && !(len(diff) == 1 && diff[0] == componentInstrumentationLayer) {
+				if diff := instrumentationDiff(false, fn, env, nil, "", target, false, "service", cfg, recipe.Name, headersDelivery{}); len(diff) != 0 && !(len(diff) == 1 && diff[0] == componentInstrumentationLayer) {
 					t.Fatal(diff)
 				}
 			})

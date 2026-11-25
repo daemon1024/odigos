@@ -97,3 +97,21 @@ func TestBootstrapRegionFromEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestHeadersDeliveryFromEnv(t *testing.T) {
+	t.Setenv("ODIGOS_CONNECTOR_NAME", "aws-prod")
+	t.Setenv("DATABASE_URL", "postgres://db/odigos_central")
+	for value, want := range map[string]string{"": HeadersDeliveryEnvironment, "environment": HeadersDeliveryEnvironment, "secret": HeadersDeliverySecret} {
+		t.Run(value, func(t *testing.T) {
+			t.Setenv("ODIGOS_DESTINATION_HEADERS_DELIVERY", value)
+			cfg, err := FromEnv()
+			if err != nil || cfg.HeadersDelivery != want {
+				t.Fatalf("delivery = %q, %v; want %q", cfg.HeadersDelivery, err, want)
+			}
+		})
+	}
+	t.Setenv("ODIGOS_DESTINATION_HEADERS_DELIVERY", "vault")
+	if _, err := FromEnv(); err == nil {
+		t.Fatal("an unknown delivery mode was accepted")
+	}
+}

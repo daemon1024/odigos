@@ -64,6 +64,10 @@ func (c *Client) UpsertCloudConnector(ctx context.Context, cc *cloudconnectorsv1
 		if cc.Spec.Collectors == nil {
 			cc.Spec.Collectors = existing.Spec.Collectors
 		}
+		// Likewise the header delivery, which only clients that offer the choice send.
+		if cc.Spec.DestinationHeaders.Delivery == "" {
+			cc.Spec.DestinationHeaders = existing.Spec.DestinationHeaders
+		}
 		existing.Spec = cc.Spec
 		if updErr := c.Ctrl.Update(ctx, &existing); updErr != nil {
 			return fmt.Errorf("failed to update OdigosCloudConnector %s/%s: %w", cc.Namespace, cc.Name, updErr)
