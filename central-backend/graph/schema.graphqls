@@ -46,6 +46,9 @@ type ComputePlatform {
   graphqlSchemaVersion: String
   type: String!
   status: String!
+  # Why the platform has its status, when that needs explaining: a connected cloud connector that is
+  # missing required permissions reports status "warning" with the missing permissions here. Null otherwise.
+  statusMessage: String
   connectedAt: Int64
   lastSeenAt: Int64
   users: [User!]!
@@ -55,6 +58,9 @@ type ComputePlatform {
   stats: ComputePlatformStats
   # Collector capability selected on this cloud connector CR. Empty on other platforms.
   collectors: [CloudConnectorCollectorCapability!]!
+  # The cloud connector's last check of its identity's permissions, from the CR status. Null on
+  # other platforms and until the connector reports a check.
+  cloudConnectorPermissions: CloudConnectorPermissions
 }
 
 type ComputePlatformStats {

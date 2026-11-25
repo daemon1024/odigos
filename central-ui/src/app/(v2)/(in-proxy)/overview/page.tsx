@@ -3,10 +3,12 @@
 import React, { useCallback } from 'react';
 import { ROUTES } from '@/utils';
 import { useRouter } from 'next/navigation';
+import { useConnectorDegradedMessage } from '@/hooks';
 import { OverviewNext } from '@odigos/ui-kit/containers';
 
 export default function Page() {
   const router = useRouter();
+  const degradedMessage = useConnectorDegradedMessage();
 
   // Fired by the Source Drawer's "open in Sampling page" hover button.
   // The kit handles both the source-drawer close and staging which rule to
@@ -30,6 +32,7 @@ export default function Page() {
       onRedirectToSampling={onRedirectToSampling}
       onRedirectToUrlTemplatization={onRedirectToUrlTemplatization}
       onOpenRegionalCollectors={onOpenRegionalCollectors}
+      degradedMessage={degradedMessage}
     />
   );
 }

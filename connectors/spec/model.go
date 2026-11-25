@@ -8,7 +8,10 @@
 // documents and aggregates them for test-connection and UI.
 package spec
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Three parallel domains (separate detectors, capabilities, reports), sharing only codebase and
 // connector pod:
@@ -703,6 +706,10 @@ type Type struct {
 	Description string `yaml:"description"`
 	// Permissions: provider-specific permission strings this type needs.
 	Permissions []string `yaml:"permissions"`
+	// OptionalPermissions: the subset of Permissions that only an opt-in sub-feature uses, which the
+	// setup may leave out (e.g. the Lambda Application Signals IAM toggle). A permission check reports
+	// them as optional rather than missing.
+	OptionalPermissions []string `yaml:"optionalPermissions"`
 	// Method: instrumentation/deployment method. Empty for discovery; one of the method consts
 	// for instrumentation/deployment — enforced by spec.Parse (validateFeatureTypes).
 	Method string `yaml:"method"`
@@ -910,6 +917,45 @@ func (s CloudConnectorSpec) RequiredPermissions(caps Capabilities) []string {
 		add(t.Permissions)
 	}
 	return out
+}
+
+// OptionalPermissions returns the subset of RequiredPermissions(caps) that only opt-in sub-features
+// use: a permission is optional when no active type requires it outside its OptionalPermissions.
+func (s CloudConnectorSpec) OptionalPermissions(caps Capabilities) []string {
+	mandatory := map[string]bool{}
+	for _, p := range s.withoutOptionalPermissions().RequiredPermissions(caps) {
+		mandatory[p] = true
+	}
+	var out []string
+	for _, p := range s.RequiredPermissions(caps) {
+		if !mandatory[p] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (s CloudConnectorSpec) withoutOptionalPermissions() CloudConnectorSpec {
+	strip := func(f Feature) Feature {
+		types := make([]Type, len(f.Types))
+		for i, t := range f.Types {
+			optional := map[string]bool{}
+			for _, p := range t.OptionalPermissions {
+				optional[p] = true
+			}
+			t.Permissions = slices.DeleteFunc(slices.Clone(t.Permissions), func(p string) bool { return optional[p] })
+			types[i] = t
+		}
+		f.Types = types
+		return f
+	}
+	s.Workloads.Discovery = strip(s.Workloads.Discovery)
+	s.Workloads.Instrumentation = strip(s.Workloads.Instrumentation)
+	s.ComputePlatforms.Discovery = strip(s.ComputePlatforms.Discovery)
+	s.ComputePlatforms.Installation = strip(s.ComputePlatforms.Installation)
+	s.Collectors.Management = strip(s.Collectors.Management)
+	s.Collectors.Deployment = strip(s.Collectors.Deployment)
+	return s
 }
 
 // CollectorRolePermissions returns the Collector subset for setup artifacts and legacy callers.

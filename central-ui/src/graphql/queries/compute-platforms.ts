@@ -9,11 +9,24 @@ export const GET_COMPUTE_PLATFORMS = gql`
       graphqlSchemaVersion
       type
       status
+      statusMessage
       collectors {
         type
         management
         deployment
         mode
+      }
+      cloudConnectorPermissions {
+        principal
+        verified
+        message
+        missing
+        restricted
+        optional
+        extrasChecked
+        extra
+        broad
+        checkedAt
       }
       connectedAt
       lastSeenAt

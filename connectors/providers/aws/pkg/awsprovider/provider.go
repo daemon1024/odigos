@@ -33,6 +33,7 @@ var (
 	_ baseapi.Provider                 = (*Provider)(nil)
 	_ baseapi.StartupVerifier          = (*Provider)(nil)
 	_ baseapi.WorkloadObserverRegistry = (*Provider)(nil)
+	_ baseapi.PermissionReporter       = (*Provider)(nil)
 )
 
 var awslog = connlog.Subsystem("aws-provider")
@@ -59,6 +60,8 @@ type Provider struct {
 	// ecrImages reads container image configs (via ECR auth or anonymously) for Fargate language
 	// detection. Optional layer: the task-definition heuristics and source overrides work without it.
 	ecrImages workloadinstrumentor.ImageInspector
+	// permissions is the startup IAM permission check, nil until it finishes.
+	permissions atomic.Pointer[baseapi.PermissionReport]
 }
 
 // New builds the AWS provider over the two domain stores and the live config Manager. By default Lambda
@@ -101,11 +104,16 @@ func (p *Provider) Spec() spec.CloudConnectorSpec { return spec.MustGet("aws") }
 // startup (sts:GetCallerIdentity must resolve to the configured account) so a misconfigured connector
 // cannot discover or mutate the wrong account. It then reconciles connector-name→account ownership so a
 // name reused for a different account starts clean. The base aborts startup if this returns an error.
+// The IAM permission check starts here too, in the background, because it must not block or fail startup.
 func (p *Provider) VerifyStartup(ctx context.Context) error {
 	if err := p.cache.VerifyAccount(ctx, p.cfg.AccountID); err != nil {
 		return err
 	}
-	return p.reconcileOwnerAccount(ctx)
+	if err := p.reconcileOwnerAccount(ctx); err != nil {
+		return err
+	}
+	go p.checkPermissions(ctx)
+	return nil
 }
 
 // reconcileOwnerAccount purges the connector's persisted sources/inventory when its name is found to be

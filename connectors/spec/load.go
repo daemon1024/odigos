@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -208,6 +209,26 @@ func validateFeatureTypes(s CloudConnectorSpec) error {
 	// collectors.deployment: method required (tells the deployer which workload kind to create).
 	if err := validateInjectableTypes(s.Collectors.Deployment, "collectors.deployment", collMgmt, collectorMethods, true); err != nil {
 		return err
+	}
+	return validateOptionalPermissions(s)
+}
+
+// validateOptionalPermissions keeps each type's optionalPermissions a subset of its permissions, because
+// the setup policy is built from permissions and only the permission check reads the optional marking.
+func validateOptionalPermissions(s CloudConnectorSpec) error {
+	features := map[string]Feature{
+		"workloads.discovery": s.Workloads.Discovery, "workloads.instrumentation": s.Workloads.Instrumentation,
+		"computePlatforms.discovery": s.ComputePlatforms.Discovery, "computePlatforms.installation": s.ComputePlatforms.Installation,
+		"collectors.management": s.Collectors.Management, "collectors.deployment": s.Collectors.Deployment,
+	}
+	for label, f := range features {
+		for _, t := range f.Types {
+			for _, p := range t.OptionalPermissions {
+				if !slices.Contains(t.Permissions, p) {
+					return fmt.Errorf("connector spec: %s type %q lists optional permission %q that is not in its permissions", label, t.Name, p)
+				}
+			}
+		}
 	}
 	return nil
 }

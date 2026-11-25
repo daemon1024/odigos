@@ -5,6 +5,9 @@ import (
 	"errors"
 	"sort"
 	"testing"
+	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/odigos-io/odigos/central-backend/graph/model"
 	"github.com/odigos-io/odigos/central-backend/internal/consts"
@@ -24,6 +27,41 @@ func TestCloudConnectorCollectorModes(t *testing.T) {
 	}
 	if got[0].Deployment || !got[1].Deployment {
 		t.Fatalf("deployment flags lost: %+v", got)
+	}
+}
+
+func TestCloudConnectorPermissions(t *testing.T) {
+	if got := cloudConnectorPermissions(nil); got != nil {
+		t.Fatalf("unreported check = %+v, want nil", got)
+	}
+	checkedAt := metav1.NewTime(time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC))
+	got := cloudConnectorPermissions(&cloudconnectorsv1.CloudConnectorPermissionsStatus{
+		Principal: "arn:aws:iam::123456789012:role/OdigosConnectorRole",
+		Verified:  true,
+		Missing:   []string{"lambda:ListAliases"},
+		CheckedAt: &checkedAt,
+	})
+	if got.Principal == nil || *got.Principal != "arn:aws:iam::123456789012:role/OdigosConnectorRole" || !got.Verified || got.Message != nil {
+		t.Fatalf("permissions = %+v", got)
+	}
+	if len(got.Missing) != 1 || got.Restricted == nil || got.Optional == nil || got.Extra == nil || got.Broad == nil {
+		t.Fatalf("lists must be non-nil for the non-null GraphQL fields: %+v", got)
+	}
+	if got.CheckedAt == nil || *got.CheckedAt != int(checkedAt.UnixMilli()) {
+		t.Fatalf("checkedAt = %v", got.CheckedAt)
+	}
+}
+
+func TestMissingPermissionsMessage(t *testing.T) {
+	if got := missingPermissionsMessage(&cloudconnectorsv1.CloudConnectorPermissionsStatus{Verified: true}); got != nil {
+		t.Fatalf("no missing permissions = %q, want nil", *got)
+	}
+	got := missingPermissionsMessage(&cloudconnectorsv1.CloudConnectorPermissionsStatus{
+		Principal: "arn:aws:iam::123456789012:user/odigos",
+		Missing:   []string{"lambda:ListAliases"},
+	})
+	if got == nil || *got != "Missing 1 required cloud permission: lambda:ListAliases. Grant it to arn:aws:iam::123456789012:user/odigos" {
+		t.Fatalf("message = %v", got)
 	}
 }
 

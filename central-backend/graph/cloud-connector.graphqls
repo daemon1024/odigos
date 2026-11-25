@@ -155,6 +155,29 @@ type CloudConnectorCollectorCapability {
   mode: String!
 }
 
+# Mirrors OdigosCloudConnector status.permissions.
+type CloudConnectorPermissions {
+  # The identity checked, e.g. an IAM role ARN.
+  principal: String
+  # False when the check could not run; message says why.
+  verified: Boolean!
+  message: String
+  # Required permissions the identity is not granted.
+  missing: [String!]!
+  # Required permissions granted only on specific resources or under conditions, which the check cannot verify.
+  restricted: [String!]!
+  # Required permissions not granted that only an opt-in sub-feature uses; the setup may leave them out.
+  optional: [String!]!
+  # False when the identity may not read its own policies, so extra and broad are not computed.
+  extrasChecked: Boolean!
+  # Granted permissions no enabled capability requires.
+  extra: [String!]!
+  # Wildcard grants that cover required permissions and possibly more.
+  broad: [String!]!
+  # Milliseconds since the epoch.
+  checkedAt: Int64
+}
+
 input TestCloudConnectorConnectionInput {
   # Provider key, e.g. "aws".
   provider: String!

@@ -2,6 +2,7 @@ package spec
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -375,5 +376,33 @@ func TestDestinationHeadersDelivery(t *testing.T) {
 		if _, err := MustGet(provider).Connector.DestinationHeaders.Resolve("secret"); err == nil {
 			t.Errorf("%s accepted secret delivery it does not implement", provider)
 		}
+	}
+}
+
+func TestAWSOptionalPermissions(t *testing.T) {
+	s := MustGet("aws")
+	signals := []string{
+		"iam:GetPolicy", "iam:ListAttachedRolePolicies", "iam:AttachRolePolicy", "iam:GetRole",
+		"application-signals:StartDiscovery", "iam:CreateServiceLinkedRole", "cloudtrail:CreateServiceLinkedChannel",
+	}
+
+	automatic := Capabilities{Workloads: []WorkloadCapability{{Type: "aws.lambda", Discovery: true, Instrumentation: true}}}
+	optional := s.OptionalPermissions(automatic)
+	slices.Sort(optional)
+	want := slices.Clone(signals)
+	slices.Sort(want)
+	if !slices.Equal(optional, want) {
+		t.Fatalf("optional permissions = %v, want %v", optional, want)
+	}
+	required := s.RequiredPermissions(automatic)
+	for _, p := range signals {
+		if !slices.Contains(required, p) {
+			t.Fatalf("optional permission %q must stay in RequiredPermissions, which builds the setup policy", p)
+		}
+	}
+
+	manual := Capabilities{Workloads: []WorkloadCapability{{Type: "aws.lambda", Discovery: true}}}
+	if got := s.OptionalPermissions(manual); len(got) != 0 {
+		t.Fatalf("manual Lambda has no optional permissions, got %v", got)
 	}
 }

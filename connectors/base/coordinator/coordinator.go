@@ -307,6 +307,11 @@ func (c *Coordinator) tickHeartbeat(ctx context.Context, cancelLoops context.Can
 		"workloadReportKinds": c.workloadKinds,
 	}
 	c.mergeAwaitingManual(health)
+	if reporter, ok := c.provider.(api.PermissionReporter); ok {
+		if report, ok := reporter.PermissionReport(); ok {
+			health["permissions"] = report
+		}
+	}
 	if err := c.store.Heartbeat(ctx, status, health); err != nil {
 		coordLog.Error("heartbeat write failed", "status", status, "error", err)
 	} else {

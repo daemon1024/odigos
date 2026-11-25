@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	cloudconnectorsv1 "github.com/odigos-io/odigos/api/cloud-connectors/v1alpha1"
 	cpg "github.com/odigos-io/odigos/connectors/postgres"
 )
 
@@ -37,6 +38,8 @@ type Snapshot struct {
 	// ManualInstrumentationWorkloads samples the retained workloads (kind/serviceName), capped by the
 	// connector. The count above is authoritative; this is somewhere to start looking.
 	ManualInstrumentationWorkloads []string
+	// Permissions is the runtime's last permission check, nil until the runtime reports one.
+	Permissions *cloudconnectorsv1.CloudConnectorPermissionsStatus
 }
 
 type Reader struct {
@@ -103,10 +106,13 @@ func (r *Reader) Get(ctx context.Context, connectorName string) (Snapshot, error
 		AwaitingManualCleanup          bool     `json:"awaitingManualCleanup"`
 		ManualInstrumentationRetained  int      `json:"manualInstrumentationRetained"`
 		ManualInstrumentationWorkloads []string `json:"manualInstrumentationWorkloads"`
+		// Written by the connector as base api.PermissionReport, which shares these JSON names.
+		Permissions *cloudconnectorsv1.CloudConnectorPermissionsStatus `json:"permissions"`
 	}
 	if len(healthBytes) > 0 {
 		_ = json.Unmarshal(healthBytes, &health)
 	}
+	s.Permissions = health.Permissions
 	s.DiscoveryReady = health.DiscoveryReady
 	s.Authenticated = health.Authenticated
 	s.ShutdownComplete = health.ShutdownComplete

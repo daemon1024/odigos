@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
@@ -136,24 +137,79 @@ func appendCloudConnectors(ctx context.Context, cpMap map[string]*model.ComputeP
 		// registration. Without a connected runtime, fall back to a non-routable
 		// CR row that surfaces the connector's lifecycle phase (pending/connecting).
 		routableID := string(cc.UID)
+		permissions := cloudConnectorPermissions(cc.Status.Permissions)
+		statusMessage := missingPermissionsMessage(cc.Status.Permissions)
 		if existing, ok := cpMap[routableID]; ok {
 			existing.Type = string(consts.PlatformTypeConnector)
 			existing.Name = name
 			existing.Collectors = collectors
+			existing.CloudConnectorPermissions = permissions
+			// Still connected, so it stays openable, but it works only partly.
+			if statusMessage != nil && existing.Status == string(consts.StatusConnected) {
+				existing.Status = statusWarning
+				existing.StatusMessage = statusMessage
+			}
 			continue
 		}
 
 		cpMap[routableID] = &model.ComputePlatform{
-			ID:            routableID,
-			Name:          name,
-			OdigosVersion: cloudConnectorVersion(cc),
-			Type:          string(consts.PlatformTypeConnector),
-			Status:        mapCloudConnectorPhase(cc.Status.Phase),
-			Users:         []*model.User{},
-			Teams:         []*model.Team{},
-			Collectors:    collectors,
+			ID:                        routableID,
+			Name:                      name,
+			OdigosVersion:             cloudConnectorVersion(cc),
+			Type:                      string(consts.PlatformTypeConnector),
+			Status:                    mapCloudConnectorPhase(cc.Status.Phase),
+			StatusMessage:             statusMessage,
+			Users:                     []*model.User{},
+			Teams:                     []*model.Team{},
+			Collectors:                collectors,
+			CloudConnectorPermissions: permissions,
 		}
 	}
+}
+
+// statusWarning is the UI StatusType a degraded connector reports.
+const statusWarning = "warning"
+
+func missingPermissionsMessage(p *cloudconnectorsv1.CloudConnectorPermissionsStatus) *string {
+	if p == nil || len(p.Missing) == 0 {
+		return nil
+	}
+	noun, pronoun := "permission", "it"
+	if len(p.Missing) > 1 {
+		noun, pronoun = "permissions", "them"
+	}
+	msg := fmt.Sprintf("Missing %d required cloud %s: %s", len(p.Missing), noun, strings.Join(p.Missing, ", "))
+	if p.Principal != "" {
+		msg += fmt.Sprintf(". Grant %s to %s", pronoun, p.Principal)
+	}
+	return &msg
+}
+
+func cloudConnectorPermissions(p *cloudconnectorsv1.CloudConnectorPermissionsStatus) *model.CloudConnectorPermissions {
+	if p == nil {
+		return nil
+	}
+	// The GraphQL lists are non-null, so nil slices become empty ones.
+	out := &model.CloudConnectorPermissions{
+		Verified:      p.Verified,
+		ExtrasChecked: p.ExtrasChecked,
+		Missing:       append([]string{}, p.Missing...),
+		Restricted:    append([]string{}, p.Restricted...),
+		Optional:      append([]string{}, p.Optional...),
+		Extra:         append([]string{}, p.Extra...),
+		Broad:         append([]string{}, p.Broad...),
+	}
+	if p.Principal != "" {
+		out.Principal = &p.Principal
+	}
+	if p.Message != "" {
+		out.Message = &p.Message
+	}
+	if p.CheckedAt != nil {
+		checkedAt := int(p.CheckedAt.UnixMilli())
+		out.CheckedAt = &checkedAt
+	}
+	return out
 }
 
 func cloudConnectorCollectors(in []cloudconnectorsv1.CloudConnectorCollectorCapability) []*model.CloudConnectorCollectorCapability {
@@ -189,7 +245,7 @@ func mapCloudConnectorPhase(phase cloudconnectorsv1.CloudConnectorPhase) string 
 	case cloudconnectorsv1.CloudConnectorPhaseConnected:
 		return string(consts.StatusConnected) // "success"
 	case cloudconnectorsv1.CloudConnectorPhaseDegraded:
-		return "warning"
+		return statusWarning
 	case cloudconnectorsv1.CloudConnectorPhaseError:
 		return string(consts.StatusDisconnected) // "error"
 	case cloudconnectorsv1.CloudConnectorPhaseDisabled:

@@ -81,6 +81,7 @@ type Cache struct {
 	mu              sync.Mutex
 	byRegion        map[string]aws.Config
 	regions         []string
+	callerARN       string
 }
 
 // NewCache builds a config cache over the runtime credentials.
@@ -134,7 +135,22 @@ func (c *Cache) VerifyAccount(ctx context.Context, expectedAccountID string) err
 		return fmt.Errorf("aws account boundary violation: credentials resolve to account %q but the connector is configured for account %q", got, expectedAccountID)
 	}
 	log.Info("aws account boundary verified", "account", expectedAccountID, "identity", aws.ToString(out.Arn))
+	c.mu.Lock()
+	c.callerARN = aws.ToString(out.Arn)
+	c.mu.Unlock()
 	return nil
+}
+
+// CallerARN returns the identity VerifyAccount resolved, or "" before it has run.
+func (c *Cache) CallerARN() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.callerARN
+}
+
+// BootstrapConfig returns the aws.Config for the bootstrap region, for global services such as IAM.
+func (c *Cache) BootstrapConfig(ctx context.Context) (aws.Config, error) {
+	return c.Config(ctx, c.bootstrapRegion)
 }
 
 // EnabledRegions resolves (and memoizes) the account's enabled regions via ec2:DescribeRegions.

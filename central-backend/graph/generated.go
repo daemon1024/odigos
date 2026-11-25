@@ -102,6 +102,19 @@ type ComplexityRoot struct {
 		Tooltip        func(childComplexity int) int
 	}
 
+	CloudConnectorPermissions struct {
+		Broad         func(childComplexity int) int
+		CheckedAt     func(childComplexity int) int
+		Extra         func(childComplexity int) int
+		ExtrasChecked func(childComplexity int) int
+		Message       func(childComplexity int) int
+		Missing       func(childComplexity int) int
+		Optional      func(childComplexity int) int
+		Principal     func(childComplexity int) int
+		Restricted    func(childComplexity int) int
+		Verified      func(childComplexity int) int
+	}
+
 	CloudConnectorProvider struct {
 		Auth               func(childComplexity int) int
 		BootstrapRegion    func(childComplexity int) int
@@ -165,18 +178,20 @@ type ComplexityRoot struct {
 	}
 
 	ComputePlatform struct {
-		Collectors           func(childComplexity int) int
-		ConnectedAt          func(childComplexity int) int
-		GraphqlSchemaVersion func(childComplexity int) int
-		ID                   func(childComplexity int) int
-		LastSeenAt           func(childComplexity int) int
-		Name                 func(childComplexity int) int
-		OdigosVersion        func(childComplexity int) int
-		Stats                func(childComplexity int) int
-		Status               func(childComplexity int) int
-		Teams                func(childComplexity int) int
-		Type                 func(childComplexity int) int
-		Users                func(childComplexity int) int
+		CloudConnectorPermissions func(childComplexity int) int
+		Collectors                func(childComplexity int) int
+		ConnectedAt               func(childComplexity int) int
+		GraphqlSchemaVersion      func(childComplexity int) int
+		ID                        func(childComplexity int) int
+		LastSeenAt                func(childComplexity int) int
+		Name                      func(childComplexity int) int
+		OdigosVersion             func(childComplexity int) int
+		Stats                     func(childComplexity int) int
+		Status                    func(childComplexity int) int
+		StatusMessage             func(childComplexity int) int
+		Teams                     func(childComplexity int) int
+		Type                      func(childComplexity int) int
+		Users                     func(childComplexity int) int
 	}
 
 	ComputePlatformStats struct {
@@ -677,6 +692,67 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.CloudConnectorField.Tooltip(childComplexity), true
 
+	case "CloudConnectorPermissions.broad":
+		if e.ComplexityRoot.CloudConnectorPermissions.Broad == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Broad(childComplexity), true
+	case "CloudConnectorPermissions.checkedAt":
+		if e.ComplexityRoot.CloudConnectorPermissions.CheckedAt == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.CheckedAt(childComplexity), true
+	case "CloudConnectorPermissions.extra":
+		if e.ComplexityRoot.CloudConnectorPermissions.Extra == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Extra(childComplexity), true
+	case "CloudConnectorPermissions.extrasChecked":
+		if e.ComplexityRoot.CloudConnectorPermissions.ExtrasChecked == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.ExtrasChecked(childComplexity), true
+	case "CloudConnectorPermissions.message":
+		if e.ComplexityRoot.CloudConnectorPermissions.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Message(childComplexity), true
+	case "CloudConnectorPermissions.missing":
+		if e.ComplexityRoot.CloudConnectorPermissions.Missing == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Missing(childComplexity), true
+	case "CloudConnectorPermissions.optional":
+		if e.ComplexityRoot.CloudConnectorPermissions.Optional == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Optional(childComplexity), true
+	case "CloudConnectorPermissions.principal":
+		if e.ComplexityRoot.CloudConnectorPermissions.Principal == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Principal(childComplexity), true
+	case "CloudConnectorPermissions.restricted":
+		if e.ComplexityRoot.CloudConnectorPermissions.Restricted == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Restricted(childComplexity), true
+	case "CloudConnectorPermissions.verified":
+		if e.ComplexityRoot.CloudConnectorPermissions.Verified == nil {
+			break
+		}
+
+		return e.ComplexityRoot.CloudConnectorPermissions.Verified(childComplexity), true
+
 	case "CloudConnectorProvider.auth":
 		if e.ComplexityRoot.CloudConnectorProvider.Auth == nil {
 			break
@@ -930,6 +1006,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ClusterSnapshot.Timestamp(childComplexity), true
 
+	case "ComputePlatform.cloudConnectorPermissions":
+		if e.ComplexityRoot.ComputePlatform.CloudConnectorPermissions == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ComputePlatform.CloudConnectorPermissions(childComplexity), true
 	case "ComputePlatform.collectors":
 		if e.ComplexityRoot.ComputePlatform.Collectors == nil {
 			break
@@ -984,6 +1066,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ComputePlatform.Status(childComplexity), true
+	case "ComputePlatform.statusMessage":
+		if e.ComplexityRoot.ComputePlatform.StatusMessage == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ComputePlatform.StatusMessage(childComplexity), true
 	case "ComputePlatform.teams":
 		if e.ComplexityRoot.ComputePlatform.Teams == nil {
 			break
@@ -2186,6 +2274,32 @@ func (ec *executionContext) childFields_CloudConnectorField(ctx context.Context,
 	return nil, fmt.Errorf("no field named %q was found under type CloudConnectorField", field.Name)
 }
 
+func (ec *executionContext) childFields_CloudConnectorPermissions(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "principal":
+		return ec.fieldContext_CloudConnectorPermissions_principal(ctx, field)
+	case "verified":
+		return ec.fieldContext_CloudConnectorPermissions_verified(ctx, field)
+	case "message":
+		return ec.fieldContext_CloudConnectorPermissions_message(ctx, field)
+	case "missing":
+		return ec.fieldContext_CloudConnectorPermissions_missing(ctx, field)
+	case "restricted":
+		return ec.fieldContext_CloudConnectorPermissions_restricted(ctx, field)
+	case "optional":
+		return ec.fieldContext_CloudConnectorPermissions_optional(ctx, field)
+	case "extrasChecked":
+		return ec.fieldContext_CloudConnectorPermissions_extrasChecked(ctx, field)
+	case "extra":
+		return ec.fieldContext_CloudConnectorPermissions_extra(ctx, field)
+	case "broad":
+		return ec.fieldContext_CloudConnectorPermissions_broad(ctx, field)
+	case "checkedAt":
+		return ec.fieldContext_CloudConnectorPermissions_checkedAt(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type CloudConnectorPermissions", field.Name)
+}
+
 func (ec *executionContext) childFields_CloudConnectorProvider(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "provider":
@@ -2324,6 +2438,8 @@ func (ec *executionContext) childFields_ComputePlatform(ctx context.Context, fie
 		return ec.fieldContext_ComputePlatform_type(ctx, field)
 	case "status":
 		return ec.fieldContext_ComputePlatform_status(ctx, field)
+	case "statusMessage":
+		return ec.fieldContext_ComputePlatform_statusMessage(ctx, field)
 	case "connectedAt":
 		return ec.fieldContext_ComputePlatform_connectedAt(ctx, field)
 	case "lastSeenAt":
@@ -2336,6 +2452,8 @@ func (ec *executionContext) childFields_ComputePlatform(ctx context.Context, fie
 		return ec.fieldContext_ComputePlatform_stats(ctx, field)
 	case "collectors":
 		return ec.fieldContext_ComputePlatform_collectors(ctx, field)
+	case "cloudConnectorPermissions":
+		return ec.fieldContext_ComputePlatform_cloudConnectorPermissions(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type ComputePlatform", field.Name)
 }
@@ -4280,6 +4398,236 @@ func (ec *executionContext) fieldContext_CloudConnectorField_envVar(_ context.Co
 	return graphql.NewScalarFieldContext("CloudConnectorField", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _CloudConnectorPermissions_principal(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_principal(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Principal, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_principal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_verified(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_verified(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Verified, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_verified(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_message(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_missing(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_missing(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Missing, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_missing(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_restricted(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_restricted(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Restricted, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_restricted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_optional(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_optional(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Optional, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_optional(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_extrasChecked(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_extrasChecked(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExtrasChecked, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
+			return ec.marshalNBoolean2bool(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_extrasChecked(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type Boolean does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_extra(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_extra(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Extra, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_extra(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_broad(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_broad(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Broad, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
+			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_broad(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
+func (ec *executionContext) _CloudConnectorPermissions_checkedAt(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorPermissions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_CloudConnectorPermissions_checkedAt(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CheckedAt, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *int) graphql.Marshaler {
+			return ec.marshalOInt642ᚖint(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_CloudConnectorPermissions_checkedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("CloudConnectorPermissions", field, false, false, errors.New("field of type Int64 does not have child fields"))
+}
+
 func (ec *executionContext) _CloudConnectorProvider_provider(ctx context.Context, field graphql.CollectedField, obj *model.CloudConnectorProvider) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5442,6 +5790,29 @@ func (ec *executionContext) fieldContext_ComputePlatform_status(_ context.Contex
 	return graphql.NewScalarFieldContext("ComputePlatform", field, false, false, errors.New("field of type String does not have child fields"))
 }
 
+func (ec *executionContext) _ComputePlatform_statusMessage(ctx context.Context, field graphql.CollectedField, obj *model.ComputePlatform) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ComputePlatform_statusMessage(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.StatusMessage, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
+			return ec.marshalOString2ᚖstring(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ComputePlatform_statusMessage(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ComputePlatform", field, false, false, errors.New("field of type String does not have child fields"))
+}
+
 func (ec *executionContext) _ComputePlatform_connectedAt(ctx context.Context, field graphql.CollectedField, obj *model.ComputePlatform) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -5611,6 +5982,38 @@ func (ec *executionContext) fieldContext_ComputePlatform_collectors(_ context.Co
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields_CloudConnectorCollectorCapability(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ComputePlatform_cloudConnectorPermissions(ctx context.Context, field graphql.CollectedField, obj *model.ComputePlatform) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ComputePlatform_cloudConnectorPermissions(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CloudConnectorPermissions, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CloudConnectorPermissions) graphql.Marshaler {
+			return ec.marshalOCloudConnectorPermissions2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorPermissions(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ComputePlatform_cloudConnectorPermissions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ComputePlatform",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_CloudConnectorPermissions(ctx, field)
 		},
 	}
 	return fc, nil
@@ -11617,6 +12020,89 @@ func (ec *executionContext) _CloudConnectorField(ctx context.Context, sel ast.Se
 	return out
 }
 
+var cloudConnectorPermissionsImplementors = []string{"CloudConnectorPermissions"}
+
+func (ec *executionContext) _CloudConnectorPermissions(ctx context.Context, sel ast.SelectionSet, obj *model.CloudConnectorPermissions) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, cloudConnectorPermissionsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferredFieldSet := graphql.NewFieldSet(nil)
+	deferLabelToView := make(map[string]*graphql.FieldSetView)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CloudConnectorPermissions")
+		case "principal":
+			out.Values[i] = ec._CloudConnectorPermissions_principal(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "verified":
+			out.Values[i] = ec._CloudConnectorPermissions_verified(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "message":
+			out.Values[i] = ec._CloudConnectorPermissions_message(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		case "missing":
+			out.Values[i] = ec._CloudConnectorPermissions_missing(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "restricted":
+			out.Values[i] = ec._CloudConnectorPermissions_restricted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "optional":
+			out.Values[i] = ec._CloudConnectorPermissions_optional(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "extrasChecked":
+			out.Values[i] = ec._CloudConnectorPermissions_extrasChecked(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "extra":
+			out.Values[i] = ec._CloudConnectorPermissions_extra(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "broad":
+			out.Values[i] = ec._CloudConnectorPermissions_broad(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "checkedAt":
+			out.Values[i] = ec._CloudConnectorPermissions_checkedAt(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.Deferred, int32(min(len(deferLabelToView), math.MaxInt32)))
+
+	ec.ProcessDeferredGroup(graphql.DeferredGroup{
+		Defers:   deferLabelToView,
+		Path:     graphql.GetPath(ctx),
+		FieldSet: deferredFieldSet,
+		Context:  ctx,
+	})
+
+	return out
+}
+
 var cloudConnectorProviderImplementors = []string{"CloudConnectorProvider"}
 
 func (ec *executionContext) _CloudConnectorProvider(ctx context.Context, sel ast.SelectionSet, obj *model.CloudConnectorProvider) graphql.Marshaler {
@@ -12095,6 +12581,11 @@ func (ec *executionContext) _ComputePlatform(ctx context.Context, sel ast.Select
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "statusMessage":
+			out.Values[i] = ec._ComputePlatform_statusMessage(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "connectedAt":
 			out.Values[i] = ec._ComputePlatform_connectedAt(ctx, field, obj)
 			if out.Values[i] == graphql.RequiredNull {
@@ -12123,6 +12614,11 @@ func (ec *executionContext) _ComputePlatform(ctx context.Context, sel ast.Select
 		case "collectors":
 			out.Values[i] = ec._ComputePlatform_collectors(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cloudConnectorPermissions":
+			out.Values[i] = ec._ComputePlatform_cloudConnectorPermissions(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
 		default:
@@ -15376,6 +15872,13 @@ func (ec *executionContext) unmarshalOCloudConnectorCollectorCapabilityInput2ᚕ
 		}
 	}
 	return res, nil
+}
+
+func (ec *executionContext) marshalOCloudConnectorPermissions2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐCloudConnectorPermissions(ctx context.Context, sel ast.SelectionSet, v *model.CloudConnectorPermissions) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._CloudConnectorPermissions(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOClusterSnapshot2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋcentralᚑbackendᚋgraphᚋmodelᚐClusterSnapshot(ctx context.Context, sel ast.SelectionSet, v *model.ClusterSnapshot) graphql.Marshaler {

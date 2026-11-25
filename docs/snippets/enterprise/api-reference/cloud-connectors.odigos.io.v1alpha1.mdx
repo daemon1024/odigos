@@ -340,6 +340,138 @@ start, so their values never appear in a workload's configuration.</p>
 </tbody>
 </table>
 
+## `CloudConnectorPermissionsStatus` <a id="CloudConnectorPermissionsStatus"></a>
+
+
+**Appears in:**
+
+- [OdigosCloudConnectorStatus](#OdigosCloudConnectorStatus)
+
+<p>CloudConnectorPermissionsStatus is the runtime's last check of its provider identity's permissions
+against the permissions its enabled capabilities require. The runtime checks at startup, so an
+upgrade or a capability change re-checks.</p>
+
+<table class="table">
+<thead><tr><th width="30%">Field</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+
+
+<tr>
+<td>
+<code>principal</code>
+</td>
+<td>
+<code>string</code>
+</td>
+<td>
+   <p>Principal is the identity that was checked, e.g. an IAM role ARN.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>verified</code> <B>[Required]</B>
+</td>
+<td>
+<code>bool</code>
+</td>
+<td>
+   <p>Verified is false when the check could not run; Message says why.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>message</code>
+</td>
+<td>
+<code>string</code>
+</td>
+<td>
+   <span class="text-muted">No description provided.</span>
+   </td>
+</tr>
+<tr>
+<td>
+<code>missing</code>
+</td>
+<td>
+<code>[]string</code>
+</td>
+<td>
+   <p>Missing are required permissions the identity is not granted.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>restricted</code>
+</td>
+<td>
+<code>[]string</code>
+</td>
+<td>
+   <p>Restricted are required permissions granted only on specific resources or under conditions,
+which the check cannot verify.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>optional</code>
+</td>
+<td>
+<code>[]string</code>
+</td>
+<td>
+   <p>Optional are required permissions the identity is not granted that only an opt-in sub-feature
+uses, which the setup may leave out.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>extrasChecked</code>
+</td>
+<td>
+<code>bool</code>
+</td>
+<td>
+   <p>ExtrasChecked is false when the identity may not read its own policies, so Extra and Broad are
+not computed.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>extra</code>
+</td>
+<td>
+<code>[]string</code>
+</td>
+<td>
+   <p>Extra are granted permissions that no enabled capability requires.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>broad</code>
+</td>
+<td>
+<code>[]string</code>
+</td>
+<td>
+   <p>Broad are wildcard grants that cover required permissions and possibly more.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>checkedAt</code>
+</td>
+<td>
+<a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.31/#time-v1-meta"><code>meta/v1.Time</code></a>
+</td>
+<td>
+   <span class="text-muted">No description provided.</span>
+   </td>
+</tr>
+</tbody>
+</table>
+
 ## `CloudConnectorPhase` <a id="CloudConnectorPhase"></a>
 
 (Alias of `string`)
@@ -808,6 +940,17 @@ understands it.</p>
 </tr>
 <tr>
 <td>
+<code>permissions</code>
+</td>
+<td>
+<a href="#CloudConnectorPermissionsStatus"><code>CloudConnectorPermissionsStatus</code></a>
+</td>
+<td>
+   <p>Permissions mirrors the runtime's last permission check.</p>
+</td>
+</tr>
+<tr>
+<td>
 <code>conditions</code>
 </td>
 <td>
@@ -816,7 +959,7 @@ understands it.</p>
 <td>
    <p>Conditions represent the latest available observations of the connector's state.
 Known condition types: RuntimeDeploymentReady, SchemaReady, RuntimeRegistered, Authenticated,
-DiscoveryReady, CleanupFailed.</p>
+DiscoveryReady, PermissionsVerified, CleanupFailed.</p>
 </td>
 </tr>
 </tbody>

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"time"
 
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorsettings"
 	"github.com/odigos-io/odigos/connectors/spec"
@@ -117,6 +118,30 @@ type ComputePlatformReconciler interface {
 // connector never discovers or mutates resources when its provider preconditions are not satisfied.
 type StartupVerifier interface {
 	VerifyStartup(ctx context.Context) error
+}
+
+// PermissionReporter is an optional capability a Provider may implement to report whether its cloud
+// identity holds the permissions the connector's capabilities require. The base copies the latest
+// report into every heartbeat; ok is false until the provider has one.
+type PermissionReporter interface {
+	PermissionReport() (report PermissionReport, ok bool)
+}
+
+// PermissionReport is the heartbeat form of a provider permission check. connector-runtime decodes it
+// into the OdigosCloudConnector status, so the JSON names match CloudConnectorPermissionsStatus.
+type PermissionReport struct {
+	Principal     string   `json:"principal,omitempty"`
+	Verified      bool     `json:"verified"`
+	Message       string   `json:"message,omitempty"`
+	Missing       []string `json:"missing,omitempty"`
+	Restricted    []string `json:"restricted,omitempty"`
+	Optional      []string `json:"optional,omitempty"`
+	ExtrasChecked bool     `json:"extrasChecked,omitempty"`
+	Extra         []string `json:"extra,omitempty"`
+	Broad         []string `json:"broad,omitempty"`
+	// CheckedAt is whole seconds, the precision the CR status keeps, so mirroring it does not rewrite
+	// the status on every reconcile.
+	CheckedAt time.Time `json:"checkedAt"`
 }
 
 // Prerequisite is an optional capability a Detector or Reconciler may implement when its step depends

@@ -253,6 +253,51 @@ type CloudConnectorProviderIdentity struct {
 	DisplayName string `json:"displayName,omitempty"`
 }
 
+// CloudConnectorPermissionsStatus is the runtime's last check of its provider identity's permissions
+// against the permissions its enabled capabilities require. The runtime checks at startup, so an
+// upgrade or a capability change re-checks.
+type CloudConnectorPermissionsStatus struct {
+	// Principal is the identity that was checked, e.g. an IAM role ARN.
+	// +optional
+	Principal string `json:"principal,omitempty"`
+
+	// Verified is false when the check could not run; Message says why.
+	Verified bool `json:"verified"`
+
+	// +optional
+	Message string `json:"message,omitempty"`
+
+	// Missing are required permissions the identity is not granted.
+	// +optional
+	Missing []string `json:"missing,omitempty"`
+
+	// Restricted are required permissions granted only on specific resources or under conditions,
+	// which the check cannot verify.
+	// +optional
+	Restricted []string `json:"restricted,omitempty"`
+
+	// Optional are required permissions the identity is not granted that only an opt-in sub-feature
+	// uses, which the setup may leave out.
+	// +optional
+	Optional []string `json:"optional,omitempty"`
+
+	// ExtrasChecked is false when the identity may not read its own policies, so Extra and Broad are
+	// not computed.
+	// +optional
+	ExtrasChecked bool `json:"extrasChecked,omitempty"`
+
+	// Extra are granted permissions that no enabled capability requires.
+	// +optional
+	Extra []string `json:"extra,omitempty"`
+
+	// Broad are wildcard grants that cover required permissions and possibly more.
+	// +optional
+	Broad []string `json:"broad,omitempty"`
+
+	// +optional
+	CheckedAt *metav1.Time `json:"checkedAt,omitempty"`
+}
+
 type OdigosCloudConnectorStatus struct {
 	// Phase is a coarse cached lifecycle phase.
 	// +optional
@@ -274,9 +319,13 @@ type OdigosCloudConnectorStatus struct {
 	// +optional
 	ProviderIdentity *CloudConnectorProviderIdentity `json:"providerIdentity,omitempty"`
 
+	// Permissions mirrors the runtime's last permission check.
+	// +optional
+	Permissions *CloudConnectorPermissionsStatus `json:"permissions,omitempty"`
+
 	// Conditions represent the latest available observations of the connector's state.
 	// Known condition types: RuntimeDeploymentReady, SchemaReady, RuntimeRegistered, Authenticated,
-	// DiscoveryReady, CleanupFailed.
+	// DiscoveryReady, PermissionsVerified, CleanupFailed.
 	// +patchMergeKey=type
 	// +patchStrategy=merge
 	// +listType=map

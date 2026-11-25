@@ -58,6 +58,7 @@ const (
 	condDiscoveryReady  = "DiscoveryReady"
 	condReplicasClamped = "RuntimeReplicasClamped"
 	condProviderLocked  = "ProviderImmutable"
+	condPermissions     = "PermissionsVerified"
 )
 
 // Config holds controller-level settings.
@@ -496,14 +497,17 @@ func (r *Reconciler) computeStatus(ctx context.Context, cr *cloudconnectorsv1.Od
 		setUnknown(cr, "HeartbeatUnavailable", "Could not read the runtime heartbeat from Postgres")
 	case !hb.Found:
 		meta.SetStatusCondition(&cr.Status.Conditions, cond(condRegistered, metav1.ConditionFalse, "RuntimeNotRegistered", "Runtime has not registered yet", cr.Generation))
-		for _, t := range []string{condSchemaReady, condAuthenticated, condDiscoveryReady} {
+		for _, t := range []string{condSchemaReady, condAuthenticated, condDiscoveryReady, condPermissions} {
 			meta.SetStatusCondition(&cr.Status.Conditions, cond(t, metav1.ConditionUnknown, "AwaitingHeartbeat", "Awaiting first runtime heartbeat", cr.Generation))
 		}
+		cr.Status.Permissions = nil
 	default:
 		// A registered runtime has already passed its startup schema check.
 		meta.SetStatusCondition(&cr.Status.Conditions, cond(condSchemaReady, metav1.ConditionTrue, "SchemaUpToDate", "Provider schema at expected version", cr.Generation))
 		meta.SetStatusCondition(&cr.Status.Conditions, cond(condAuthenticated, boolCond(hb.Authenticated), authReason(hb.Authenticated), authMsg(hb.Authenticated), cr.Generation))
 		meta.SetStatusCondition(&cr.Status.Conditions, cond(condDiscoveryReady, boolCond(hb.DiscoveryReady), discoveryReason(hb.DiscoveryReady), discoveryMsg(hb.DiscoveryReady), cr.Generation))
+		meta.SetStatusCondition(&cr.Status.Conditions, permissionsCondition(hb.Permissions, cr.Generation))
+		cr.Status.Permissions = hb.Permissions
 		if stale {
 			// Row exists but last_seen_at is stale: the connector isn't actively heartbeating (wedged or lost
 			// its DB connection). Don't report it as healthily registered — surface the staleness.
@@ -578,6 +582,10 @@ func computePhase(deploymentReady bool, hb heartbeat.Snapshot, stale bool) cloud
 	}
 	switch hb.Status {
 	case cpg.HeartbeatStatusConnected:
+		// A connected runtime whose identity lacks required permissions works only partly.
+		if hb.Permissions != nil && len(hb.Permissions.Missing) > 0 {
+			return cloudconnectorsv1.CloudConnectorPhaseDegraded
+		}
 		return cloudconnectorsv1.CloudConnectorPhaseConnected
 	case cpg.HeartbeatStatusDegraded:
 		return cloudconnectorsv1.CloudConnectorPhaseDegraded
@@ -593,6 +601,23 @@ func computePhase(deploymentReady bool, hb heartbeat.Snapshot, stale bool) cloud
 func setUnknown(cr *cloudconnectorsv1.OdigosCloudConnector, reason, msg string) {
 	for _, t := range []string{condSchemaReady, condRegistered, condAuthenticated, condDiscoveryReady} {
 		meta.SetStatusCondition(&cr.Status.Conditions, cond(t, metav1.ConditionUnknown, reason, msg, cr.Generation))
+	}
+}
+
+// permissionsCondition summarizes the runtime's permission check. Only missing permissions make it
+// False; a check that could not run stays Unknown so an older role without the check's own
+// permission does not read as broken.
+func permissionsCondition(p *cloudconnectorsv1.CloudConnectorPermissionsStatus, gen int64) metav1.Condition {
+	switch {
+	case p == nil:
+		return cond(condPermissions, metav1.ConditionUnknown, "AwaitingPermissionCheck", "The runtime has not reported a permission check yet", gen)
+	case len(p.Missing) > 0:
+		return cond(condPermissions, metav1.ConditionFalse, "MissingPermissions",
+			fmt.Sprintf("%s is missing required permissions: %s", p.Principal, strings.Join(p.Missing, ", ")), gen)
+	case !p.Verified:
+		return cond(condPermissions, metav1.ConditionUnknown, "PermissionsUnverified", p.Message, gen)
+	default:
+		return cond(condPermissions, metav1.ConditionTrue, "RequiredPermissionsGranted", "The identity is granted every permission its enabled capabilities require", gen)
 	}
 }
 

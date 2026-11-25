@@ -1,10 +1,15 @@
 'use client';
 
 import React, { useCallback } from 'react';
-import { useAuth, useProxy } from '@/hooks';
+import { useAuth, useCloudConnectorPermissionAlerts, useProxy } from '@/hooks';
 import { useNotificationStore } from '@odigos/ui-kit/store';
 import { CentralConnectionsNext } from '@odigos/ui-kit/containers';
-import { StatusType, type Connection } from '@odigos/ui-kit/types';
+import { PlatformType, StatusType, type Connection } from '@odigos/ui-kit/types';
+
+// A degraded connector (e.g. missing cloud permissions) is still connected, so it opens like a live connection;
+// connectedAt tells it apart from a connector whose runtime never connected. Mirrors the kit's isLive.
+const canOpen = (conn: Connection) =>
+  conn.status === StatusType.Success || (conn.type === PlatformType.Connector && conn.status === StatusType.Warning && !!conn.connectedAt);
 
 // `<CentralConnectionsNext>` is the OUT-OF-PROXY entry point: this page lists
 // all connected proxy clusters and lets the user pick one. Connection
@@ -23,10 +28,11 @@ export default function Page() {
   const { selectProxy } = useProxy();
   const { systemConfig } = useAuth();
   const { addNotification } = useNotificationStore();
+  useCloudConnectorPermissionAlerts();
 
   const onClickConnection = useCallback(
     (conn: Connection) => {
-      if (conn.status === StatusType.Success) {
+      if (canOpen(conn)) {
         // Pass the row's Connection as fallback metadata so selectProxy does
         // not silently no-op if the useComputePlatformsCRUD observer is empty.
         selectProxy(conn.id, conn);

@@ -336,6 +336,7 @@ Each access level includes the actions of the level before it. The UI policy pre
 | Purpose | Actions |
 | --- | --- |
 | Authentication | `sts:GetCallerIdentity` |
+| [Permission check](#permission-check) | `iam:SimulatePrincipalPolicy` |
 | Region enumeration | `ec2:DescribeRegions` |
 | Lambda discovery | `lambda:ListFunctions`, `lambda:ListAliases`, `lambda:GetFunctionConfiguration`, `lambda:ListTags` |
 | ECS / Fargate discovery | `ecs:ListClusters`, `ecs:ListServices`, `ecs:DescribeServices`, `ecs:ListTasks`, `ecs:DescribeTasks`, `ecs:DescribeTaskDefinition` |
@@ -453,6 +454,29 @@ Collector deployment also uses `ecs:DescribeClusters` (from Collector management
   never creates this role, so do not grant `iam:CreateRole`, `iam:PutRolePolicy`,
   `iam:TagRole`, or `iam:DeleteRole`.
 </Warning>
+
+### Permission check
+
+Every time the connector starts, which includes every Odigos upgrade and every change to the connector's capabilities, it checks its role against the actions its enabled capabilities require. It uses `iam:SimulatePrincipalPolicy` on its own role, so it never calls the actions it checks. Scope the permission to the connector role's ARN.
+
+The result is reported in three places:
+
+- The connector's logs.
+- The `OdigosCloudConnector` resource: `status.permissions`, the `PermissionsVerified` condition, and phase `Degraded` while required actions are missing.
+- Odigos Central. While required actions are missing, the connection shows as **Degraded**: hover the status to see the missing actions, or open the connector, where its overview lists them. Central also raises a warning notification.
+
+| Result | Meaning |
+| --- | --- |
+| Missing | Required actions the role does not allow. Add them to the role's policy. |
+| Restricted | Required actions the role allows only on specific resources or under conditions, such as `iam:PassRole`. The check can't confirm them without the target resource. |
+| Optional | Actions only an opt-in feature uses, such as the [Application Signals actions](#application-signals-actions). Grant them only if you use that feature. |
+| Extra | Actions the role allows that no enabled capability requires. You can remove them. |
+
+The **Extra** report is optional. To turn it on, also allow the role to read its own policies: `iam:ListRolePolicies`, `iam:GetRolePolicy` and `iam:ListAttachedRolePolicies` on the connector role, and `iam:GetPolicy` and `iam:GetPolicyVersion` on the policies attached to it.
+
+<Note>
+  A role created before this check was added doesn't have `iam:SimulatePrincipalPolicy`. The connector still runs and reports that its permissions could not be verified until you add it.
+</Note>
 
 ## Bill of materials and uninstall
 

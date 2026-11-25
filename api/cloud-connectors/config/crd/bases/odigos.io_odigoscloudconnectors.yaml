@@ -317,7 +317,7 @@ spec:
                 description: |-
                   Conditions represent the latest available observations of the connector's state.
                   Known condition types: RuntimeDeploymentReady, SchemaReady, RuntimeRegistered, Authenticated,
-                  DiscoveryReady, CleanupFailed.
+                  DiscoveryReady, PermissionsVerified, CleanupFailed.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -385,6 +385,62 @@ spec:
                   last reconciled.
                 format: int64
                 type: integer
+              permissions:
+                description: Permissions mirrors the runtime's last permission check.
+                properties:
+                  broad:
+                    description: Broad are wildcard grants that cover required permissions
+                      and possibly more.
+                    items:
+                      type: string
+                    type: array
+                  checkedAt:
+                    format: date-time
+                    type: string
+                  extra:
+                    description: Extra are granted permissions that no enabled capability
+                      requires.
+                    items:
+                      type: string
+                    type: array
+                  extrasChecked:
+                    description: |-
+                      ExtrasChecked is false when the identity may not read its own policies, so Extra and Broad are
+                      not computed.
+                    type: boolean
+                  message:
+                    type: string
+                  missing:
+                    description: Missing are required permissions the identity is
+                      not granted.
+                    items:
+                      type: string
+                    type: array
+                  optional:
+                    description: |-
+                      Optional are required permissions the identity is not granted that only an opt-in sub-feature
+                      uses, which the setup may leave out.
+                    items:
+                      type: string
+                    type: array
+                  principal:
+                    description: Principal is the identity that was checked, e.g.
+                      an IAM role ARN.
+                    type: string
+                  restricted:
+                    description: |-
+                      Restricted are required permissions granted only on specific resources or under conditions,
+                      which the check cannot verify.
+                    items:
+                      type: string
+                    type: array
+                  verified:
+                    description: Verified is false when the check could not run; Message
+                      says why.
+                    type: boolean
+                required:
+                - verified
+                type: object
               phase:
                 description: Phase is a coarse cached lifecycle phase.
                 enum:

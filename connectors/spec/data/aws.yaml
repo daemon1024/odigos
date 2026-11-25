@@ -55,6 +55,9 @@ connector:
 auth:
   permissions:
     - sts:GetCallerIdentity
+    # Lets the connector check, on every startup, that its identity holds the permissions its
+    # capabilities require. Scope it to the connector's own role.
+    - iam:SimulatePrincipalPolicy
   defaultMethod: assume-role
   methods:
     - id: workload-identity
@@ -243,6 +246,15 @@ workloads:
           - secretsmanager:RestoreSecret
           - secretsmanager:PutResourcePolicy
           - secretsmanager:DeleteResourcePolicy
+        # The setup leaves these out unless "Let Odigos configure Application Signals IAM" is on.
+        optionalPermissions:
+          - iam:GetPolicy
+          - iam:ListAttachedRolePolicies
+          - iam:AttachRolePolicy
+          - iam:GetRole
+          - application-signals:StartDiscovery
+          - iam:CreateServiceLinkedRole
+          - cloudtrail:CreateServiceLinkedChannel
       - name: aws.fargate-task
         displayName: Amazon ECS (Fargate task)
         description: >-

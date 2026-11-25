@@ -196,6 +196,14 @@ workloads:
   instrumentation:
     types: [{name: vm, method: wizardry}]
 `},
+		{"optional permission outside permissions", `
+provider: sample
+workloads:
+  discovery:
+    types: [{name: vm}]
+  instrumentation:
+    types: [{name: vm, method: agent, permissions: [vm:Update], optionalPermissions: [vm:Attach]}]
+`},
 		{"duplicate discovery type", `
 provider: sample
 workloads:

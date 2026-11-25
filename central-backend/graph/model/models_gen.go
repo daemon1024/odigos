@@ -87,6 +87,19 @@ type CloudConnectorField struct {
 	EnvVar         string         `json:"envVar"`
 }
 
+type CloudConnectorPermissions struct {
+	Principal     *string  `json:"principal,omitempty"`
+	Verified      bool     `json:"verified"`
+	Message       *string  `json:"message,omitempty"`
+	Missing       []string `json:"missing"`
+	Restricted    []string `json:"restricted"`
+	Optional      []string `json:"optional"`
+	ExtrasChecked bool     `json:"extrasChecked"`
+	Extra         []string `json:"extra"`
+	Broad         []string `json:"broad"`
+	CheckedAt     *int     `json:"checkedAt,omitempty"`
+}
+
 type CloudConnectorProvider struct {
 	Provider           string                            `json:"provider"`
 	DisplayName        string                            `json:"displayName"`
@@ -150,18 +163,20 @@ type ClusterSnapshot struct {
 }
 
 type ComputePlatform struct {
-	ID                   string                               `json:"id"`
-	Name                 string                               `json:"name"`
-	OdigosVersion        string                               `json:"odigosVersion"`
-	GraphqlSchemaVersion *string                              `json:"graphqlSchemaVersion,omitempty"`
-	Type                 string                               `json:"type"`
-	Status               string                               `json:"status"`
-	ConnectedAt          *int                                 `json:"connectedAt,omitempty"`
-	LastSeenAt           *int                                 `json:"lastSeenAt,omitempty"`
-	Users                []*User                              `json:"users"`
-	Teams                []*Team                              `json:"teams"`
-	Stats                *ComputePlatformStats                `json:"stats,omitempty"`
-	Collectors           []*CloudConnectorCollectorCapability `json:"collectors"`
+	ID                        string                               `json:"id"`
+	Name                      string                               `json:"name"`
+	OdigosVersion             string                               `json:"odigosVersion"`
+	GraphqlSchemaVersion      *string                              `json:"graphqlSchemaVersion,omitempty"`
+	Type                      string                               `json:"type"`
+	Status                    string                               `json:"status"`
+	StatusMessage             *string                              `json:"statusMessage,omitempty"`
+	ConnectedAt               *int                                 `json:"connectedAt,omitempty"`
+	LastSeenAt                *int                                 `json:"lastSeenAt,omitempty"`
+	Users                     []*User                              `json:"users"`
+	Teams                     []*Team                              `json:"teams"`
+	Stats                     *ComputePlatformStats                `json:"stats,omitempty"`
+	Collectors                []*CloudConnectorCollectorCapability `json:"collectors"`
+	CloudConnectorPermissions *CloudConnectorPermissions           `json:"cloudConnectorPermissions,omitempty"`
 }
 
 type ComputePlatformStats struct {
