@@ -47,6 +47,7 @@ import (
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorstatus"
 	connlog "github.com/odigos-io/odigos/connectors/base/log"
 	basestore "github.com/odigos-io/odigos/connectors/base/store"
+	"github.com/odigos-io/odigos/connectors/opamp"
 	"github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/deployer"
 	"github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/placement"
 	collectorsettings "github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/settings"
@@ -84,6 +85,8 @@ type Planner interface {
 type Clients interface {
 	ECS(ctx context.Context, region string) (ECSReader, error)
 	LoadBalancers(ctx context.Context, region string) (ELBReader, error)
+	// Logs reads the Collector's own log group, for the OpAMP connection error it cannot report itself.
+	Logs(ctx context.Context, region string) (LogsReader, error)
 }
 
 // Observer implements api.CollectorObserver for AWS.
@@ -100,6 +103,8 @@ type Observer struct {
 	// OpAMPEndpoint is what this installation publishes now, for the drift check against the endpoint
 	// each Collector was deployed with.
 	OpAMPEndpoint string
+	// OpAMPTransport is whether a plaintext OpAMPEndpoint is acceptable to this connector.
+	OpAMPTransport opamp.Transport
 	// Pin is the image this connector build expects, for the drift check against what is running.
 	Pin collectorimage.Pin
 	// HeartbeatInterval sizes the OpAMP staleness window. Read through collectorreport so this and the
@@ -253,17 +258,25 @@ func (o *Observer) ObserveCollector(ctx context.Context, network baseapi.Collect
 		ClusterRef: clusterRef,
 	})
 
+	liveness := collectorreport.LivenessOf(record.OpAMPLastSeenAt, o.HeartbeatInterval, o.now())
+	var opampFailure OpAMPFailure
+	if liveness != collectorreport.LivenessLive && observation.Live() && observation.Revision.LogGroup != "" {
+		opampFailure = o.lastOpAMPFailure(ctx, network.Region, observation.Revision.LogGroup)
+	}
+
 	diagnosis := Diagnose(DiagnosisInput{
-		Network:       network,
-		Connector:     o.Identity.ConnectorName,
-		Mode:          o.Mode,
-		Settings:      settings,
-		Placement:     append(o.placementProblems(network), o.manualSecurityGroupProblems(network, observation)...),
-		Record:        record,
-		Observation:   observation,
-		Liveness:      collectorreport.LivenessOf(record.OpAMPLastSeenAt, o.HeartbeatInterval, o.now()),
-		OpAMPEndpoint: o.OpAMPEndpoint,
-		Pin:           o.Pin,
+		Network:        network,
+		Connector:      o.Identity.ConnectorName,
+		Mode:           o.Mode,
+		Settings:       settings,
+		Placement:      append(o.placementProblems(network), o.manualSecurityGroupProblems(network, observation)...),
+		Record:         record,
+		Observation:    observation,
+		Liveness:       liveness,
+		OpAMPFailure:   opampFailure,
+		OpAMPEndpoint:  o.OpAMPEndpoint,
+		OpAMPTransport: o.OpAMPTransport,
+		Pin:            o.Pin,
 	})
 
 	if err := o.record(ctx, key, network, record, recorded, observation, diagnosis); err != nil {
@@ -313,15 +326,18 @@ func (o *Observer) record(ctx context.Context, key basestore.CollectorKey, netwo
 	// this is the first pass, leave row creation to the provisioning path, which records OriginOdigos
 	// before it creates anything. Otherwise a connector restart can race provision and permanently mark
 	// connector-created infrastructure as customer-owned, preventing a later teardown.
-	if !recorded && !observation.ServiceFound {
+	// A deleted or deleting service lingers in ECS with the tags it had, which say nothing about who owns
+	// the Collector being set up now: a customer stack removed shortly before automatic mode is enabled
+	// would otherwise seed the row as customer-owned, and the origin is fixed on INSERT.
+	if !recorded && !observation.Live() {
 		return nil
 	}
 
-	// Every other accessor updates an existing row and does nothing to a missing one. Once a service is
-	// found, its tags establish ownership on INSERT. When a previously recorded service is temporarily
-	// absent, retain the already-established origin rather than deriving ownership from empty tags.
+	// Every other accessor updates an existing row and does nothing to a missing one. Once a live service
+	// is found, its tags establish ownership on INSERT. When a previously recorded service is absent or
+	// being removed, retain the already-established origin rather than deriving it from those tags.
 	origin := previous.Origin
-	if observation.ServiceFound {
+	if observation.Live() {
 		origin = string(collectorownership.OriginOf(baseapi.ParseCollectorTags(observation.Tags)))
 	}
 	if err := o.Store.UpsertManagedCollector(ctx, key, network.NetworkID, kindOr(network.Kind, o.Kind), o.Mode, origin, nil); err != nil {

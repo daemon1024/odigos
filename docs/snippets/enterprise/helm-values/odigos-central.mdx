@@ -309,7 +309,8 @@ cloudConnectors:
     #
     # Must be wss:// (or https://) for any host that is not loopback: the Collector presents a bearer
     # credential on this connection, and that credential can read the destination's own credential out
-    # of a configuration push.
+    # of a configuration push. A test environment can use ws:// by setting
+    # spec.collectorOpAMP.allowPlaintext on each OdigosCloudConnector that should accept it.
     #
     # Changing it does not move Collectors that are already deployed — each holds the endpoint injected
     # into its workload definition, so it is redeployed to pick up a new one.

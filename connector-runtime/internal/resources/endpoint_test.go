@@ -228,3 +228,50 @@ func envEqual(a, b corev1.EnvVar) bool {
 	return a.Name == b.Name && a.Value == b.Value &&
 		(a.ValueFrom == nil) == (b.ValueFrom == nil)
 }
+
+// TestCollectorOpAMPTLSIsStampedOnlyWhenSet: an unset spec.collectorOpAMP.tls stamps nothing, so the
+// default (system certificate authorities only) is unchanged. Set, both settings reach the connector.
+func TestCollectorOpAMPTLSIsStampedOnlyWhenSet(t *testing.T) {
+	cr := connector(managedCollector())
+	for _, name := range []string{opamp.EnvTLSCAPEM, opamp.EnvTLSInsecureSkipVerify} {
+		if got, present := envVar(t, cr, paramsWith(prodEndpoint), name); present {
+			t.Errorf("%s = %q with no spec.collectorOpAMP.tls, want it omitted", name, got)
+		}
+	}
+
+	const ca = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n"
+	cr.Spec.CollectorOpAMP.TLS = cloudconnectorsv1.CloudConnectorCollectorOpAMPTLS{CAPEM: ca, InsecureSkipVerify: true}
+	if got, _ := envVar(t, cr, paramsWith(prodEndpoint), opamp.EnvTLSCAPEM); got != ca {
+		t.Errorf("%s = %q, want %q", opamp.EnvTLSCAPEM, got, ca)
+	}
+	if got, _ := envVar(t, cr, paramsWith(prodEndpoint), opamp.EnvTLSInsecureSkipVerify); got != "true" {
+		t.Errorf("%s = %q, want true", opamp.EnvTLSInsecureSkipVerify, got)
+	}
+}
+
+// TestPlaintextEndpointIsGatedByTheConnector: a ws:// endpoint on a real host is refused unless this
+// connector's spec.collectorOpAMP.allowPlaintext opts in, and the opt-in reaches the connector too.
+func TestPlaintextEndpointIsGatedByTheConnector(t *testing.T) {
+	const plaintext = "ws://10.70.0.250:8080/v1/opamp"
+
+	cr := connector(managedCollector())
+	resolved, problems := OpAMPEndpoint(cr, plaintext)
+	if resolved != "" || len(problems) != 1 || !strings.Contains(problems[0], "allowPlaintext") {
+		t.Errorf("without the opt-in: resolved = %q, problems = %v; want refused, naming allowPlaintext", resolved, problems)
+	}
+	if _, present := envVar(t, cr, paramsWith(resolved), opamp.EnvAllowPlaintext); present {
+		t.Errorf("%s was stamped without the opt-in", opamp.EnvAllowPlaintext)
+	}
+
+	cr.Spec.CollectorOpAMP.AllowPlaintext = true
+	resolved, problems = OpAMPEndpoint(cr, plaintext)
+	if resolved != plaintext || len(problems) != 0 {
+		t.Fatalf("with the opt-in: resolved = %q, problems = %v; want %q", resolved, problems, plaintext)
+	}
+	if got, _ := envVar(t, cr, paramsWith(resolved), opamp.EnvEndpoint); got != plaintext {
+		t.Errorf("%s = %q, want %q", opamp.EnvEndpoint, got, plaintext)
+	}
+	if got, _ := envVar(t, cr, paramsWith(resolved), opamp.EnvAllowPlaintext); got != "true" {
+		t.Errorf("%s = %q, want true", opamp.EnvAllowPlaintext, got)
+	}
+}

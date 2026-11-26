@@ -20,6 +20,17 @@ const (
 	SeverityError Severity = "Error"
 )
 
+// A Collector that cannot connect over OpAMP cannot say why, so a provider reads the reason from the
+// Collector's own logs and records it as the row's message under this prefix. A report turns such a
+// message back into its own issue under CodeOpAMPConnectFailed.
+const (
+	CodeOpAMPConnectFailed   = "CollectorOpAMPConnectFailed"
+	OpAMPConnectFailedPrefix = "Collector cannot connect to Odigos over OpAMP:"
+)
+
+// MessageSeparator joins the problems a recorded message carries.
+const MessageSeparator = " · "
+
 // Problem is one reportable condition.
 // Message should name the config key or action. Callers branch on Code/Severity, never Message.
 type Problem struct {

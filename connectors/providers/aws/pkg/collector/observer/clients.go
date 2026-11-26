@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
 	"github.com/aws/aws-sdk-go-v2/service/ecs"
 	elb "github.com/aws/aws-sdk-go-v2/service/elasticloadbalancingv2"
 
@@ -28,6 +29,14 @@ func (c cachedClients) ECS(ctx context.Context, region string) (ECSReader, error
 		return nil, fmt.Errorf("resolve aws config for %s: %w", region, err)
 	}
 	return ecs.NewFromConfig(cfg), nil
+}
+
+func (c cachedClients) Logs(ctx context.Context, region string) (LogsReader, error) {
+	cfg, err := c.cache.Config(ctx, region)
+	if err != nil {
+		return nil, fmt.Errorf("resolve aws config for %s: %w", region, err)
+	}
+	return cloudwatchlogs.NewFromConfig(cfg), nil
 }
 
 func (c cachedClients) LoadBalancers(ctx context.Context, region string) (ELBReader, error) {

@@ -56,7 +56,7 @@ func Run(ctx context.Context, cfg config.Config, cfgMgr *config.Manager, st *sto
 	// and only when a Collector was actually asked for: the connector still instruments workloads, it
 	// simply deploys no Collector — which is the safe direction, since one that reaches nothing would
 	// hold a credential and report as running.
-	for _, problem := range collectorgateway.CheckEndpoint(cfg.OpAMPEndpoint, p.Spec().CollectorTypes(cfg.Capabilities)) {
+	for _, problem := range collectorgateway.CheckEndpoint(cfg.OpAMPEndpoint, cfg.OpAMPTransport, p.Spec().CollectorTypes(cfg.Capabilities)) {
 		runLog.Warn("managed Collector cannot be deployed", "code", problem.Code, "detail", problem.Message)
 	}
 

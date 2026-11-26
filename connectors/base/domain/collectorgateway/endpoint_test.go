@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorstatus"
+	"github.com/odigos-io/odigos/connectors/opamp"
 	"github.com/odigos-io/odigos/connectors/spec"
 )
 
@@ -17,7 +18,7 @@ func collectorType() []spec.Type { return []spec.Type{{Name: "aws.fargate-collec
 // to ignore the report that matters.
 func TestCheckEndpointStaysQuietWithoutACollector(t *testing.T) {
 	for _, configured := range []string{"", "nonsense", "ws://central.odigos.io/v1/opamp", prodEndpoint} {
-		if problems := CheckEndpoint(configured, nil); len(problems) != 0 {
+		if problems := CheckEndpoint(configured, opamp.Transport{}, nil); len(problems) != 0 {
 			t.Errorf("CheckEndpoint(%q, no collector types) = %v, want nothing", configured, problems)
 		}
 	}
@@ -33,7 +34,7 @@ func TestCheckEndpointAcceptsAConfiguredInstallation(t *testing.T) {
 		// Host only: the path is OpAMP's default and the gateway serves it.
 		"wss://central.odigos.io",
 	} {
-		if problems := CheckEndpoint(configured, collectorType()); len(problems) != 0 {
+		if problems := CheckEndpoint(configured, opamp.Transport{}, collectorType()); len(problems) != 0 {
 			t.Errorf("CheckEndpoint(%q) = %v, want nothing", configured, problems)
 		}
 	}
@@ -65,7 +66,7 @@ func TestCheckEndpointSeparatesUnsetFromWrong(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			problems := CheckEndpoint(tc.configured, collectorType())
+			problems := CheckEndpoint(tc.configured, opamp.Transport{}, collectorType())
 			if len(problems) != 1 {
 				t.Fatalf("problems = %v, want exactly one", problems)
 			}
@@ -96,18 +97,18 @@ func TestCheckEndpointDriftIgnoresRespellings(t *testing.T) {
 		"WSS://CENTRAL.ODIGOS.IO/v1/opamp",
 		"  " + prodEndpoint + "  ",
 	} {
-		if problems := CheckEndpointDrift(prodEndpoint, configured, spec.ModeAutomatic); len(problems) != 0 {
+		if problems := CheckEndpointDrift(prodEndpoint, configured, opamp.Transport{}, spec.ModeAutomatic); len(problems) != 0 {
 			t.Errorf("CheckEndpointDrift(%q, %q) = %v, want nothing", prodEndpoint, configured, problems)
 		}
 	}
 
 	// Nothing deployed yet is not drift.
-	if problems := CheckEndpointDrift("", prodEndpoint, spec.ModeAutomatic); len(problems) != 0 {
+	if problems := CheckEndpointDrift("", prodEndpoint, opamp.Transport{}, spec.ModeAutomatic); len(problems) != 0 {
 		t.Errorf("a Collector that does not exist reported endpoint drift: %v", problems)
 	}
 	// Neither is a broken new value — refusing to act on it is what keeps a typo in the chart from
 	// redeploying every Collector.
-	if problems := CheckEndpointDrift(prodEndpoint, "ws://central.odigos.io/v1/opamp", spec.ModeAutomatic); len(problems) != 0 {
+	if problems := CheckEndpointDrift(prodEndpoint, "ws://central.odigos.io/v1/opamp", opamp.Transport{}, spec.ModeAutomatic); len(problems) != 0 {
 		t.Errorf("an unusable new endpoint reported drift: %v", problems)
 	}
 }
@@ -118,7 +119,7 @@ func TestCheckEndpointDriftIgnoresRespellings(t *testing.T) {
 func TestCheckEndpointDriftDependsOnMode(t *testing.T) {
 	const moved = "wss://central.staging.odigos.io/v1/opamp"
 
-	auto := CheckEndpointDrift(prodEndpoint, moved, spec.ModeAutomatic)
+	auto := CheckEndpointDrift(prodEndpoint, moved, opamp.Transport{}, spec.ModeAutomatic)
 	if len(auto) != 1 || auto[0].Code != "OpAMPEndpointMovedRedeployPending" {
 		t.Fatalf("automatic mode: %v", auto)
 	}
@@ -126,7 +127,7 @@ func TestCheckEndpointDriftDependsOnMode(t *testing.T) {
 		t.Errorf("automatic mode does not say Odigos will fix it: %s", auto[0].Message)
 	}
 
-	manual := CheckEndpointDrift(prodEndpoint, moved, spec.ModeManual)
+	manual := CheckEndpointDrift(prodEndpoint, moved, opamp.Transport{}, spec.ModeManual)
 	if len(manual) != 1 || manual[0].Code != "OpAMPEndpointMovedAwaitingCustomer" {
 		t.Fatalf("manual mode: %v", manual)
 	}
@@ -144,5 +145,21 @@ func TestCheckEndpointDriftDependsOnMode(t *testing.T) {
 		if !strings.Contains(problems[0].Message, prodEndpoint) || !strings.Contains(problems[0].Message, moved) {
 			t.Errorf("message does not name both endpoints: %s", problems[0].Message)
 		}
+	}
+}
+
+// TestAllowedPlaintextEndpointIsUsable: with the connector's opt-in, a ws:// endpoint is neither reported
+// invalid at startup nor invisible to the drift check.
+func TestAllowedPlaintextEndpointIsUsable(t *testing.T) {
+	allow := opamp.Transport{AllowPlaintext: true}
+	const plaintext = "ws://10.70.0.250:8080/v1/opamp"
+	if problems := CheckEndpoint(plaintext, allow, collectorType()); len(problems) != 0 {
+		t.Errorf("CheckEndpoint(%q) with the opt-in = %v, want nothing", plaintext, problems)
+	}
+	if problems := CheckEndpoint(plaintext, opamp.Transport{}, collectorType()); len(problems) != 1 {
+		t.Errorf("CheckEndpoint(%q) without the opt-in = %v, want it refused", plaintext, problems)
+	}
+	if problems := CheckEndpointDrift(plaintext, prodEndpoint, allow, spec.ModeAutomatic); len(problems) != 1 {
+		t.Errorf("moving off a plaintext endpoint reported %v, want one drift problem", problems)
 	}
 }

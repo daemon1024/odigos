@@ -520,6 +520,7 @@ func TestEveryMaterialChangeRegistersARevision(t *testing.T) {
 		{"log group", func(in *TaskDefinitionInput) { in.LogGroup += "-2" }},
 		{"region", func(in *TaskDefinitionInput) { in.Region = "us-east-1" }},
 		{"opamp endpoint", func(in *TaskDefinitionInput) { in.OpAMPEndpoint = "wss://other.example.com/v1/opamp" }},
+		{"opamp tls", func(in *TaskDefinitionInput) { in.OpAMPTLS.InsecureSkipVerify = true }},
 		{"connector id", func(in *TaskDefinitionInput) { in.ConnectorID = "uid-2" }},
 		// A rotated credential is a new secret VERSION at the same ARN, so it is deliberately NOT a
 		// change here — but a new secret is.

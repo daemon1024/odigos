@@ -50,6 +50,10 @@ type DiagnosisInput struct {
 	// OpAMPEndpoint is what the installation publishes NOW, for the drift check against what the
 	// Collector was deployed with.
 	OpAMPEndpoint string
+	// OpAMPTransport is whether a plaintext endpoint is acceptable, for that same check.
+	OpAMPTransport opamp.Transport
+	// OpAMPFailure is the Collector's own latest reason for failing to connect, when it is not live.
+	OpAMPFailure OpAMPFailure
 	// Pin is the image this connector build expects, for the drift check against what is running.
 	Pin collectorimage.Pin
 }
@@ -95,6 +99,9 @@ func Diagnose(in DiagnosisInput) Diagnosis {
 
 	problems = append(problems, workloadProblems(in)...)
 	problems = append(problems, manualTaskDefinitionProblems(in)...)
+	// Before the data path: a Collector that cannot reach Odigos has no configuration, and the load
+	// balancer's failing health checks follow from that rather than explain it.
+	problems = append(problems, opampConnectProblems(in)...)
 	problems = append(problems, dataPathProblems(in)...)
 	problems = append(problems, configPlaneProblems(in)...)
 	problems = append(problems, driftProblems(in)...)
@@ -498,12 +505,12 @@ func configPlaneProblems(in DiagnosisInput) []collectorstatus.Problem {
 	// The endpoint this Collector was DEPLOYED against, which lives in its own task definition and
 	// nowhere else — no column holds it, so this is the only place the check can be made.
 	problems = append(problems, collectorgateway.CheckEndpointDrift(
-		in.Observation.Revision.Environment[opamp.EnvEndpoint], in.OpAMPEndpoint, in.Mode)...)
+		in.Observation.Revision.Environment[opamp.EnvEndpoint], in.OpAMPEndpoint, in.OpAMPTransport, in.Mode)...)
 
 	// "Deployed but never connected". Only once everything Odigos can see is in place: while a
 	// task will not start or a target is unhealthy, the silence is explained and this would be noise.
 	if in.Liveness == collectorreport.LivenessNeverConnected && in.Observation.TasksRunning() &&
-		serving(in.Observation) {
+		serving(in.Observation) && in.OpAMPFailure.Error == "" {
 		problems = append(problems, neverConnected(in))
 	}
 	return problems
@@ -638,7 +645,7 @@ func describe(problems []collectorstatus.Problem) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return strings.Join(parts, " · ")
+	return strings.Join(parts, collectorstatus.MessageSeparator)
 }
 
 // worstFirst orders problems by severity, stably.

@@ -46,6 +46,10 @@ func run() error {
 	// storage.directory and agent::config_files to know where to write and what to merge, and the
 	// Supervisor reads startup_fallback_configs when it starts. Never fatal — see installBootstrapConfig.
 	installBootstrapConfig(&cfg, logger)
+	if err := installOpAMPTLS(&cfg, logger); err != nil {
+		return err
+	}
+	installSelfMetricsTrust(&cfg, logger)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

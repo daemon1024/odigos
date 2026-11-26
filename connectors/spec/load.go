@@ -81,11 +81,24 @@ func Parse(data []byte) (CloudConnectorSpec, error) {
 	return s, nil
 }
 
+// CollectorInstructionFuncs are the functions Collector instruction templates may call. The loader parses
+// every template with them and providers render with them, so a template that loads also renders.
+var CollectorInstructionFuncs = template.FuncMap{
+	"quote":      strconv.Quote,
+	"shellquote": shellQuote,
+}
+
+// shellQuote single-quotes a value for bash and zsh, where quote's Go escapes would reach the command as a
+// literal backslash-n instead of a newline, which breaks a multi-line value such as a CA bundle.
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", `'"'"'`) + "'"
+}
+
 func validateCollectorInstructions(instructions CollectorInstructions) error {
 	variants := map[string]bool{}
 	ids := map[string]bool{}
 	checkTemplate := func(label, source string) error {
-		if _, err := template.New(label).Funcs(template.FuncMap{"quote": strconv.Quote}).Parse(source); err != nil {
+		if _, err := template.New(label).Funcs(CollectorInstructionFuncs).Parse(source); err != nil {
 			return fmt.Errorf("connector spec: Collector %s template: %w", label, err)
 		}
 		return nil

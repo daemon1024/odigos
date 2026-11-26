@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
+	cwltypes "github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs/types"
 	"sort"
 	"strings"
 	"testing"
@@ -391,12 +393,38 @@ func (f *fakeELB) DescribeListeners(_ context.Context, _ *elb.DescribeListenersI
 // --- clients, store and planner ---
 
 type fakeClients struct {
-	ecs *fakeECS
-	elb *fakeELB
-	err error
+	ecs  *fakeECS
+	elb  *fakeELB
+	logs *fakeLogs
+	err  error
 }
 
-func newFakeClients() *fakeClients { return &fakeClients{ecs: newFakeECS(), elb: newFakeELB()} }
+func newFakeClients() *fakeClients {
+	return &fakeClients{ecs: newFakeECS(), elb: newFakeELB(), logs: &fakeLogs{}}
+}
+
+func (f *fakeClients) Logs(context.Context, string) (LogsReader, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.logs, nil
+}
+
+// fakeLogs serves the Collector's log events, and records each read so a test can tell whether the
+// observer looked at all.
+type fakeLogs struct {
+	events []cwltypes.FilteredLogEvent
+	err    error
+	reads  int
+}
+
+func (f *fakeLogs) FilterLogEvents(_ context.Context, in *cloudwatchlogs.FilterLogEventsInput, _ ...func(*cloudwatchlogs.Options)) (*cloudwatchlogs.FilterLogEventsOutput, error) {
+	f.reads++
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &cloudwatchlogs.FilterLogEventsOutput{Events: f.events}, nil
+}
 
 func (f *fakeClients) ECS(context.Context, string) (ECSReader, error) {
 	if f.err != nil {

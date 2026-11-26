@@ -631,6 +631,52 @@ func TestAMissingRowWithNoServiceDoesNotInventAnOrigin(t *testing.T) {
 	}
 }
 
+// TestADeletedServiceDoesNotDecideTheOrigin: ECS keeps returning a deleted service, with its tags, for a
+// while. A customer stack removed shortly before automatic mode is enabled must not seed the new row as
+// customer-owned, or teardown later refuses to remove what Odigos itself created.
+func TestADeletedServiceDoesNotDecideTheOrigin(t *testing.T) {
+	customerTags := map[string]string{baseapi.TagComponent: baseapi.ComponentCollector, baseapi.TagIaC: "customer"}
+	for _, status := range []string{"INACTIVE", "DRAINING"} {
+		t.Run(status, func(t *testing.T) {
+			clients := newFakeClients()
+			clients.ecs.withService(func(svc *ecstypes.Service) {
+				svc.Status = aws.String(status)
+				svc.Tags = ecsTags(customerTags)
+			})
+			clients.elb.withHealthyIngress()
+			store := newFakeStore() // no recorded row
+
+			if err := testObserver(clients, store, spec.ModeAutomatic).
+				ObserveCollector(context.Background(), testNetwork()); err != nil {
+				t.Fatalf("ObserveCollector: %v", err)
+			}
+			if len(store.writes) != 0 {
+				t.Errorf("a %s service seeded Collector state: %v", status, store.writes)
+			}
+		})
+	}
+}
+
+// TestARecordedRowKeepsItsOriginWhileItsServiceIsDeleted: the tags of a service being removed do not
+// override the ownership already established for the row.
+func TestARecordedRowKeepsItsOriginWhileItsServiceIsDeleted(t *testing.T) {
+	clients := newFakeClients()
+	clients.ecs.withService(func(svc *ecstypes.Service) {
+		svc.Status = aws.String("INACTIVE")
+		svc.Tags = ecsTags(map[string]string{baseapi.TagComponent: baseapi.ComponentCollector, baseapi.TagIaC: "customer"})
+	})
+	clients.elb.withHealthyIngress()
+	store := newFakeStore().withRecord(nil) // recorded as Odigos-owned
+
+	if err := testObserver(clients, store, spec.ModeAutomatic).
+		ObserveCollector(context.Background(), testNetwork()); err != nil {
+		t.Fatalf("ObserveCollector: %v", err)
+	}
+	if wrote(store.writes, "Upsert:"+testVPC+"/aws.fargate-collector/automatic/customer") {
+		t.Errorf("a deleted service's tags overrode the recorded origin: %v", store.writes)
+	}
+}
+
 // TestAFoundServiceStillSeedsTheRowFromItsTags is the actual discovery case: an observer that starts
 // after a Collector exists must reconstruct its ownership from the AWS tags, not from connector mode.
 func TestAFoundServiceStillSeedsTheRowFromItsTags(t *testing.T) {

@@ -218,6 +218,11 @@ type OdigosCloudConnectorSpec struct {
 	// DestinationHeaders configures how the destination's headers reach instrumented workloads.
 	// +kubebuilder:validation:Optional
 	DestinationHeaders CloudConnectorDestinationHeaders `json:"destinationHeaders,omitempty"`
+
+	// CollectorOpAMP configures how the managed Collectors this connector deploys connect to Central over
+	// OpAMP.
+	// +kubebuilder:validation:Optional
+	CollectorOpAMP CloudConnectorCollectorOpAMP `json:"collectorOpAMP,omitempty"`
 }
 
 // CloudConnectorDestinationHeaders configures how the destination's headers, which usually carry its
@@ -229,6 +234,37 @@ type CloudConnectorDestinationHeaders struct {
 	// +kubebuilder:validation:Optional
 	// +kubebuilder:validation:Enum=environment;secret
 	Delivery string `json:"delivery,omitempty"`
+}
+
+// CloudConnectorCollectorOpAMP configures a managed Collector's OpAMP connection to Central.
+type CloudConnectorCollectorOpAMP struct {
+	// TLS configures how the Collector verifies the certificate Central's OpAMP endpoint presents.
+	// +kubebuilder:validation:Optional
+	TLS CloudConnectorCollectorOpAMPTLS `json:"tls,omitempty"`
+
+	// AllowPlaintext lets this connector's Collectors use a plaintext ws:// (or http://) OpAMP endpoint on a
+	// host that is not loopback. Unset, such an endpoint is refused and no Collector is deployed. The
+	// Collector's OpAMP credential, and the configuration Central pushes with the destination's credentials,
+	// then cross the network unencrypted. For test environments only.
+	// +kubebuilder:validation:Optional
+	AllowPlaintext bool `json:"allowPlaintext,omitempty"`
+}
+
+// CloudConnectorCollectorOpAMPTLS configures how a managed Collector verifies Central's certificate. Unset,
+// the Collector trusts only the system certificate authorities, so Central's ingress needs a publicly
+// trusted certificate.
+type CloudConnectorCollectorOpAMPTLS struct {
+	// CAPEM is a PEM-encoded CA bundle the Collector trusts for Central's certificate, in addition to the
+	// system certificate authorities. Use it when Central's ingress serves a self-signed or private-CA
+	// certificate.
+	// +kubebuilder:validation:Optional
+	CAPEM string `json:"caPEM,omitempty"`
+
+	// InsecureSkipVerify disables verification of Central's certificate. The connection stays encrypted,
+	// but anyone who can intercept it can impersonate Central and take the Collector's OpAMP credential.
+	// For test environments only; prefer CAPEM.
+	// +kubebuilder:validation:Optional
+	InsecureSkipVerify bool `json:"insecureSkipVerify,omitempty"`
 }
 
 // CloudConnectorRuntimeStatus mirrors runtime-authoritative liveness into the CRD status cache.

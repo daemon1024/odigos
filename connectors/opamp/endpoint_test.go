@@ -224,3 +224,59 @@ func TestOdigosAcceptsOnlyWhatTheSupervisorDoes(t *testing.T) {
 		}
 	}
 }
+
+// TestAllowPlaintextAcceptsAnyHost: a connector that opts in reaches a plaintext endpoint on a real host,
+// and every other rule still holds.
+func TestAllowPlaintextAcceptsAnyHost(t *testing.T) {
+	allow := Transport{AllowPlaintext: true}
+	for raw, want := range map[string]string{
+		"ws://central.odigos.io/v1/opamp":  "ws://central.odigos.io/v1/opamp",
+		"http://10.0.0.5:8080/v1/opamp":    "http://10.0.0.5:8080/v1/opamp",
+		"ws://central.odigos.io":           "ws://central.odigos.io/v1/opamp",
+		"wss://central.odigos.io/v1/opamp": "wss://central.odigos.io/v1/opamp",
+	} {
+		got, err := allow.Resolve(raw)
+		if err != nil || got != want {
+			t.Errorf("Resolve(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	for _, raw := range []string{
+		"central.odigos.io/v1/opamp",
+		"ws://user:secret@central.odigos.io/v1/opamp",
+		"ws://central.odigos.io/v1/opamp?x=1",
+		"tcp://central.odigos.io:4320",
+	} {
+		if _, err := allow.Resolve(raw); err == nil {
+			t.Errorf("Resolve(%q) accepted an endpoint that is malformed regardless of plaintext", raw)
+		}
+	}
+	if _, err := Resolve("ws://central.odigos.io/v1/opamp"); err == nil || !strings.Contains(err.Error(), "allowPlaintext") {
+		t.Errorf("the default refusal must name the setting that lifts it, got %v", err)
+	}
+}
+
+// TestAllowPlaintextStillDetectsAMove: without the transport the plaintext side would be unresolvable,
+// which reads as no change, and a Collector would keep dialling an endpoint the installation moved away from.
+func TestAllowPlaintextStillDetectsAMove(t *testing.T) {
+	allow := Transport{AllowPlaintext: true}
+	if !allow.Changed("ws://10.0.0.5:8080/v1/opamp", "wss://central.odigos.io/v1/opamp") {
+		t.Error("a move from a plaintext endpoint was not reported")
+	}
+	if allow.Changed("ws://10.0.0.5:8080/v1/opamp", "WS://10.0.0.5:8080/v1/opamp") {
+		t.Error("a re-spelling of the same plaintext endpoint was reported as a move")
+	}
+}
+
+func TestTransportSurvivesTheEnvironment(t *testing.T) {
+	if env := (Transport{}).Env(); len(env) != 0 {
+		t.Errorf("the default Transport stamped %v", env)
+	}
+	env := Transport{AllowPlaintext: true}.Env()
+	got, err := TransportFromEnv(func(name string) string { return env[name] })
+	if err != nil || !got.AllowPlaintext {
+		t.Errorf("TransportFromEnv(%v) = %+v, %v", env, got, err)
+	}
+	if _, err := TransportFromEnv(func(string) string { return "sometimes" }); err == nil {
+		t.Error("accepted a value that is not a boolean")
+	}
+}

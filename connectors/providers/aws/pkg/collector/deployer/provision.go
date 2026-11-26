@@ -16,6 +16,7 @@ import (
 	basecollectorsettings "github.com/odigos-io/odigos/connectors/base/domain/collectorsettings"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorstatus"
 	basestore "github.com/odigos-io/odigos/connectors/base/store"
+	"github.com/odigos-io/odigos/connectors/opamp"
 	awsingress "github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/ingress"
 	collectorsettings "github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/settings"
 )
@@ -641,6 +642,8 @@ type WorkloadInput struct {
 	Settings collectorsettings.Network
 	// OpAMPEndpoint is the public endpoint the Collector dials back to.
 	OpAMPEndpoint string
+	// OpAMPTLS is how the Collector verifies Central's certificate on OpAMPEndpoint.
+	OpAMPTLS opamp.TLS
 	// Pin is the installation-selected image, before regional runtime overrides.
 	Pin collectorimage.Pin
 }
@@ -718,6 +721,7 @@ func (p *Provisioner) EnsureWorkload(ctx context.Context, in WorkloadInput) (Wor
 		LogGroup:                in.Prerequisites.LogGroup,
 		Delivery:                in.Prerequisites.Delivery,
 		OpAMPEndpoint:           in.OpAMPEndpoint,
+		OpAMPTLS:                in.OpAMPTLS,
 		Pin:                     in.Pin,
 		Arch:                    in.Settings.Arch,
 		CPU:                     in.Settings.CPU,

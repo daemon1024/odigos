@@ -376,6 +376,12 @@ collectors:
           - ec2:DescribeVpcPeeringConnections
           - ec2:DescribeNetworkAcls
           - ec2:DescribeVpcAttribute
+          # The Collector's own OpAMP connection error, from its log group: the one reason a Collector
+          # that cannot reach Odigos cannot report itself.
+          - logs:FilterLogEvents
+        # Without it the report still shows the Collector as never connected, just not why.
+        optionalPermissions:
+          - logs:FilterLogEvents
 
   deployment:
     enabled: true
@@ -510,7 +516,8 @@ collectors:
                     Environment:
                       - { Name: ODIGOS_CLOUD_PROVIDER, Value: aws }
                       - { Name: ODIGOS_CLOUD_CONNECTOR_ID, Value: '{{.ConnectorID}}' }
-                      - { Name: ODIGOS_OPAMP_ENDPOINT, Value: '{{.OpAMPEndpoint}}' }
+                      - { Name: ODIGOS_OPAMP_ENDPOINT, Value: '{{.OpAMPEndpoint}}' }{{range $name, $value := .OpAMPTLSEnv}}
+                      - { Name: {{$name}}, Value: {{quote $value}} }{{end}}
                     Secrets:
                       - { Name: ODIGOS_ONPREM_TOKEN, ValueFrom: !Sub '${LicenseSecretArn}:password::' }
                       - { Name: ODIGOS_OPAMP_AUTHORIZATION, ValueFrom: !Ref OpampAuthorizationSecretArn }
@@ -659,6 +666,10 @@ collectors:
             jq --arg bootstrap "$BOOTSTRAP_SECRET_ARN" '.containerDefinitions[0].secrets += [{name:"ODIGOS_COLLECTOR_BOOTSTRAP_CONFIG",valueFrom:$bootstrap}]' odigos-collector-task.json > odigos-collector-task-with-bootstrap.json
             mv odigos-collector-task-with-bootstrap.json odigos-collector-task.json
           fi
+          {{- range $name, $value := .OpAMPTLSEnv}}
+          jq --arg name {{quote $name}} --arg value {{shellquote $value}} '.containerDefinitions[0].environment += [{name:$name,value:$value}]' odigos-collector-task.json > odigos-collector-task-with-env.json
+          mv odigos-collector-task-with-env.json odigos-collector-task.json
+          {{- end}}
           printf 'Registering the Collector task definition...\n'
           TASK_ARN=$(aws ecs register-task-definition --region "$REGION" --cli-input-json file://odigos-collector-task.json --tags "${ECS_TAG_ARGS[@]}" --query taskDefinition.taskDefinitionArn --output text)
           printf 'Checking the Collector load balancer and target groups...\n'
@@ -811,7 +822,7 @@ collectors:
           {{if not .PublicECRImage}}    repositoryCredentials = { credentialsParameter = data.aws_secretsmanager_secret.license.arn }{{end}}
               command = ["/odigosopampsupervisor", "--config=/etc/odigos/managed-collector/supervisor.yaml"]
               portMappings = [for p in [4317, 4318, 13133, 13134] : { containerPort = p }]
-              environment = [{ name = "ODIGOS_CLOUD_PROVIDER", value = "aws" }, { name = "ODIGOS_CLOUD_CONNECTOR_ID", value = {{quote .ConnectorID}} }, { name = "ODIGOS_OPAMP_ENDPOINT", value = {{quote .OpAMPEndpoint}} }]
+              environment = [{ name = "ODIGOS_CLOUD_PROVIDER", value = "aws" }, { name = "ODIGOS_CLOUD_CONNECTOR_ID", value = {{quote .ConnectorID}} }, { name = "ODIGOS_OPAMP_ENDPOINT", value = {{quote .OpAMPEndpoint}} }{{range $name, $value := .OpAMPTLSEnv}}, { name = {{quote $name}}, value = {{quote $value}} }{{end}}]
               secrets = concat([{ name = "ODIGOS_ONPREM_TOKEN", valueFrom = "${data.aws_secretsmanager_secret.license.arn}:password::" }, { name = "ODIGOS_OPAMP_AUTHORIZATION", valueFrom = var.opamp_authorization_secret_arn }], var.bootstrap_secret_arn == null ? [] : [{ name = "ODIGOS_COLLECTOR_BOOTSTRAP_CONFIG", valueFrom = var.bootstrap_secret_arn }])
               logConfiguration = { logDriver = "awslogs", options = { awslogs-group = var.cloudwatch_log_group, awslogs-region = {{quote .Region}}, awslogs-stream-prefix = "collector" } }
             }])

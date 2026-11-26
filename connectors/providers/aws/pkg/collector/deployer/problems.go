@@ -42,6 +42,9 @@ const (
 	// ProblemImageUnavailable: no image can be resolved for this network — no pin in the build, or an
 	// architecture the pinned manifest list does not carry. Refused before any write.
 	ProblemImageUnavailable = "CollectorImageUnavailable"
+	// ProblemOpAMPTLSInvalid: spec.collectorOpAMP.tls holds a CA bundle the Supervisor cannot load. Refused,
+	// because the Supervisor will not start on one and the task would exit on every start.
+	ProblemOpAMPTLSInvalid = "CollectorOpAMPTLSInvalid"
 	// ProblemTaskSizeInvalid: the cpu/memory pair is not one Fargate offers. Refused, because
 	// RegisterTaskDefinition would fail every pass with an error that names no field.
 	ProblemTaskSizeInvalid = "CollectorTaskSizeInvalid"

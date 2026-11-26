@@ -161,6 +161,93 @@ the Collector's infrastructure yourself.</p>
 </tbody>
 </table>
 
+## `CloudConnectorCollectorOpAMP` <a id="CloudConnectorCollectorOpAMP"></a>
+
+
+**Appears in:**
+
+- [OdigosCloudConnectorSpec](#OdigosCloudConnectorSpec)
+
+<p>CloudConnectorCollectorOpAMP configures a managed Collector's OpAMP connection to Central.</p>
+
+<table class="table">
+<thead><tr><th width="30%">Field</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+
+
+<tr>
+<td>
+<code>tls</code> <B>[Required]</B>
+</td>
+<td>
+<a href="#CloudConnectorCollectorOpAMPTLS"><code>CloudConnectorCollectorOpAMPTLS</code></a>
+</td>
+<td>
+   <p>TLS configures how the Collector verifies the certificate Central's OpAMP endpoint presents.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>allowPlaintext</code> <B>[Required]</B>
+</td>
+<td>
+<code>bool</code>
+</td>
+<td>
+   <p>AllowPlaintext lets this connector's Collectors use a plaintext ws:// (or http://) OpAMP endpoint on a
+host that is not loopback. Unset, such an endpoint is refused and no Collector is deployed. The
+Collector's OpAMP credential, and the configuration Central pushes with the destination's credentials,
+then cross the network unencrypted. For test environments only.</p>
+</td>
+</tr>
+</tbody>
+</table>
+
+## `CloudConnectorCollectorOpAMPTLS` <a id="CloudConnectorCollectorOpAMPTLS"></a>
+
+
+**Appears in:**
+
+- [CloudConnectorCollectorOpAMP](#CloudConnectorCollectorOpAMP)
+
+<p>CloudConnectorCollectorOpAMPTLS configures how a managed Collector verifies Central's certificate. Unset,
+the Collector trusts only the system certificate authorities, so Central's ingress needs a publicly
+trusted certificate.</p>
+
+<table class="table">
+<thead><tr><th width="30%">Field</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+
+
+<tr>
+<td>
+<code>caPEM</code> <B>[Required]</B>
+</td>
+<td>
+<code>string</code>
+</td>
+<td>
+   <p>CAPEM is a PEM-encoded CA bundle the Collector trusts for Central's certificate, in addition to the
+system certificate authorities. Use it when Central's ingress serves a self-signed or private-CA
+certificate.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>insecureSkipVerify</code> <B>[Required]</B>
+</td>
+<td>
+<code>bool</code>
+</td>
+<td>
+   <p>InsecureSkipVerify disables verification of Central's certificate. The connection stays encrypted,
+but anyone who can intercept it can impersonate Central and take the Collector's OpAMP credential.
+For test environments only; prefer CAPEM.</p>
+</td>
+</tr>
+</tbody>
+</table>
+
 ## `CloudConnectorComputePlatformCapability` <a id="CloudConnectorComputePlatformCapability"></a>
 
 
@@ -866,6 +953,18 @@ understands it.</p>
 </td>
 <td>
    <p>DestinationHeaders configures how the destination's headers reach instrumented workloads.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>collectorOpAMP</code> <B>[Required]</B>
+</td>
+<td>
+<a href="#CloudConnectorCollectorOpAMP"><code>CloudConnectorCollectorOpAMP</code></a>
+</td>
+<td>
+   <p>CollectorOpAMP configures how the managed Collectors this connector deploys connect to Central over
+OpAMP.</p>
 </td>
 </tr>
 </tbody>

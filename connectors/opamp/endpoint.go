@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -42,12 +43,49 @@ var supervisorSchemes = map[string]bool{"wss": true, "ws": true, "https": true, 
 // secureSchemes are the ones that may carry the credential across a network.
 var secureSchemes = map[string]bool{"wss": true, "https": true}
 
+// EnvAllowPlaintext is "true" on a connector Deployment whose OdigosCloudConnector sets
+// spec.collectorOpAMP.allowPlaintext. Only the connector reads it: a Collector's Supervisor needs
+// nothing beyond the ws:// endpoint itself.
+const EnvAllowPlaintext = "ODIGOS_OPAMP_ALLOW_PLAINTEXT"
+
+// Transport is how a connector's Collectors may reach the OpAMP endpoint, from the OdigosCloudConnector's
+// spec.collectorOpAMP. The zero value is the default: plaintext only for a loopback host.
+type Transport struct {
+	// AllowPlaintext accepts a ws:// or http:// endpoint for a host that is not loopback.
+	AllowPlaintext bool
+}
+
+// Env returns the variables carrying t, omitting each one left at its default.
+func (t Transport) Env() map[string]string {
+	env := map[string]string{}
+	if t.AllowPlaintext {
+		env[EnvAllowPlaintext] = "true"
+	}
+	return env
+}
+
+// TransportFromEnv reads the settings Env wrote.
+func TransportFromEnv(getenv func(string) string) (Transport, error) {
+	raw := getenv(EnvAllowPlaintext)
+	if raw == "" {
+		return Transport{}, nil
+	}
+	allow, err := strconv.ParseBool(raw)
+	if err != nil {
+		return Transport{}, fmt.Errorf("%s must be true or false, got %q", EnvAllowPlaintext, raw)
+	}
+	return Transport{AllowPlaintext: allow}, nil
+}
+
+// Resolve validates a configured endpoint under the default Transport; see Transport.Resolve.
+func Resolve(raw string) (string, error) { return Transport{}.Resolve(raw) }
+
 // Resolve validates a configured endpoint and returns the normalized form to stamp.
 //
 // Normalizing rather than passing the string through means two spellings of the same endpoint compare
 // equal, which is what lets Changed tell a real endpoint move from a cosmetic edit — and a cosmetic
 // edit would otherwise redeploy every Collector in the fleet.
-func Resolve(raw string) (string, error) {
+func (t Transport) Resolve(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", ErrNotConfigured
@@ -78,11 +116,11 @@ func Resolve(raw string) (string, error) {
 		// Nothing reads either, so one is a typo — and a typo'd endpoint still connects, to the wrong place.
 		return "", fmt.Errorf("the public OpAMP endpoint must not carry a query string or fragment, got %q", raw)
 	}
-	if !secureSchemes[scheme] && !isLoopback(u.Hostname()) {
+	if !secureSchemes[scheme] && !isLoopback(u.Hostname()) && !t.AllowPlaintext {
 		// The credential this endpoint carries buys the customer's destination credential out of a
 		// configuration push. Plaintext is allowed only where the connection cannot leave the
-		// machine — a port-forwarded gateway in development.
-		return "", fmt.Errorf("refusing a plaintext %s:// endpoint to %q: the Collector presents a bearer credential on this connection, and that credential can read the destination's own credential out of a configuration push. Use wss://. Plaintext is accepted only for a loopback host in development",
+		// machine — a port-forwarded gateway in development — unless the connector opts in.
+		return "", fmt.Errorf("refusing a plaintext %s:// endpoint to %q: the Collector presents a bearer credential on this connection, and that credential can read the destination's own credential out of a configuration push. Use wss://, or for a test environment set spec.collectorOpAMP.allowPlaintext on the OdigosCloudConnector",
 			scheme, u.Hostname())
 	}
 
@@ -109,12 +147,16 @@ func Configured(raw string) bool { return strings.TrimSpace(raw) != "" }
 //
 // An unresolvable value on either side counts as no change: refusing to act on a broken configuration
 // is what keeps a typo in the chart from redeploying every Collector in the fleet.
-func Changed(deployed, configured string) bool {
-	was, err := Resolve(deployed)
+func Changed(deployed, configured string) bool { return Transport{}.Changed(deployed, configured) }
+
+// Changed is Changed under t, so a plaintext endpoint the connector allows can still be told apart from
+// the one deployed.
+func (t Transport) Changed(deployed, configured string) bool {
+	was, err := t.Resolve(deployed)
 	if err != nil {
 		return false
 	}
-	now, err := Resolve(configured)
+	now, err := t.Resolve(configured)
 	if err != nil {
 		return false
 	}

@@ -210,7 +210,8 @@ The AWS [regional Collector](/cloud-connectors/aws/regional-collector) runs in y
   reach it.
 </Warning>
 
-- The URL must use `wss://` (or `https://`) for any host that is not loopback.
+- The URL must use `wss://` (or `https://`) for any host that is not loopback, unless a connector allows plaintext for a test environment.
+- If the URL serves a self-signed or private-CA certificate, set how each connector's Collectors trust it. See [Central TLS certificate](/cloud-connectors/aws/regional-collector#central-tls-certificate).
 - If `externalEndpoint` is empty, no Collector is deployed.
 - Changing `externalEndpoint` does not move Collectors that are already deployed. Redeploy them to pick up the new URL.
 

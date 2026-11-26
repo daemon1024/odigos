@@ -35,3 +35,39 @@ func TestUpdateCloudConnectorCollectorsClearsOnlySelection(t *testing.T) {
 		t.Fatalf("collector mode clear changed other fields: %+v", got.Spec)
 	}
 }
+
+// TestUpsertCloudConnectorKeepsCollectorOpAMP: the UI never sends spec.collectorOpAMP, so a credential
+// update from it must not clear TLS settings an operator set on the CR.
+func TestUpsertCloudConnectorKeepsCollectorOpAMP(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := cloudconnectorsv1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	tlsSettings := cloudconnectorsv1.CloudConnectorCollectorOpAMPTLS{CAPEM: "-----BEGIN CERTIFICATE-----", InsecureSkipVerify: true}
+	original := &cloudconnectorsv1.OdigosCloudConnector{
+		ObjectMeta: metav1.ObjectMeta{Name: "aws-account", Namespace: "odigos"},
+		Spec: cloudconnectorsv1.OdigosCloudConnectorSpec{
+			Provider: "aws", DisplayName: "Account",
+			CollectorOpAMP: cloudconnectorsv1.CloudConnectorCollectorOpAMP{TLS: tlsSettings},
+		},
+	}
+	client := &Client{Ctrl: fake.NewClientBuilder().WithScheme(scheme).WithObjects(original).Build()}
+
+	update := &cloudconnectorsv1.OdigosCloudConnector{
+		ObjectMeta: metav1.ObjectMeta{Name: "aws-account", Namespace: "odigos"},
+		Spec:       cloudconnectorsv1.OdigosCloudConnectorSpec{Provider: "aws", DisplayName: "Renamed"},
+	}
+	if err := client.UpsertCloudConnector(context.Background(), update); err != nil {
+		t.Fatal(err)
+	}
+	var got cloudconnectorsv1.OdigosCloudConnector
+	if err := client.Ctrl.Get(context.Background(), ctrlclient.ObjectKey{Namespace: "odigos", Name: "aws-account"}, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Spec.DisplayName != "Renamed" {
+		t.Errorf("display name = %q, want the update applied", got.Spec.DisplayName)
+	}
+	if got.Spec.CollectorOpAMP.TLS != tlsSettings {
+		t.Errorf("collectorOpAMP.tls = %+v, want %+v kept", got.Spec.CollectorOpAMP.TLS, tlsSettings)
+	}
+}

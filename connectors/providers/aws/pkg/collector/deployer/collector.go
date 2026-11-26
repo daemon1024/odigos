@@ -13,6 +13,7 @@ import (
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorimage"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorstatus"
 	basestore "github.com/odigos-io/odigos/connectors/base/store"
+	"github.com/odigos-io/odigos/connectors/opamp"
 	awsingress "github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/ingress"
 	"github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/placement"
 	collectorsettings "github.com/odigos-io/odigos/connectors/providers/aws/pkg/collector/settings"
@@ -47,7 +48,9 @@ type Deployer struct {
 	Settings func() collectorsettings.Settings
 	// OpAMPEndpoint is what a deployed Collector dials back to, and Pin the image this build deploys.
 	OpAMPEndpoint string
-	Pin           collectorimage.Pin
+	// OpAMPTLS is how a deployed Collector verifies Central's certificate on OpAMPEndpoint.
+	OpAMPTLS opamp.TLS
+	Pin      collectorimage.Pin
 	// Desired renders the configuration this Collector would be pushed, for the cold-start bootstrap
 	// secret. Optional: without it the bootstrap document is empty and a cold start during an
 	// outage serves the inert bundled configuration, which is v1's documented behaviour rather than a
@@ -263,6 +266,7 @@ func (d *Deployer) convergeNetwork(
 		Prerequisites: state.prerequisites,
 		Settings:      settings,
 		OpAMPEndpoint: d.OpAMPEndpoint,
+		OpAMPTLS:      d.OpAMPTLS,
 		Pin:           d.Pin,
 	})
 	state.problems = append(state.problems, state.workload.Problems...)

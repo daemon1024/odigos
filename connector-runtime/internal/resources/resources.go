@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	appsv1 "k8s.io/api/apps/v1"
@@ -234,6 +236,16 @@ func BuildDeployment(cr *cloudconnectorsv1.OdigosCloudConnector, p DeploymentPar
 	// by its value — and so turning the feature off does not leave a variable claiming otherwise.
 	if p.OpAMPEndpoint != "" {
 		env = append(env, corev1.EnvVar{Name: opamp.EnvEndpoint, Value: p.OpAMPEndpoint})
+	}
+	// Stamped only when set, so an unset spec.collectorOpAMP keeps the default: system CAs only, and
+	// plaintext only to a loopback host.
+	tlsEnv := opamp.TLS{
+		CAPEM:              cr.Spec.CollectorOpAMP.TLS.CAPEM,
+		InsecureSkipVerify: cr.Spec.CollectorOpAMP.TLS.InsecureSkipVerify,
+	}.Env()
+	maps.Copy(tlsEnv, opampTransport(cr).Env())
+	for _, name := range slices.Sorted(maps.Keys(tlsEnv)) {
+		env = append(env, corev1.EnvVar{Name: name, Value: tlsEnv[name]})
 	}
 	if ManagesCollectors(cr) && p.ManagedCollectorImage != "" {
 		env = append(env, corev1.EnvVar{Name: "ODIGOS_COLLECTOR_IMAGE", Value: p.ManagedCollectorImage})
@@ -475,7 +487,7 @@ func intStrPort() intstr.IntOrString { return intstr.FromInt32(GraphQLPort) }
 // a Collector, so it deploys none — rather than deploying one that reaches nothing, holds a credential,
 // and reports as running.
 func OpAMPEndpoint(cr *cloudconnectorsv1.OdigosCloudConnector, configured string) (string, []string) {
-	endpoint, err := opamp.Resolve(configured)
+	endpoint, err := opampTransport(cr).Resolve(configured)
 	if err == nil {
 		return endpoint, nil
 	}
@@ -494,6 +506,11 @@ func OpAMPEndpoint(cr *cloudconnectorsv1.OdigosCloudConnector, configured string
 	}
 	return "", []string{fmt.Sprintf(
 		"the configured public OpAMP endpoint cannot be used, so no Collector will be deployed: %v", err)}
+}
+
+// opampTransport is how this connector's Collectors may reach the OpAMP endpoint.
+func opampTransport(cr *cloudconnectorsv1.OdigosCloudConnector) opamp.Transport {
+	return opamp.Transport{AllowPlaintext: cr.Spec.CollectorOpAMP.AllowPlaintext}
 }
 
 // AnnotationCollectorsCapability carries the managed-Collector allow-list on clusters whose

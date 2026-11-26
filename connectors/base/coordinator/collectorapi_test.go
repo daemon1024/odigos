@@ -14,6 +14,7 @@ import (
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorsettings"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorstatus"
 	"github.com/odigos-io/odigos/connectors/base/store"
+	"github.com/odigos-io/odigos/connectors/opamp"
 	"github.com/odigos-io/odigos/connectors/spec"
 )
 
@@ -708,6 +709,55 @@ func TestRecordedConvergenceFailureBecomesStructuredIssue(t *testing.T) {
 	recorded, problems = recordedCollectorProblems(collectorstatus.StatusError, "the Collector rejected its configuration")
 	if recorded == "" || len(problems) != 0 {
 		t.Fatalf("unrelated diagnosis was reclassified: recorded=%q problems=%v", recorded, problems)
+	}
+}
+
+// TestRecordedOpAMPFailureBecomesItsOwnIssue: the Collector's own reason for not connecting reaches a
+// reader as an issue, at the severity its row was recorded with, instead of only inside the banner.
+func TestRecordedOpAMPFailureBecomesItsOwnIssue(t *testing.T) {
+	message := collectorstatus.OpAMPConnectFailedPrefix + " the OpAMP endpoint presents a certificate the Collector does not trust."
+	for status, want := range map[collectorstatus.Status]collectorstatus.Severity{
+		collectorstatus.StatusError:    collectorstatus.SeverityError,
+		collectorstatus.StatusDegraded: collectorstatus.SeverityDegraded,
+	} {
+		recorded, problems := recordedCollectorProblems(status, message)
+		if recorded != "" || len(problems) != 1 {
+			t.Fatalf("%s: recorded=%q problems=%v, want one issue and no duplicate prose", status, recorded, problems)
+		}
+		if problems[0].Code != collectorstatus.CodeOpAMPConnectFailed || problems[0].Severity != want || problems[0].Message != message {
+			t.Errorf("%s: problem = %+v", status, problems[0])
+		}
+	}
+
+	// A second problem recorded beside it stays prose rather than being folded into the OpAMP issue.
+	joined := message + collectorstatus.MessageSeparator + "the load balancer is still being provisioned"
+	recorded, problems := recordedCollectorProblems(collectorstatus.StatusError, joined)
+	if recorded != "the load balancer is still being provisioned" || problems[0].Message != message {
+		t.Errorf("joined message split into recorded=%q issue=%q", recorded, problems[0].Message)
+	}
+}
+
+func TestOpAMPSecurityNoticesFollowTheConnectorsSettings(t *testing.T) {
+	codes := func(cfg config.Config) []string {
+		var out []string
+		for _, p := range opampSecurityNotices(cfg) {
+			if p.Severity != collectorstatus.SeverityInfo {
+				t.Errorf("%s is %s, want Info: it is a posture, not a fault", p.Code, p.Severity)
+			}
+			out = append(out, p.Code)
+		}
+		return out
+	}
+	if got := codes(config.Config{OpAMPEndpoint: "wss://central.example.com/v1/opamp"}); len(got) != 0 {
+		t.Errorf("defaults raised %v", got)
+	}
+	skip := config.Config{OpAMPEndpoint: "wss://central.example.com/v1/opamp", OpAMPTLS: opamp.TLS{InsecureSkipVerify: true}}
+	if got := codes(skip); !reflect.DeepEqual(got, []string{"CollectorOpAMPVerificationDisabled"}) {
+		t.Errorf("skip-verify raised %v", got)
+	}
+	plain := config.Config{OpAMPEndpoint: "ws://10.0.0.5:8080/v1/opamp", OpAMPTransport: opamp.Transport{AllowPlaintext: true}}
+	if got := codes(plain); !reflect.DeepEqual(got, []string{"CollectorOpAMPPlaintext"}) {
+		t.Errorf("plaintext raised %v", got)
 	}
 }
 

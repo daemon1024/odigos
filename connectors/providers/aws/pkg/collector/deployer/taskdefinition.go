@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"sort"
 	"strconv"
 	"strings"
@@ -85,6 +86,8 @@ type TaskDefinitionInput struct {
 	Delivery collectorimage.Delivery
 	// OpAMPEndpoint is the PUBLIC endpoint the Collector dials back to, from config.
 	OpAMPEndpoint string
+	// OpAMPTLS is how the Collector verifies Central's certificate on OpAMPEndpoint, from config.
+	OpAMPTLS opamp.TLS
 	// Pin is the image this connector build deploys. Compiled in rather than configured, so a customer
 	// applying a published artifact and a Collector Odigos deployed get identical bytes.
 	Pin collectorimage.Pin
@@ -262,11 +265,22 @@ func RenderTaskDefinition(in TaskDefinitionInput) (TaskDefinitionSpec, []collect
 		})
 	}
 
+	if err := in.OpAMPTLS.Validate(); err != nil {
+		problems = append(problems, collectorstatus.Problem{
+			Code:     ProblemOpAMPTLSInvalid,
+			Severity: collectorstatus.SeverityError,
+			Message: fmt.Sprintf("no Collector is deployed on %s: %v. Set spec.collectorOpAMP.tls.caPEM on the "+
+				"OdigosCloudConnector to the PEM-encoded CA that signed Central's certificate",
+				in.HostNetworkID, err),
+		})
+	}
+
 	environment := map[string]string{
 		opamp.EnvEndpoint:   in.OpAMPEndpoint,
 		envCloudConnectorID: in.ConnectorID,
 		envCloudProvider:    string(collectorimage.CloudAWS),
 	}
+	maps.Copy(environment, in.OpAMPTLS.Env())
 	// The shared check names: the deployer against the definition it is about to register, the
 	// artifact guard against every published variant. It refuses the two secret names as plain values.
 	problems = append(problems, collectorimage.EnvProblems(environment)...)

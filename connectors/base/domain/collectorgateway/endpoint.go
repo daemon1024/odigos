@@ -18,11 +18,11 @@ import (
 // Only reported when a Collector was actually asked for. An installation that does not use managed
 // Collectors has no use for the endpoint, and reporting a fault on every connector in it is how an
 // operator learns to ignore the report that matters.
-func CheckEndpoint(configured string, collectorTypes []spec.Type) []collectorstatus.Problem {
+func CheckEndpoint(configured string, transport opamp.Transport, collectorTypes []spec.Type) []collectorstatus.Problem {
 	if len(collectorTypes) == 0 {
 		return nil
 	}
-	if _, err := opamp.Resolve(configured); err != nil {
+	if _, err := transport.Resolve(configured); err != nil {
 		return []collectorstatus.Problem{endpointProblem(err)}
 	}
 	return nil
@@ -56,8 +56,8 @@ func endpointProblem(err error) collectorstatus.Problem {
 //
 // Reported rather than silently converged because the two modes cure it differently, and the difference
 // has a visible cost. `deployed` empty means nothing is deployed yet, which is not drift.
-func CheckEndpointDrift(deployed, configured, mode string) []collectorstatus.Problem {
-	if !opamp.Changed(deployed, configured) {
+func CheckEndpointDrift(deployed, configured string, transport opamp.Transport, mode string) []collectorstatus.Problem {
+	if !transport.Changed(deployed, configured) {
 		return nil
 	}
 	if mode == spec.ModeAutomatic {

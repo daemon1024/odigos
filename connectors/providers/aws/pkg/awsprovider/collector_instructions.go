@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"text/template"
 	"time"
@@ -114,6 +113,12 @@ func (p *Provider) ManagedCollectorInstructions(ctx context.Context, region stri
 	values["SubnetIDsCSV"] = strings.Join(subnetIDs, ",")
 	values["CredentialSecretARN"] = credentialSecretARN
 	values["LicenseSecretName"] = fmt.Sprintf("odigos/collector/%s/%s/license", p.cfg.ConnectorName, region)
+	// The same refusal and the same variables as automatic mode, so a Collector deployed from these
+	// artifacts verifies Central exactly as one Odigos deployed would.
+	if err := p.cfg.OpAMPTLS.Validate(); err != nil {
+		return nil, fmt.Errorf("spec.collectorOpAMP.tls: %w", err)
+	}
+	values["OpAMPTLSEnv"] = p.cfg.OpAMPTLS.Env()
 	authored := p.Spec().Collectors.Instructions
 	documents := make([]baseapi.InstructionDocument, 0, len(authored.Documents))
 	for _, document := range authored.Documents {
@@ -215,7 +220,7 @@ func collectorInstructionValues(region, network, connector, connectorID, opampEn
 		"SubnetIDsCSV":        "<SUBNET_A_ID>,<SUBNET_B_ID>",
 		"CredentialSecretARN": "<CREDENTIAL_SECRET_ARN>",
 		"LicenseSecretName":   fmt.Sprintf("odigos/collector/%s/%s/license", connector, region),
-		"ConnectorName":       connector, "ConnectorID": connectorID, "OpAMPEndpoint": opampEndpoint,
+		"ConnectorName":       connector, "ConnectorID": connectorID, "OpAMPEndpoint": opampEndpoint, "OpAMPTLSEnv": map[string]string{},
 		"Image": image, "CPU": cpu, "Memory": memory, "Arch": arch,
 		"PublicECRImage": collectorimage.IsPublicECR(image),
 		"DesiredCount":   desired, "AssignPublicIP": assignPublic, "PublicIPString": publicIP,
@@ -232,9 +237,7 @@ func collectorInstructionValues(region, network, connector, connectorID, opampEn
 }
 
 func renderCollectorText(authored string, values map[string]any) (string, error) {
-	parsed, err := template.New("collector-instruction").Funcs(template.FuncMap{
-		"quote": strconv.Quote,
-	}).Option("missingkey=error").Parse(authored)
+	parsed, err := template.New("collector-instruction").Funcs(spec.CollectorInstructionFuncs).Option("missingkey=error").Parse(authored)
 	if err != nil {
 		return "", err
 	}

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"reflect"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/odigos-io/odigos/connectors/base/api"
+	"github.com/odigos-io/odigos/connectors/base/config"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectoraction"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorcredential"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectorcutover"
@@ -425,6 +427,7 @@ func (c *Coordinator) collectorModelInput(rec store.CollectorRecord, settings co
 	class := collectorownership.ClassifyRecorded(rec.Mode, rec.Origin,
 		hasCloudResourceRefs(rec) || (rec.Mode == spec.ModeAutomatic && rec.NetworkID != ""))
 	recordedMessage, problems := recordedCollectorProblems(rec.Status, rec.Message)
+	problems = append(problems, opampSecurityNotices(c.cfg)...)
 	if selected := c.cfg.Capabilities.CollectorMode(rec.Kind); rec.Kind != "" && selected != rec.Mode {
 		transition := collectorownership.TransitionFor(rec.Mode, selected)
 		problems = append(problems, collectorstatus.Problem{
@@ -507,7 +510,47 @@ func recordedCollectorProblems(status collectorstatus.Status, message string) (s
 			Message:  message,
 		}}
 	}
+	if strings.HasPrefix(message, collectorstatus.OpAMPConnectFailedPrefix) {
+		severity := collectorstatus.SeverityError
+		if status == collectorstatus.StatusDegraded {
+			severity = collectorstatus.SeverityDegraded
+		}
+		// The recorded sentence joins the worst problems; only the first is the OpAMP failure, and the
+		// rest stays prose.
+		failure, rest, _ := strings.Cut(message, collectorstatus.MessageSeparator)
+		return rest, []collectorstatus.Problem{{
+			Code:     collectorstatus.CodeOpAMPConnectFailed,
+			Severity: severity,
+			Message:  failure,
+		}}
+	}
 	return message, nil
+}
+
+// opampSecurityNotices says when this connector's Collectors reach Odigos without the protection a
+// verified TLS connection gives, which a reader would otherwise only learn from the CR.
+func opampSecurityNotices(cfg config.Config) []collectorstatus.Problem {
+	var notices []collectorstatus.Problem
+	if cfg.OpAMPTLS.InsecureSkipVerify {
+		notices = append(notices, collectorstatus.Problem{
+			Code:     "CollectorOpAMPVerificationDisabled",
+			Severity: collectorstatus.SeverityInfo,
+			Message: "Collectors do not verify the OpAMP endpoint's certificate " +
+				"(spec.collectorOpAMP.tls.insecureSkipVerify): anyone who can intercept the connection can " +
+				"impersonate Central and take their credentials. For test environments only",
+		})
+	}
+	if u, err := url.Parse(cfg.OpAMPEndpoint); err == nil && cfg.OpAMPTransport.AllowPlaintext &&
+		(u.Scheme == "ws" || u.Scheme == "http") {
+		notices = append(notices, collectorstatus.Problem{
+			Code:     "CollectorOpAMPPlaintext",
+			Severity: collectorstatus.SeverityInfo,
+			Message: "Collectors connect to Odigos over plaintext " + u.Scheme + "://" +
+				" (spec.collectorOpAMP.allowPlaintext): their OpAMP credential, and the configuration Central " +
+				"pushes with the destination's credentials, cross the network unencrypted. For test environments only",
+		})
+	}
+	return notices
 }
 
 // hasRecordedRefs reports whether this row holds any infrastructure ref, which is half the deletion

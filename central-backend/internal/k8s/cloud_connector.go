@@ -68,6 +68,10 @@ func (c *Client) UpsertCloudConnector(ctx context.Context, cc *cloudconnectorsv1
 		if cc.Spec.DestinationHeaders.Delivery == "" {
 			cc.Spec.DestinationHeaders = existing.Spec.DestinationHeaders
 		}
+		// No client sends the Collectors' OpAMP settings; they are set on the CR directly.
+		if cc.Spec.CollectorOpAMP == (cloudconnectorsv1.CloudConnectorCollectorOpAMP{}) {
+			cc.Spec.CollectorOpAMP = existing.Spec.CollectorOpAMP
+		}
 		existing.Spec = cc.Spec
 		if updErr := c.Ctrl.Update(ctx, &existing); updErr != nil {
 			return fmt.Errorf("failed to update OdigosCloudConnector %s/%s: %w", cc.Namespace, cc.Name, updErr)

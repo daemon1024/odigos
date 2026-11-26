@@ -71,6 +71,12 @@ type Config struct {
 	// Empty means managed-Collector deployment is off — collectorgateway.CheckEndpoint reports why, and
 	// only for a connector that was actually allowed to manage one.
 	OpAMPEndpoint string
+	// OpAMPTLS is how a managed Collector verifies Central's certificate on OpAMPEndpoint, stamped by
+	// connector-runtime from the CRD's spec.collectorOpAMP.tls. The zero value trusts the system CAs only.
+	OpAMPTLS opamp.TLS
+	// OpAMPTransport is whether a plaintext OpAMPEndpoint is acceptable, stamped by connector-runtime from
+	// the CRD's spec.collectorOpAMP.allowPlaintext.
+	OpAMPTransport opamp.Transport
 	// CollectorImage is selected by Helm/install, not by the connector binary's release.
 	CollectorImage collectorimage.Pin
 	// OnPremToken is this install's enterprise licence token — the same odigos-pro value every other
@@ -124,6 +130,14 @@ func FromEnv() (Config, error) {
 		if err != nil {
 			return c, fmt.Errorf("%s: %w", collectorimage.EnvImage, err)
 		}
+	}
+	opampTLS, err := opamp.TLSFromEnv(os.Getenv)
+	if err != nil {
+		return c, err
+	}
+	c.OpAMPTLS = opampTLS
+	if c.OpAMPTransport, err = opamp.TransportFromEnv(os.Getenv); err != nil {
+		return c, err
 	}
 	// Operational tunables (discovery/heartbeat/reconcile intervals, shutdown timeout, discovery tags) are
 	// NOT read here — they are DB-backed and served live by config.Manager, tunable via the agents-api

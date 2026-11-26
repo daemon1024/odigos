@@ -63,7 +63,8 @@ a check fails or can't be answered.
   <Step title="Enable managed Collectors in Central">
     The Odigos Central Helm chart must have cloud connectors and managed Collectors enabled, with an external
     OpAMP endpoint that Collectors running in AWS can reach. See
-    [Managed Collectors](/cloud-connectors/enable#managed-collectors).
+    [Managed Collectors](/cloud-connectors/enable#managed-collectors). If that endpoint doesn't have a publicly
+    trusted certificate, see [Central TLS certificate](#central-tls-certificate).
   </Step>
   <Step title="An ACTIVE ECS cluster">
     The Collector runs as a service in an ECS cluster you already have. The cluster only needs to be
@@ -93,6 +94,9 @@ a check fails or can't be answered.
     execution role** (in addition to the `iam:PassRole` that Fargate instrumentation uses), with the condition
     `iam:PassedToService` equal to `ecs-tasks.amazonaws.com`.
 
+    Optionally grant `logs:FilterLogEvents` too. Odigos uses it to read why a Collector can't connect to
+    Central and show it on the Collector's status. See [Collector status](#collector-status).
+
     <Warning>
       Never grant `iam:CreateRole`, `iam:PutRolePolicy`, `iam:TagRole`, or `iam:DeleteRole` to the connector.
       It doesn't need them.
@@ -104,6 +108,40 @@ a check fails or can't be answered.
   The connection test doesn't check Collector permissions. A connector can pass the test and still fail to
   install or manage a Collector if the permissions for your chosen mode are missing.
 </Note>
+
+## Central TLS certificate
+
+By default, the Collector verifies the certificate on Central's OpAMP endpoint against the public certificate
+authorities, so the ingress at `externalEndpoint` needs a publicly trusted certificate. If Central uses a
+self-signed or private-CA certificate, the Collector can't connect and never gets its configuration. Set one of
+these fields on the connector's `OdigosCloudConnector` resource:
+
+| Field | Use it when |
+| --- | --- |
+| `spec.collectorOpAMP.tls.caPEM` | Central's certificate is signed by your own CA. Collectors trust this PEM bundle in addition to the public CAs, and still verify the certificate. |
+| `spec.collectorOpAMP.tls.insecureSkipVerify` | Test environments only. Collectors accept any certificate Central presents. |
+| `spec.collectorOpAMP.allowPlaintext` | Test environments only. Allows a `ws://` `externalEndpoint` to a host that isn't loopback. Without it, a `ws://` endpoint is refused and no Collector is deployed. |
+
+For example, to trust your CA:
+
+```bash
+jq -n --rawfile ca central-ca.pem '{spec: {collectorOpAMP: {tls: {caPEM: $ca}}}}' > collector-opamp.json
+kubectl -n odigos-central patch odigoscloudconnector <connector-name> --type=merge --patch-file collector-opamp.json
+```
+
+After you change these fields:
+
+- **Automatic mode:** Odigos redeploys the Collector with the new setting.
+- **Manual mode:** open **Download config** on the Collector and re-apply the IaC.
+
+Updating the connector from the Central UI keeps these fields.
+
+<Warning>
+  With `insecureSkipVerify`, anyone who can intercept the connection can impersonate Central and take the
+  Collector's credentials. With `allowPlaintext`, those credentials, and the configuration Central pushes to the
+  Collector including your destinations' credentials, cross the network unencrypted. The Collector's status
+  shows a notice while either is on.
+</Warning>
 
 ## Modes
 
@@ -667,6 +705,15 @@ Select a region on the Collectors page to see its status badge.
 If a Collector stops checking in, a banner explains the effect:
 
 > This collector has not checked in recently. It may still be exporting, but its configuration can no longer be changed.
+
+If a Collector can't connect to Central, its issues show the reason the Collector itself logged and what to
+change:
+
+| Issue | Meaning |
+| --- | --- |
+| `CollectorOpAMPConnectFailed` | The Collector can't connect to Central over OpAMP. The message names the cause, for example a certificate the Collector doesn't trust (see [Central TLS certificate](#central-tls-certificate)), a certificate issued for another host, or no network path to Central. Until it connects, the Collector has no configuration, so its load balancer health checks fail too. Shown only when the connector identity has `logs:FilterLogEvents`. |
+| `CollectorOpAMPVerificationDisabled` | Collectors don't verify Central's certificate (`spec.collectorOpAMP.tls.insecureSkipVerify`). |
+| `CollectorOpAMPPlaintext` | Collectors connect to Central over plaintext `ws://` (`spec.collectorOpAMP.allowPlaintext`). |
 
 The region's overview shows:
 

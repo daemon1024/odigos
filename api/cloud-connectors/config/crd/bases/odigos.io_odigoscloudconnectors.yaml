@@ -75,6 +75,36 @@ spec:
                   BootstrapRegion selects the initial provider API region for identity and region enumeration.
                   Discovery scope is independent of this setting. Empty uses the provider default.
                 type: string
+              collectorOpAMP:
+                description: |-
+                  CollectorOpAMP configures how the managed Collectors this connector deploys connect to Central over
+                  OpAMP.
+                properties:
+                  allowPlaintext:
+                    description: |-
+                      AllowPlaintext lets this connector's Collectors use a plaintext ws:// (or http://) OpAMP endpoint on a
+                      host that is not loopback. Unset, such an endpoint is refused and no Collector is deployed. The
+                      Collector's OpAMP credential, and the configuration Central pushes with the destination's credentials,
+                      then cross the network unencrypted. For test environments only.
+                    type: boolean
+                  tls:
+                    description: TLS configures how the Collector verifies the certificate
+                      Central's OpAMP endpoint presents.
+                    properties:
+                      caPEM:
+                        description: |-
+                          CAPEM is a PEM-encoded CA bundle the Collector trusts for Central's certificate, in addition to the
+                          system certificate authorities. Use it when Central's ingress serves a self-signed or private-CA
+                          certificate.
+                        type: string
+                      insecureSkipVerify:
+                        description: |-
+                          InsecureSkipVerify disables verification of Central's certificate. The connection stays encrypted,
+                          but anyone who can intercept it can impersonate Central and take the Collector's OpAMP credential.
+                          For test environments only; prefer CAPEM.
+                        type: boolean
+                    type: object
+                type: object
               collectors:
                 description: |-
                   Collectors is the customer's per-type allow-list for Odigos-managed telemetry Collectors running
