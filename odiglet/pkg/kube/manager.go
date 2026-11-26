@@ -1,6 +1,7 @@
 package kube
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/odigos-io/odigos/distros"
@@ -49,7 +50,7 @@ type KubeManagerOptions struct {
 	AppendEnvVarNames map[string]struct{}
 }
 
-func CreateManager(healthProbeBindPort int) (ctrl.Manager, error) {
+func CreateManager(ctx context.Context, healthProbeBindPort int) (ctrl.Manager, error) {
 	commonlogger.LoggerCompat().With("subsystem", "runtimedetails").Info("Starting reconcilers for runtime details")
 	ctrl.SetLogger(commonlogger.ToLogr())
 
@@ -87,6 +88,9 @@ func CreateManager(healthProbeBindPort int) (ctrl.Manager, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if err := ebpf.IndexPodsByUID(ctx, mgr.GetFieldIndexer()); err != nil {
+		return nil, fmt.Errorf("unable to index pods by UID: %w", err)
 	}
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		return nil, fmt.Errorf("unable to set up health check: %w", err)

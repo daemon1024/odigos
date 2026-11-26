@@ -98,7 +98,7 @@ func New(ctx context.Context, clientset *kubernetes.Clientset, cfg Config) (_ *O
 	}
 	process.DiscoverCgroupLayout()
 
-	if o.mgr, err = kube.CreateManager(cfg.HealthProbeBindPort); err != nil {
+	if o.mgr, err = kube.CreateManager(ctx, cfg.HealthProbeBindPort); err != nil {
 		return nil, fmt.Errorf("failed to create controller-runtime manager %w", err)
 	}
 	if err = setupMetrics(); err != nil {

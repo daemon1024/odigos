@@ -13,6 +13,9 @@ spec:
       - namespace: default
         kind: Deployment
         name: frontend
+      - namespace: default
+        kind: Deployment
+        name: currency
   kernelTraces:
     filesystem: {}
     subprocesses:

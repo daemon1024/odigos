@@ -80,6 +80,35 @@ func isInPodContainersBatchPredicate(keys []PodContainerKey) func(int) (PodConta
 	}
 }
 
+// PodContainerOfPID returns the pod UID and container name of a process running in a pod, based on the kubelet
+// mounts in its mountinfo, or the zero key for a process outside of a pod.
+func PodContainerOfPID(pid int) (PodContainerKey, error) {
+	f, err := os.Open(process.ProcFilePath(pid, "mountinfo"))
+	if err != nil {
+		return PodContainerKey{}, err
+	}
+	defer f.Close()
+
+	// looking for entries which have the following format:
+	// .../pods/<podUID>/containers/<containerName>/...
+	// this is the way kubelet creates mount points for pods and containers
+	// https://github.com/kubernetes/kubernetes/blob/b42772c3b1b5464838761372042891b6888fb2af/pkg/kubelet/config/defaults.go#L21
+	// https://github.com/kubernetes/kubernetes/blob/b42772c3b1b5464838761372042891b6888fb2af/pkg/kubelet/kubelet_getters.go#L200
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		_, afterPodsDir, found := bytes.Cut(scanner.Bytes(), []byte("/pods/"))
+		if !found {
+			continue
+		}
+
+		dirs := bytes.SplitN(afterPodsDir, []byte("/"), 4)
+		if len(dirs) == 4 && string(dirs[1]) == "containers" {
+			return PodContainerKey{PodUID: string(dirs[0]), ContainerName: string(dirs[2])}, nil
+		}
+	}
+	return PodContainerKey{}, scanner.Err()
+}
+
 type PodContainerKey struct {
 	PodUID        string
 	ContainerName string

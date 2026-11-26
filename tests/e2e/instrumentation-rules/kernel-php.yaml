@@ -1,0 +1,15 @@
+apiVersion: e2e.tests.odigos.io/v1
+kind: TraceTest
+description: |
+  This test verifies that the kernel traces rule adds spans for the currency service (PHP), whose
+  PHP-FPM workers overwrite their environment when setting their process title. Every request
+  resolves the geolocation host name, which opens /etc/hosts. The spans are roots, as the PHP agent
+  is native and doesn't publish the span it is serving.
+query: |
+  length([?(
+    span.serviceName == 'currency' &&
+    span.name == 'syscall openat' &&
+    span.spanAttributes."file.path" == '/etc/hosts'
+  )]) > `0`
+expected:
+  minimum: 1

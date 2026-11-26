@@ -30,7 +30,7 @@ type k8sSettingsGetter struct {
 var _ instrumentation.SettingsGetter[K8sProcessGroup, K8sConfigGroup, *K8sProcessDetails] = &k8sSettingsGetter{}
 
 func (ksg *k8sSettingsGetter) Settings(ctx context.Context, logger logr.Logger, kd *K8sProcessDetails, dist *distro.OtelDistro) (instrumentation.Settings, error) {
-	containerConfig, serviceName, err := ksg.instrumentationContainerConfig(ctx, kd)
+	containerConfig, serviceName, err := instrumentationContainerConfig(ctx, ksg.client, kd.Pw, kd.ContainerName)
 	if err != nil {
 		return instrumentation.Settings{}, err
 	}
@@ -59,21 +59,21 @@ func (ksg *k8sSettingsGetter) Settings(ctx context.Context, logger logr.Logger, 
 	}, nil
 }
 
-func (ksg *k8sSettingsGetter) instrumentationContainerConfig(ctx context.Context, kd *K8sProcessDetails) (*odigosv1.ContainerAgentConfig, string, error) {
+func instrumentationContainerConfig(ctx context.Context, kubeClient client.Client, pw *k8sconsts.PodWorkload, containerName string) (*odigosv1.ContainerAgentConfig, string, error) {
 	instrumentationConfig := odigosv1.InstrumentationConfig{}
 	instrumentationConfigKey := client.ObjectKey{
-		Namespace: kd.Pw.Namespace,
-		Name:      workload.CalculateWorkloadRuntimeObjectName(kd.Pw.Name, kd.Pw.Kind),
+		Namespace: pw.Namespace,
+		Name:      workload.CalculateWorkloadRuntimeObjectName(pw.Name, pw.Kind),
 	}
-	if err := ksg.client.Get(ctx, instrumentationConfigKey, &instrumentationConfig); err != nil {
+	if err := kubeClient.Get(ctx, instrumentationConfigKey, &instrumentationConfig); err != nil {
 		return nil, "", err
 	}
 	for idx := range instrumentationConfig.Spec.Containers {
-		if instrumentationConfig.Spec.Containers[idx].ContainerName == kd.ContainerName {
+		if instrumentationConfig.Spec.Containers[idx].ContainerName == containerName {
 			return &instrumentationConfig.Spec.Containers[idx], instrumentationConfig.Spec.ServiceName, nil
 		}
 	}
-	return nil, "", fmt.Errorf("no container config found for container %s", kd.ContainerName)
+	return nil, "", fmt.Errorf("no container config found for container %s", containerName)
 }
 
 // parseOtelResourceAttributes parses the OTEL_RESOURCE_ATTRIBUTES environment variable
