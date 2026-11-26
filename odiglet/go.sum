@@ -275,10 +275,10 @@ github.com/odigos-io/ebpf-core v0.39.0 h1:+nI3neAugbRTA/sLPs3JGWfW2wUt9qBd0XcnC6
 github.com/odigos-io/ebpf-core v0.39.0/go.mod h1:6THrjBAsdBVHU/j3lEW9L+/AvjWvVnBFWIj/JUy9h+Y=
 github.com/odigos-io/ebpf-generic-instrumentation v0.0.14 h1:PttoQoEXWnBR6R4qMO5MjIfqFrtafW7OLKc6c78Ff4Q=
 github.com/odigos-io/ebpf-generic-instrumentation v0.0.14/go.mod h1:rieG2n9qdJLLsgDh1gaC/0XaYJrnxtnPx79zOW3ujqE=
-github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.63.0 h1:2/XRztwa/mR3KRF+t5BV4RTnepons1YTHu+2qaBlHL0=
-github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.63.0/go.mod h1:AY3jjdwJ0tDBpTzkE8T87f/Dt9iUZmrrUPhlcWtJ+LE=
-github.com/odigos-io/ebpf-java-instrumentation/v2 v2.63.0 h1:9WJc1GJCkrozrX0XqXCL9kSiuZtYH1n4BeYlXzEbkl8=
-github.com/odigos-io/ebpf-java-instrumentation/v2 v2.63.0/go.mod h1:RqQyYsqblnLjKAckIFpEcbfFo2GhlZaCAc0y+YyABqQ=
+github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.64.0 h1:wVTXiW1nTVuMOqjYy2qhO16NPjv69tSp6NAgHwKC3fI=
+github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.64.0/go.mod h1:/Ki7oTRz1i5EbSxmel1SPKtqiN7TwLcmGbYfNCODYyE=
+github.com/odigos-io/ebpf-java-instrumentation/v2 v2.64.0 h1:Q+ufBEDBfjCzQ1FoK1n6sxz/VHxBVQL1evl7gcBHw6Y=
+github.com/odigos-io/ebpf-java-instrumentation/v2 v2.64.0/go.mod h1:xkyxdpd/HowRV9fALA5IImUK517HS6PGdMe6csF+Wy0=
 github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0 h1:WIiDN1wRkEeaWmg5Xs0TDMQ0CzXep0AK5jCJDHqMO/U=
 github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0/go.mod h1:pXCGQ5GpWuu6Rhvyye1qLpXS+loKe5aO4djbr3h7VM0=
 github.com/odigos-io/enterprise-go-instrumentation v1.35.0 h1:ChZOM5MKoj1F6FU+YInsPhGY3AN4eQpaht3G8Dt/65g=
