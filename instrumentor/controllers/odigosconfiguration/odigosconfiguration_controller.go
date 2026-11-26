@@ -128,6 +128,8 @@ func (r *odigosConfigurationController) Reconcile(ctx context.Context, _ ctrl.Re
 	// I want to preserve that user input (specific request or empty), and persist the resolved value in effective config.
 	resolveMountMethod(&odigosConfiguration)
 	resolveEnvInjectionMethod(&odigosConfiguration)
+	// Insights uses the instrumentation start time to tell complete traces from ones that started before a service was instrumented.
+	odigosConfiguration.AddInstrumentationStartTime = odigosConfiguration.InsightsEnabled()
 
 	err = verifyMetricsConfig(&odigosConfiguration)
 	if err != nil {

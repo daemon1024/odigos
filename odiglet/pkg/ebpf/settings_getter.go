@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/go-logr/logr"
 	"github.com/odigos-io/odigos/api/k8sconsts"
@@ -14,6 +15,7 @@ import (
 	"github.com/odigos-io/odigos/distros/distro"
 	"github.com/odigos-io/odigos/instrumentation"
 	k8scontainer "github.com/odigos-io/odigos/k8sutils/pkg/container"
+	k8sutils "github.com/odigos-io/odigos/k8sutils/pkg/utils"
 	workload "github.com/odigos-io/odigos/k8sutils/pkg/workload"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
@@ -41,6 +43,13 @@ func (ksg *k8sSettingsGetter) Settings(ctx context.Context, logger logr.Logger, 
 	resourceAttributes, err := getResourceAttributes(kd)
 	if err != nil {
 		commonlogger.LoggerCompat().With("subsystem", "settingsgetter").Warn("error getting resource attributes", "err", err)
+	}
+
+	odigosConfig, err := k8sutils.GetCurrentOdigosConfiguration(ctx, ksg.client)
+	if err != nil {
+		commonlogger.LoggerCompat().With("subsystem", "settingsgetter").Warn("error getting odigos configuration", "err", err)
+	} else if odigosConfig.AddInstrumentationStartTime {
+		resourceAttributes = append(resourceAttributes, attribute.Int64(consts.OdigosInstrumentationStartTimeAttribute, time.Now().UnixNano()))
 	}
 
 	return instrumentation.Settings{

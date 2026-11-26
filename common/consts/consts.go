@@ -80,6 +80,10 @@ const (
 	// See Source CRD workload field for more details.
 	OdigosWorkloadNameAttribute = "odigos.workload.name"
 
+	// Unix time in nanoseconds when odiglet created the instrumentation for the process.
+	// It is taken before the probes attach, so every span from that instrumentation starts after it.
+	OdigosInstrumentationStartTimeAttribute = "odigos.instrumentation.start_time"
+
 	// Tag of the container image, a string. Semantic conventions renamed it to the array
 	// container.image.tags in v1.22, but OTEL_RESOURCE_ATTRIBUTES can only carry strings,
 	// so every Odigos agent reports the singular key to keep one type.

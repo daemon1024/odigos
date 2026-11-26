@@ -780,6 +780,11 @@ type OdigosConfiguration struct {
 	// to identify the source of the generated trace.
 	TraceIdSuffix string `json:"traceIdSuffix,omitempty" yaml:"traceIdSuffix"`
 
+	// AddInstrumentationStartTime makes odiglet add the odigos.instrumentation.start_time resource attribute
+	// to telemetry from eBPF instrumentations it starts. It applies to processes instrumented after it is set.
+	// The instrumentor computes it into the effective config, overriding any value set by the user.
+	AddInstrumentationStartTime bool `json:"addInstrumentationStartTime,omitempty" yaml:"addInstrumentationStartTime"`
+
 	AllowedTestConnectionHosts []string `json:"allowedTestConnectionHosts,omitempty" yaml:"allowedTestConnectionHosts"`
 
 	// configuration for odigos own metrics store in the cluster.
