@@ -10,7 +10,7 @@ import (
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	"github.com/odigos-io/odigos/common/consts"
 	"github.com/odigos-io/odigos/instrumentation/detector"
-	"go.opentelemetry.io/otel/attribute"
+	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -82,7 +82,7 @@ func TestAppendContainerImageTag(t *testing.T) {
 	}}}
 
 	got := appendContainerImageTag(nil, pod, "app")
-	if len(got) != 1 || got[0] != attribute.String(consts.ContainerImageTagAttribute, "2.4.1") {
+	if len(got) != 1 || got[0] != semconv.ContainerImageTags("2.4.1") {
 		t.Fatalf("app: got %v, want container.image.tag=2.4.1", got)
 	}
 	if got := appendContainerImageTag(nil, pod, "pinned"); len(got) != 0 {

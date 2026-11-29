@@ -223,7 +223,7 @@ func appendContainerImageTag(attrs []attribute.KeyValue, pod *corev1.Pod, contai
 			continue
 		}
 		if tag := k8scontainer.ImageTag(pod.Spec.Containers[i].Image); tag != "" {
-			attrs = append(attrs, attribute.String(consts.ContainerImageTagAttribute, tag))
+			attrs = append(attrs, semconv.ContainerImageTags(tag))
 		}
 		break
 	}

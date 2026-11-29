@@ -44,7 +44,7 @@ func BuildRenameAttributeProcessorConfig(cfg map[string]string, signals []common
 	for _, from := range keys {
 		to := cfg[from]
 		ottlStatements = append(ottlStatements,
-			fmt.Sprintf("set(attributes[%q], attributes[%q])", to, from),
+			fmt.Sprintf("set(attributes[%q], attributes[%q]) where attributes[%q] != nil", to, from, from),
 			fmt.Sprintf("delete_key(attributes, %q)", from),
 		)
 	}

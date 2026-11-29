@@ -38,7 +38,7 @@ func TestRenameAttributeConfig_Profiles(t *testing.T) {
 	// Each context carries the same set/delete_key statement pair the other signals use.
 	for _, s := range cfg.ProfileStatements {
 		assert.Equal(t, []string{
-			`set(attributes["new.attr"], attributes["old.attr"])`,
+			`set(attributes["new.attr"], attributes["old.attr"]) where attributes["old.attr"] != nil`,
 			`delete_key(attributes, "old.attr")`,
 		}, s.Statements)
 	}
@@ -91,11 +91,11 @@ func TestRenameAttributeConfig_StableStatementOrder(t *testing.T) {
 	}
 
 	require.Equal(t, []string{
-		`set(attributes["a.new"], attributes["a.attr"])`,
+		`set(attributes["a.new"], attributes["a.attr"]) where attributes["a.attr"] != nil`,
 		`delete_key(attributes, "a.attr")`,
-		`set(attributes["m.new"], attributes["m.attr"])`,
+		`set(attributes["m.new"], attributes["m.attr"]) where attributes["m.attr"] != nil`,
 		`delete_key(attributes, "m.attr")`,
-		`set(attributes["z.new"], attributes["z.attr"])`,
+		`set(attributes["z.new"], attributes["z.attr"]) where attributes["z.attr"] != nil`,
 		`delete_key(attributes, "z.attr")`,
 	}, first.TraceStatements[0].Statements)
 }

@@ -33,6 +33,14 @@ func TestProfilingPipelineConfig_Enabled(t *testing.T) {
 	require.Contains(t, got.Processors, pipeline.ProfilingNodeServiceNameProcessor)
 	require.Contains(t, got.Exporters, pipeline.ProfilingNodeToGatewayExporter)
 
+	receiverCfg, ok := got.Receivers[pipeline.ProfilingReceiver].(config.GenericMap)
+	require.True(t, ok)
+	assert.Equal(t, []string{pipeline.ProfilingUprobeNotifyResumeProbe}, receiverCfg["probes"])
+	assert.Equal(t, "auto", receiverCfg["pid_namespace_translation_mode"])
+	assert.Equal(t, "ignore", receiverCfg["error_mode"])
+	assert.Equal(t, config.GenericMap{"symbol": "uprobe_notify_resume"}, got.Extensions[pipeline.ProfilingUprobeNotifyResumeProbe])
+	assert.Equal(t, []string{pipeline.ProfilingUprobeNotifyResumeProbe}, got.Service.Extensions)
+
 	pl, ok := got.Service.Pipelines["profiles"]
 	require.True(t, ok)
 	assert.Equal(t, []string{pipeline.ProfilingReceiver}, pl.Receivers)

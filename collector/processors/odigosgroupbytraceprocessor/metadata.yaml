@@ -8,6 +8,10 @@ status:
   codeowners:
     active: [odigos]
 
+tests:
+  # traces are released to the next consumer after wait_duration, not within ConsumeTraces
+  skip_context_propagation: true
+
 attributes:
   action:
     description: What the component did with the data under memory pressure.

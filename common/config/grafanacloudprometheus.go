@@ -137,7 +137,7 @@ func promResourceAttributesProcessors(rawLabels string, exists bool, destUniqueU
 
 	transformStatements := []string{}
 	for _, attr := range attributeNames {
-		statement := fmt.Sprintf("set(attributes[%q], resource.attributes[%q])", attr, attr)
+		statement := fmt.Sprintf("set(attributes[%q], resource.attributes[%q]) where resource.attributes[%q] != nil", attr, attr, attr)
 		transformStatements = append(transformStatements, statement)
 	}
 

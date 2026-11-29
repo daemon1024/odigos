@@ -32,7 +32,7 @@ type K8sAttributesSpecApplyConfiguration struct {
 	// k8s.container.name
 	// container.id
 	// container.image.name
-	// container.image.tag
+	// container.image.tags
 	CollectContainerAttributes *bool `json:"collectContainerAttributes,omitempty"`
 	// collect replicaset related attributes (when relevant, e.g. for deployments):
 	// k8s.replicaset.name

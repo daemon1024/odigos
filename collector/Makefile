@@ -4,7 +4,7 @@ SRC_ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
 TOOLS_BIN_DIR    := $(SRC_ROOT)/.tools
 
-BUILDER_VERSION = 0.159.0
+BUILDER_VERSION = 0.164.0
 BUILDER := $(TOOLS_BIN_DIR)/builder_$(BUILDER_VERSION)
 OPAMP_SUPERVISOR_DIR := $(SRC_ROOT)/cmd/odigosopampsupervisor
 # mdatagen must track BUILDER_VERSION; it and goimports are pinned in internal/tools/go.mod
@@ -51,7 +51,8 @@ build-opamp-supervisor:
 # the components; odigosotelcol is generated and internal/tools holds no buildable package, so both
 # are excluded here and handled separately
 OWNED_GO_MODS := $(shell find . -type f -name 'go.mod' ! -path './odigosotelcol/*' ! -path './.tools/*' ! -path './internal/tools/*' | sort)
-OWNED_METADATA := $(shell find . -type f -name 'metadata.yaml' ! -path './odigosotelcol/*' ! -path './.tools/*' ! -path './internal/tools/*' | sort)
+# the configgrpc fork's schema refs resolve only inside the upstream collector repo, see its README
+OWNED_METADATA := $(shell find . -type f -name 'metadata.yaml' ! -path './odigosotelcol/*' ! -path './.tools/*' ! -path './internal/tools/*' ! -path './config/configgrpc/*' | sort)
 # the cloud storage exporters' tests are not run
 UNTESTED_PKGS := github.com/odigos-io/odigos/collector/exporters/googlecloudstorageexporter github.com/odigos-io/odigos/collector/exporters/azureblobstorageexporter
 

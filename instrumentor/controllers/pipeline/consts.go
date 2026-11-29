@@ -5,6 +5,9 @@ package pipeline
 const (
 	// ProfilingReceiver is the contrib profiling receiver on the node collector.
 	ProfilingReceiver = "profiling"
+	// ProfilingUprobeNotifyResumeProbe is the profiler kprobe extension that takes a stack sample
+	// on every uprobe hit, so instrumented calls get stacks linked to their active span.
+	ProfilingUprobeNotifyResumeProbe = "kprobe/uprobe_notify_resume"
 
 	// Node collector profiles domain — receive on host, forward to cluster gateway.
 	ProfilingNodeFilterProcessor        = "filter/profiles-node"

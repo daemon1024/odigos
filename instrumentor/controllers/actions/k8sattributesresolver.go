@@ -10,7 +10,6 @@ import (
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	"github.com/odigos-io/odigos/common"
 
-	semconv1_21 "go.opentelemetry.io/otel/semconv/v1.21.0"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -49,11 +48,7 @@ var (
 		string(semconv.K8SContainerNameKey),
 		string(semconv.ContainerIDKey),
 		string(semconv.ContainerImageNameKey),
-		// this attribute was changes after 1.21.0 of the semantic conventions
-		// the collector processor can't handle the new attribute key
-		// versions <= 1.21.0 have container.image.tag
-		// versions > 1.21.0 have container.image.tags
-		string(semconv1_21.ContainerImageTagKey),
+		string(semconv.ContainerImageTagsKey),
 	}
 )
 

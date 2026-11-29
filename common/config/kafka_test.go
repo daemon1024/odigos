@@ -87,7 +87,7 @@ func TestKafkaBrokersAreRenderedAsAList(t *testing.T) {
 			}
 			require.NoError(t, err)
 
-			exporter, ok := currentConfig.Exporters["kafka/kafka-test-id-traces"].(GenericMap)
+			exporter, ok := currentConfig.Exporters["kafka/kafka-test-id"].(GenericMap)
 			require.True(t, ok, "expected a kafka exporter, got %v", currentConfig.Exporters)
 			assert.Equal(t, tt.wantBrokers, exporter["brokers"])
 		})
@@ -144,7 +144,7 @@ func TestKafkaNumericValuesAreRenderedAsNumbers(t *testing.T) {
 	_, err := (&Kafka{}).ModifyConfig(dest, currentConfig)
 	require.NoError(t, err)
 
-	exporter, ok := currentConfig.Exporters["kafka/kafka-test-id-traces"].(GenericMap)
+	exporter, ok := currentConfig.Exporters["kafka/kafka-test-id"].(GenericMap)
 	require.True(t, ok, "expected a kafka exporter, got %v", currentConfig.Exporters)
 
 	metadata, ok := exporter["metadata"].(GenericMap)
@@ -179,19 +179,18 @@ func TestKafkaDefaultTopicIsPerSignal(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"traces/kafka-test-id", "metrics/kafka-test-id", "logs/kafka-test-id"}, pipelineNames)
 
-	wantTopics := map[string]string{
-		"traces/kafka-test-id":  "otlp_spans",
-		"metrics/kafka-test-id": "otlp_metrics",
-		"logs/kafka-test-id":    "otlp_logs",
-	}
-	for pipelineName, wantTopic := range wantTopics {
-		pipeline, ok := currentConfig.Service.Pipelines[pipelineName]
-		require.True(t, ok, "missing pipeline %s", pipelineName)
-		require.Len(t, pipeline.Exporters, 1)
+	require.Len(t, currentConfig.Exporters, 1)
+	exporter, ok := currentConfig.Exporters["kafka/kafka-test-id"].(GenericMap)
+	require.True(t, ok, "expected a single kafka exporter, got %v", currentConfig.Exporters)
+	assert.NotContains(t, exporter, "topic")
+	assert.NotContains(t, exporter, "encoding")
+	assert.NotContains(t, exporter, "auth")
+	assert.NotContains(t, exporter, "tls")
 
-		exporter, ok := currentConfig.Exporters[pipeline.Exporters[0]].(GenericMap)
-		require.True(t, ok, "missing exporter %s", pipeline.Exporters[0])
-		assert.Equal(t, wantTopic, exporter["topic"], "pipeline %s exports to the wrong topic", pipelineName)
+	wantTopics := map[string]string{"traces": "otlp_spans", "metrics": "otlp_metrics", "logs": "otlp_logs"}
+	for signal, wantTopic := range wantTopics {
+		assert.Equal(t, GenericMap{"topic": wantTopic, "encoding": "otlp_proto"}, exporter[signal])
+		assert.Equal(t, []string{"kafka/kafka-test-id"}, currentConfig.Service.Pipelines[signal+"/kafka-test-id"].Exporters)
 	}
 }
 
@@ -202,6 +201,7 @@ func TestKafkaExplicitTopicSharesASingleExporter(t *testing.T) {
 			KAFKA_PROTOCOL_VERSION: "2.0.0",
 			KAFKA_BROKERS:          `["broker-a:9092"]`,
 			KAFKA_TOPIC:            "my-topic",
+			KAFKA_ENCODING:         "otlp_json",
 		},
 		signals: []common.ObservabilitySignal{
 			common.TracesObservabilitySignal,
@@ -216,11 +216,64 @@ func TestKafkaExplicitTopicSharesASingleExporter(t *testing.T) {
 	require.Len(t, currentConfig.Exporters, 1)
 	exporter, ok := currentConfig.Exporters["kafka/kafka-test-id"].(GenericMap)
 	require.True(t, ok, "expected the shared kafka exporter, got %v", currentConfig.Exporters)
-	assert.Equal(t, "my-topic", exporter["topic"])
+	assert.Equal(t, GenericMap{"topic": "my-topic", "encoding": "otlp_json"}, exporter["traces"])
+	assert.Equal(t, GenericMap{"topic": "my-topic", "encoding": "otlp_json"}, exporter["logs"])
+	assert.NotContains(t, exporter, "metrics")
 
 	for _, pipelineName := range []string{"traces/kafka-test-id", "logs/kafka-test-id"} {
 		pipeline, ok := currentConfig.Service.Pipelines[pipelineName]
 		require.True(t, ok, "missing pipeline %s", pipelineName)
 		assert.Equal(t, []string{"kafka/kafka-test-id"}, pipeline.Exporters)
+	}
+}
+
+func TestKafkaPlainTextAuthIsSASLPlain(t *testing.T) {
+	dest := &mockDestination{
+		id: "test-id",
+		config: map[string]string{
+			KAFKA_PROTOCOL_VERSION: "2.0.0",
+			KAFKA_BROKERS:          `["broker-a:9093"]`,
+			KAFKA_AUTH_METHOD:      "plain_text",
+			KAFKA_USERNAME:         "odigos",
+		},
+		signals: []common.ObservabilitySignal{common.TracesObservabilitySignal},
+	}
+
+	currentConfig := newKafkaConfig()
+	_, err := (&Kafka{}).ModifyConfig(dest, currentConfig)
+	require.NoError(t, err)
+
+	exporter, ok := currentConfig.Exporters["kafka/kafka-test-id"].(GenericMap)
+	require.True(t, ok, "expected a kafka exporter, got %v", currentConfig.Exporters)
+	assert.Equal(t, GenericMap{"sasl": GenericMap{
+		"mechanism": "PLAIN",
+		"username":  "odigos",
+		"password":  "${ODIGOS_DEST_test_id_KAFKA_PASSWORD}",
+	}}, exporter["auth"])
+	assert.NotContains(t, exporter, "tls")
+}
+
+func TestKafkaDefaultFlushMaxMessagesIsLeftToTheExporter(t *testing.T) {
+	for _, flushMaxMessages := range []string{"", "0"} {
+		destConfig := map[string]string{
+			KAFKA_PROTOCOL_VERSION: "2.0.0",
+			KAFKA_BROKERS:          `["broker-a:9092"]`,
+		}
+		if flushMaxMessages != "" {
+			destConfig[KAFKA_PRODUCER_FLUSH_MAX_MESSAGES] = flushMaxMessages
+		}
+		dest := &mockDestination{
+			id:      "test-id",
+			config:  destConfig,
+			signals: []common.ObservabilitySignal{common.TracesObservabilitySignal},
+		}
+
+		currentConfig := newKafkaConfig()
+		_, err := (&Kafka{}).ModifyConfig(dest, currentConfig)
+		require.NoError(t, err)
+
+		exporter, ok := currentConfig.Exporters["kafka/kafka-test-id"].(GenericMap)
+		require.True(t, ok, "expected a kafka exporter, got %v", currentConfig.Exporters)
+		assert.NotContains(t, exporter["producer"], "flush_max_messages", "the exporter rejects a flush_max_messages below 1")
 	}
 }

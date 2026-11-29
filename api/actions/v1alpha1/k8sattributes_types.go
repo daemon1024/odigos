@@ -95,7 +95,7 @@ type K8sAttributesConfig struct {
 	// k8s.container.name
 	// container.id
 	// container.image.name
-	// container.image.tag
+	// container.image.tags
 	CollectContainerAttributes bool `json:"collectContainerAttributes,omitempty"`
 
 	// collect replicaset related attributes (when relevant, e.g. for deployments):
@@ -148,7 +148,7 @@ type K8sAttributesSpec struct {
 	// k8s.container.name
 	// container.id
 	// container.image.name
-	// container.image.tag
+	// container.image.tags
 	CollectContainerAttributes bool `json:"collectContainerAttributes,omitempty"`
 
 	// collect replicaset related attributes (when relevant, e.g. for deployments):

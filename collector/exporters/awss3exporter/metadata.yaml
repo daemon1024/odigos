@@ -1,6 +1,14 @@
 type: awss3
 display_name: AWS S3 Exporter
 
+sending_queue:
+  support: has_overrides
+  rationale: "Matches upstream v0.159.0, which this fork is based on: the queue is disabled unless configured."
+  overrides:
+    enabled: false
+    batch:
+      enabled: false
+
 status:
   class: exporter
   stability:

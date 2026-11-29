@@ -47,11 +47,35 @@ Once the collector adopts the new "middlewares" approach, this module can be ret
 
 ### How to Update
 
-The code in this module is copied from the collector repository using the current tag (`v0.148.0` as of this writing). When upgrading the collector version, this module must also be updated accordingly.
+The code in this module is copied from upstream `config/configgrpc` at the version matching the collector. When upgrading the collector version, this module must also be updated accordingly.
 
-- The original collector module, contains "replace" statements in it's `go.mod` which link to internally in the collector mono-repo (`../../pdata`). those need to be removed in odigos repo, as they confuse `make go-mod-tidy`
+Odigos changes on top of upstream:
+
+- `configgrpc.go`: the memory limit `InTapHandle` (go-rtml) and its rejection counter.
+- `metadata.yaml`: the `drop_on_overload` server setting, generated into `generated_config.go` and `config.schema.*`.
+- `configgrpc_test.go`: server option counts are +1 for the tap handler.
+
+To update:
+
+1. Copy the upstream module over this directory, keeping this `README.md` and `LICENSE`.
+2. Remove the `replace` statements from `go.mod` (they point inside the upstream mono-repo and confuse `go mod tidy`), then run `go get github.com/odigos-io/go-rtml` and `go mod tidy`.
+3. Re-apply the Odigos changes above.
+4. Regenerate. `make generate` skips this module because its schema `$ref`s (e.g. `/config/configtls.server_config`) resolve only from the upstream repo root, so run mdatagen against a temporary root built from the Go module cache:
+
+```sh
+HERE=$PWD V=v1.70.0
+MC=$(go env GOMODCACHE)/go.opentelemetry.io/collector/config
+ROOT=$(mktemp -d) && mkdir $ROOT/config && git -C $ROOT init -q
+printf 'module go.opentelemetry.io/collector\n\ngo 1.27.0\n' > $ROOT/go.mod
+for m in configauth configcompression configmiddleware confignet configtls; do ln -s $MC/$m@$V $ROOT/config/$m; done
+ln -s $HERE $ROOT/config/configgrpc
+(cd $ROOT/config/configgrpc && GOWORK=off GIT_DIR=$ROOT/.git GIT_WORK_TREE=$ROOT $HERE/../../.tools/mdatagen metadata.yaml)
+$HERE/../../.tools/goimports -w -local go.opentelemetry.io/collector generated_config.go
+```
+
+Tests need `-ldflags=-checklinkname=0`, since go-rtml links to runtime internals.
 
 ### Current Version
 
-- **Collector Version**: v0.148.0
-- **Last Updated**: 31/03/2026
+- **Collector Version**: v0.164.0 (configgrpc v1.70.0)
+- **Last Updated**: 26/11/2026

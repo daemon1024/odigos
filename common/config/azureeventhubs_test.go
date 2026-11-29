@@ -20,7 +20,7 @@ func TestAzureEventHubsConfig(t *testing.T) {
 				pipelines, err := (&AzureEventHubs{}).ModifyConfig(dest, cfg)
 				require.NoError(t, err)
 				require.Len(t, pipelines, 3)
-				require.Len(t, cfg.Exporters, 3)
+				require.Len(t, cfg.Exporters, 1)
 				for signal, topic := range map[string]string{"traces": "custom-spans", "metrics": "otlp_metrics", "logs": "otlp_logs"} {
 					pipe := cfg.Service.Pipelines[signal+"/azureeventhubs-azure-test"]
 					require.Len(t, pipe.Exporters, 1)
@@ -29,9 +29,11 @@ func TestAzureEventHubsConfig(t *testing.T) {
 					assert.Equal(t, GenericMap{"topic": topic, "encoding": encoding}, exporter[signal])
 					assert.NotContains(t, exporter, "topic")
 					assert.NotContains(t, exporter, "encoding")
+					assert.NotContains(t, exporter, "resolve_canonical_bootstrap_servers_only")
 					assert.Equal(t, GenericMap{"insecure": false, "insecure_skip_verify": false, "min_version": "1.2"}, exporter["tls"])
 					sasl := exporter["auth"].(GenericMap)["sasl"].(GenericMap)
 					assert.Equal(t, "PLAIN", sasl["mechanism"])
+					assert.NotContains(t, sasl, "version")
 					assert.Equal(t, "$$ConnectionString", sasl["username"])
 					assert.Equal(t, "${ODIGOS_DEST_azure_test_AZURE_EVENT_HUBS_CONNECTION_STRING}", sasl["password"])
 					producer := exporter["producer"].(GenericMap)

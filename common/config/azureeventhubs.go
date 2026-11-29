@@ -107,7 +107,7 @@ func (a *AzureEventHubs) ModifyConfig(dest ExporterConfigurer, currentConfig *Co
 		exporter["tls"] = GenericMap{"insecure": false, "insecure_skip_verify": false, "min_version": "1.2"}
 		// Confmap escapes dollar signs with $$ so the SASL username reaches Azure literally.
 		exporter["auth"] = GenericMap{"sasl": GenericMap{
-			"mechanism": "PLAIN", "version": 1, "username": "$$ConnectionString",
+			"mechanism": "PLAIN", "username": "$$ConnectionString",
 			"password": SecretEnvPlaceholder(azureEventHubsConnectionString, dest),
 		}}
 		producer, ok := exporter["producer"].(GenericMap)

@@ -3,7 +3,6 @@ package config
 import (
 	"encoding/json"
 	"errors"
-	"maps"
 	"strings"
 
 	"github.com/odigos-io/odigos/common"
@@ -66,10 +65,6 @@ func (m *Kafka) modifyConfig(dest ExporterConfigurer, currentConfig *Config, uni
 	brokers, err := parseKafkaBrokers(rawBrokers)
 	if err != nil {
 		return nil, err
-	}
-	resolveCanonicalBootstrapServersOnly, exists := config[KAFKA_RESOLVE_CANONICAL_BOOTSTRAP_SERVERS_ONLY]
-	if !exists {
-		resolveCanonicalBootstrapServersOnly = "false"
 	}
 	clientId, exists := config[KAFKA_CLIENT_ID]
 	if !exists {
@@ -173,16 +168,23 @@ func (m *Kafka) modifyConfig(dest ExporterConfigurer, currentConfig *Config, uni
 		return nil, err
 	}
 
+	producer := GenericMap{
+		"max_message_bytes": producerMaxMessageBytesValue,
+		"required_acks":     producerRequiredAcksValue,
+		"compression":       producerCompression,
+	}
+	// 0 meant "no limit" for the old Sarama client. franz-go rejects anything below 1, so leave it to the exporter default.
+	if producerFlushMaxMessagesValue > 0 {
+		producer["flush_max_messages"] = producerFlushMaxMessagesValue
+	}
+
 	// Modify the exporter here
 	exporterName := "kafka/" + uniqueUri
 	exporterConfig := GenericMap{
-		"protocol_version": protocolVersion,
-		"brokers":          brokers,
-		"resolve_canonical_bootstrap_servers_only": parseBool(resolveCanonicalBootstrapServersOnly),
+		"protocol_version":       protocolVersion,
+		"brokers":                brokers,
 		"client_id":              clientId,
-		"topic":                  topic,
 		"topic_from_attribute":   topicFromAttribute,
-		"encoding":               encoding,
 		"partition_traces_by_id": parseBool(partitionTracesById),
 		"partition_metrics_by_resource_attributes": parseBool(partitionMetricsByResourceAttributes),
 		"partition_logs_by_resource_attributes":    parseBool(partitionLogsByResourceAttributes),
@@ -200,76 +202,49 @@ func (m *Kafka) modifyConfig(dest ExporterConfigurer, currentConfig *Config, uni
 			"max_interval":     retryOnFailureMaxInterval,
 			"max_elapsed_time": retryOnFailureMaxTimeElapsed,
 		},
-		"producer": GenericMap{
-			"max_message_bytes":  producerMaxMessageBytesValue,
-			"required_acks":      producerRequiredAcksValue,
-			"compression":        producerCompression,
-			"flush_max_messages": producerFlushMaxMessagesValue,
-		},
-		"auth": GenericMap{
-			"tls": GenericMap{
-				"insecure": true,
-			},
-		},
+		"producer": producer,
 	}
 
+	// plain_text was the kafka exporter's alias for SASL PLAIN until it was removed in v0.160.
 	if authMethod == "plain_text" {
-		exporterConfigAuth, ok := exporterConfig["auth"].(GenericMap)
-		if !ok {
-			return nil, errors.New("invalid type assertion for exporterConfig[\"auth\"]")
-		}
-		exporterConfigAuth["plain_text"] = GenericMap{
-			"username": username,
-			"password": SecretEnvPlaceholder("KAFKA_PASSWORD", dest),
+		exporterConfig["auth"] = GenericMap{
+			"sasl": GenericMap{
+				"mechanism": "PLAIN",
+				"username":  username,
+				"password":  SecretEnvPlaceholder("KAFKA_PASSWORD", dest),
+			},
 		}
 	}
 
 	// Modify the pipelines here
 	var pipelineNames []string
 
-	// when no topic is pinned, each signal exports to a different default topic, so every signal
-	// needs its own exporter. Sharing one exporter would leave every pipeline with whichever
-	// default topic was written last.
-	registerExporter := func(signal string, defaultTopic string) string {
-		if topic != "" {
-			currentConfig.Exporters[exporterName] = exporterConfig
-			return exporterName
+	addPipeline := func(signal string, defaultTopic string) {
+		signalTopic := topic
+		if signalTopic == "" {
+			signalTopic = defaultTopic
 		}
-		signalExporterName := exporterName + "-" + signal
-		signalExporterConfig := maps.Clone(exporterConfig)
-		signalExporterConfig["topic"] = defaultTopic
-		currentConfig.Exporters[signalExporterName] = signalExporterConfig
-		return signalExporterName
+		exporterConfig[signal] = GenericMap{
+			"topic":    signalTopic,
+			"encoding": encoding,
+		}
+		currentConfig.Exporters[exporterName] = exporterConfig
+
+		pipeName := signal + "/" + uniqueUri
+		currentConfig.Service.Pipelines[pipeName] = Pipeline{
+			Exporters: []string{exporterName},
+		}
+		pipelineNames = append(pipelineNames, pipeName)
 	}
 
 	if isTracingEnabled(dest) {
-		signalExporterName := registerExporter("traces", "otlp_spans")
-
-		pipeName := "traces/" + uniqueUri
-		currentConfig.Service.Pipelines[pipeName] = Pipeline{
-			Exporters: []string{signalExporterName},
-		}
-		pipelineNames = append(pipelineNames, pipeName)
+		addPipeline("traces", "otlp_spans")
 	}
-
 	if isMetricsEnabled(dest) {
-		signalExporterName := registerExporter("metrics", "otlp_metrics")
-
-		pipeName := "metrics/" + uniqueUri
-		currentConfig.Service.Pipelines[pipeName] = Pipeline{
-			Exporters: []string{signalExporterName},
-		}
-		pipelineNames = append(pipelineNames, pipeName)
+		addPipeline("metrics", "otlp_metrics")
 	}
-
 	if isLoggingEnabled(dest) {
-		signalExporterName := registerExporter("logs", "otlp_logs")
-
-		pipeName := "logs/" + uniqueUri
-		currentConfig.Service.Pipelines[pipeName] = Pipeline{
-			Exporters: []string{signalExporterName},
-		}
-		pipelineNames = append(pipelineNames, pipeName)
+		addPipeline("logs", "otlp_logs")
 	}
 
 	return pipelineNames, nil
