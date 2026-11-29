@@ -61,7 +61,7 @@ func SetupWithManager(mgr ctrl.Manager, dp *distros.Provider) error {
 		ControllerManagedBy(mgr).
 		Named("agentenabled-instrumentationrules").
 		For(&odigosv1.InstrumentationRule{}).
-		WithEventFilter(&instrumentorpredicate.AgentInjectionRelevantRulesPredicate{}).
+		WithEventFilter(predicate.GenerationChangedPredicate{}).
 		Complete(&InstrumentationRuleReconciler{
 			Client:          mgr.GetClient(),
 			DistrosProvider: dp,
