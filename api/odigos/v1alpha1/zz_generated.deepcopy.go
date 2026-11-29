@@ -1280,11 +1280,6 @@ func (in *InstrumentationRuleSpec) DeepCopyInto(out *InstrumentationRuleSpec) {
 		*out = new(instrumentationrules.CustomInstrumentationsWithMetadata)
 		(*in).DeepCopyInto(*out)
 	}
-	if in.HeadSamplingFallbackFraction != nil {
-		in, out := &in.HeadSamplingFallbackFraction, &out.HeadSamplingFallbackFraction
-		*out = new(instrumentationrules.HeadSamplingFallbackFraction)
-		**out = **in
-	}
 	if in.EbpfLogCapture != nil {
 		in, out := &in.EbpfLogCapture, &out.EbpfLogCapture
 		*out = new(instrumentationrules.EbpfLogCapture)

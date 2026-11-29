@@ -112,32 +112,18 @@ func TestApplyRuleAdvancedFieldsTracksMutation(t *testing.T) {
 	if err := applyRuleAdvancedFields(mcpArgs(map[string]any{}), &spec, changed); err != nil {
 		t.Fatalf("empty: %v", err)
 	}
-	if len(changed) != 0 || spec.HeadSamplingFallbackFraction != nil {
+	if len(changed) != 0 {
 		t.Fatalf("absent advanced fields must be a no-op, changed=%v spec=%#v", changed, spec)
-	}
-
-	// 0 is a real sampling policy (drop everything). The helper defaults the
-	// missing key to -1 so an omitted fraction cannot collapse to "keep none".
-	changed = map[string]any{}
-	if err := applyRuleAdvancedFields(mcpArgs(map[string]any{}), &spec, changed); err != nil {
-		t.Fatal(err)
-	}
-	if spec.HeadSamplingFallbackFraction != nil {
-		t.Fatal("missing head_sampling_fraction must not write 0")
 	}
 
 	changed = map[string]any{}
 	if err := applyRuleAdvancedFields(mcpArgs(map[string]any{
-		"head_sampling_fraction": float64(0),
-		"otel_distros":           []any{"golang-enterprise", "java-ebpf"},
+		"otel_distros": []any{"golang-enterprise", "java-ebpf"},
 		"trace_verbosity_disabled_libraries": []any{
 			map[string]any{"libraryName": "net/http", "Language": "go"},
 		},
 	}), &spec, changed); err != nil {
 		t.Fatalf("valid advanced: %v", err)
-	}
-	if spec.HeadSamplingFallbackFraction == nil || spec.HeadSamplingFallbackFraction.FractionToKeep != 0 {
-		t.Fatalf("fraction 0 must persist (sample nothing), got %#v", spec.HeadSamplingFallbackFraction)
 	}
 	if spec.OtelDistros == nil || len(spec.OtelDistros.OtelDistroNames) != 2 || spec.OtelDistros.OtelDistroNames[0] != "golang-enterprise" {
 		t.Fatalf("otel_distros = %#v", spec.OtelDistros)
@@ -147,9 +133,6 @@ func TestApplyRuleAdvancedFieldsTracksMutation(t *testing.T) {
 	}
 	if spec.TraceVerbosity.EnabledLibraries != nil && len(spec.TraceVerbosity.EnabledLibraries) != 0 {
 		t.Fatal("providing only disabled libraries must not invent enabled ones")
-	}
-	if _, ok := changed["headSamplingFallbackFraction"]; !ok {
-		t.Fatalf("update must record the fraction so a fraction-only edit is persisted, changed=%v", changed)
 	}
 	if _, ok := changed["otelDistros"]; !ok {
 		t.Fatalf("update must record otelDistros, changed=%v", changed)

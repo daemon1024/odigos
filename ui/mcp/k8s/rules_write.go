@@ -20,9 +20,8 @@ import (
 //
 //   - replaceRuleSubConfig     writes a sub-config keyed by rule_type
 //     (headers / payload / code_attributes / trace_config / ebpf_log_capture)
-//   - applyRuleAdvancedFields  applies the four orthogonal advanced fields
-//     (instrumentation_libraries scope, headSamplingFallbackFraction,
-//     otelDistros, traceVerbosity)
+//   - applyRuleAdvancedFields  applies the three orthogonal advanced fields
+//     (instrumentation_libraries scope, otelDistros, traceVerbosity)
 //
 // Both create and update consume the same two helpers, so behavior stays in
 // sync as new rule families or knobs are added.
@@ -221,9 +220,9 @@ func replaceRuleSubConfig(req mcp.CallToolRequest, ruleType string, spec *odigos
 	return nil
 }
 
-// applyRuleAdvancedFields handles the four orthogonal-to-rule_type fields:
-// instrumentation_libraries scope, headSamplingFallbackFraction, otelDistros,
-// traceVerbosity (enabled/disabled libraries). These can be combined with
+// applyRuleAdvancedFields handles the three orthogonal-to-rule_type fields:
+// instrumentation_libraries scope, otelDistros, traceVerbosity
+// (enabled/disabled libraries). These can be combined with
 // any rule_type or applied on their own.
 // applyRuleAdvancedFields records every field it sets into changed, so callers
 // (notably update) can tell whether an advanced-field-only request actually
@@ -242,11 +241,6 @@ func applyRuleAdvancedFields(req mcp.CallToolRequest, spec *odigosv1.Instrumenta
 		copyLibs := libs
 		spec.InstrumentationLibraries = &copyLibs
 		mark("instrumentationLibraries", len(libs))
-	}
-	// head_sampling_fraction
-	if v := floatArg(req, "head_sampling_fraction", -1); v >= 0 {
-		spec.HeadSamplingFallbackFraction = &instrumentationrules.HeadSamplingFallbackFraction{FractionToKeep: v}
-		mark("headSamplingFallbackFraction", v)
 	}
 	// otel_distros
 	if names := stringSliceArg(req, "otel_distros"); len(names) > 0 {

@@ -37,8 +37,7 @@ import (
 //	rule_name   = the Name field on a rule inside the group
 //
 // For AGENT-side head sampling, use create_action with
-// action_type=probabilistic_sampler, or set head_sampling_fraction on
-// create_instrumentation_rule.
+// action_type=probabilistic_sampler.
 
 func registerSamplingTools(s *server.MCPServer, deps Deps) {
 	// Groups

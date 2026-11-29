@@ -31,7 +31,7 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(
 		mcp.NewTool("list_instrumentation_rules",
 			readAnno(),
-			mcp.WithDescription("List InstrumentationRules in the Odigos namespace. Each row reports which families it sets (payloadCollection, headersCollection, customInstrumentations, codeAttributes, traceConfig, ebpfLogCapture, headSamplingFallbackFraction, otelDistros, traceVerbosity) and its scope."),
+			mcp.WithDescription("List InstrumentationRules in the Odigos namespace. Each row reports which families it sets (payloadCollection, headersCollection, customInstrumentations, codeAttributes, traceConfig, ebpfLogCapture, otelDistros, traceVerbosity) and its scope."),
 		),
 		listInstrumentationRulesHandler(),
 	)
@@ -74,7 +74,6 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 			// ebpf_log_capture
 			mcp.WithBoolean("ebpf_log_capture_enabled", mcp.Description("ebpf_log_capture: enable eBPF-based log capture (replaces filelog receiver).")),
 			// Advanced fields — independent of rule_type and may be combined.
-			mcp.WithNumber("head_sampling_fraction", mcp.Description("Optional: agent-side head sampling fraction in [0,1]. 1=keep all, 0=drop all (unless a rule matches).")),
 			mcp.WithArray("otel_distros",
 				mcp.Description("Optional: override default distros for the scoped workloads, e.g. [\"java-enterprise\",\"golang-enterprise\"]."),
 				mcp.Items(map[string]any{"type": "string"}),
@@ -102,7 +101,7 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(
 		mcp.NewTool("update_instrumentation_rule",
 			writeAnno(),
-			mcp.WithDescription("Update an existing InstrumentationRule. Pass rule_name plus only the params you want to change. The rule_type acts the same as in create_instrumentation_rule and REPLACES the named sub-config; if rule_type is omitted, only labels/scope/disabled change. To set the advanced fields, pass head_sampling_fraction, otel_distros[], or trace_verbosity_disabled_libraries / trace_verbosity_enabled_libraries directly."),
+			mcp.WithDescription("Update an existing InstrumentationRule. Pass rule_name plus only the params you want to change. The rule_type acts the same as in create_instrumentation_rule and REPLACES the named sub-config; if rule_type is omitted, only labels/scope/disabled change. To set the advanced fields, pass otel_distros[] or trace_verbosity_disabled_libraries / trace_verbosity_enabled_libraries directly."),
 			mcp.WithString("rule_name", mcp.Required(), mcp.Description("Rule resource name to update.")),
 			mcp.WithString("new_rule_label", mcp.Description("Optional: change the spec.ruleName label.")),
 			mcp.WithBoolean("disabled", mcp.Description("Optional: temporarily disable/enable.")),
@@ -123,7 +122,6 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 			mcp.WithBoolean("trace_disabled", mcp.Description("rule_type=trace_config.")),
 			mcp.WithBoolean("ebpf_log_capture_enabled", mcp.Description("rule_type=ebpf_log_capture.")),
 			// Advanced fields (orthogonal to rule_type)
-			mcp.WithNumber("head_sampling_fraction", mcp.Description("Optional: agent-side head sampling fraction in [0,1].")),
 			mcp.WithArray("otel_distros",
 				mcp.Description("Optional: override default distros, e.g. [\"java-enterprise\",\"golang-enterprise\"]."),
 				mcp.Items(map[string]any{"type": "string"}),
@@ -196,9 +194,6 @@ func listInstrumentationRulesHandler() server.ToolHandlerFunc {
 			}
 			if r.Spec.EbpfLogCapture != nil {
 				families = append(families, "ebpfLogCapture")
-			}
-			if r.Spec.HeadSamplingFallbackFraction != nil {
-				families = append(families, "headSamplingFallbackFraction")
 			}
 			if r.Spec.OtelDistros != nil {
 				families = append(families, "otelDistros")
