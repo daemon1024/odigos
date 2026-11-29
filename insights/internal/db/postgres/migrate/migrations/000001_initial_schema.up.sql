@@ -126,6 +126,7 @@ CREATE TABLE IF NOT EXISTS anomaly_issues (
     signature         text NOT NULL,
     triggered_classes text NOT NULL DEFAULT '',
     offending         text NOT NULL DEFAULT '',
+    summary           text NOT NULL DEFAULT '',
     evidence          text NOT NULL DEFAULT '{}',
     policy_id         bigint NOT NULL DEFAULT 0,
     occurrences       bigint NOT NULL DEFAULT 0,

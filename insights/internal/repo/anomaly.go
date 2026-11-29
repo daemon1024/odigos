@@ -18,6 +18,7 @@ type AnomalyIssue struct {
 	Kind             TransactionKind
 	TriggeredClasses []DeviationClass
 	Offending        string
+	Summary          string          // what deviated, for the findings list; empty on issues recorded before it existed
 	Evidence         json.RawMessage // empty on list; set on GetAnomalyIssue
 	PolicyID         int64
 	Occurrences      int64
@@ -37,6 +38,7 @@ type AnomalyOccurrence struct {
 	Signature        string
 	TriggeredClasses []DeviationClass
 	Offending        string
+	Summary          string
 	Evidence         json.RawMessage
 	PolicyID         int64
 	Occurrences      int64

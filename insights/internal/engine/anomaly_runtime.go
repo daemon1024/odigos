@@ -58,6 +58,7 @@ func (a *anomalyRuntime) record(
 		Signature:        signature,
 		TriggeredClasses: deviated,
 		Offending:        offending,
+		Summary:          AnomalyHeadline(deviated, evidence),
 		Evidence:         evJSON,
 		PolicyID:         policy.ID,
 		MaxScore:         assessment.Score,

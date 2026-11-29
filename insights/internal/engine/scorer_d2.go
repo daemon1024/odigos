@@ -3,6 +3,7 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"slices"
 	"sort"
 	"strconv"
@@ -79,6 +80,32 @@ func (baseline d2Data) score(t *Trace) (bool, json.RawMessage, error) {
 		return true, nil, err
 	}
 	return true, ev, nil
+}
+
+// Headline implements Headliner: the new destinations, in-cluster services by
+// name and anything else as host:port.
+func (d2Egress) Headline(evidence json.RawMessage) string {
+	var ev struct {
+		NewPeers []peer `json:"new_peers"`
+	}
+	if err := json.Unmarshal(evidence, &ev); err != nil {
+		return ""
+	}
+	hosts := make([]string, 0, len(ev.NewPeers))
+	for _, p := range ev.NewPeers {
+		hosts = append(hosts, peerLabel(p))
+	}
+	return headlineList("Egress to", hosts)
+}
+
+func peerLabel(p peer) string {
+	if name, _, found := strings.Cut(p.Host, "."); found && (strings.HasSuffix(p.Host, ".svc") || strings.HasSuffix(p.Host, ".svc.cluster.local")) {
+		return name
+	}
+	if p.Port == 0 {
+		return p.Host
+	}
+	return net.JoinHostPort(p.Host, strconv.Itoa(p.Port))
 }
 
 // D2 enricher-list keys (see the risk catalog for their defaults + UI wiring).

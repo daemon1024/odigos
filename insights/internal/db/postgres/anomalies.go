@@ -16,12 +16,13 @@ import (
 // min, and the descriptive columns follow the newest occurrence. A decision row
 // carries last_seen = epoch, so it never replaces the descriptive columns.
 const upsertAnomalyIssueSQL = `INSERT INTO anomaly_issues AS a
-	(transaction_id, signature, triggered_classes, offending, evidence, policy_id,
+	(transaction_id, signature, triggered_classes, offending, summary, evidence, policy_id,
 	 occurrences, max_score, first_seen, last_seen, accepted_at, dismissed_at, reopened_at, last_trace_id)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 	ON CONFLICT (transaction_id, signature) DO UPDATE SET
 		triggered_classes = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.triggered_classes ELSE a.triggered_classes END,
 		offending         = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.offending ELSE a.offending END,
+		summary           = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.summary ELSE a.summary END,
 		evidence          = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.evidence ELSE a.evidence END,
 		policy_id         = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.policy_id ELSE a.policy_id END,
 		last_trace_id     = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.last_trace_id ELSE a.last_trace_id END,
@@ -64,7 +65,7 @@ func (r *Repo) RecordAnomalyOccurrences(ctx context.Context, occs []repo.Anomaly
 			count = 1
 		}
 		rows = append(rows, []any{
-			o.TransactionID, o.Signature, string(triggered), o.Offending, string(evidence), o.PolicyID,
+			o.TransactionID, o.Signature, string(triggered), o.Offending, o.Summary, string(evidence), o.PolicyID,
 			int64(count), int32(o.MaxScore), firstSeen, lastSeen, epoch, epoch, epoch, o.LastTraceID,
 		})
 	}
@@ -87,7 +88,7 @@ func (r *Repo) ResolveAnomalyIssue(ctx context.Context, transactionID int64, sig
 		dismissedAt = time.Now()
 	}
 	if _, err := r.pool.Exec(ctx, upsertAnomalyIssueSQL,
-		transactionID, signature, "", "", "{}", int64(0),
+		transactionID, signature, "", "", "", "{}", int64(0),
 		int64(0), int32(0), firstSeenFuture, epoch, acceptedAt, dismissedAt, reopenedAt, "",
 	); err != nil {
 		return fmt.Errorf("resolve anomaly issue %d/%s: %w", transactionID, signature, err)
@@ -96,12 +97,12 @@ func (r *Repo) ResolveAnomalyIssue(ctx context.Context, transactionID int64, sig
 }
 
 // anomalyIssueLeanCols is scanAnomalyIssueLean's column order (no evidence).
-const anomalyIssueLeanCols = `a.transaction_id, a.signature, a.triggered_classes, a.offending, a.policy_id,
+const anomalyIssueLeanCols = `a.transaction_id, a.signature, a.triggered_classes, a.offending, a.summary, a.policy_id,
 	a.occurrences, a.max_score, a.first_seen, a.last_seen, a.accepted_at, a.dismissed_at, a.reopened_at, a.last_trace_id,
 	COALESCE(t.service, ''), ` + optionalTransactionNamespace + `, COALESCE(t.operation, ''), COALESCE(t.entry_kind, '')`
 
 // anomalyIssueCols is scanAnomalyIssue's column order (includes evidence).
-const anomalyIssueCols = `a.transaction_id, a.signature, a.triggered_classes, a.offending, a.evidence, a.policy_id,
+const anomalyIssueCols = `a.transaction_id, a.signature, a.triggered_classes, a.offending, a.summary, a.evidence, a.policy_id,
 	a.occurrences, a.max_score, a.first_seen, a.last_seen, a.accepted_at, a.dismissed_at, a.reopened_at, a.last_trace_id,
 	COALESCE(t.service, ''), ` + optionalTransactionNamespace + `, COALESCE(t.operation, ''), COALESCE(t.entry_kind, '')`
 
@@ -191,7 +192,7 @@ func scanAnomalyIssueLean(s rowScanner) (repo.AnomalyIssue, error) {
 		acceptedAt, dismissedAt, reopenedAt time.Time
 	)
 	if err := s.Scan(
-		&issue.TransactionID, &issue.Signature, &triggered, &issue.Offending, &issue.PolicyID,
+		&issue.TransactionID, &issue.Signature, &triggered, &issue.Offending, &issue.Summary, &issue.PolicyID,
 		&occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &issue.LastTraceID,
 		&issue.Service, &issue.Namespace, &issue.Operation, &kind,
 	); err != nil {
@@ -211,7 +212,7 @@ func scanAnomalyIssue(s rowScanner) (repo.AnomalyIssue, error) {
 		acceptedAt, dismissedAt, reopenedAt time.Time
 	)
 	if err := s.Scan(
-		&issue.TransactionID, &issue.Signature, &triggered, &issue.Offending, &evidence, &issue.PolicyID,
+		&issue.TransactionID, &issue.Signature, &triggered, &issue.Offending, &issue.Summary, &evidence, &issue.PolicyID,
 		&occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &issue.LastTraceID,
 		&issue.Service, &issue.Namespace, &issue.Operation, &kind,
 	); err != nil {

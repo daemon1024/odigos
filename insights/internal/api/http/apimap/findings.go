@@ -148,8 +148,8 @@ func ViolationSummary(ruleLabel, offending string) string {
 
 // AnomalySummary is the render-ready list sentence for an anomaly finding.
 // Shared with the notifier via risk.
-func AnomalySummary(classes []repo.DeviationClass) string {
-	return risk.AnomalySummary(classes)
+func AnomalySummary(summary string, classes []repo.DeviationClass) string {
+	return risk.AnomalySummary(summary, classes)
 }
 
 // FromServiceGuardrail maps one repo.ServiceGuardrail to its wire type, walking
@@ -260,7 +260,7 @@ func FindingFromAnomaly(a repo.AnomalyIssue) apitypes.Finding {
 		Service:            a.Service,
 		Namespace:          a.Namespace,
 		Title:              name,
-		Summary:            AnomalySummary(a.TriggeredClasses),
+		Summary:            AnomalySummary(a.Summary, a.TriggeredClasses),
 		Operation:          a.Operation,
 		OperationName:      name,
 		IdentityDimensions: dims,

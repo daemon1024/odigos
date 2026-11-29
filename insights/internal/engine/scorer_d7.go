@@ -100,6 +100,28 @@ const d7DeviationRatio = 1.3
 // ("dumped the whole table"), not "returned a few extra rows".
 const d7ResponseExfilRatio = 10
 
+// Headline implements Headliner: the oversized body against its learned p99,
+// the response when both sides deviated.
+func (d7PayloadSize) Headline(evidence json.RawMessage) string {
+	var ev struct {
+		ReqSize  *int64 `json:"request_body_size"`
+		ReqP99   int64  `json:"request_p99"`
+		RespSize *int64 `json:"response_body_size"`
+		RespP99  int64  `json:"response_p99"`
+	}
+	if err := json.Unmarshal(evidence, &ev); err != nil {
+		return ""
+	}
+	switch {
+	case ev.RespSize != nil:
+		return fmt.Sprintf("Response %s (p99 %s)", humanBytes(*ev.RespSize), humanBytes(ev.RespP99))
+	case ev.ReqSize != nil:
+		return fmt.Sprintf("Request %s (p99 %s)", humanBytes(*ev.ReqSize), humanBytes(ev.ReqP99))
+	default:
+		return ""
+	}
+}
+
 // EnrichRisk implements RiskEnricher: it flags a D7 deviation where the RESPONSE
 // body dwarfs the learned baseline - a classic bulk data-extraction signature
 // (mass export / scraping). Only the response side matters; an oversized

@@ -16,10 +16,14 @@ func ViolationSummary(ruleLabel, offending string) string {
 }
 
 // AnomalySummary is the render-ready sentence for an anomaly finding: the
-// human labels of the triggered classes (deduped, catalog order preserved).
-// It omits service and operation, which callers show separately, and carries
-// no per-instance values so it is cheap on list feeds.
-func AnomalySummary(classes []repo.DeviationClass) string {
+// summary the engine recorded with it, or, for an issue recorded before
+// summaries existed, the human labels of the triggered classes (deduped,
+// catalog order preserved). It omits service and operation, which callers show
+// separately.
+func AnomalySummary(summary string, classes []repo.DeviationClass) string {
+	if summary != "" {
+		return summary
+	}
 	labels := make([]string, 0, len(classes))
 	seen := make(map[string]bool, len(classes))
 	for _, c := range classes {
@@ -31,9 +35,9 @@ func AnomalySummary(classes []repo.DeviationClass) string {
 		labels = append(labels, l)
 	}
 	if len(labels) == 0 {
-		return "Transaction deviated from its baseline."
+		return "Deviated from its baseline"
 	}
-	return fmt.Sprintf("Transaction deviated from its baseline: %s.", joinHuman(labels))
+	return joinHuman(labels)
 }
 
 // joinHuman joins labels for prose: "a", "a and b", "a, b and c".

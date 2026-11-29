@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -348,21 +349,53 @@ func isSensitiveTable(table string, keywords []string) bool {
 	return false
 }
 
+// Headline implements Headliner: the new accesses, leaving out a bare database
+// system when a table or operation on it names the access better.
+func (d6DBAccess) Headline(evidence json.RawMessage) string {
+	var ev struct {
+		NewAccesses    []dbAccess   `json:"new_accesses"`
+		NewQueryShapes []queryShape `json:"new_query_shapes"`
+	}
+	if err := json.Unmarshal(evidence, &ev); err != nil {
+		return ""
+	}
+	specific := slices.ContainsFunc(ev.NewAccesses, func(a dbAccess) bool { return a.Op != "" || a.Table != "" })
+	var labels []string
+	for _, a := range ev.NewAccesses {
+		if specific && a.Op == "" && a.Table == "" {
+			continue
+		}
+		labels = append(labels, dbAccessLabel(a))
+	}
+	if phrase := headlineList("DB access:", labels); phrase != "" {
+		return phrase
+	}
+	ops := make([]string, 0, len(ev.NewQueryShapes))
+	for _, s := range ev.NewQueryShapes {
+		ops = append(ops, s.Op)
+	}
+	return headlineList("New query:", ops)
+}
+
+func dbAccessLabel(a dbAccess) string {
+	switch {
+	case a.Op != "" && a.Table != "":
+		return fmt.Sprintf("%s on %s", a.Op, a.Table)
+	case a.Table != "":
+		return a.Table
+	case a.Op != "":
+		return a.Op
+	default:
+		return a.System
+	}
+}
+
 func summarizeD6(accesses []dbAccess, shapes []queryShape) string {
 	var parts []string
 	if len(accesses) > 0 {
 		labels := make([]string, 0, len(accesses))
 		for _, a := range accesses {
-			switch {
-			case a.Op != "" && a.Table != "":
-				labels = append(labels, fmt.Sprintf("%s on %s", a.Op, a.Table))
-			case a.Table != "":
-				labels = append(labels, a.Table)
-			case a.Op != "":
-				labels = append(labels, a.Op)
-			default:
-				labels = append(labels, a.System)
-			}
+			labels = append(labels, dbAccessLabel(a))
 		}
 		parts = append(parts, "new access: "+strings.Join(dedupe(labels), ", "))
 	}

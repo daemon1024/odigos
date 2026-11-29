@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"path"
 	"sort"
 
 	"github.com/odigos-io/odigos/insights/internal/repo"
@@ -59,6 +60,25 @@ func (baseline d5Data) score(t *Trace) (bool, json.RawMessage, error) {
 		return true, nil, err
 	}
 	return true, ev, nil
+}
+
+// Headline implements Headliner: the new libraries by the last segment of their
+// scope name ("github.com/.../org/hibernate" reads "hibernate").
+func (d5Libraries) Headline(evidence json.RawMessage) string {
+	var ev struct {
+		NewLibs []lib `json:"new_libs"`
+	}
+	if err := json.Unmarshal(evidence, &ev); err != nil {
+		return ""
+	}
+	names := make([]string, 0, len(ev.NewLibs))
+	for _, l := range ev.NewLibs {
+		names = append(names, path.Base(l.Ns))
+	}
+	if len(dedupe(names)) == 1 {
+		return headlineList("New library", names)
+	}
+	return headlineList("New libraries", names)
 }
 
 func (d5Libraries) Merge(t *Trace, current json.RawMessage) (json.RawMessage, error) {

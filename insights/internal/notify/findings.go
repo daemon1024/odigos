@@ -32,7 +32,7 @@ func EventFromAnomaly(a repo.AnomalyIssue, action repo.DispatchAction) Event {
 		Service:       a.Service,
 		Namespace:     a.Namespace,
 		Title:         title,
-		Summary:       risk.AnomalySummary(a.TriggeredClasses),
+		Summary:       risk.AnomalySummary(a.Summary, a.TriggeredClasses),
 		Offending:     a.Offending,
 		Score:         a.MaxScore,
 		Severity:      risk.SeverityForScore(a.MaxScore),

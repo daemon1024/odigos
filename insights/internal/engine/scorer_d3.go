@@ -126,6 +126,18 @@ func decodeD3(raw json.RawMessage) (d3Data, error) {
 	return d, nil
 }
 
+// Headline implements Headliner: the entry latency against its learned p99.
+func (d3Latency) Headline(evidence json.RawMessage) string {
+	var ev struct {
+		LatencyUs  int64 `json:"latency_us"`
+		LatencyP99 int64 `json:"latency_p99"`
+	}
+	if err := json.Unmarshal(evidence, &ev); err != nil || ev.LatencyUs == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Latency %s (p99 %s)", humanMicros(ev.LatencyUs), humanMicros(ev.LatencyP99))
+}
+
 // Explain implements Explainer: latency is a single-number metric finding, so
 // it reports observed-vs-baseline p99 and highlights the entry (root) span that
 // carries the end-to-end latency.

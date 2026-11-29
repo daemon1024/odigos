@@ -419,6 +419,44 @@ func (d4ArgsReturns) EnrichRisk(evidence json.RawMessage, cfg enrichConfig) []ri
 
 // ---------- explain ----------
 
+// Headline implements Headliner: the first deviating method and value, then how
+// many others deviated, e.g. "New method AccountController.getAccount +1".
+func (d4ArgsReturns) Headline(evidence json.RawMessage) string {
+	var ev d4Evidence
+	if err := json.Unmarshal(evidence, &ev); err != nil {
+		return ""
+	}
+	phrases := make([]string, 0, len(ev.Violations))
+	for _, v := range ev.Violations {
+		phrases = append(phrases, d4ViolationHeadline(v))
+	}
+	phrases = dedupe(phrases)
+	switch len(phrases) {
+	case 0:
+		return ""
+	case 1:
+		return phrases[0]
+	default:
+		return fmt.Sprintf("%s +%d", phrases[0], len(phrases)-1)
+	}
+}
+
+func d4ViolationHeadline(v d4Violation) string {
+	// The class and method: "com.rowan.web.AccountController.getAccount" reads "AccountController.getAccount".
+	site := v.Site
+	if parts := strings.Split(site, "."); len(parts) > 2 {
+		site = strings.Join(parts[len(parts)-2:], ".")
+	}
+	switch v.Kind {
+	case "new_site":
+		return "New method " + site
+	case "ret":
+		return "Unusual return from " + site
+	default:
+		return fmt.Sprintf("Unusual arg %d of %s", v.Index, site)
+	}
+}
+
 // Explain implements Explainer: it attributes each deviating value to the
 // custom-instrumentation span it came from, tinting the span and pointing the
 // UI at the specific arg.N / return.value attribute.

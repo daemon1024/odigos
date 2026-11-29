@@ -67,6 +67,7 @@ func (b *anomalyBuffer) add(o repo.AnomalyOccurrence, inventoryEpoch int) {
 		a.occurrence.LastSeen = o.LastSeen
 		a.occurrence.LastTraceID = o.LastTraceID
 		a.occurrence.Evidence = o.Evidence
+		a.occurrence.Summary = o.Summary
 	}
 }
 

@@ -174,6 +174,7 @@ func (d1CallEdges) Explain(evidence json.RawMessage, spans []SpanView) Finding {
 	for _, e := range ev.NewEdges {
 		newEdges[e] = struct{}{}
 	}
+	example, hasExample := exampleD1Edge(ev.NewEdges)
 
 	// Index spans by ID so each can look up its parent and rebuild its edge.
 	byID := make(map[string]SpanView, len(spans))
@@ -192,24 +193,84 @@ func (d1CallEdges) Explain(evidence json.RawMessage, spans []SpanView) Finding {
 		if _, ok := newEdges[edge]; !ok {
 			continue
 		}
-		f.SpanHighlights = append(f.SpanHighlights, SpanHighlight{
+		highlight := SpanHighlight{
 			SpanID:   v.SpanID,
 			Severity: "high",
 			Reason:   fmt.Sprintf("%s → %s", edgeNodeLabel(edge.From), edgeNodeLabel(edge.To)),
-		})
+		}
+		// The summary's example leads, so the UI's "Show in trace" lands on it.
+		if hasExample && edge == example {
+			f.SpanHighlights = append([]SpanHighlight{highlight}, f.SpanHighlights...)
+		} else {
+			f.SpanHighlights = append(f.SpanHighlights, highlight)
+		}
 	}
 
 	f.Summary = summarizeD1(ev.NewEdges)
 	return f
 }
 
-// summarizeD1 returns a short headline; per-edge detail already renders via the
-// highlight list and tinted spans, so repeating it here would be noise.
-func summarizeD1(edges []d1Edge) string {
-	if len(edges) == 1 {
-		return "The anomalous trace introduced a new call edge."
+// Headline implements Headliner: the services the transaction newly calls into,
+// or how many new calls it made when they all stay inside one service.
+func (d1CallEdges) Headline(evidence json.RawMessage) string {
+	var ev struct {
+		NewEdges []d1Edge `json:"new_edges"`
 	}
-	return "The anomalous trace introduced new call edges."
+	if err := json.Unmarshal(evidence, &ev); err != nil || len(ev.NewEdges) == 0 {
+		return ""
+	}
+	var callees []string
+	for _, e := range ev.NewEdges {
+		if crossesService(e) {
+			callees = append(callees, e.To.Svc)
+		}
+	}
+	switch len(dedupe(callees)) {
+	case 0:
+		if len(ev.NewEdges) == 1 {
+			return "1 new internal call"
+		}
+		return fmt.Sprintf("%d new internal calls", len(ev.NewEdges))
+	case 1:
+		return headlineList("New call to", callees)
+	default:
+		return headlineList("New calls to", callees)
+	}
+}
+
+// summarizeD1 counts the new edges and names one, a call into another service
+// when there is one; the rest are tinted on the trace comparison.
+func summarizeD1(edges []d1Edge) string {
+	example, ok := exampleD1Edge(edges)
+	if !ok {
+		return "The anomalous trace introduced new call edges."
+	}
+	from, to := edgeNodeLabel(example.From), edgeNodeLabel(example.To)
+	if crossesService(example) {
+		from, to = example.From.Svc, example.To.Svc
+	}
+	if len(edges) == 1 {
+		return fmt.Sprintf("1 new call edge: %s → %s", from, to)
+	}
+	return fmt.Sprintf("%d new call edges, e.g. %s → %s", len(edges), from, to)
+}
+
+// exampleD1Edge picks the edge that best shows what changed: the first call
+// into another service, else the first edge.
+func exampleD1Edge(edges []d1Edge) (d1Edge, bool) {
+	if len(edges) == 0 {
+		return d1Edge{}, false
+	}
+	for _, e := range edges {
+		if crossesService(e) {
+			return e, true
+		}
+	}
+	return edges[0], true
+}
+
+func crossesService(e d1Edge) bool {
+	return e.From.Svc != "" && e.To.Svc != "" && e.From.Svc != e.To.Svc
 }
 
 // edgeNodeLabel renders a call-edge endpoint as "service/operation", degrading

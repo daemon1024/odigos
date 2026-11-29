@@ -77,6 +77,14 @@ type Explainer interface {
 	Explain(evidence json.RawMessage, spans []SpanView) Finding
 }
 
+// Headliner is an optional Scorer capability that names what deviated in a
+// short phrase built from the scorer's own Score evidence, e.g. "Egress to
+// kafka, postgres". Scorers without it are named by their class label.
+// Dispatched by AnomalyHeadline (headline.go).
+type Headliner interface {
+	Headline(evidence json.RawMessage) string
+}
+
 // RiskEnricher is an optional Scorer capability: after its class deviates, it
 // inspects its OWN evidence and emits EXTRA risk signals for dangerous
 // sub-cases (e.g. a new DB access that is a DELETE, or one on a sensitive
