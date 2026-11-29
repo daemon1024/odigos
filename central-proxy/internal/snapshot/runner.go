@@ -142,6 +142,10 @@ func (r *Runner) sendSnapshotIfChanged() {
 
 	snapshot, err := r.generator.GenerateSnapshot()
 	if err != nil {
+		// The changes this snapshot would have carried are still unsent, so the
+		// dirty flag has to go back. Without it HasChanges() stays false and the
+		// periodic tick skips the cluster until the next informer event.
+		r.cache.RestoreChanges()
 		logger.Log.Error("Failed to generate snapshot", "error", err)
 		return
 	}
@@ -153,6 +157,7 @@ func (r *Runner) sendSnapshotIfChanged() {
 	}
 
 	if err := r.sender.SendSnapshot(msg); err != nil {
+		r.cache.RestoreChanges()
 		logger.Log.Error("Failed to send snapshot", "error", err)
 		return
 	}

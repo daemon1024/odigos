@@ -217,6 +217,14 @@ func (c *Cache) ResetChanges() {
 	c.dirty.Store(false)
 }
 
+// RestoreChanges puts the dirty flag back after a snapshot that was generated
+// from this cache never reached the backend. It deliberately does not signal
+// DirtyNotify: the retry is left to the runner's periodic tick so a backend
+// outage cannot turn into a quiet-period-paced regeneration loop.
+func (c *Cache) RestoreChanges() {
+	c.dirty.Store(true)
+}
+
 // Start begins the informers and waits for them to sync
 func (c *Cache) Start(ctx context.Context) error {
 	logger.Log.Info("Starting informer cache")
