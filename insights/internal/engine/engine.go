@@ -504,6 +504,12 @@ func (e *Engine) confirmAnomaly(
 	confEv := make(map[string]json.RawMessage, len(deviated))
 	for _, class := range deviated {
 		fb, ok := freshByClass[class]
+		// Handles a stale replica: another replica reset this class to re-learn it,
+		// but this one has not reloaded yet and still scores it as promoted. The
+		// finding would be against a baseline that no longer exists, so drop it.
+		if cs := entry.classes[class]; cs != nil && !cs.promoteDelta && (!ok || !fb.Promoted) {
+			continue
+		}
 		if !ok || isEmptyData(fb.Data) {
 			// A promoted class with content in memory was necessarily persisted
 			// when it promoted, so an absent or empty row is not a lagging

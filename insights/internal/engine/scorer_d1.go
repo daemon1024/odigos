@@ -48,11 +48,6 @@ func (d1CallEdges) decodeBaseline(raw json.RawMessage) decodedBaseline {
 
 // score implements decodedBaseline; it only reads baseline.
 func (baseline d1Data) score(t *Trace) (bool, json.RawMessage, error) {
-	// Nothing learned yet (cold start / re-learn): nothing can deviate.
-	if len(baseline.Edges) == 0 {
-		return false, nil, nil
-	}
-
 	known := map[d1Edge]struct{}{}
 	for _, e := range baseline.Edges {
 		known[e] = struct{}{}

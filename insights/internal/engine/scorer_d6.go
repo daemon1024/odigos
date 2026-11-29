@@ -65,11 +65,6 @@ func (d6DBAccess) decodeBaseline(raw json.RawMessage) decodedBaseline {
 
 // score implements decodedBaseline; it only reads baseline.
 func (baseline d6Data) score(t *Trace) (bool, json.RawMessage, error) {
-	// Nothing learned yet (cold start / re-learn): nothing can deviate.
-	if len(baseline.Accesses) == 0 && len(baseline.QueryShapes) == 0 {
-		return false, nil, nil
-	}
-
 	knownAcc := make(map[dbAccess]struct{}, len(baseline.Accesses))
 	for _, a := range baseline.Accesses {
 		knownAcc[a] = struct{}{}

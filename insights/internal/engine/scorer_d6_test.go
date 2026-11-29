@@ -27,12 +27,21 @@ func learnD6(t *testing.T, traces ...*Trace) (baseline []byte) {
 	return raw
 }
 
-func TestD6_EmptyBaselineNeverDeviates(t *testing.T) {
+// Only a promoted baseline is scored, so an empty one is a transaction learned
+// to use no database: its first query is new.
+func TestD6_FirstQueryOfATransactionWithNoDatabaseDeviates(t *testing.T) {
 	tr := dbTrace(map[string]string{
 		"db.system": "postgresql", "db.query.text": "SELECT * FROM users",
 	})
-	if dev, _, _ := (d6DBAccess{}).Score(tr, nil); dev {
-		t.Errorf("empty baseline must not deviate")
+	dev, ev, err := (d6DBAccess{}).Score(tr, []byte(`{"accesses":[],"query_shapes":[]}`))
+	if err != nil {
+		t.Fatalf("score: %v", err)
+	}
+	if !dev || !contains(string(ev), "users") {
+		t.Errorf("deviated = %v, evidence = %s, want the query on users reported", dev, ev)
+	}
+	if dev, _, _ := (d6DBAccess{}).Score(mkTrace(withRoot("GET /health", "api", tracepb.Span_SPAN_KIND_SERVER, nil)), nil); dev {
+		t.Errorf("a trace with no database access deviated from an empty baseline")
 	}
 }
 

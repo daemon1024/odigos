@@ -89,6 +89,25 @@ func withChild(parent, name string, kind tracepb.Span_SpanKind, attrs map[string
 // Scorer unit tests
 // -----------------------------------------------------------------------------
 
+// Only a promoted baseline is scored, so an empty one is a transaction learned
+// to make no calls: its first call is new.
+func TestD1_FirstCallOfATransactionWithNoCallsDeviates(t *testing.T) {
+	first := mkTrace(
+		withRoot("GET /health", "api", tracepb.Span_SPAN_KIND_SERVER, nil),
+		withChild("root", "GET /admin/users", tracepb.Span_SPAN_KIND_CLIENT, nil, "okhttp3"),
+	)
+	dev, ev, err := (d1CallEdges{}).Score(first, json.RawMessage(`{"edges":[]}`))
+	if err != nil {
+		t.Fatalf("score: %v", err)
+	}
+	if !dev || !contains(string(ev), "GET /admin/users") {
+		t.Errorf("deviated = %v, evidence = %s, want the first call reported", dev, ev)
+	}
+	if dev, _, _ := (d1CallEdges{}).Score(mkTrace(withRoot("GET /health", "api", tracepb.Span_SPAN_KIND_SERVER, nil)), nil); dev {
+		t.Errorf("a trace with no calls deviated from an empty baseline")
+	}
+}
+
 func TestD1_NewEdgeDeviates(t *testing.T) {
 	tr := mkTrace(
 		withRoot("checkout", "user-svc", tracepb.Span_SPAN_KIND_SERVER, nil),
