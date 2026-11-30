@@ -1,216 +1,303 @@
 ---
 title: "Managing Service Resources"
 sidebarTitle: "Managing Service Resources"
-description: "Configure systemd memory limits for the odigos-otelcol and odigos-vmagent services"
+description: "How the Odigos VM Agent limits the memory of the agent and the collector, and how to change the limits"
 ---
 
-The Odigos VM Agent runs as two systemd services on your host **when the agent is in root mode**:
+The Odigos VM Agent runs as one systemd service, <Badge color="blue">odigos-vmagent</Badge>, with two processes inside it:
 
-- <Badge color="blue">odigos-otelcol</Badge> — the Odigos distribution of the OpenTelemetry Collector.
-- <Badge color="blue">odigos-vmagent</Badge> — the VM Agent that discovers, instruments, and manages processes.
+- `odigos-vmagent`: the agent that discovers, instruments, and manages processes.
+- `odigos-otelcol`: the Odigos distribution of the OpenTelemetry Collector. The agent starts it as a child process.
 
-In the default **non-root** install, `odigos-otelcol` is a child of `odigos-vmagent` and they share one cgroup. Set memory limits on `odigos-vmagent` only (the packaged `nonroot.conf` already raises `MemoryMax` to 3G to cover both). Do not enable or edit `odigos-otelcol.service` in that mode.
+Each of the two processes has **its own memory limit**. The limits are part of the agent
+configuration, in the **Resource Limits** section, and you change them with
+[`odictl`](/vmagent/setup/configuration/odictl). The package and the agent write the systemd
+settings for you; you do not need a systemd drop-in of your own.
 
-You can cap how much memory each service is allowed to use with the systemd `MemoryMax` (hard limit)
-and `MemoryHigh` (soft throttling limit) directives. This is useful on hosts where you need to
-guarantee that the agent never competes with your application workloads for memory.
-
-Both services are Go binaries, so you should also set the [`GOMEMLIMIT`](https://pkg.go.dev/runtime#hdr-Environment_Variables)
-environment variable. This tells the Go runtime a soft memory ceiling and makes the garbage collector
-run more aggressively as the process approaches it — reclaiming memory *before* systemd throttles or
-OOM-kills the service.
+<Note>
+This page describes agent version **v0.1.127 and later**. Older versions had one memory budget for
+the whole unit, changed with a `MemoryMax=` drop-in. See
+[Upgrading from a version with your own memory drop-in](#upgrading-from-a-version-with-your-own-memory-drop-in).
+</Note>
 
 ## Default limits
 
-Both services **ship with memory limits already configured** out of the box, so you only need the steps
-on this page if you want to change them. The default values in the packaged unit files are:
+The package **ships with memory limits already configured**, so you only need the steps on this page
+if you want to change them.
 
-<CodeGroup>
-```ini odigos-otelcol
-[Service]
-Environment="GOMEMLIMIT=1500MiB"
-LimitMEMLOCK=infinity
-MemoryHigh=1800M
-MemoryMax=2G
-MemorySwapMax=0
-```
+| Setting (`resource_limits` in `config.yaml`) | Default | Allowed | What it does |
+|----------------------------------------------|---------|---------|--------------|
+| **`agent_memory_limit_mb`** | `1536` | 256 or more | Hard memory limit of the agent process, in MB. If the agent goes over it, the kernel stops it and systemd starts it again. |
+| **`agent_gomemlimit_percent`** | `80` | 50–95 | The agent's Go memory target (`GOMEMLIMIT`) as a percentage of its limit. |
+| **`collector_memory_limit_mb`** | `1536` | 256 or more | Hard memory limit of the collector process, in MB. If the collector goes over it, the kernel stops it and the agent starts it again. |
+| **`collector_gomemlimit_percent`** | `80` | 50–95 | The collector's Go memory target (`GOMEMLIMIT`) as a percentage of its limit. |
 
-```ini odigos-vmagent
-[Service]
-Environment="GOMEMLIMIT=750MiB"
-LimitMEMLOCK=infinity
-MemoryAccounting=yes
-MemoryHigh=750M
-MemoryMax=1G
-MemorySwapMax=0
-```
-</CodeGroup>
+With the defaults, each process may use 1.5 GB and aims for about 1.2 GB (`GOMEMLIMIT=1228MiB`).
+Neither process may use swap.
 
-<Note>
-In non-root mode the collector shares the agent's cgroup, so the relevant defaults are those in `nonroot.conf`: `MemoryHigh=2500M`, `MemoryMax=3G`, `GOMEMLIMIT=750MiB`. Override them on `odigos-vmagent`, not on `odigos-otelcol.service`.
-</Note>
+### The hard limit and the Go memory target
 
-<Note>
-`MemorySwapMax=0` disables swap usage for the service, and `MemoryAccounting=yes` enables per-service
-memory tracking so the limits above are enforced. `LimitMEMLOCK=infinity` is required by the eBPF
-profiler and is unrelated to the memory caps.
-</Note>
+The two settings of a process work together:
 
-<Warning>
-Editing systemd units requires **root / `sudo`** privileges. All commands on this page must be run
-as `root` or with `sudo`.
-</Warning>
+- The **memory limit** is enforced by the kernel. A process that goes over it is stopped and
+  started again.
+- The **Go memory target** ([`GOMEMLIMIT`](https://pkg.go.dev/runtime#hdr-Environment_Variables))
+  is enforced by the process itself. As the process nears the target, its garbage collector works
+  harder to free memory. It never stops the process.
 
-## How systemd memory limits work
-
-| Directive | Behavior |
-|-----------|----------|
-| **`MemoryHigh`** | Soft limit. When the service exceeds it, the kernel aggressively reclaims memory and throttles the process, but does **not** kill it. Use this as an early back-pressure signal. |
-| **`MemoryMax`** | Hard limit. If the service cannot be kept under this value, the kernel's OOM killer terminates it (systemd then restarts it because both units use `Restart=on-failure`). |
-| **`GOMEMLIMIT`** | Go runtime soft memory limit (environment variable). As the process nears this value the Go garbage collector works harder to keep usage down. It does not kill the process; it complements the systemd limits by avoiding the OOM condition in the first place. |
+The target is below the limit on purpose. `GOMEMLIMIT` only counts memory managed by the Go
+runtime; the gap is for memory it does not count, such as eBPF buffers and mapped files.
 
 <Tip>
-Order your limits so the runtime reacts first: `GOMEMLIMIT` &lt; `MemoryHigh` &lt; `MemoryMax`.
-For example `GOMEMLIMIT=450MiB`, `MemoryHigh=475M`, and `MemoryMax=512M`. A common rule of thumb is
-to set `GOMEMLIMIT` to roughly 85–90% of `MemoryMax`, leaving headroom for non-heap memory (stacks,
-mmap, eBPF maps) so the GC — not the OOM killer — is the first line of defense.
+A lower percentage gives more safety margin below the hard limit, but the process spends more CPU
+on freeing memory. If a process uses a lot of CPU and its memory stays close to its target, raise
+its **memory limit** rather than its percentage.
 </Tip>
 
-<Warning>
-`GOMEMLIMIT` accepts Go byte-size suffixes (`MiB`, `GiB`) — **not** systemd's `M`/`G`.
-For example, use `GOMEMLIMIT=450MiB`, not `GOMEMLIMIT=450M`.
-</Warning>
-
-## Editing the memory limits
-
-The recommended way to change unit settings is a systemd **drop-in override**. This keeps your changes
-separate from the packaged unit file, so they are preserved across upgrades of the Odigos packages.
+## Changing the limits
 
 <Steps>
-<Step title="Open a drop-in override for the service">
+<Step title="Open the Resource Limits section in odictl">
 
-Use `systemctl edit` to create an override file. Run the command for the service you want to limit:
+Run `odictl`, open the [configuration editor](/vmagent/setup/configuration/odictl#configuration-editor),
+and select **Resource Limits**. Each field shows its description, default, and allowed range.
 
-<CodeGroup>
-```shell odigos-otelcol
-sudo systemctl edit odigos-otelcol.service
-```
-
-```shell odigos-vmagent
-sudo systemctl edit odigos-vmagent.service
-```
-</CodeGroup>
-
-This opens an editor for a new file at
-`/etc/systemd/system/<service>.service.d/override.conf`.
+<img
+  src="../../../images/vmagent/odictl/odictl-resource-limits-screen.png"
+  alt="The Resource limits section in the odictl configuration editor"
+/>
 
 </Step>
 
-<Step title="Add the memory limits">
+<Step title="Change the values and save">
 
-Add a `[Service]` section with the limits you want. Set the systemd memory caps **and** the
-`GOMEMLIMIT` environment variable for the Go runtime. For example, to cap `odigos-otelcol` at 512 MB:
+Press <Badge color="blue">Ctrl+S</Badge>. Because the new limits need a restart, `odictl` asks you to
+confirm before it saves.
 
-```ini
-[Service]
-MemoryHigh=475M
-MemoryMax=512M
-Environment=GOMEMLIMIT=450MiB
+<img
+  src="../../../images/vmagent/odictl/odictl-resource-limits-confirm.png"
+  alt="The odictl confirmation box shown before saving resource limits"
+/>
+
+For example, to give the collector 3 GB and leave the agent as it is:
+
+```yaml config.yaml
+resource_limits:
+  agent_memory_limit_mb: 1536
+  agent_gomemlimit_percent: 80
+  collector_memory_limit_mb: 3072
+  collector_gomemlimit_percent: 80
 ```
 
-Do the same for `odigos-vmagent` with values that suit your host, for example:
-
-```ini
-[Service]
-MemoryHigh=240M
-MemoryMax=256M
-Environment=GOMEMLIMIT=220MiB
-```
-
-<Note>
-`MemoryHigh` / `MemoryMax` accept the usual systemd suffixes (`M`, `G`) or a percentage of total host
-memory (for example `MemoryMax=10%`); use `infinity` to remove a limit. `GOMEMLIMIT` uses Go
-byte-size suffixes (`MiB`, `GiB`) and can be set to `off` to disable the runtime limit.
-</Note>
+Editing `resource_limits` in `config.yaml` by hand works too.
 
 </Step>
 
 <Step title="Reload systemd and restart the service">
 
-Apply the new configuration and restart the affected service:
+Saving does **not** change the running agent. Apply the new limits with:
 
-<CodeGroup>
-```shell odigos-otelcol
+```shell
 sudo systemctl daemon-reload
-sudo systemctl restart odigos-otelcol.service
+sudo systemctl restart odigos-vmagent
 ```
 
-```shell odigos-vmagent
-sudo systemctl daemon-reload
-sudo systemctl restart odigos-vmagent.service
-```
-</CodeGroup>
+The restart stops and starts both the agent and the collector.
 
 </Step>
 
 <Step title="Verify the applied limits">
 
-Confirm that systemd is enforcing the values you set, including the `GOMEMLIMIT` environment variable:
-
-<CodeGroup>
-```shell odigos-otelcol
-systemctl show odigos-otelcol.service -p MemoryHigh -p MemoryMax -p Environment
-```
-
-```shell odigos-vmagent
-systemctl show odigos-vmagent.service -p MemoryHigh -p MemoryMax -p Environment
-```
-</CodeGroup>
-
-You can also watch live memory usage of a running service with:
-
-```shell
-systemctl status odigos-otelcol.service
-```
+See [Checking what is in effect](#checking-what-is-in-effect).
 
 </Step>
 </Steps>
 
-## Editing the unit files directly (alternative)
-
-If you prefer, you can edit the packaged unit files in place instead of using drop-ins. The unit files
-are located at:
-
-- `/etc/systemd/system/odigos-otelcol.service`
-- `/etc/systemd/system/odigos-vmagent.service`
-
-Add `MemoryHigh`, `MemoryMax`, and `Environment=GOMEMLIMIT=...` under the existing `[Service]`
-section, then reload and restart:
-
-```shell
-sudo systemctl daemon-reload
-sudo systemctl restart odigos-otelcol.service
-sudo systemctl restart odigos-vmagent.service
-```
-
 <Note>
-For `odigos-otelcol` you can alternatively set `GOMEMLIMIT` in its environment file at
-`/etc/odigos-otelcol/odigos-otelcol.conf` instead of using `Environment=` in the unit.
+If `odictl` reports that the limits were saved but could not be written to the systemd drop-in, run
+`sudo odictl -apply-resource-limits` before the reload and restart.
 </Note>
 
+## How the limits are applied
+
+The values in `config.yaml` are rendered into one managed systemd drop-in:
+
+```ini /etc/systemd/system/odigos-vmagent.service.d/00-odigos-memory.conf
+# Managed by the odigos-vmagent package: memory limits from resource_limits ...
+[Service]
+Delegate=yes
+Environment="ODIGOS_AGENT_MEMORY_LIMIT_MB=1536"
+Environment="ODIGOS_OTELCOL_MEMORY_LIMIT_MB=1536"
+Environment="GOMEMLIMIT=1228MiB"
+Environment="ODIGOS_OTELCOL_GOMEMLIMIT=1228MiB"
+MemoryHigh=2764M
+MemoryMax=3072M
+MemorySwapMax=0
+ExecStartPost=-+/bin/sh /usr/lib/odigos/bin/odigos-cgroup-noswap
+```
+
+The drop-in is written at three moments:
+
+| When | Values used |
+|------|-------------|
+| **Fresh install** | The defaults. |
+| **Upgrade** | The values already saved in `config.yaml`. Your limits survive upgrades. |
+| **The section is saved** | The new values. The agent rewrites the file but cannot reload systemd, which is why the reload and restart are needed. |
+
+The drop-in does two things:
+
+- **It limits the unit as a whole.** `MemoryMax` is the agent limit plus the collector limit, and
+  `MemoryHigh` is halfway between the two Go memory targets together and `MemoryMax`, so the
+  garbage collectors react before the kernel does. `MemorySwapMax=0` disables swap.
+- **It passes the limit of each process to the agent.** When the agent starts, it creates a memory
+  cgroup for itself and one for the collector inside the unit's cgroup (`Delegate=yes` allows this),
+  each with its hard limit and no swap. It starts the collector with the collector's own
+  `GOMEMLIMIT`.
+
+Nothing is re-read while the agent runs.
+
 <Warning>
-Changes made directly to the packaged unit files may be **overwritten when you upgrade the Odigos
-packages**. Prefer the drop-in override method above so your limits survive upgrades.
+Do not edit `00-odigos-memory.conf`; it is rewritten. Also do not replace it with a file of your
+own: a file of that name without the `# Managed by the odigos-vmagent package` header is left
+alone, and the limits from `config.yaml` are then not applied.
 </Warning>
 
-## Removing the limits
+## Operating system differences
 
-To remove your custom limits, delete the drop-in override and reload systemd:
+The limit of each process and `GOMEMLIMIT` work the same on every host. The settings for the unit
+as a whole depend on the systemd version and the cgroup version:
+
+| Host | Unit hard limit | Unit soft limit | No swap |
+|------|-----------------|-----------------|---------|
+| cgroup v2 (RHEL 9+, Ubuntu 22.04+, Debian 11+, Amazon Linux 2023) | `MemoryMax` | `MemoryHigh` | `MemorySwapMax=0` |
+| cgroup v1 with systemd 231 or newer (RHEL 8, Ubuntu 20.04) | `MemoryMax` | Not available | `odigos-cgroup-noswap` helper |
+| systemd older than 231 (RHEL 7, CentOS 7, Amazon Linux 2) | `MemoryLimit` | Not available | `odigos-cgroup-noswap` helper |
+
+To see which case applies to a host:
 
 ```shell
-sudo rm /etc/systemd/system/odigos-otelcol.service.d/override.conf
-sudo rm /etc/systemd/system/odigos-vmagent.service.d/override.conf
-sudo systemctl daemon-reload
-sudo systemctl restart odigos-otelcol.service
-sudo systemctl restart odigos-vmagent.service
+systemctl --version | head -n 1     # systemd version
+stat -fc %T /sys/fs/cgroup          # cgroup2fs = cgroup v2, tmpfs = cgroup v1
 ```
+
+### No swap on cgroup v1 hosts
+
+`MemorySwapMax=0` only works on cgroup v2. On cgroup v1, systemd runs the `odigos-cgroup-noswap`
+helper after each start. It sets the unit's memory-plus-swap limit equal to its memory limit, so the
+unit cannot use swap. The helper runs on every host and does nothing on cgroup v2.
+
+<Note>
+The helper needs swap accounting in the kernel, which RHEL 7 and RHEL 8 enable by default. If the
+host was booted with `swapaccount=0`, the memory limits still apply but swap is not limited. The
+helper writes one line to the journal on each start saying what it did:
+`journalctl -u odigos-vmagent | grep odigos-cgroup-noswap`.
+</Note>
+
+## RHEL 7 and CentOS 7
+
+RHEL 7 ships systemd 219, which does not know `MemoryHigh`, `MemoryMax`, or `MemorySwapMax` and
+ignores them. On these hosts the same managed drop-in is rendered with the older directive:
+
+```ini /etc/systemd/system/odigos-vmagent.service.d/00-odigos-memory.conf
+# Managed by the odigos-vmagent package: memory limits from resource_limits ...
+[Service]
+Delegate=yes
+Environment="ODIGOS_AGENT_MEMORY_LIMIT_MB=1536"
+Environment="ODIGOS_OTELCOL_MEMORY_LIMIT_MB=1536"
+Environment="GOMEMLIMIT=1228MiB"
+Environment="ODIGOS_OTELCOL_GOMEMLIMIT=1228MiB"
+MemoryLimit=3072M
+ExecStartPost=-/bin/sh /usr/lib/odigos/bin/odigos-cgroup-noswap
+```
+
+This is how memory is managed on these hosts:
+
+- **Limit per process.** The same as on every other host: the agent and the collector each get a
+  memory cgroup with their own hard limit. You change the limits in the same way, in `odictl`.
+- **Unit hard limit.** `MemoryLimit` is the older systemd directive for `MemoryMax`. It is the
+  agent limit plus the collector limit.
+- **No swap.** systemd 219 has no setting for swap; the
+  [`odigos-cgroup-noswap` helper](#no-swap-on-cgroup-v1-hosts) disables it.
+- **No soft limit.** There is no equivalent of `MemoryHigh`. `GOMEMLIMIT` is the only early
+  back-pressure, which it is designed for.
+
+To verify the limits on RHEL 7:
+
+```shell
+systemctl show odigos-vmagent.service -p MemoryLimit
+
+CG=/sys/fs/cgroup/memory$(systemctl show odigos-vmagent.service -p ControlGroup | cut -d= -f2)
+cat $CG/memory.limit_in_bytes                  # the unit: 3221225472 by default
+cat $CG/memory.memsw.limit_in_bytes            # memory + swap: the same value, so no swap
+cat $CG/agent/memory.limit_in_bytes            # the agent: 1610612736 by default
+cat $CG/collector/memory.limit_in_bytes        # the collector: 1610612736 by default
+```
+
+## Checking what is in effect
+
+```shell
+# What was rendered from config.yaml
+systemctl cat odigos-vmagent | sed -n '/00-odigos-memory.conf/,$p'
+
+# What systemd applied to the unit
+systemctl show odigos-vmagent -p MemoryMax -p MemoryLimit -p Delegate
+```
+
+Confirm the `GOMEMLIMIT` each process runs with:
+
+```shell
+for pid in $(pgrep -f 'odigos-(vmagent|otelcol)'); do
+  echo "$(readlink /proc/$pid/exe): $(tr '\0' '\n' < /proc/$pid/environ | grep '^GOMEMLIMIT=')"
+done
+```
+
+<Tip>
+A diagnose bundle (`odictl -diagnose`) records all of this for support: the unit file and its
+drop-ins under `systemd/units/`, what systemd applied in `systemd/show.txt`, and each process's
+`GOMEMLIMIT`, current and peak memory, and cgroup limits in `system/memory-limits.txt`.
+</Tip>
+
+## Shared configuration fleets
+
+When several hosts read one shared configuration tree, `resource_limits` in the shared
+`config.yaml` (or in a host's override file) is picked up by every agent. Each agent rewrites its
+own drop-in and logs a warning that a restart is needed.
+
+`resource_limits` is the one section that does not take effect by itself. The new limits apply
+only after a reload and restart **on each host**:
+
+```shell
+sudo systemctl daemon-reload && sudo systemctl restart odigos-vmagent
+```
+
+Until a host is restarted, it keeps running with its previous limits. Everything else in the
+shared tree still applies without a restart.
+
+When you first point a host at a shared tree, run `sudo odictl -apply-resource-limits` before the
+reload and restart, so the host starts with the limits of the tree.
+
+## Upgrading from a version with your own memory drop-in
+
+Before v0.1.127, the way to give the agent more memory was a drop-in such as `MemoryMax=6G` in
+`override.conf`. That setting only limits the unit as a whole. The agent and the collector now also
+have a limit each, so **raising the unit limit alone no longer gives either process more memory**.
+
+- On the first upgrade that finds such a drop-in and no `resource_limits` in `config.yaml`, the
+  package takes your unit limit over: the agent and the collector get half of it each, and the
+  values are saved to `config.yaml`. With `MemoryMax=6G`, each process gets 3072 MB.
+- In shared configuration mode the package cannot write the shared tree. Set the values in the
+  shared `config.yaml` yourself.
+- After the upgrade, change the limits in `odictl`, not in the drop-in. When the unit limit in your
+  drop-in differs from the two limits together, the package prints a warning on install and upgrade.
+- A lower unit limit in your drop-in still applies, because systemd enforces the unit total as
+  well. Remove the memory lines from your drop-in to avoid that.
+
+An `Environment="GOMEMLIMIT=..."` line in your own drop-in still overrides the agent's Go memory
+target from `resource_limits`, because systemd reads `override.conf` after the managed drop-in.
+Remove it and use the percentage settings instead.
+
+## Docker and Amazon ECS
+
+The limits in the **Resource Limits** section are enforced through systemd, so they apply to
+package installs only. When the agent runs as a [Docker container](/vmagent/setup/docker) or on
+[Amazon ECS](/vmagent/ecs/configuration), limit the container or the task instead.

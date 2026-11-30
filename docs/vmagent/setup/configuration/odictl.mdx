@@ -41,6 +41,21 @@ sudo systemctl restart odigos-vmagent
 
 See [Installation](/vmagent/setup/installation#apply-the-license).
 
+## Apply the memory limits
+
+Write the memory limits saved in the agent configuration (`resource_limits`) to the agent's systemd
+drop-in, then reload systemd and restart the agent:
+
+```shell
+sudo odictl -apply-resource-limits
+sudo systemctl daemon-reload
+sudo systemctl restart odigos-vmagent
+```
+
+The package runs this step on every install and upgrade, and the agent does it when the section is
+saved, so you rarely need it. See
+[Managing Service Resources](/vmagent/setup/configuration/services-mem-limits-configuration).
+
 ## Navigation
 
 The odictl interface has five main sections: <Badge color="blue">Services</Badge>, <Badge color="blue">Logs</Badge>,
@@ -346,6 +361,36 @@ subsection targets Java-specific behavior.
 | **Sdk type** | Java agent variant: `java-enterprise` or `java-ebpf-instrumentations`. |
 | **Use dynamic attach** | Whether to attach the Java agent at runtime without restarting the process. |
 | **Disabled instrumentations** | List of Java instrumentation names to turn off. |
+
+</Accordion>
+
+<Accordion title="Resource limits" icon="memory" defaultOpen="false">
+
+Memory limits of the agent (`odigos-vmagent`) and of the collector it runs (`odigos-otelcol`). Each
+process has a hard limit of its own and a Go memory target (`GOMEMLIMIT`) set as a percentage of
+that limit.
+
+| Field | Description |
+|-------|-------------|
+| **Agent memory limit mb** | Hard memory limit of the agent process, in MB. Default `1536`, minimum `256`. |
+| **Agent gomemlimit percent** | Go memory target of the agent, as a percentage of its limit. Default `80`, allowed `50`–`95`. |
+| **Collector memory limit mb** | Hard memory limit of the collector process, in MB. Default `1536`, minimum `256`. |
+| **Collector gomemlimit percent** | Go memory target of the collector, as a percentage of its limit. Default `80`, allowed `50`–`95`. |
+
+<img
+  src="../../../images/vmagent/odictl/odictl-resource-limits-screen.png"
+  alt="The Resource limits section in the odictl configuration editor"
+/>
+
+Unlike the other sections, these values do **not** take effect on save. `odictl` asks you to confirm,
+and the new limits apply after:
+
+```shell
+sudo systemctl daemon-reload
+sudo systemctl restart odigos-vmagent
+```
+
+See [Managing Service Resources](/vmagent/setup/configuration/services-mem-limits-configuration).
 
 </Accordion>
 
