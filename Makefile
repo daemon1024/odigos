@@ -3,10 +3,11 @@ ODIGOS_CLI_VERSION ?= $(shell odigos version --cli)
 CLUSTER_NAME ?= local-dev-cluster
 CENTRAL_BACKEND_URL ?=
 ODIGOS_NS ?= odigos-system
-# Default for builds/pushes. Local deploy/load-to-kind resolve registry + image name
-# via scripts/resolve-dev-image.sh so OSS make deploy works against enterprise
-# installs (odigos-enterprise-ui, etc.).
+# Default registry for builds and pushes. `make deploy-*` resolves the image
+# actually running in the cluster via scripts/resolve-dev-image.sh.
 ORG ?= registry.odigos.io
+# Helm on-prem installs. ODIGOS_ONPREM_TOKEN is the env var used for local setups.
+ONPREM_TOKEN ?= $(ODIGOS_ONPREM_TOKEN)
 # Override ORG for staging pushes
 ifeq ($(STAGING_ORG),true)
     ORG = us-central1-docker.pkg.dev/odigos-cloud/staging-components
@@ -117,12 +118,16 @@ image_name = $(if $(filter $(ENTERPRISE_COMPONENTS),$(1)),odigos-enterprise-$(1)
 # EXTENDED=true builds the odiglet and agents variants published with an -extended tag suffix.
 EXTENDED ?= false
 TAG_SUFFIX = $(if $(filter true,$(EXTENDED)),-extended)
+# Tag produced by build-image/% . load-to-kind must use this same ref: a fresh
+# kind cluster has no odigos-pro secret, so resolve-dev-image.sh would return
+# the OSS name (odigos-instrumentor) that this repo never builds.
+component_image = $(ORG)/$(call image_name,$(1))$(IMG_SUFFIX):$(TAG)$(TAG_SUFFIX)
 
 # Pass DOCKER_BUILD_OPTS=--no-cache to force a clean build (e.g. when go.mod replace changes and cache is stale).
 # IMAGE= overrides the default $(ORG)/$(call image_name,$*)$(IMG_SUFFIX):$(TAG) tag (used by deploy-*).
 build-image/%:
 	docker build $(DOCKER_BUILD_OPTS) $(TARGET_FLAG) $(if $(filter ui central-ui,$*),$(NPMRC_SECRET)) $(GITHUB_TOKEN_SECRET) \
-	-t $(or $(IMAGE),$(ORG)/$(call image_name,$*)$(IMG_SUFFIX):$(TAG)$(TAG_SUFFIX)) $(BUILD_DIR) -f $(DOCKERFILE) \
+	-t $(or $(IMAGE),$(call component_image,$*)) $(BUILD_DIR) -f $(DOCKERFILE) \
 	--build-arg SERVICE_NAME="$*" \
 	--build-arg ODIGOS_VERSION=$(TAG) \
 	--build-arg VERSION=$(TAG) \
@@ -253,23 +258,10 @@ push-images:
 push-images-rhel:
 	$(MAKE) push-images RHEL=true TAG=$(TAG) ORG=$(ORG)
 
+# IMAGE= is set by deploy-% to match an existing install. Otherwise load the
+# tag build-image produced (enterprise names + $(TAG)).
 load-to-kind-%:
-	kind load docker-image $(call dev_image,$*)
-
-# Victoria Metrics is not built from this repo — pull the published image and retag for e2e.
-# Materialize a single-platform image via buildx --load so kind load does not fail on
-# multi-arch manifests (ctr: content digest ... not found).
-# kind's LoadImageArchive always runs: ctr images import --all-platforms
-# See https://github.com/kubernetes-sigs/kind/issues/3795
-.PHONY: load-to-kind-victoria-metrics
-load-to-kind-victoria-metrics:
-	printf 'FROM $(ORG)/odigos-victoria-metrics:latest\n' | docker buildx build \
-		--platform=linux/$$(docker version -f '{{.Server.Arch}}') \
-		--pull \
-		-t $(ORG)/odigos-victoria-metrics$(IMG_SUFFIX):$(TAG) \
-		--load \
-		-
-	kind load docker-image $(ORG)/odigos-victoria-metrics$(IMG_SUFFIX):$(TAG)
+	kind load docker-image $(or $(IMAGE),$(call component_image,$*))
 
 # Victoria Metrics is not built from this repo — pull the published image and retag for e2e.
 # Materialize a single-platform image via buildx --load so kind load does not fail on
@@ -431,8 +423,10 @@ check-clean-work-tree:
 		exit 1; \
 	fi
 
+# The chart always runs enterprise images, whose pods read the token from the
+# odigos-pro secret. The chart creates that secret only when onPremToken is set.
 .PHONY: helm-install
-helm-install:
+helm-install: check-onprem-token
 	@echo "Installing odigos using helm"
 	helm upgrade --install odigos ./helm/odigos \
 		--create-namespace \
@@ -460,7 +454,7 @@ helm-install-central:
 		--set image.tag=$(ODIGOS_CLI_VERSION) \
 		--set onPremToken=$(ONPREM_TOKEN) \
 		--set auth.adminUsername=$(CENTRAL_ADMIN_USER) \
-		--set auth.adminPassword=$(CENTRAL_ADMIN_PASSWORD) \
+		--set auth.adminPassword=$(CENTRAL_ADMIN_PASSWORD)
 	kubectl label namespace odigos-central odigos.io/central-system-object="true" --overwrite
 
 
@@ -472,15 +466,29 @@ api-all:
 crd-apply: api-all cli-upgrade
 	@echo "Applying changes to CRDs in api directory"
 
+.PHONY: check-onprem-token
+check-onprem-token:
+	@if [ -z "$(ONPREM_TOKEN)" ]; then \
+		echo "ONPREM_TOKEN is not set. Run 'export ODIGOS_ONPREM_TOKEN' (make cannot see an unexported shell variable) or pass ONPREM_TOKEN=<token>."; \
+		exit 1; \
+	fi
+
 .PHONY: dev-tests-kind-cluster
 dev-tests-kind-cluster:
 	@echo "Creating a kind cluster for development"
 	kind delete cluster
 	kind create cluster --config=tests/common/apply/kind-config.yaml
 
+# Build local images as registry.odigos.io/odigos-enterprise-<component>:$(TAG)
+# (TAG defaults to e2e-test; `make dev-tests-setup TAG=...` overrides it), load
+# them into kind, and install the enterprise chart pinned to that same tag.
 .PHONY: dev-tests-setup
 dev-tests-setup: TAG := e2e-test
-dev-tests-setup: dev-tests-kind-cluster cli-build build-cli-image build-images load-to-kind
+dev-tests-setup: check-onprem-token dev-tests-kind-cluster cli-build build-cli-image build-images load-to-kind
+	$(MAKE) helm-install ONPREM_TOKEN="$(ONPREM_TOKEN)" ODIGOS_CLI_VERSION="$(TAG)" CLUSTER_NAME="$(CLUSTER_NAME)" CENTRAL_BACKEND_URL="$(CENTRAL_BACKEND_URL)"
+	kubectl -n $(ODIGOS_NS) rollout status deployment/odigos-instrumentor --timeout=300s
+	kubectl -n $(ODIGOS_NS) rollout status deployment/odigos-ui --timeout=300s
+	kubectl -n $(ODIGOS_NS) rollout status daemonset/odiglet --timeout=300s
 
 # Use this target to avoid rebuilding the images if all that changed is the e2e test code
 .PHONY: dev-tests-setup-no-build
