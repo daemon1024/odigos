@@ -43,6 +43,8 @@ const (
 	operatorFinalizer = "operator.odigos.io/odigos-finalizer"
 
 	odigosInstalledCondition = "OdigosInstalled"
+
+	alreadyInstalledReason = "AlreadyInstalled"
 )
 
 // OdigosReconciler reconciles a Odigos object
@@ -152,6 +154,17 @@ func (r *OdigosReconciler) uninstall(ctx context.Context, kubeClient *kube.Clien
 
 	ns := odigos.GetNamespace()
 
+	// A resource install() rejected because another Odigos resource owns the
+	// installation never installed anything. The Helm release in this namespace
+	// belongs to that other resource, and the chart ships the Odigos CRDs as
+	// ordinary templates, so uninstalling it here would delete every Source,
+	// Destination, Action and InstrumentationRule in the cluster. Release the
+	// finalizer and leave the installation alone.
+	if rejectedAsAlreadyInstalled(odigos) {
+		logger.Info("odigos resource never installed Odigos, skipping uninstall", "namespace", ns)
+		return r.removeFinalizer(ctx, odigos, originalOdigos)
+	}
+
 	// Use Helm to uninstall Odigos
 	err := helmUninstall(kubeClient.Config, ns)
 	if err != nil {
@@ -159,27 +172,42 @@ func (r *OdigosReconciler) uninstall(ctx context.Context, kubeClient *kube.Clien
 		return ctrl.Result{}, err
 	}
 
-	if controllerutil.ContainsFinalizer(odigos, operatorFinalizer) {
-		controllerutil.RemoveFinalizer(odigos, operatorFinalizer)
-		if err := r.Patch(ctx, odigos, client.MergeFrom(originalOdigos)); err != nil {
-			return ctrl.Result{}, err
-		}
+	if res, err := r.removeFinalizer(ctx, odigos, originalOdigos); err != nil {
+		return res, err
 	}
 
 	logger.Info("Odigos uninstalled")
 	return ctrl.Result{}, nil
 }
 
+// rejectedAsAlreadyInstalled reports whether install() refused this resource
+// because another Odigos resource in the namespace owns the installation.
+func rejectedAsAlreadyInstalled(odigos *operatorv1alpha1.Odigos) bool {
+	cond := meta.FindStatusCondition(odigos.Status.Conditions, odigosInstalledCondition)
+	return cond != nil && cond.Status == metav1.ConditionFalse && cond.Reason == alreadyInstalledReason
+}
+
+// ownsInstallation reports whether this resource is the one that installed
+// Odigos. The finalizer is taken only by the resource that installs, so another
+// Odigos resource in the namespace is a duplicate of it and must not get it
+// rejected. A resource holding the finalizer while marked AlreadyInstalled is a
+// duplicate from an operator version that took the finalizer before the
+// ownership check.
+func ownsInstallation(odigos *operatorv1alpha1.Odigos) bool {
+	return controllerutil.ContainsFinalizer(odigos, operatorFinalizer) && !rejectedAsAlreadyInstalled(odigos)
+}
+
+func (r *OdigosReconciler) removeFinalizer(ctx context.Context, odigos *operatorv1alpha1.Odigos, originalOdigos *operatorv1alpha1.Odigos) (ctrl.Result, error) {
+	if !controllerutil.ContainsFinalizer(odigos, operatorFinalizer) {
+		return ctrl.Result{}, nil
+	}
+	controllerutil.RemoveFinalizer(odigos, operatorFinalizer)
+	return ctrl.Result{}, r.Patch(ctx, odigos, client.MergeFrom(originalOdigos))
+}
+
 // install Odigos based on the config passed in odigos
 func (r *OdigosReconciler) install(ctx context.Context, kubeClient *kube.Client, odigos *operatorv1alpha1.Odigos, originalOdigos *operatorv1alpha1.Odigos) (ctrl.Result, error) {
 	logger := k8slogger.FromContext(ctx)
-
-	if !controllerutil.ContainsFinalizer(odigos, operatorFinalizer) {
-		controllerutil.AddFinalizer(odigos, operatorFinalizer)
-		if err := r.Patch(ctx, odigos, client.MergeFrom(originalOdigos)); err != nil {
-			return ctrl.Result{}, err
-		}
-	}
 
 	ns := odigos.GetNamespace()
 
@@ -190,11 +218,11 @@ func (r *OdigosReconciler) install(ctx context.Context, kubeClient *kube.Client,
 		return ctrl.Result{}, err
 	}
 	for _, o := range odigosList.Items {
-		if o.GetName() != odigos.GetName() {
+		if o.GetName() != odigos.GetName() && !ownsInstallation(odigos) {
 			meta.SetStatusCondition(&odigos.Status.Conditions, metav1.Condition{
 				Type:               odigosInstalledCondition,
 				Status:             metav1.ConditionFalse,
-				Reason:             "AlreadyInstalled",
+				Reason:             alreadyInstalledReason,
 				Message:            "odigos is already installed in namespace " + ns,
 				ObservedGeneration: odigos.GetGeneration(),
 			})
@@ -248,6 +276,16 @@ func (r *OdigosReconciler) install(ctx context.Context, kubeClient *kube.Client,
 	}
 
 	logger.Info("Installing Odigos", "version", version, "namespace", ns)
+
+	// Taken only once this resource is the one that installs Odigos. A resource
+	// rejected above installs nothing, so it must not hold a finalizer that
+	// makes its deletion uninstall the release another resource owns.
+	if !controllerutil.ContainsFinalizer(odigos, operatorFinalizer) {
+		controllerutil.AddFinalizer(odigos, operatorFinalizer)
+		if err := r.Patch(ctx, odigos, client.MergeFrom(originalOdigos)); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
 
 	// Use Helm to install/upgrade Odigos
 	err = helmInstall(kubeClient.Config, ns, odigos, version, openshiftEnabled)
