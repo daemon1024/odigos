@@ -248,6 +248,17 @@ func (r *Repo) ListRecommendations(ctx context.Context, filter repo.Recommendati
 	if !filter.IncludeStale {
 		where = append(where, "NOT r.stale")
 	}
+	// Mirrors repo.Recommendation.Inactive and Holds; lc is the summed live counters.
+	if filter.HideInactive {
+		where = append(where, fmt.Sprintf(
+			`NOT (r.state = 'open' AND CASE WHEN COALESCE(lc.live_held, 0) + COALESCE(lc.live_broken, 0) = 0 THEN r.created_at ELSE lc.live_last_at END < %s)`,
+			a.add(time.Now().Add(-repo.RecommendationInactiveAfter))))
+	}
+	if filter.HideNotHolding {
+		where = append(where, fmt.Sprintf(
+			`NOT (r.state = 'open' AND COALESCE(lc.live_held, 0) + COALESCE(lc.live_broken, 0) > 0 AND lc.live_held < %s::float8 * (lc.live_held + lc.live_broken))`,
+			a.add(repo.RecommendationMinLiveHold)))
+	}
 	if filter.Kind != "" {
 		where = append(where, "r.kind = "+a.add(string(filter.Kind)))
 	}

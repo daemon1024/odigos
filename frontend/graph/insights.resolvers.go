@@ -346,7 +346,7 @@ func (r *insightsResolver) GuardrailViolation(ctx context.Context, obj *model.In
 }
 
 // Recommendations is the resolver for the recommendations field.
-func (r *insightsResolver) Recommendations(ctx context.Context, obj *model.Insights, kind *model.InsightsRecommendationKind, state *model.InsightsRecommendationState, transactionID *string, service *string, namespace *string, includeStale *bool) ([]*model.InsightsRecommendation, error) {
+func (r *insightsResolver) Recommendations(ctx context.Context, obj *model.Insights, kind *model.InsightsRecommendationKind, state *model.InsightsRecommendationState, transactionID *string, service *string, namespace *string, includeStale *bool, includeNotHolding *bool) ([]*model.InsightsRecommendation, error) {
 	client, err := r.insightsClient(ctx)
 	if err != nil {
 		return nil, err
@@ -360,12 +360,13 @@ func (r *insightsResolver) Recommendations(ctx context.Context, obj *model.Insig
 		transactionFilter = &parsed
 	}
 	recommendations, err := client.ListRecommendations(ctx, insights.ListRecommendationsParams{
-		Kind:          insights.RecommendationKindPtrFromModel(kind),
-		State:         insights.RecommendationStatePtrFromModel(state),
-		TransactionID: transactionFilter,
-		Service:       service,
-		Namespace:     namespace,
-		IncludeStale:  includeStale,
+		Kind:              insights.RecommendationKindPtrFromModel(kind),
+		State:             insights.RecommendationStatePtrFromModel(state),
+		TransactionID:     transactionFilter,
+		Service:           service,
+		Namespace:         namespace,
+		IncludeStale:      includeStale,
+		IncludeNotHolding: includeNotHolding,
 	})
 	if err != nil {
 		return nil, insights.GraphQLError(ctx, err)

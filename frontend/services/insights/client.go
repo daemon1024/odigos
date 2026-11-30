@@ -398,8 +398,9 @@ func (c *Client) GetStorageHealth(ctx context.Context) (*StorageHealth, error) {
 	return &result, nil
 }
 
-// ListRecommendations is GET /api/v1/recommendations. Stale rows (the latest
-// mining run no longer produced them) are hidden unless IncludeStale is set.
+// ListRecommendations is GET /api/v1/recommendations. Stale rows are hidden
+// unless IncludeStale is set, and open rows that don't hold on live traffic
+// unless IncludeNotHolding is set.
 func (c *Client) ListRecommendations(ctx context.Context, params ListRecommendationsParams) ([]Recommendation, error) {
 	endpoint := c.apiEndpoint("recommendations")
 	query := endpoint.Query()
@@ -416,6 +417,9 @@ func (c *Client) ListRecommendations(ctx context.Context, params ListRecommendat
 	addOptionalString(query, "namespace", params.Namespace)
 	if params.IncludeStale != nil {
 		query.Set("include_stale", strconv.FormatBool(*params.IncludeStale))
+	}
+	if params.IncludeNotHolding != nil {
+		query.Set("include_not_holding", strconv.FormatBool(*params.IncludeNotHolding))
 	}
 	endpoint.RawQuery = query.Encode()
 	return doList[Recommendation](ctx, c, http.MethodGet, endpoint, nil)

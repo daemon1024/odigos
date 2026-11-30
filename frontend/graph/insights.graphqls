@@ -883,16 +883,6 @@ enum InsightsRecommendationState {
 }
 
 """
-How much the engine trusts the relation. `low` means live traffic has already
-broken it, so applying would fire violations immediately.
-"""
-enum InsightsRecommendationConfidenceLevel {
-  high
-  medium
-  low
-}
-
-"""
 One stored sample the relation held on, with the two values it compared.
 """
 type InsightsRecommendationExample {
@@ -903,8 +893,7 @@ type InsightsRecommendationExample {
 }
 
 """
-Why the engine believes the recommendation. `level` and `reasons` are
-render-ready for both kinds; everything else needs the kind for context.
+The evidence for the recommendation; read it with the kind for context.
 
 The stored-sample stats (`holdRatio`, `observed`, `held`, `distinct`) describe a
 mined relation and are null on a `service_guardrail`. The live counters come
@@ -912,7 +901,6 @@ from evaluating the open recommendation silently against real traffic and keep
 growing until it is applied or dismissed.
 """
 type InsightsRecommendationConfidence {
-  level: InsightsRecommendationConfidenceLevel!
   """
   `attribute_correlation` only: held / observed on the stored samples (0..1).
   """
@@ -958,11 +946,6 @@ type InsightsRecommendationConfidence {
   is the latest of the listed rules' windows.
   """
   liveLast: String
-  """
-  Render-ready evidence lines, e.g. "Held on 50 of 50 stored samples". Prose for
-  both kinds — render them, do not parse them.
-  """
-  reasons: [String!]!
 }
 
 """
@@ -999,12 +982,6 @@ type InsightsRecommendationRule {
   """
   items: [String!]!
   """
-  This rule's own level: `low` once live traffic already went outside the list,
-  `high` after enough silent checks held, `medium` otherwise. The card's
-  `confidence.level` is the weakest rule's.
-  """
-  confidence: InsightsRecommendationConfidenceLevel!
-  """
   Live traces of this service checked silently against the proposed list.
   """
   liveChecked: Int!
@@ -1026,10 +1003,9 @@ type InsightsRecommendationRule {
 """
 One mined recommendation the operator can apply as-is, adjust and apply, or
 dismiss. The engine writes the presentation fields, so a client renders `title`,
-`summary`, `whyItMatters` and `confidence.reasons` without knowing what the
-numbers behind them mean.
+`summary` and `whyItMatters` without knowing what the numbers behind them mean.
 
-Both kinds share this type. The 16 non-null fields are the ones every kind
+Both kinds share this type. The 17 non-null fields are the ones every kind
 carries; every nullable field belongs to exactly one kind and is null on the
 other, so read them after switching on `kind` — an absent field is "not this
 kind", never "false" or "zero".
@@ -1039,12 +1015,18 @@ type InsightsRecommendation {
   kind: InsightsRecommendationKind!
   state: InsightsRecommendationState!
   """
-  The latest mining run no longer produced this row: the relation stopped
-  holding, its samples aged out, or the service has nothing left to enforce.
-  Hidden from the list unless `includeStale` is set, and applying a stale
-  `service_guardrail` fails — recompute it first.
+  The latest mining run no longer produced this row (the relation stopped
+  holding, its samples aged out, or the service has nothing left to enforce),
+  or it is open and no live trace reached it in 7 days. Hidden from the list
+  unless `includeStale` is set; applying one the mining run dropped fails —
+  recompute it first.
   """
   stale: Boolean!
+  """
+  False when it is open and held on less than 99% of the live traces checked
+  against it. Hidden from the list unless `includeNotHolding` is set.
+  """
+  holds: Boolean!
   """
   Position among the scope's recommendations, 0 = strongest.
   """
@@ -1585,8 +1567,10 @@ type Insights {
   Guardrail rules the engine mined and offers for quick apply, strongest first
   within each scope: cross-span relations learned from a transaction's stored
   samples, and per-service allowlists learned from a service's profile. Stale
-  rows (the latest mining run no longer produced them) are hidden unless
-  `includeStale` is true.
+  rows (the latest mining run no longer produced them, or an open one no live
+  trace reached in 7 days) are hidden unless `includeStale` is true, and open
+  rows that held on less than 99% of their live traces unless
+  `includeNotHolding` is true.
 
   There is no scope filter — pass `kind` to get one kind's cards. `transactionId`
   narrows to transaction-scoped rows by construction, so combining it with
@@ -1599,6 +1583,7 @@ type Insights {
     service: String
     namespace: String
     includeStale: Boolean
+    includeNotHolding: Boolean
   ): [InsightsRecommendation!]!
   recommendation(id: ID!): InsightsRecommendation
   catalog: InsightsCatalog!

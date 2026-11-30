@@ -254,12 +254,14 @@ func (a *API) ListRecommendations(ctx context.Context, params apitypes.ListRecom
 		return apitypes.RecommendationList{}, fmt.Errorf("%w: unknown recommendation state %q", errBadRequest, params.State)
 	}
 	views, err := admin.ListRecommendations(ctx, repo.RecommendationFilter{
-		Kind:          repo.RecommendationKind(params.Kind),
-		State:         repo.RecommendationState(params.State),
-		TransactionID: params.TransactionId,
-		Namespace:     string(params.Namespace),
-		Service:       string(params.Service),
-		IncludeStale:  params.IncludeStale,
+		Kind:           repo.RecommendationKind(params.Kind),
+		State:          repo.RecommendationState(params.State),
+		TransactionID:  params.TransactionId,
+		Namespace:      string(params.Namespace),
+		Service:        string(params.Service),
+		IncludeStale:   params.IncludeStale,
+		HideInactive:   !params.IncludeStale,
+		HideNotHolding: !params.IncludeNotHolding,
 	})
 	if err != nil {
 		return apitypes.RecommendationList{}, err

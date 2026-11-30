@@ -873,8 +873,10 @@ type Insights struct {
 	// Guardrail rules the engine mined and offers for quick apply, strongest first
 	// within each scope: cross-span relations learned from a transaction's stored
 	// samples, and per-service allowlists learned from a service's profile. Stale
-	// rows (the latest mining run no longer produced them) are hidden unless
-	// `includeStale` is true.
+	// rows (the latest mining run no longer produced them, or an open one no live
+	// trace reached in 7 days) are hidden unless `includeStale` is true, and open
+	// rows that held on less than 99% of their live traces unless
+	// `includeNotHolding` is true.
 	//
 	// There is no scope filter — pass `kind` to get one kind's cards. `transactionId`
 	// narrows to transaction-scoped rows by construction, so combining it with
@@ -1521,10 +1523,9 @@ type InsightsPromoteResult struct {
 
 // One mined recommendation the operator can apply as-is, adjust and apply, or
 // dismiss. The engine writes the presentation fields, so a client renders `title`,
-// `summary`, `whyItMatters` and `confidence.reasons` without knowing what the
-// numbers behind them mean.
+// `summary` and `whyItMatters` without knowing what the numbers behind them mean.
 //
-// Both kinds share this type. The 16 non-null fields are the ones every kind
+// Both kinds share this type. The 17 non-null fields are the ones every kind
 // carries; every nullable field belongs to exactly one kind and is null on the
 // other, so read them after switching on `kind` — an absent field is "not this
 // kind", never "false" or "zero".
@@ -1532,11 +1533,15 @@ type InsightsRecommendation struct {
 	ID    string                      `json:"id"`
 	Kind  InsightsRecommendationKind  `json:"kind"`
 	State InsightsRecommendationState `json:"state"`
-	// The latest mining run no longer produced this row: the relation stopped
-	// holding, its samples aged out, or the service has nothing left to enforce.
-	// Hidden from the list unless `includeStale` is set, and applying a stale
-	// `service_guardrail` fails — recompute it first.
+	// The latest mining run no longer produced this row (the relation stopped
+	// holding, its samples aged out, or the service has nothing left to enforce),
+	// or it is open and no live trace reached it in 7 days. Hidden from the list
+	// unless `includeStale` is set; applying one the mining run dropped fails —
+	// recompute it first.
 	Stale bool `json:"stale"`
+	// False when it is open and held on less than 99% of the live traces checked
+	// against it. Hidden from the list unless `includeNotHolding` is set.
+	Holds bool `json:"holds"`
 	// Position among the scope's recommendations, 0 = strongest.
 	Rank int `json:"rank"`
 	// The guardrail this would extend, with the same meaning as a guardrail's
@@ -1625,15 +1630,13 @@ type InsightsRecommendationBulkResult struct {
 	Errors []*InsightsRecommendationItemError `json:"errors"`
 }
 
-// Why the engine believes the recommendation. `level` and `reasons` are
-// render-ready for both kinds; everything else needs the kind for context.
+// The evidence for the recommendation; read it with the kind for context.
 //
 // The stored-sample stats (`holdRatio`, `observed`, `held`, `distinct`) describe a
 // mined relation and are null on a `service_guardrail`. The live counters come
 // from evaluating the open recommendation silently against real traffic and keep
 // growing until it is applied or dismissed.
 type InsightsRecommendationConfidence struct {
-	Level InsightsRecommendationConfidenceLevel `json:"level"`
 	// `attribute_correlation` only: held / observed on the stored samples (0..1).
 	HoldRatio *float64 `json:"holdRatio,omitempty"`
 	// `attribute_correlation` only: stored samples where both values were present.
@@ -1661,9 +1664,6 @@ type InsightsRecommendationConfidence struct {
 	// Null until the first live trace was evaluated. On a `service_guardrail` this
 	// is the latest of the listed rules' windows.
 	LiveLast *string `json:"liveLast,omitempty"`
-	// Render-ready evidence lines, e.g. "Held on 50 of 50 stored samples". Prose for
-	// both kinds — render them, do not parse them.
-	Reasons []string `json:"reasons"`
 }
 
 // One stored sample the relation held on, with the two values it compared.
@@ -1716,10 +1716,6 @@ type InsightsRecommendationRule struct {
 	// An empty list is meaningful and strict rather than missing data: the service
 	// was never seen doing this, so enforcing forbids all of it.
 	Items []string `json:"items"`
-	// This rule's own level: `low` once live traffic already went outside the list,
-	// `high` after enough silent checks held, `medium` otherwise. The card's
-	// `confidence.level` is the weakest rule's.
-	Confidence InsightsRecommendationConfidenceLevel `json:"confidence"`
 	// Live traces of this service checked silently against the proposed list.
 	LiveChecked int `json:"liveChecked"`
 	// Of those, how many carried something outside the list. Non-zero means real
@@ -4624,51 +4620,6 @@ func (e *InsightsPolicyScope) UnmarshalGQL(v any) error {
 }
 
 func (e InsightsPolicyScope) MarshalGQL(w io.Writer) {
-	fmt.Fprint(w, strconv.Quote(e.String()))
-}
-
-// How much the engine trusts the relation. `low` means live traffic has already
-// broken it, so applying would fire violations immediately.
-type InsightsRecommendationConfidenceLevel string
-
-const (
-	InsightsRecommendationConfidenceLevelHigh   InsightsRecommendationConfidenceLevel = "high"
-	InsightsRecommendationConfidenceLevelMedium InsightsRecommendationConfidenceLevel = "medium"
-	InsightsRecommendationConfidenceLevelLow    InsightsRecommendationConfidenceLevel = "low"
-)
-
-var AllInsightsRecommendationConfidenceLevel = []InsightsRecommendationConfidenceLevel{
-	InsightsRecommendationConfidenceLevelHigh,
-	InsightsRecommendationConfidenceLevelMedium,
-	InsightsRecommendationConfidenceLevelLow,
-}
-
-func (e InsightsRecommendationConfidenceLevel) IsValid() bool {
-	switch e {
-	case InsightsRecommendationConfidenceLevelHigh, InsightsRecommendationConfidenceLevelMedium, InsightsRecommendationConfidenceLevelLow:
-		return true
-	}
-	return false
-}
-
-func (e InsightsRecommendationConfidenceLevel) String() string {
-	return string(e)
-}
-
-func (e *InsightsRecommendationConfidenceLevel) UnmarshalGQL(v any) error {
-	str, ok := v.(string)
-	if !ok {
-		return fmt.Errorf("enums must be strings")
-	}
-
-	*e = InsightsRecommendationConfidenceLevel(str)
-	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid InsightsRecommendationConfidenceLevel", str)
-	}
-	return nil
-}
-
-func (e InsightsRecommendationConfidenceLevel) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 

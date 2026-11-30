@@ -169,6 +169,37 @@ type Recommendation struct {
 	TxKind    TransactionKind
 }
 
+const (
+	// RecommendationInactiveAfter is how long an open recommendation can go
+	// without a live trace reaching it before it counts as stale.
+	RecommendationInactiveAfter = 7 * 24 * time.Hour
+	// RecommendationMinLiveHold is the share of the live traces checked against
+	// an open recommendation it must hold on to still be offered.
+	RecommendationMinLiveHold = 0.99
+)
+
+// Inactive reports an open recommendation no live trace reached in
+// RecommendationInactiveAfter, counting from when it was recommended if none
+// ever did.
+func (r Recommendation) Inactive(now time.Time) bool {
+	if r.State != RecommendationOpen {
+		return false
+	}
+	last := r.LiveLast
+	if r.LiveHeld+r.LiveBroken == 0 {
+		last = r.CreatedAt
+	}
+	return now.Sub(last) > RecommendationInactiveAfter
+}
+
+// Holds reports whether an open recommendation held on at least
+// RecommendationMinLiveHold of its live traces. It is not judged until live
+// traffic reached it.
+func (r Recommendation) Holds() bool {
+	total := r.LiveHeld + r.LiveBroken
+	return r.State != RecommendationOpen || total == 0 || float64(r.LiveHeld) >= RecommendationMinLiveHold*float64(total)
+}
+
 // NormalizeRecommendationScope resolves the scope pair a row is stored under:
 // an unset scope on a row that names a transaction is that transaction's
 // scope, anything else goes through NormalizePolicyScope.
@@ -221,6 +252,11 @@ type RecommendationFilter struct {
 	Namespace     string
 	Service       string
 	IncludeStale  bool
+	// HideInactive and HideNotHolding narrow what is offered to people. The
+	// engine never sets them: it keeps checking every open row against live
+	// traffic, which is how one comes back.
+	HideInactive   bool
+	HideNotHolding bool
 }
 
 // RecommendationLiveDelta is one flush batch's worth of shadow-evaluation

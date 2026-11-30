@@ -281,7 +281,6 @@ const RECOMMENDATION_FIELDS = `
     label
     description
     items
-    confidence
     liveChecked
     liveViolated
     liveSince
@@ -289,7 +288,6 @@ const RECOMMENDATION_FIELDS = `
   }
   appliedRules
   confidence {
-    level
     holdRatio
     observed
     held
@@ -299,7 +297,6 @@ const RECOMMENDATION_FIELDS = `
     liveBroken
     liveSince
     liveLast
-    reasons
   }
   examples {
     traceId

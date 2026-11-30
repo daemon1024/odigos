@@ -362,27 +362,6 @@ func (e PolicyScope) Valid() bool {
 	}
 }
 
-// Defines values for RecommendationConfidenceLevel.
-const (
-	RecommendationConfidenceLevelHigh   RecommendationConfidenceLevel = "high"
-	RecommendationConfidenceLevelLow    RecommendationConfidenceLevel = "low"
-	RecommendationConfidenceLevelMedium RecommendationConfidenceLevel = "medium"
-)
-
-// Valid indicates whether the value is a known member of the RecommendationConfidenceLevel enum.
-func (e RecommendationConfidenceLevel) Valid() bool {
-	switch e {
-	case RecommendationConfidenceLevelHigh:
-		return true
-	case RecommendationConfidenceLevelLow:
-		return true
-	case RecommendationConfidenceLevelMedium:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for RecommendationKind.
 const (
 	RecommendationKindAttributeCorrelation RecommendationKind = "attribute_correlation"
@@ -1586,13 +1565,16 @@ type Recommendation struct {
 	// AppliedRules `service_guardrail`: rule keys an apply turned on. Set while `state` is `applied`; rules listed but not here were deselected by the operator.
 	AppliedRules []string `json:"applied_rules,omitempty"`
 
-	// Confidence Why the engine believes the recommendation. `level` and `reasons` are render-ready for every kind. Sample stats come from what the miner read; live counters come from checking the open recommendation silently against real traffic and keep growing until it is applied or dismissed. For `service_guardrail` the live counters are summed over the proposed rules; each rule carries its own on `rules[]`.
+	// Confidence The evidence for the recommendation. Sample stats come from what the miner read; live counters come from checking the open recommendation silently against real traffic and keep growing until it is applied or dismissed. For `service_guardrail` the live counters are summed over the proposed rules; each rule carries its own on `rules[]`.
 	Confidence RecommendationConfidence `json:"confidence"`
 	CreatedAt  time.Time                `json:"created_at"`
 
 	// Examples `attribute_correlation`: up to three stored samples the relation held on.
 	Examples []RecommendationExample `json:"examples,omitempty"`
-	Id       string                  `json:"id"`
+
+	// Holds False when it is open and held on less than 99% of the live traces checked against it. Not judged until live traffic reached it.
+	Holds bool   `json:"holds"`
+	Id    string `json:"id"`
 
 	// Kind What apply would write. `attribute_correlation`: one cross-span rule on a transaction guardrail. `service_guardrail`: a service's allowlist rules, pre-filled from what was learned.
 	Kind      RecommendationKind `json:"kind"`
@@ -1616,7 +1598,7 @@ type Recommendation struct {
 	// Spec `attribute_correlation`: the exact rule `apply` adds to the transaction guardrail.
 	Spec *CorrelationSpec `json:"spec,omitempty"`
 
-	// Stale The latest mining run no longer produced this recommendation: the relation stopped holding or its samples aged out, or a service has nothing left to enforce.
+	// Stale The latest mining run no longer produced this recommendation (the relation stopped holding or its samples aged out, or a service has nothing left to enforce), or it is open and no live trace reached it in 7 days.
 	Stale bool `json:"stale"`
 
 	// State Lifecycle bucket. `open` awaits a decision, `applied` became a guardrail rule, `dismissed` was rejected (sticky across re-mining).
@@ -1668,7 +1650,7 @@ type RecommendationBulkResult struct {
 	Failed int                       `json:"failed"`
 }
 
-// RecommendationConfidence Why the engine believes the recommendation. `level` and `reasons` are render-ready for every kind. Sample stats come from what the miner read; live counters come from checking the open recommendation silently against real traffic and keep growing until it is applied or dismissed. For `service_guardrail` the live counters are summed over the proposed rules; each rule carries its own on `rules[]`.
+// RecommendationConfidence The evidence for the recommendation. Sample stats come from what the miner read; live counters come from checking the open recommendation silently against real traffic and keep growing until it is applied or dismissed. For `service_guardrail` the live counters are summed over the proposed rules; each rule carries its own on `rules[]`.
 type RecommendationConfidence struct {
 	// Distinct `attribute_correlation` only: distinct left-hand values seen agreeing.
 	Distinct int `json:"distinct,omitempty"`
@@ -1677,8 +1659,7 @@ type RecommendationConfidence struct {
 	Held int `json:"held,omitempty"`
 
 	// HoldRatio `attribute_correlation` only: held / observed on stored samples (0..1).
-	HoldRatio float64                       `json:"hold_ratio,omitempty"`
-	Level     RecommendationConfidenceLevel `json:"level"`
+	HoldRatio float64 `json:"hold_ratio,omitempty"`
 
 	// LiveBroken Live traces on which it broke. Non-zero means real traffic already disagrees with what was learned - look before applying.
 	LiveBroken int64 `json:"live_broken"`
@@ -1695,15 +1676,9 @@ type RecommendationConfidence struct {
 	// Observed `attribute_correlation` only: stored samples where both values were present.
 	Observed int `json:"observed,omitempty"`
 
-	// Reasons Human-readable evidence lines, e.g. "Held on 50 of 50 samples".
-	Reasons []string `json:"reasons"`
-
 	// SampleCount What was mined: stored relation samples for `attribute_correlation`, promoted transactions the profile was learned from for `service_guardrail`.
 	SampleCount int `json:"sample_count"`
 }
-
-// RecommendationConfidenceLevel defines model for RecommendationConfidenceLevel.
-type RecommendationConfidenceLevel string
 
 // RecommendationExample One stored sample the relation held on, with the two values.
 type RecommendationExample struct {
@@ -1764,8 +1739,6 @@ type RecommendationRecomputeRequest struct {
 
 // RecommendationRule One allowlist rule a `service_guardrail` recommendation proposes, pre-filled from what was learned. Applying it enforces exactly `items`; an empty list is a valid, strict rule (e.g. "this service makes no external calls"). Each rule is checked silently against live traffic while the recommendation is open and carries its own counters.
 type RecommendationRule struct {
-	Confidence RecommendationConfidenceLevel `json:"confidence"`
-
 	// Description One line on what the rule enforces, from the catalog.
 	Description string `json:"description"`
 
@@ -2405,8 +2378,9 @@ type ListRecommendationsParams struct {
 	Service ServiceFilter `form:"service,omitempty" json:"service,omitempty"`
 
 	// Namespace Filter to one namespace.
-	Namespace    NamespaceFilter `form:"namespace,omitempty" json:"namespace,omitempty"`
-	IncludeStale bool            `form:"include_stale,omitempty" json:"include_stale,omitempty"`
+	Namespace         NamespaceFilter `form:"namespace,omitempty" json:"namespace,omitempty"`
+	IncludeStale      bool            `form:"include_stale,omitempty" json:"include_stale,omitempty"`
+	IncludeNotHolding bool            `form:"include_not_holding,omitempty" json:"include_not_holding,omitempty"`
 }
 
 // GetServiceBlastRadiusParams defines parameters for GetServiceBlastRadius.

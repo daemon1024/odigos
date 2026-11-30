@@ -711,7 +711,7 @@ type ComplexityRoot struct {
 		Observations          func(childComplexity int, transactionID string, sampleReason *model.InsightsSampleReason) int
 		Policies              func(childComplexity int) int
 		Recommendation        func(childComplexity int, id string) int
-		Recommendations       func(childComplexity int, kind *model.InsightsRecommendationKind, state *model.InsightsRecommendationState, transactionID *string, service *string, namespace *string, includeStale *bool) int
+		Recommendations       func(childComplexity int, kind *model.InsightsRecommendationKind, state *model.InsightsRecommendationState, transactionID *string, service *string, namespace *string, includeStale *bool, includeNotHolding *bool) int
 		ServiceNames          func(childComplexity int) int
 		ServiceProfile        func(childComplexity int, namespace *string, service string) int
 		Services              func(childComplexity int) int
@@ -1180,6 +1180,7 @@ type ComplexityRoot struct {
 		Confidence      func(childComplexity int) int
 		CreatedAt       func(childComplexity int) int
 		Examples        func(childComplexity int) int
+		Holds           func(childComplexity int) int
 		ID              func(childComplexity int) int
 		Kind            func(childComplexity int) int
 		MinedAt         func(childComplexity int) int
@@ -1213,13 +1214,11 @@ type ComplexityRoot struct {
 		Distinct    func(childComplexity int) int
 		Held        func(childComplexity int) int
 		HoldRatio   func(childComplexity int) int
-		Level       func(childComplexity int) int
 		LiveBroken  func(childComplexity int) int
 		LiveHeld    func(childComplexity int) int
 		LiveLast    func(childComplexity int) int
 		LiveSince   func(childComplexity int) int
 		Observed    func(childComplexity int) int
-		Reasons     func(childComplexity int) int
 		SampleCount func(childComplexity int) int
 	}
 
@@ -1246,7 +1245,6 @@ type ComplexityRoot struct {
 	}
 
 	InsightsRecommendationRule struct {
-		Confidence   func(childComplexity int) int
 		Description  func(childComplexity int) int
 		Items        func(childComplexity int) int
 		Label        func(childComplexity int) int
@@ -2638,7 +2636,7 @@ type InsightsResolver interface {
 	Guardrails(ctx context.Context, obj *model.Insights) ([]*model.InsightsGuardrail, error)
 	GuardrailViolations(ctx context.Context, obj *model.Insights, windowHours *int, service *string, namespace *string, status *string) ([]*model.InsightsGuardrailViolation, error)
 	GuardrailViolation(ctx context.Context, obj *model.Insights, scopeKey string, ruleKey string, offending string) (*model.InsightsGuardrailViolationDetail, error)
-	Recommendations(ctx context.Context, obj *model.Insights, kind *model.InsightsRecommendationKind, state *model.InsightsRecommendationState, transactionID *string, service *string, namespace *string, includeStale *bool) ([]*model.InsightsRecommendation, error)
+	Recommendations(ctx context.Context, obj *model.Insights, kind *model.InsightsRecommendationKind, state *model.InsightsRecommendationState, transactionID *string, service *string, namespace *string, includeStale *bool, includeNotHolding *bool) ([]*model.InsightsRecommendation, error)
 	Recommendation(ctx context.Context, obj *model.Insights, id string) (*model.InsightsRecommendation, error)
 	Catalog(ctx context.Context, obj *model.Insights) (*model.InsightsCatalog, error)
 	SystemSettings(ctx context.Context, obj *model.Insights) (*model.InsightsSystemSettings, error)
@@ -5939,7 +5937,7 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 			return 0, false
 		}
 
-		return e.complexity.Insights.Recommendations(childComplexity, args["kind"].(*model.InsightsRecommendationKind), args["state"].(*model.InsightsRecommendationState), args["transactionId"].(*string), args["service"].(*string), args["namespace"].(*string), args["includeStale"].(*bool)), true
+		return e.complexity.Insights.Recommendations(childComplexity, args["kind"].(*model.InsightsRecommendationKind), args["state"].(*model.InsightsRecommendationState), args["transactionId"].(*string), args["service"].(*string), args["namespace"].(*string), args["includeStale"].(*bool), args["includeNotHolding"].(*bool)), true
 
 	case "Insights.serviceNames":
 		if e.complexity.Insights.ServiceNames == nil {
@@ -8224,6 +8222,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsRecommendation.Examples(childComplexity), true
 
+	case "InsightsRecommendation.holds":
+		if e.complexity.InsightsRecommendation.Holds == nil {
+			break
+		}
+
+		return e.complexity.InsightsRecommendation.Holds(childComplexity), true
+
 	case "InsightsRecommendation.id":
 		if e.complexity.InsightsRecommendation.ID == nil {
 			break
@@ -8413,13 +8418,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsRecommendationConfidence.HoldRatio(childComplexity), true
 
-	case "InsightsRecommendationConfidence.level":
-		if e.complexity.InsightsRecommendationConfidence.Level == nil {
-			break
-		}
-
-		return e.complexity.InsightsRecommendationConfidence.Level(childComplexity), true
-
 	case "InsightsRecommendationConfidence.liveBroken":
 		if e.complexity.InsightsRecommendationConfidence.LiveBroken == nil {
 			break
@@ -8454,13 +8452,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsRecommendationConfidence.Observed(childComplexity), true
-
-	case "InsightsRecommendationConfidence.reasons":
-		if e.complexity.InsightsRecommendationConfidence.Reasons == nil {
-			break
-		}
-
-		return e.complexity.InsightsRecommendationConfidence.Reasons(childComplexity), true
 
 	case "InsightsRecommendationConfidence.sampleCount":
 		if e.complexity.InsightsRecommendationConfidence.SampleCount == nil {
@@ -8559,13 +8550,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsRecommendationPreview.SampleCount(childComplexity), true
-
-	case "InsightsRecommendationRule.confidence":
-		if e.complexity.InsightsRecommendationRule.Confidence == nil {
-			break
-		}
-
-		return e.complexity.InsightsRecommendationRule.Confidence(childComplexity), true
 
 	case "InsightsRecommendationRule.description":
 		if e.complexity.InsightsRecommendationRule.Description == nil {
@@ -16028,6 +16012,11 @@ func (ec *executionContext) field_Insights_recommendations_args(ctx context.Cont
 		return nil, err
 	}
 	args["includeStale"] = arg5
+	arg6, err := ec.field_Insights_recommendations_argsIncludeNotHolding(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["includeNotHolding"] = arg6
 	return args, nil
 }
 func (ec *executionContext) field_Insights_recommendations_argsKind(
@@ -16131,6 +16120,24 @@ func (ec *executionContext) field_Insights_recommendations_argsIncludeStale(
 
 	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("includeStale"))
 	if tmp, ok := rawArgs["includeStale"]; ok {
+		return ec.unmarshalOBoolean2ᚖbool(ctx, tmp)
+	}
+
+	var zeroVal *bool
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Insights_recommendations_argsIncludeNotHolding(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*bool, error) {
+	if _, ok := rawArgs["includeNotHolding"]; !ok {
+		var zeroVal *bool
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("includeNotHolding"))
+	if tmp, ok := rawArgs["includeNotHolding"]; ok {
 		return ec.unmarshalOBoolean2ᚖbool(ctx, tmp)
 	}
 
@@ -40452,7 +40459,7 @@ func (ec *executionContext) _Insights_recommendations(ctx context.Context, field
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Insights().Recommendations(rctx, obj, fc.Args["kind"].(*model.InsightsRecommendationKind), fc.Args["state"].(*model.InsightsRecommendationState), fc.Args["transactionId"].(*string), fc.Args["service"].(*string), fc.Args["namespace"].(*string), fc.Args["includeStale"].(*bool))
+		return ec.resolvers.Insights().Recommendations(rctx, obj, fc.Args["kind"].(*model.InsightsRecommendationKind), fc.Args["state"].(*model.InsightsRecommendationState), fc.Args["transactionId"].(*string), fc.Args["service"].(*string), fc.Args["namespace"].(*string), fc.Args["includeStale"].(*bool), fc.Args["includeNotHolding"].(*bool))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -40485,6 +40492,8 @@ func (ec *executionContext) fieldContext_Insights_recommendations(ctx context.Co
 				return ec.fieldContext_InsightsRecommendation_state(ctx, field)
 			case "stale":
 				return ec.fieldContext_InsightsRecommendation_stale(ctx, field)
+			case "holds":
+				return ec.fieldContext_InsightsRecommendation_holds(ctx, field)
 			case "rank":
 				return ec.fieldContext_InsightsRecommendation_rank(ctx, field)
 			case "scope":
@@ -40591,6 +40600,8 @@ func (ec *executionContext) fieldContext_Insights_recommendation(ctx context.Con
 				return ec.fieldContext_InsightsRecommendation_state(ctx, field)
 			case "stale":
 				return ec.fieldContext_InsightsRecommendation_stale(ctx, field)
+			case "holds":
+				return ec.fieldContext_InsightsRecommendation_holds(ctx, field)
 			case "rank":
 				return ec.fieldContext_InsightsRecommendation_rank(ctx, field)
 			case "scope":
@@ -54963,6 +54974,50 @@ func (ec *executionContext) fieldContext_InsightsRecommendation_stale(_ context.
 	return fc, nil
 }
 
+func (ec *executionContext) _InsightsRecommendation_holds(ctx context.Context, field graphql.CollectedField, obj *model.InsightsRecommendation) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsRecommendation_holds(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Holds, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsRecommendation_holds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsRecommendation",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _InsightsRecommendation_rank(ctx context.Context, field graphql.CollectedField, obj *model.InsightsRecommendation) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InsightsRecommendation_rank(ctx, field)
 	if err != nil {
@@ -55619,8 +55674,6 @@ func (ec *executionContext) fieldContext_InsightsRecommendation_rules(_ context.
 				return ec.fieldContext_InsightsRecommendationRule_description(ctx, field)
 			case "items":
 				return ec.fieldContext_InsightsRecommendationRule_items(ctx, field)
-			case "confidence":
-				return ec.fieldContext_InsightsRecommendationRule_confidence(ctx, field)
 			case "liveChecked":
 				return ec.fieldContext_InsightsRecommendationRule_liveChecked(ctx, field)
 			case "liveViolated":
@@ -55716,8 +55769,6 @@ func (ec *executionContext) fieldContext_InsightsRecommendation_confidence(_ con
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "level":
-				return ec.fieldContext_InsightsRecommendationConfidence_level(ctx, field)
 			case "holdRatio":
 				return ec.fieldContext_InsightsRecommendationConfidence_holdRatio(ctx, field)
 			case "observed":
@@ -55736,8 +55787,6 @@ func (ec *executionContext) fieldContext_InsightsRecommendation_confidence(_ con
 				return ec.fieldContext_InsightsRecommendationConfidence_liveSince(ctx, field)
 			case "liveLast":
 				return ec.fieldContext_InsightsRecommendationConfidence_liveLast(ctx, field)
-			case "reasons":
-				return ec.fieldContext_InsightsRecommendationConfidence_reasons(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsRecommendationConfidence", field.Name)
 		},
@@ -56102,50 +56151,6 @@ func (ec *executionContext) fieldContext_InsightsRecommendationBulkResult_errors
 				return ec.fieldContext_InsightsRecommendationItemError_error(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsRecommendationItemError", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InsightsRecommendationConfidence_level(ctx context.Context, field graphql.CollectedField, obj *model.InsightsRecommendationConfidence) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InsightsRecommendationConfidence_level(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Level, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(model.InsightsRecommendationConfidenceLevel)
-	fc.Result = res
-	return ec.marshalNInsightsRecommendationConfidenceLevel2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRecommendationConfidenceLevel(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InsightsRecommendationConfidence_level(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InsightsRecommendationConfidence",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type InsightsRecommendationConfidenceLevel does not have child fields")
 		},
 	}
 	return fc, nil
@@ -56517,50 +56522,6 @@ func (ec *executionContext) _InsightsRecommendationConfidence_liveLast(ctx conte
 }
 
 func (ec *executionContext) fieldContext_InsightsRecommendationConfidence_liveLast(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InsightsRecommendationConfidence",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InsightsRecommendationConfidence_reasons(ctx context.Context, field graphql.CollectedField, obj *model.InsightsRecommendationConfidence) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InsightsRecommendationConfidence_reasons(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Reasons, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]string)
-	fc.Result = res
-	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InsightsRecommendationConfidence_reasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InsightsRecommendationConfidence",
 		Field:      field,
@@ -57336,50 +57297,6 @@ func (ec *executionContext) fieldContext_InsightsRecommendationRule_items(_ cont
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InsightsRecommendationRule_confidence(ctx context.Context, field graphql.CollectedField, obj *model.InsightsRecommendationRule) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InsightsRecommendationRule_confidence(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Confidence, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(model.InsightsRecommendationConfidenceLevel)
-	fc.Result = res
-	return ec.marshalNInsightsRecommendationConfidenceLevel2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRecommendationConfidenceLevel(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InsightsRecommendationRule_confidence(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InsightsRecommendationRule",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type InsightsRecommendationConfidenceLevel does not have child fields")
 		},
 	}
 	return fc, nil
@@ -112339,6 +112256,11 @@ func (ec *executionContext) _InsightsRecommendation(ctx context.Context, sel ast
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "holds":
+			out.Values[i] = ec._InsightsRecommendation_holds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "rank":
 			out.Values[i] = ec._InsightsRecommendation_rank(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -112502,11 +112424,6 @@ func (ec *executionContext) _InsightsRecommendationConfidence(ctx context.Contex
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("InsightsRecommendationConfidence")
-		case "level":
-			out.Values[i] = ec._InsightsRecommendationConfidence_level(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
 		case "holdRatio":
 			out.Values[i] = ec._InsightsRecommendationConfidence_holdRatio(ctx, field, obj)
 		case "observed":
@@ -112534,11 +112451,6 @@ func (ec *executionContext) _InsightsRecommendationConfidence(ctx context.Contex
 			out.Values[i] = ec._InsightsRecommendationConfidence_liveSince(ctx, field, obj)
 		case "liveLast":
 			out.Values[i] = ec._InsightsRecommendationConfidence_liveLast(ctx, field, obj)
-		case "reasons":
-			out.Values[i] = ec._InsightsRecommendationConfidence_reasons(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -112757,11 +112669,6 @@ func (ec *executionContext) _InsightsRecommendationRule(ctx context.Context, sel
 			}
 		case "items":
 			out.Values[i] = ec._InsightsRecommendationRule_items(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "confidence":
-			out.Values[i] = ec._InsightsRecommendationRule_confidence(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -128004,16 +127911,6 @@ func (ec *executionContext) marshalNInsightsRecommendationConfidence2ᚖgithub�
 		return graphql.Null
 	}
 	return ec._InsightsRecommendationConfidence(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNInsightsRecommendationConfidenceLevel2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRecommendationConfidenceLevel(ctx context.Context, v any) (model.InsightsRecommendationConfidenceLevel, error) {
-	var res model.InsightsRecommendationConfidenceLevel
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNInsightsRecommendationConfidenceLevel2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRecommendationConfidenceLevel(ctx context.Context, sel ast.SelectionSet, v model.InsightsRecommendationConfidenceLevel) graphql.Marshaler {
-	return v
 }
 
 func (ec *executionContext) marshalNInsightsRecommendationExample2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRecommendationExampleᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsRecommendationExample) graphql.Marshaler {

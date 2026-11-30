@@ -680,7 +680,7 @@ export interface paths {
         /**
          * List guardrail recommendations
          * @description **Use for:** the Recommendations screen. Every item has the same envelope - `kind`, `scope`, lifecycle `state`, a render-ready `title`/`summary`/`why_it_matters` and a `confidence` block - plus the fields of its kind: an `attribute_correlation` carries the transaction, the exact `spec` that `apply` would add and example value pairs; a `service_guardrail` carries the `rules` it proposes to enforce, each pre-filled with the allowlist `apply` would write and its own live counters.
-         *     Filter by lifecycle `state`, `kind`, service, or transaction (`transaction_id` naturally narrows to transaction-scoped kinds). Stale rows (the latest mining run no longer produced them) are hidden unless `include_stale=true`.
+         *     Filter by lifecycle `state`, `kind`, service, or transaction (`transaction_id` naturally narrows to transaction-scoped kinds). Stale rows (the latest mining run no longer produced them, or an open one no live trace reached in 7 days) are hidden unless `include_stale=true`. Open rows that held on less than 99% of the live traces checked against them are hidden unless `include_not_holding=true`.
          */
         get: operations["listRecommendations"];
         put?: never;
@@ -2275,13 +2275,8 @@ export interface components {
          * @enum {string}
          */
         RecommendationState: "open" | "applied" | "dismissed";
-        /** @enum {string} */
-        RecommendationConfidenceLevel: "high" | "medium" | "low";
-        /** @description Why the engine believes the recommendation. `level` and `reasons` are render-ready for every kind. Sample stats come from what the miner read; live counters come from checking the open recommendation silently against real traffic and keep growing until it is applied or dismissed. For `service_guardrail` the live counters are summed over the proposed rules; each rule carries its own on `rules[]`. */
+        /** @description The evidence for the recommendation. Sample stats come from what the miner read; live counters come from checking the open recommendation silently against real traffic and keep growing until it is applied or dismissed. For `service_guardrail` the live counters are summed over the proposed rules; each rule carries its own on `rules[]`. */
         RecommendationConfidence: {
-            level: components["schemas"]["RecommendationConfidenceLevel"];
-            /** @description Human-readable evidence lines, e.g. "Held on 50 of 50 samples". */
-            reasons: string[];
             /** @description What was mined: stored relation samples for `attribute_correlation`, promoted transactions the profile was learned from for `service_guardrail`. */
             sample_count: number;
             /**
@@ -2329,8 +2324,10 @@ export interface components {
             id: string;
             kind: components["schemas"]["RecommendationKind"];
             state: components["schemas"]["RecommendationState"];
-            /** @description The latest mining run no longer produced this recommendation: the relation stopped holding or its samples aged out, or a service has nothing left to enforce. */
+            /** @description The latest mining run no longer produced this recommendation (the relation stopped holding or its samples aged out, or a service has nothing left to enforce), or it is open and no live trace reached it in 7 days. */
             stale: boolean;
+            /** @description False when it is open and held on less than 99% of the live traces checked against it. Not judged until live traffic reached it. */
+            holds: boolean;
             /** @description Position among the scope's recommendations, 0 = strongest. */
             rank: number;
             /** @description The guardrail apply would extend, with the same meaning as a guardrail's scope/scope_key: `transaction` for `attribute_correlation`, `service` for `service_guardrail`. */
@@ -2439,7 +2436,6 @@ export interface components {
             description: string;
             /** @description The allowlist apply would write - services, host[:port]s, or transaction identities. */
             items: string[];
-            confidence: components["schemas"]["RecommendationConfidenceLevel"];
             /**
              * Format: int64
              * @description Live traces of this service checked silently against the proposed list.
@@ -3987,6 +3983,7 @@ export interface operations {
                 /** @description Filter to one namespace. */
                 namespace?: components["parameters"]["NamespaceFilter"];
                 include_stale?: boolean;
+                include_not_holding?: boolean;
             };
             header?: never;
             path?: never;

@@ -143,6 +143,12 @@ func (e *Engine) applyRecommendation(ctx context.Context, item RecommendationApp
 	default:
 		return ErrRecommendationUnsupported
 	}
+	if rec.State != repo.RecommendationOpen {
+		return fmt.Errorf("recommendation is %s, only open recommendations can be applied", rec.State)
+	}
+	if rec.Stale {
+		return fmt.Errorf("recommendation is stale: the latest mining run no longer produced it, recompute it first")
+	}
 	spec := rec.Spec
 	if item.Spec != nil {
 		if !sameCorrelationSelectors(rec.Spec, *item.Spec) {

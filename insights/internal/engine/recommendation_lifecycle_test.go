@@ -261,22 +261,10 @@ func TestRecommendations_ApplyWithEditedSpec(t *testing.T) {
 	h.mine()
 	core := h.recommendation("resolvePrincipal", "getAccount")
 
-	// Edits may rename, re-rank severity or change the extract...
-	edited := core.Spec
-	edited.Name, edited.Severity, edited.Left.Extract = "principal must own account", "high", `(\d+)`
-	res := h.eng.ApplyRecommendations(context.Background(), []RecommendationApplyItem{{ID: core.ID, Spec: &edited}})
-	if res.Done != 1 {
-		t.Fatalf("apply edited = %+v", res)
-	}
-	g, _ := h.transactionGuardrail()
-	if got := g.RuleCorrelations[risk.RuleAttributeCorrelation][0]; got.Name != edited.Name || got.Severity != "high" || got.Left.Extract != `(\d+)` {
-		t.Fatalf("stored spec = %+v", got)
-	}
-
-	// ...but not point the rule at other attributes, and a bad regex is refused.
+	// Edits may not point the rule at other attributes, and a bad regex is refused...
 	other := core.Spec
 	other.Right.Attr = semconv.ArgKey(1)
-	res = h.eng.ApplyRecommendations(context.Background(), []RecommendationApplyItem{{ID: core.ID, Spec: &other}})
+	res := h.eng.ApplyRecommendations(context.Background(), []RecommendationApplyItem{{ID: core.ID, Spec: &other}})
 	if res.Done != 0 || len(res.Errors) != 1 {
 		t.Fatalf("apply with moved selector = %+v", res)
 	}
@@ -286,9 +274,49 @@ func TestRecommendations_ApplyWithEditedSpec(t *testing.T) {
 	if res.Done != 0 || len(res.Errors) != 1 {
 		t.Fatalf("apply with invalid regex = %+v", res)
 	}
+
+	// ...but may rename, re-rank severity or change the extract.
+	edited := core.Spec
+	edited.Name, edited.Severity, edited.Left.Extract = "principal must own account", "high", `(\d+)`
+	res = h.eng.ApplyRecommendations(context.Background(), []RecommendationApplyItem{{ID: core.ID, Spec: &edited}})
+	if res.Done != 1 {
+		t.Fatalf("apply edited = %+v", res)
+	}
+	g, _ := h.transactionGuardrail()
+	if got := g.RuleCorrelations[risk.RuleAttributeCorrelation][0]; got.Name != edited.Name || got.Severity != "high" || got.Left.Extract != `(\d+)` {
+		t.Fatalf("stored spec = %+v", got)
+	}
 	res = h.eng.ApplyRecommendations(context.Background(), []RecommendationApplyItem{{ID: "missing"}})
 	if len(res.Errors) != 1 || res.Errors[0].Err != ErrRecommendationNotFound {
 		t.Fatalf("apply unknown id = %+v", res)
+	}
+}
+
+func TestRecommendations_ApplyRejectsAppliedAndStale(t *testing.T) {
+	h := newRecommendationHarness(t, 11)
+	for i := 0; i < 11; i++ {
+		id := fmt.Sprintf("%d", 1001+i)
+		h.process(i, id, id)
+	}
+	h.settle()
+	h.mine()
+	core := h.recommendation("resolvePrincipal", "getAccount")
+	ctx := context.Background()
+
+	if res := h.eng.ApplyRecommendations(ctx, []RecommendationApplyItem{{ID: core.ID}}); res.Done != 1 {
+		t.Fatalf("first apply = %+v", res)
+	}
+	if res := h.eng.ApplyRecommendations(ctx, []RecommendationApplyItem{{ID: core.ID}}); res.Done != 0 || len(res.Errors) != 1 {
+		t.Fatalf("applying an applied recommendation = %+v", res)
+	}
+
+	stale := core.Recommendation
+	stale.State, stale.Stale = repo.RecommendationOpen, true
+	if err := h.r.UpsertRecommendations(ctx, []repo.Recommendation{stale}); err != nil {
+		t.Fatal(err)
+	}
+	if res := h.eng.ApplyRecommendations(ctx, []RecommendationApplyItem{{ID: core.ID}}); res.Done != 0 || len(res.Errors) != 1 {
+		t.Fatalf("applying a stale recommendation = %+v", res)
 	}
 }
 

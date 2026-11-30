@@ -1444,10 +1444,6 @@ func RecommendationStatePtrFromModel(state *model.InsightsRecommendationState) *
 	return &converted
 }
 
-func RecommendationConfidenceLevelToModel(level RecommendationConfidenceLevel) model.InsightsRecommendationConfidenceLevel {
-	return model.InsightsRecommendationConfidenceLevel(level)
-}
-
 // isZeroTimestamp reports whether an RFC3339 timestamp is Go's zero time. The
 // engine declares live_since / live_last as omitted until the first live trace
 // is evaluated, but they are `time.Time` with `omitempty`, which has no effect
@@ -1496,7 +1492,6 @@ func RecommendationRuleToModel(rule RecommendationRule) *model.InsightsRecommend
 		Label:        rule.Label,
 		Description:  rule.Description,
 		Items:        items,
-		Confidence:   RecommendationConfidenceLevelToModel(rule.Confidence),
 		LiveChecked:  int64ToInt(rule.LiveChecked),
 		LiveViolated: int64ToInt(rule.LiveViolated),
 		LiveSince:    optionalTimestamp(rule.LiveSince),
@@ -1516,12 +1511,7 @@ func RecommendationRulesToModel(rules []RecommendationRule) []*model.InsightsRec
 // a service_guardrail, where a decoded 0 means "not this kind" rather than a
 // measurement of zero.
 func RecommendationConfidenceToModel(confidence RecommendationConfidence, kind RecommendationKind) *model.InsightsRecommendationConfidence {
-	reasons := confidence.Reasons
-	if reasons == nil {
-		reasons = []string{}
-	}
 	converted := &model.InsightsRecommendationConfidence{
-		Level: RecommendationConfidenceLevelToModel(confidence.Level),
 		// SampleCount, LiveHeld and LiveBroken are carried by both kinds, but
 		// on a service_guardrail they count promoted transactions and per-rule
 		// checks summed over the card's rules — never traces.
@@ -1530,7 +1520,6 @@ func RecommendationConfidenceToModel(confidence RecommendationConfidence, kind R
 		LiveBroken:  int64ToInt(confidence.LiveBroken),
 		LiveSince:   optionalTimestamp(confidence.LiveSince),
 		LiveLast:    optionalTimestamp(confidence.LiveLast),
-		Reasons:     reasons,
 	}
 	if kind == RecommendationKindAttributeCorrelation {
 		converted.HoldRatio = &confidence.HoldRatio
@@ -1573,6 +1562,7 @@ func RecommendationToModel(recommendation Recommendation) *model.InsightsRecomme
 		Kind:  RecommendationKindToModel(recommendation.Kind),
 		State: RecommendationStateToModel(recommendation.State),
 		Stale: recommendation.Stale,
+		Holds: recommendation.Holds,
 		Rank:  recommendation.Rank,
 		// Scope and scopeKey became required in 8.0.0 — every kind names the
 		// guardrail an apply would extend — so they are non-null here. An

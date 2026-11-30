@@ -739,11 +739,10 @@ type StorageHealth struct {
 // The insights engine mines promoted transactions' stored relation samples for
 // attribute pairs that always agree and offers each one as a ready-made
 // attribute_correlation rule. The payload is render-ready: the engine writes
-// the title, summary and confidence reasons, so this layer only reshapes.
+// the title and summary, so this layer only reshapes.
 
 type RecommendationKind string
 type RecommendationState string
-type RecommendationConfidenceLevel string
 
 // RecommendationKind values. Only attribute_correlation is mined today.
 const (
@@ -759,12 +758,13 @@ const (
 )
 
 type ListRecommendationsParams struct {
-	Kind          *RecommendationKind
-	State         *RecommendationState
-	TransactionID *int64
-	Service       *string
-	Namespace     *string
-	IncludeStale  *bool
+	Kind              *RecommendationKind
+	State             *RecommendationState
+	TransactionID     *int64
+	Service           *string
+	Namespace         *string
+	IncludeStale      *bool
+	IncludeNotHolding *bool
 }
 
 // RecommendationExample is one stored sample the relation held on.
@@ -775,14 +775,14 @@ type RecommendationExample struct {
 	ObservedAt string `json:"observed_at"`
 }
 
-// RecommendationConfidence is why the engine believes the recommendation: stats
-// over what the miner read, plus live counters from evaluating the open
+// RecommendationConfidence is the evidence for the recommendation: stats over
+// what the miner read, plus live counters from evaluating the open
 // recommendation silently against real traffic.
 //
-// Only Level, Reasons, SampleCount, LiveHeld and LiveBroken are carried by both
-// kinds. HoldRatio, Observed, Held and Distinct describe a mined relation and
-// are absent on a service_guardrail, which is why the converter zeroes them out
-// per kind rather than trusting the decoded zero value.
+// Only SampleCount, LiveHeld and LiveBroken are carried by both kinds.
+// HoldRatio, Observed, Held and Distinct describe a mined relation and are
+// absent on a service_guardrail, which is why the converter zeroes them out per
+// kind rather than trusting the decoded zero value.
 //
 // SampleCount, LiveHeld and LiveBroken keep their keys across kinds but change
 // meaning: on a service_guardrail they count promoted transactions and per-rule
@@ -792,17 +792,15 @@ type RecommendationExample struct {
 // rather than omitting them until the first live trace is evaluated; see
 // isZeroTimestamp.
 type RecommendationConfidence struct {
-	Level       RecommendationConfidenceLevel `json:"level"`
-	HoldRatio   float64                       `json:"hold_ratio,omitempty"`
-	Observed    int                           `json:"observed,omitempty"`
-	Held        int                           `json:"held,omitempty"`
-	Distinct    int                           `json:"distinct,omitempty"`
-	SampleCount int                           `json:"sample_count"`
-	LiveHeld    int64                         `json:"live_held"`
-	LiveBroken  int64                         `json:"live_broken"`
-	LiveSince   string                        `json:"live_since,omitempty"`
-	LiveLast    string                        `json:"live_last,omitempty"`
-	Reasons     []string                      `json:"reasons"`
+	HoldRatio   float64 `json:"hold_ratio,omitempty"`
+	Observed    int     `json:"observed,omitempty"`
+	Held        int     `json:"held,omitempty"`
+	Distinct    int     `json:"distinct,omitempty"`
+	SampleCount int     `json:"sample_count"`
+	LiveHeld    int64   `json:"live_held"`
+	LiveBroken  int64   `json:"live_broken"`
+	LiveSince   string  `json:"live_since,omitempty"`
+	LiveLast    string  `json:"live_last,omitempty"`
 }
 
 // RecommendationRule is one allowlist rule a service_guardrail recommendation
@@ -822,8 +820,7 @@ type RecommendationRule struct {
 	// Items is the allowlist an apply would write, sorted. Service names,
 	// host[:port]s, or a transaction kind joined to its operation by a tab.
 	// Empty is meaningful and strict: enforcing forbids all of it.
-	Items      []string                      `json:"items"`
-	Confidence RecommendationConfidenceLevel `json:"confidence"`
+	Items []string `json:"items"`
 	// LiveChecked counts live traces of this service checked silently against
 	// the proposed list; LiveViolated, how many carried something outside it.
 	LiveChecked  int64  `json:"live_checked"`
@@ -840,10 +837,14 @@ type Recommendation struct {
 	ID    string              `json:"id"`
 	Kind  RecommendationKind  `json:"kind"`
 	State RecommendationState `json:"state"`
-	// Stale means the latest mining run no longer produced this row: the
+	// Stale means the latest mining run no longer produced this row (the
 	// relation stopped holding, its samples aged out, or the service has
-	// nothing left to enforce.
+	// nothing left to enforce), or it is open and no live trace reached it in
+	// 7 days.
 	Stale bool `json:"stale"`
+	// Holds is false when it is open and held on less than 99% of the live
+	// traces checked against it.
+	Holds bool `json:"holds"`
 	// Rank orders the scope's recommendations, 0 = strongest.
 	Rank int `json:"rank"`
 	// Scope and ScopeKey are always set since 8.0.0: transaction / the decimal

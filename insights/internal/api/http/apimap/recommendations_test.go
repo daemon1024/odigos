@@ -2,7 +2,6 @@ package apimap
 
 import (
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +45,7 @@ func TestFromRecommendation_WireShape(t *testing.T) {
 	rec := sampleRecommendation()
 	out := FromRecommendation(engine.RecommendationView{Recommendation: rec, AlreadyCovered: true})
 
-	assertKeys(t, jsonKeys(t, out), "id", "kind", "state", "stale", "rank", "scope", "scope_key", "transaction_id", "transaction_kind",
+	assertKeys(t, jsonKeys(t, out), "id", "kind", "state", "stale", "holds", "rank", "scope", "scope_key", "transaction_id", "transaction_kind",
 		"service", "namespace", "operation", "title", "summary", "why_it_matters", "spec", "transform", "confidence", "examples",
 		"already_covered", "mined_at", "created_at", "updated_at")
 	if out.Id != "rec-1" || out.Kind != apitypes.RecommendationKindAttributeCorrelation || out.State != apitypes.RecommendationStateOpen || !out.AlreadyCovered {
@@ -80,8 +79,7 @@ func TestFromRecommendation_WireShape(t *testing.T) {
 }
 
 // A service_guardrail recommendation shares the envelope and omits the
-// correlation-only fields; its confidence sums the rules' live counters and
-// takes the weakest rule's level.
+// correlation-only fields; its confidence sums the rules' live counters.
 func TestFromRecommendation_ServiceGuardrailWireShape(t *testing.T) {
 	since := time.Unix(1_700_000_000, 0)
 	rec := repo.Recommendation{
@@ -94,7 +92,7 @@ func TestFromRecommendation_ServiceGuardrailWireShape(t *testing.T) {
 	}
 	out := FromRecommendation(engine.RecommendationView{Recommendation: rec})
 
-	assertKeys(t, jsonKeys(t, out), "id", "kind", "state", "stale", "rank", "scope", "scope_key", "service", "namespace",
+	assertKeys(t, jsonKeys(t, out), "id", "kind", "state", "stale", "holds", "rank", "scope", "scope_key", "service", "namespace",
 		"title", "summary", "why_it_matters", "confidence", "rules", "mined_at", "created_at", "updated_at")
 	if out.Kind != apitypes.RecommendationKindServiceGuardrail || out.Scope != apitypes.PolicyScopeService || out.Spec != nil || out.TransactionId != 0 {
 		t.Fatalf("envelope = %+v", out)
@@ -111,12 +109,8 @@ func TestFromRecommendation_ServiceGuardrailWireShape(t *testing.T) {
 		t.Fatalf("applied title/summary = %q %q", applied.Title, applied.Summary)
 	}
 	c := out.Confidence
-	if c.Level != apitypes.RecommendationConfidenceLevelLow || c.SampleCount != 3 || c.LiveHeld != 69 || c.LiveBroken != 1 || !c.LiveSince.Equal(since) || !c.LiveLast.Equal(since.Add(2*time.Hour)) {
+	if c.SampleCount != 3 || c.LiveHeld != 69 || c.LiveBroken != 1 || !c.LiveSince.Equal(since) || !c.LiveLast.Equal(since.Add(2*time.Hour)) {
 		t.Fatalf("confidence = %+v", c)
-	}
-	reasons := strings.Join(c.Reasons, "\n")
-	if !strings.Contains(reasons, "Allowed egress: 1 of 10 live traces") || strings.Contains(reasons, "nothing observed") {
-		t.Fatalf("reasons = %v", c.Reasons)
 	}
 }
 
@@ -136,80 +130,45 @@ func TestServiceGuardrailSummary_EmptyListsStillFire(t *testing.T) {
 	}
 }
 
-func TestServiceGuardrailConfidence_WeakestRuleAndEmpty(t *testing.T) {
-	high := repo.Recommendation{
-		Kind: repo.RecommendationKindServiceGuardrail, Service: "shop", SampleCount: 2,
-		Rules: []repo.RecommendationRule{
-			{Rule: risk.RuleAllowedCallees, Items: []string{"inventory"}, LiveChecked: serviceRuleHighLive},
-			{Rule: risk.RuleAllowedEgress, Items: []string{"api.stripe.com"}, LiveChecked: serviceRuleHighLive + 10},
-		},
-	}
-	if got := FromRecommendation(engine.RecommendationView{Recommendation: high}).Confidence; got.Level != apitypes.RecommendationConfidenceLevelHigh || got.LiveHeld != 2*serviceRuleHighLive+10 || got.LiveBroken != 0 {
-		t.Fatalf("all-held high = %+v", got)
-	}
-	if reasons := strings.Join(FromRecommendation(engine.RecommendationView{Recommendation: high}).Confidence.Reasons, "\n"); !strings.Contains(reasons, "Checked on") || !strings.Contains(reasons, "none outside the lists") {
-		t.Fatalf("held reasons = %s", reasons)
-	}
-
-	medium := high
-	medium.Rules[1].LiveChecked = serviceRuleHighLive - 1
-	if got := FromRecommendation(engine.RecommendationView{Recommendation: medium}).Confidence.Level; got != apitypes.RecommendationConfidenceLevelMedium {
-		t.Fatalf("one under-threshold rule must pull the card to medium, got %s", got)
-	}
-
-	empty := repo.Recommendation{Kind: repo.RecommendationKindServiceGuardrail, Service: "shop", State: repo.RecommendationApplied}
-	out := FromRecommendation(engine.RecommendationView{Recommendation: empty})
-	if out.Confidence.Level != apitypes.RecommendationConfidenceLevelMedium {
-		t.Fatalf("empty rules = %s", out.Confidence.Level)
-	}
-	if out.Summary != "Guardrail is on." {
-		t.Fatalf("applied coverage with no rules = %q", out.Summary)
+func TestServiceGuardrailSummary_AppliedWithNoRules(t *testing.T) {
+	rec := repo.Recommendation{Kind: repo.RecommendationKindServiceGuardrail, Service: "shop", State: repo.RecommendationApplied}
+	if got := FromRecommendation(engine.RecommendationView{Recommendation: rec}).Summary; got != "Guardrail is on." {
+		t.Fatalf("applied coverage with no rules = %q", got)
 	}
 }
 
-func TestRecommendationConfidence_Levels(t *testing.T) {
+func TestFromRecommendation_StaleAndHolds(t *testing.T) {
+	now := time.Now()
 	cases := []struct {
-		name   string
-		mutate func(*repo.Recommendation)
-		want   apitypes.RecommendationConfidenceLevel
-		reason string
+		name        string
+		mutate      func(*repo.Recommendation)
+		stale, hold bool
 	}{
-		{"many distinct, no live yet", func(*repo.Recommendation) {}, apitypes.RecommendationConfidenceLevelHigh, "Not yet checked against live traffic"},
-		{"few distinct", func(r *repo.Recommendation) { r.Distinct = 6 }, apitypes.RecommendationConfidenceLevelMedium, "Not yet checked against live traffic"},
-		{"few distinct but live holds", func(r *repo.Recommendation) {
-			r.Distinct = 6
-			r.LiveHeld = 80
-			r.LiveSince = time.Unix(1_700_000_000, 0)
-		}, apitypes.RecommendationConfidenceLevelHigh, "Held on all 80 live traces"},
-		{"live break", func(r *repo.Recommendation) {
-			r.LiveHeld = 500
-			r.LiveBroken = 1
-			r.LiveSince = time.Unix(1_700_000_000, 0)
-		}, apitypes.RecommendationConfidenceLevelLow, "Broke on 1 of 501 live traces"},
-		{"sample miss", func(r *repo.Recommendation) { r.Held = 39 }, apitypes.RecommendationConfidenceLevelMedium, "Held on 39 of 40 stored samples"},
+		{"recommended a day ago, no live trace yet", func(r *repo.Recommendation) { r.CreatedAt = now.Add(-24 * time.Hour) }, false, true},
+		{"recommended 8 days ago, no live trace", func(r *repo.Recommendation) { r.CreatedAt = now.Add(-8 * 24 * time.Hour) }, true, true},
+		{"live trace a day ago", func(r *repo.Recommendation) {
+			r.CreatedAt, r.LiveHeld, r.LiveLast = now.Add(-30*24*time.Hour), 10, now.Add(-24*time.Hour)
+		}, false, true},
+		{"last live trace 8 days ago", func(r *repo.Recommendation) {
+			r.CreatedAt, r.LiveHeld, r.LiveLast = now.Add(-30*24*time.Hour), 10, now.Add(-8*24*time.Hour)
+		}, true, true},
+		{"mined out", func(r *repo.Recommendation) { r.CreatedAt, r.Stale = now, true }, true, true},
+		{"held on 99 of 100", func(r *repo.Recommendation) { r.CreatedAt, r.LiveHeld, r.LiveBroken, r.LiveLast = now, 99, 1, now }, false, true},
+		{"held on 98 of 100", func(r *repo.Recommendation) { r.CreatedAt, r.LiveHeld, r.LiveBroken, r.LiveLast = now, 98, 2, now }, false, false},
+		{"applied long ago, half broke", func(r *repo.Recommendation) {
+			r.State, r.CreatedAt, r.LiveHeld, r.LiveBroken, r.LiveLast = repo.RecommendationApplied, now.Add(-30*24*time.Hour), 5, 5, now.Add(-30*24*time.Hour)
+		}, false, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			rec := sampleRecommendation()
 			c.mutate(&rec)
-			conf := FromRecommendation(engine.RecommendationView{Recommendation: rec}).Confidence
-			if conf.Level != c.want {
-				t.Fatalf("level = %s, want %s (%+v)", conf.Level, c.want, conf)
+			out := FromRecommendation(engine.RecommendationView{Recommendation: rec})
+			if out.Stale != c.stale || out.Holds != c.hold {
+				t.Fatalf("stale, holds = %v, %v; want %v, %v", out.Stale, out.Holds, c.stale, c.hold)
 			}
-			if conf.HoldRatio != float64(rec.Held)/float64(rec.Observed) {
-				t.Fatalf("hold ratio = %v", conf.HoldRatio)
-			}
-			found := false
-			for _, r := range conf.Reasons {
-				if strings.Contains(r, c.reason) {
-					found = true
-				}
-			}
-			if !found {
-				t.Fatalf("reasons %v lack %q", conf.Reasons, c.reason)
-			}
-			if last := conf.Reasons[len(conf.Reasons)-1]; last != "Crosses a service boundary" {
-				t.Fatalf("cross-service reason missing: %v", conf.Reasons)
+			if out.Confidence.HoldRatio != float64(rec.Held)/float64(rec.Observed) {
+				t.Fatalf("hold ratio = %v", out.Confidence.HoldRatio)
 			}
 		})
 	}

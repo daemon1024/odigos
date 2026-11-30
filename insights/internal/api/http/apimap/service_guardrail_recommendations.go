@@ -11,11 +11,6 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/risk"
 )
 
-// serviceRuleHighLive is how many live traces a proposed list must have been
-// checked on, without a single item outside it, before it is called high
-// confidence. Until then the list is only as good as the learning window.
-const serviceRuleHighLive = 50
-
 // fillServiceGuardrail adds the proposed rules with the allowlists apply would
 // write, the rules a past apply turned on, and the card's presentation text.
 func fillServiceGuardrail(out *apitypes.Recommendation, rec repo.Recommendation) {
@@ -40,7 +35,6 @@ func fromRecommendationRule(r repo.RecommendationRule) apitypes.RecommendationRu
 		Rule:         string(r.Rule),
 		Label:        string(r.Rule),
 		Items:        append([]string{}, r.Items...),
-		Confidence:   serviceRuleConfidence(r),
 		LiveChecked:  r.LiveChecked,
 		LiveViolated: r.LiveViolated,
 		LiveSince:    r.LiveSince,
@@ -52,43 +46,15 @@ func fromRecommendationRule(r repo.RecommendationRule) apitypes.RecommendationRu
 	return out
 }
 
-func serviceRuleConfidence(r repo.RecommendationRule) apitypes.RecommendationConfidenceLevel {
-	switch {
-	case r.LiveViolated > 0:
-		return apitypes.RecommendationConfidenceLevelLow
-	case r.LiveChecked >= serviceRuleHighLive:
-		return apitypes.RecommendationConfidenceLevelHigh
-	default:
-		return apitypes.RecommendationConfidenceLevelMedium
-	}
-}
-
-// serviceGuardrailConfidence sums the rules' live counters and takes the
-// weakest rule as the level: one contradicted list is enough to look before
-// applying the whole card.
+// serviceGuardrailConfidence sums the rules' live counters.
 func serviceGuardrailConfidence(rec repo.Recommendation) apitypes.RecommendationConfidence {
-	c := apitypes.RecommendationConfidence{
-		Level:       apitypes.RecommendationConfidenceLevelHigh,
-		SampleCount: rec.SampleCount,
-		Reasons:     serviceGuardrailReasons(rec),
-	}
-	if len(rec.Rules) == 0 {
-		c.Level = apitypes.RecommendationConfidenceLevelMedium
-	}
+	c := apitypes.RecommendationConfidence{SampleCount: rec.SampleCount}
 	for _, r := range rec.Rules {
 		c.LiveHeld += r.LiveChecked - r.LiveViolated
 		c.LiveBroken += r.LiveViolated
 		c.LiveSince = earliest(c.LiveSince, r.LiveSince)
 		if r.LiveLast.After(c.LiveLast) {
 			c.LiveLast = r.LiveLast
-		}
-		switch serviceRuleConfidence(r) {
-		case apitypes.RecommendationConfidenceLevelLow:
-			c.Level = apitypes.RecommendationConfidenceLevelLow
-		case apitypes.RecommendationConfidenceLevelMedium:
-			if c.Level == apitypes.RecommendationConfidenceLevelHigh {
-				c.Level = apitypes.RecommendationConfidenceLevelMedium
-			}
 		}
 	}
 	return c
@@ -173,32 +139,6 @@ func joinOr(parts []string) string {
 	default:
 		return strings.Join(parts[:len(parts)-1], ", ") + ", or " + parts[len(parts)-1]
 	}
-}
-
-func serviceGuardrailReasons(rec repo.Recommendation) []string {
-	reasons := []string{fmt.Sprintf("Lists come from the learned profile of %d promoted transaction%s", rec.SampleCount, pluralS(rec.SampleCount))}
-	var checked, violated int64
-	for _, r := range rec.Rules {
-		checked += r.LiveChecked
-		violated += r.LiveViolated
-		if r.LiveViolated > 0 {
-			reasons = append(reasons, fmt.Sprintf("%s: %d of %d live traces reached something outside the list", ruleLabel(r.Rule), r.LiveViolated, r.LiveChecked))
-		}
-	}
-	switch {
-	case checked == 0:
-		reasons = append(reasons, "Not yet checked against live traffic")
-	case violated == 0:
-		reasons = append(reasons, fmt.Sprintf("Checked on %d live traces, none outside the lists", checked))
-	}
-	return reasons
-}
-
-func pluralS(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
 }
 
 // ToRecommendationRuleKeys maps an apply item's rule subset.

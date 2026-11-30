@@ -636,25 +636,27 @@ func TestClientEndpointContract(t *testing.T) {
 				kind := RecommendationKindAttributeCorrelation
 				state := RecommendationStateOpen
 				transactionID := int64(7)
-				includeStale := true
+				includeStale, includeNotHolding := true, true
 				return c.ListRecommendations(ctx, ListRecommendationsParams{
-					Kind:          &kind,
-					State:         &state,
-					TransactionID: &transactionID,
-					Service:       strPtr("checkout"),
-					Namespace:     strPtr("prod"),
-					IncludeStale:  &includeStale,
+					Kind:              &kind,
+					State:             &state,
+					TransactionID:     &transactionID,
+					Service:           strPtr("checkout"),
+					Namespace:         strPtr("prod"),
+					IncludeStale:      &includeStale,
+					IncludeNotHolding: &includeNotHolding,
 				})
 			},
 			wantMethod: http.MethodGet,
 			wantPath:   "/api/v1/recommendations",
 			wantQuery: url.Values{
-				"kind":           []string{"attribute_correlation"},
-				"state":          []string{"open"},
-				"transaction_id": []string{"7"},
-				"service":        []string{"checkout"},
-				"namespace":      []string{"prod"},
-				"include_stale":  []string{"true"},
+				"kind":                []string{"attribute_correlation"},
+				"state":               []string{"open"},
+				"transaction_id":      []string{"7"},
+				"service":             []string{"checkout"},
+				"namespace":           []string{"prod"},
+				"include_stale":       []string{"true"},
+				"include_not_holding": []string{"true"},
 			},
 			response: `{"count":1,"items":[{"id":"rec-1","kind":"attribute_correlation","state":"open","rank":0,"transaction_id":7}]}`,
 			want: []Recommendation{{
@@ -686,7 +688,7 @@ func TestClientEndpointContract(t *testing.T) {
 				"service":"checkout","namespace":"prod","operation":"GET /cart",
 				"title":"t","summary":"s","why_it_matters":"w","transform":"digits","transport":true,
 				"spec":{"name":"cart owner","left":{"service":"checkout","span":"resolvePrincipal","attr":"return.value"},"right":{"service":"cart","span":"getCart","attr":"arg.0"},"relation":"equals","severity":"high"},
-				"confidence":{"level":"high","hold_ratio":1,"observed":50,"held":50,"distinct":12,"sample_count":50,"live_held":9,"live_broken":0,"live_since":"2026-09-10T08:00:00Z","live_last":"2026-09-11T08:00:00Z","reasons":["Held on 50 of 50"]},
+				"confidence":{"hold_ratio":1,"observed":50,"held":50,"distinct":12,"sample_count":50,"live_held":9,"live_broken":0,"live_since":"2026-09-10T08:00:00Z","live_last":"2026-09-11T08:00:00Z"},
 				"examples":[{"trace_id":"abc","left_value":"u1","right_value":"u1","observed_at":"2026-09-10T09:00:00Z"}],
 				"already_covered":true,"mined_at":"2026-09-10T07:00:00Z","created_at":"2026-09-10T07:00:00Z","updated_at":"2026-09-11T07:00:00Z"
 			}`,
@@ -715,7 +717,6 @@ func TestClientEndpointContract(t *testing.T) {
 					Severity: "high",
 				},
 				Confidence: RecommendationConfidence{
-					Level:       "high",
 					HoldRatio:   1,
 					Observed:    50,
 					Held:        50,
@@ -725,7 +726,6 @@ func TestClientEndpointContract(t *testing.T) {
 					LiveBroken:  0,
 					LiveSince:   "2026-09-10T08:00:00Z",
 					LiveLast:    "2026-09-11T08:00:00Z",
-					Reasons:     []string{"Held on 50 of 50"},
 				},
 				Examples: []RecommendationExample{{
 					TraceID:    "abc",
@@ -753,10 +753,10 @@ func TestClientEndpointContract(t *testing.T) {
 				"id":"60dd0838cd7e5977","kind":"service_guardrail","state":"open","stale":false,"rank":0,
 				"scope":"service","scope_key":"bank/account-service","service":"account-service","namespace":"bank",
 				"title":"Lock down account-service","summary":"Every one of account-service's 6 transactions has finished learning.","why_it_matters":"Once the guardrail is on...",
-				"confidence":{"level":"low","live_broken":4,"live_held":4520,"live_last":"2026-09-22T09:41:57.118Z","live_since":"2026-09-15T08:11:02.355Z","reasons":["Lists come from the learned profile of 6 promoted transactions"],"sample_count":6},
+				"confidence":{"live_broken":4,"live_held":4520,"live_last":"2026-09-22T09:41:57.118Z","live_since":"2026-09-15T08:11:02.355Z","sample_count":6},
 				"rules":[
-					{"confidence":"low","description":"This service may only reach these external destinations; any other egress is a violation.","items":["api.stripe.com:443"],"label":"Allowed egress","live_checked":1620,"live_last":"2026-09-22T09:41:57.118Z","live_since":"2026-09-15T08:11:02.355Z","live_violated":4,"rule":"allowed_egress"},
-					{"confidence":"medium","description":"This service may only expose these transactions; any new operation/kind is a violation.","items":["CONSUMER\taccount.events","HTTP\tGET /accounts"],"label":"Allowed transactions","live_checked":0,"live_last":"0001-01-01T00:00:00Z","live_since":"0001-01-01T00:00:00Z","live_violated":0,"rule":"allowed_transactions"}
+					{"description":"This service may only reach these external destinations; any other egress is a violation.","items":["api.stripe.com:443"],"label":"Allowed egress","live_checked":1620,"live_last":"2026-09-22T09:41:57.118Z","live_since":"2026-09-15T08:11:02.355Z","live_violated":4,"rule":"allowed_egress"},
+					{"description":"This service may only expose these transactions; any new operation/kind is a violation.","items":["CONSUMER\taccount.events","HTTP\tGET /accounts"],"label":"Allowed transactions","live_checked":0,"live_last":"0001-01-01T00:00:00Z","live_since":"0001-01-01T00:00:00Z","live_violated":0,"rule":"allowed_transactions"}
 				],
 				"mined_at":"2026-09-22T09:40:11.204Z","created_at":"2026-09-14T22:03:19.641Z","updated_at":"2026-09-22T09:40:11.204Z"
 			}`,
@@ -773,13 +773,11 @@ func TestClientEndpointContract(t *testing.T) {
 				Summary:      "Every one of account-service's 6 transactions has finished learning.",
 				WhyItMatters: "Once the guardrail is on...",
 				Confidence: RecommendationConfidence{
-					Level:       "low",
 					SampleCount: 6,
 					LiveHeld:    4520,
 					LiveBroken:  4,
 					LiveSince:   "2026-09-15T08:11:02.355Z",
 					LiveLast:    "2026-09-22T09:41:57.118Z",
-					Reasons:     []string{"Lists come from the learned profile of 6 promoted transactions"},
 				},
 				Rules: []RecommendationRule{
 					{
@@ -787,7 +785,6 @@ func TestClientEndpointContract(t *testing.T) {
 						Label:        "Allowed egress",
 						Description:  "This service may only reach these external destinations; any other egress is a violation.",
 						Items:        []string{"api.stripe.com:443"},
-						Confidence:   "low",
 						LiveChecked:  1620,
 						LiveViolated: 4,
 						LiveSince:    "2026-09-15T08:11:02.355Z",
@@ -798,7 +795,6 @@ func TestClientEndpointContract(t *testing.T) {
 						Label:       "Allowed transactions",
 						Description: "This service may only expose these transactions; any new operation/kind is a violation.",
 						Items:       []string{"CONSUMER\taccount.events", "HTTP\tGET /accounts"},
-						Confidence:  "medium",
 						// Never shadow-checked, so both timestamps arrive as
 						// Go's zero time rather than as absent fields.
 						LiveSince: "0001-01-01T00:00:00Z",

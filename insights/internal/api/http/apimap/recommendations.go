@@ -3,21 +3,11 @@ package apimap
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
 	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/repo"
-)
-
-// Confidence thresholds. A recommendation is only ever produced above the
-// configured hold ratio, so "level" mostly reflects how much evidence backs
-// it and whether live traffic has contradicted it.
-const (
-	// confidenceHighDistinct is how many distinct values a relation must have
-	// held across before sample evidence alone is called high confidence.
-	confidenceHighDistinct = 10
-	// confidenceHighLive is how many live traces without a break count as high.
-	confidenceHighLive = 50
 )
 
 // FromRecommendation maps one engine view to the wire type shared by every
@@ -29,7 +19,8 @@ func FromRecommendation(v engine.RecommendationView) apitypes.Recommendation {
 		Id:        rec.ID,
 		Kind:      apitypes.RecommendationKind(rec.Kind),
 		State:     apitypes.RecommendationState(rec.State),
-		Stale:     rec.Stale,
+		Stale:     rec.Stale || rec.Inactive(time.Now()),
+		Holds:     rec.Holds(),
 		Rank:      rec.Rank,
 		Scope:     apitypes.PolicyScope(rec.Scope),
 		ScopeKey:  rec.ScopeKey,
@@ -100,7 +91,7 @@ func recommendationTitle(rec repo.Recommendation) string {
 }
 
 // recommendationSummary is a short human-readable description of the relation.
-// Evidence counts and transform nuance live on confidence reasons.
+// Evidence counts live on the confidence block.
 func recommendationSummary(rec repo.Recommendation) string {
 	l, r := rec.Spec.Left, rec.Spec.Right
 	var s string
@@ -131,48 +122,7 @@ func recommendationConfidence(rec repo.Recommendation) apitypes.RecommendationCo
 	if rec.Observed > 0 {
 		c.HoldRatio = float64(rec.Held) / float64(rec.Observed)
 	}
-	c.Level = confidenceLevel(rec)
-	c.Reasons = confidenceReasons(rec)
 	return c
-}
-
-func confidenceLevel(rec repo.Recommendation) apitypes.RecommendationConfidenceLevel {
-	switch {
-	case rec.LiveBroken > 0:
-		return apitypes.RecommendationConfidenceLevelLow
-	case rec.Held == rec.Observed && (rec.Distinct >= confidenceHighDistinct || rec.LiveHeld >= confidenceHighLive):
-		return apitypes.RecommendationConfidenceLevelHigh
-	default:
-		return apitypes.RecommendationConfidenceLevelMedium
-	}
-}
-
-func confidenceReasons(rec repo.Recommendation) []string {
-	reasons := []string{
-		fmt.Sprintf("Held on %d of %d stored samples across %d distinct values", rec.Held, rec.Observed, rec.Distinct),
-	}
-	switch {
-	case rec.LiveBroken > 0:
-		reasons = append(reasons, fmt.Sprintf("Broke on %d of %d live traces since %s", rec.LiveBroken, rec.LiveHeld+rec.LiveBroken, rec.LiveSince.Format("Jan 2 15:04")))
-	case rec.LiveHeld > 0:
-		reasons = append(reasons, fmt.Sprintf("Held on all %d live traces since %s", rec.LiveHeld, rec.LiveSince.Format("Jan 2 15:04")))
-	default:
-		reasons = append(reasons, "Not yet checked against live traffic")
-	}
-	switch rec.Transform {
-	case "exact":
-		reasons = append(reasons, "Values are identical")
-	case "core":
-		reasons = append(reasons, "Values are identical after removing a constant prefix/suffix")
-	case "digits":
-		reasons = append(reasons, "Values share the same numeric id")
-	case "contains":
-		reasons = append(reasons, "One value is embedded in the other")
-	}
-	if !strings.EqualFold(rec.Spec.Left.Service, rec.Spec.Right.Service) {
-		reasons = append(reasons, "Crosses a service boundary")
-	}
-	return reasons
 }
 
 // FromRecommendationBulkResult maps a bulk action outcome to the wire type.

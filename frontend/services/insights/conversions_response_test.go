@@ -1120,7 +1120,6 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 			Why:      "ownership check",
 		},
 		Confidence: RecommendationConfidence{
-			Level:       "high",
 			HoldRatio:   0.98,
 			Observed:    50,
 			Held:        49,
@@ -1130,7 +1129,6 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 			LiveBroken:  2,
 			LiveSince:   "2026-09-10T08:00:00Z",
 			LiveLast:    "2026-09-11T08:00:00Z",
-			Reasons:     []string{"Held on 49 of 50 stored samples across 12 distinct values"},
 		},
 		Examples: []RecommendationExample{{
 			TraceID:    "trace-1",
@@ -1178,7 +1176,6 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 			Transport:       &transport,
 			Spec:            CorrelationSpecPtrToModel(recommendation.Spec),
 			Confidence: &model.InsightsRecommendationConfidence{
-				Level:       model.InsightsRecommendationConfidenceLevelHigh,
 				HoldRatio:   &holdRatio,
 				Observed:    &observed,
 				Held:        &held,
@@ -1188,7 +1185,6 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 				LiveBroken:  2,
 				LiveSince:   &liveSince,
 				LiveLast:    &liveLast,
-				Reasons:     []string{"Held on 49 of 50 stored samples across 12 distinct values"},
 			},
 			Examples: []*model.InsightsRecommendationExample{{
 				TraceID:    "trace-1",
@@ -1237,20 +1233,17 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 			Summary:      "Every one of account-service's 6 transactions has finished learning.",
 			WhyItMatters: "Once the guardrail is on...",
 			Confidence: RecommendationConfidence{
-				Level:       "low",
 				SampleCount: 6,
 				LiveHeld:    4520,
 				LiveBroken:  4,
 				LiveSince:   "2026-09-15T08:11:02.355Z",
 				LiveLast:    "2026-09-22T09:41:57.118Z",
-				Reasons:     []string{"Lists come from the learned profile of 6 promoted transactions"},
 			},
 			Rules: []RecommendationRule{{
 				Rule:         "allowed_egress",
 				Label:        "Allowed egress",
 				Description:  "This service may only reach these external destinations; any other egress is a violation.",
 				Items:        []string{"api.stripe.com:443"},
-				Confidence:   "low",
 				LiveChecked:  1620,
 				LiveViolated: 4,
 				LiveSince:    "2026-09-15T08:11:02.355Z",
@@ -1292,7 +1285,6 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 			Label:        "Allowed egress",
 			Description:  "This service may only reach these external destinations; any other egress is a violation.",
 			Items:        []string{"api.stripe.com:443"},
-			Confidence:   model.InsightsRecommendationConfidenceLevelLow,
 			LiveChecked:  1620,
 			LiveViolated: 4,
 			LiveSince:    strPtr("2026-09-15T08:11:02.355Z"),
@@ -1304,11 +1296,10 @@ func TestRecommendationConvertersMapEveryField(t *testing.T) {
 	// an unchecked rule must not render a live window of "year 1" either.
 	t.Run("an unchecked rule reports no live window", func(t *testing.T) {
 		got := RecommendationRuleToModel(RecommendationRule{
-			Rule:       "allowed_transactions",
-			Label:      "Allowed transactions",
-			Confidence: "medium",
-			LiveSince:  "0001-01-01T00:00:00Z",
-			LiveLast:   "0001-01-01T00:00:00Z",
+			Rule:      "allowed_transactions",
+			Label:     "Allowed transactions",
+			LiveSince: "0001-01-01T00:00:00Z",
+			LiveLast:  "0001-01-01T00:00:00Z",
 		})
 
 		assert.Nil(t, got.LiveSince)
