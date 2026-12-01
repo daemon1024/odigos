@@ -1,8 +1,18 @@
-# Read-only access to this repo for odigos-io/rsi-i workflows. The RSI-I nightly run builds the
-# enterprise odiglet from source against python-ebpf main, which fetches this repo. Branch runs only
-# (the schedule and manual dispatch), not pull requests or tags.
+# Read-only access to this repo for odigos-io/rsi-i's own workflows. RSI-I builds the enterprise
+# odiglet from source at a python-ebpf commit, which fetches this repo: once per commit of
+# python-ebpf main, for its runs (odiglet.yaml), at a fix and its parent when it verifies a fix
+# (verify.yaml), and in its access proof (private-access.yaml).
+# Any job in those three workflows on rsi-i's main that has id-token: write can mint; rsi-i gives
+# that to no job that runs generated code. Events: a dispatch (by a person or another rsi-i
+# workflow), or a push to main for the access proof. Nothing else gets a token: no other workflow,
+# branch, tag, pull request or environment (which would change the subject). The subject must carry
+# rsi-i's owner and repo ids (GitHub's immutable subject), so another repo that takes the name gets
+# nothing.
 issuer: https://token.actions.githubusercontent.com
-subject_pattern: '^repo:odigos-io(@84347062)?/rsi-i(@1452453795)?:ref:refs/heads/.+$'
+subject_pattern: '^repo:odigos-io@84347062/rsi-i@1452453795:ref:refs/heads/main$'
+claim_pattern:
+  job_workflow_ref: '^odigos-io/rsi-i/\.github/workflows/(odiglet|verify|private-access)\.yaml@refs/heads/main$'
+  event_name: '^(workflow_dispatch|push)$'
 
 permissions:
   contents: read
