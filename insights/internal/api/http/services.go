@@ -61,6 +61,21 @@ func (a *API) getServiceProfile(c *gin.Context) {
 	c.JSON(http.StatusOK, apimap.FromServiceProfile(profile))
 }
 
+func (a *API) listServiceVersions(c *gin.Context) {
+	namespace := strings.TrimSpace(c.Query("namespace"))
+	service := strings.TrimSpace(c.Query("service"))
+	if namespace == "" || service == "" {
+		writeError(c, http.StatusBadRequest, errors.New("missing namespace or service"))
+		return
+	}
+	versions, err := a.Repo.ListServiceVersions(c.Request.Context(), namespace, service)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, apimap.ServiceVersionList(versions))
+}
+
 // getServiceBlastRadius is the GET /api/v1/services/blast-radius handler; it
 // returns the service-graph neighborhood (callers/callees plus virtual
 // dependencies) around one service for the per-anomaly blast-radius map.

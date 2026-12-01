@@ -77,6 +77,15 @@ type Repository interface {
 	// chooses to reset inventory.
 	DeleteAllTransactions(ctx context.Context) error
 
+	// ---------- source versions ----------
+
+	// UpsertSourceVersions keeps the earliest first_seen and the latest
+	// last_seen. A version whose source is not stored is skipped.
+	UpsertSourceVersions(ctx context.Context, versions []SourceVersion) error
+
+	// ListServiceVersions returns the service's versions, newest first.
+	ListServiceVersions(ctx context.Context, namespace, service string) ([]ServiceVersion, error)
+
 	// ---------- baselines ----------
 
 	// GetBaselineForTransaction returns every class row for the transaction in

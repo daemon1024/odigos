@@ -58,6 +58,11 @@ func (r *Repo) PruneExpired(ctx context.Context, now time.Time) error {
 			return fmt.Errorf("prune notification attempts: %w", err)
 		}
 		deleted["notification_attempts"] = n
+		n, err = r.pruneSourceVersions(ctx)
+		if err != nil {
+			return err
+		}
+		deleted["source_versions"] = n
 		return nil
 	}()
 	if recErr := r.recordMaintenanceRun(ctx, retentionJob, now, err, deleted); recErr != nil && err == nil {

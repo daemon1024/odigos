@@ -124,6 +124,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/services/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a service's versions
+         * @description The image tags (container.image.tag) the service's sources have run, newest first. Insights keeps the 3 newest versions per source. A service whose spans carry no image tag has no versions.
+         */
+        get: operations["listServiceVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions": {
         parameters: {
             query?: never;
@@ -1167,6 +1187,20 @@ export interface components {
         ServiceStatList: {
             count: number;
             items: components["schemas"]["ServiceStat"][];
+        };
+        ServiceVersion: {
+            /** @description The container.image.tag the source ran, e.g. "2.4.1". */
+            tag: string;
+            /** @description The container that ran it. Empty when the platform has no containers. */
+            container_name: string;
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+        };
+        ServiceVersionList: {
+            count: number;
+            items: components["schemas"]["ServiceVersion"][];
         };
         /**
          * @example {
@@ -3160,6 +3194,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BlastRadiusSubgraph"];
+                };
+            };
+            400: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listServiceVersions: {
+        parameters: {
+            query: {
+                /** @description Namespace of the service. */
+                namespace: string;
+                /** @description Service name. */
+                service: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service's versions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceVersionList"];
                 };
             };
             400: components["responses"]["Error"];

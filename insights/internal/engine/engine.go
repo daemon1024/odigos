@@ -13,6 +13,7 @@ import (
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 
 	"github.com/odigos-io/odigos/insights/internal/autopilot"
+	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
 	"github.com/odigos-io/odigos/insights/internal/metrics"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
@@ -263,6 +264,11 @@ func (e *Engine) processOne(ctx context.Context, t *Trace, full *Trace, claims *
 	// the learning step) so the anomaly path's early return still flushes it.
 	entry.activityVolume++
 	entry.lastSeen = e.clock()
+	// No tag (an image pinned by digest, a platform without images) means no
+	// version. The tag is not part of the transaction identity.
+	if tag := t.Root.ResourceAttrs[semconv.ContainerImageTag]; tag != "" {
+		entry.observeVersion(tag, versionSighting{firstSeen: entry.lastSeen, lastSeen: entry.lastSeen})
+	}
 	e.store.markDirty(tx.ID)
 
 	// 3. Score every PROMOTED class against the in-memory value.

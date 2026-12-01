@@ -1243,6 +1243,7 @@ type fakeRepo struct {
 	profiles                 map[string]repo.ServiceProfile // "namespace/service" -> profile
 	activity                 map[int64]int64                // transaction_id -> recorded volume
 	serviceGraphEdges        []repo.ServiceGraphEdge        // recorded via UpsertServiceGraphEdges
+	versions                 []repo.SourceVersion           // recorded via UpsertSourceVersions
 	systemSettings           *repo.SystemSettings
 	observationRetentionDays int
 
@@ -1367,6 +1368,17 @@ func (f *fakeRepo) RecordActivity(_ context.Context, deltas []repo.ActivityDelta
 		f.activity[d.TransactionID] += d.Volume
 	}
 	return nil
+}
+
+func (f *fakeRepo) UpsertSourceVersions(_ context.Context, versions []repo.SourceVersion) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.versions = append(f.versions, versions...)
+	return nil
+}
+
+func (f *fakeRepo) ListServiceVersions(_ context.Context, _, _ string) ([]repo.ServiceVersion, error) {
+	return nil, nil
 }
 
 func (f *fakeRepo) ListServiceStats(_ context.Context, _ int) ([]repo.ServiceStat, error) {

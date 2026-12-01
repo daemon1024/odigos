@@ -12,6 +12,7 @@ replicas never overwrite each other.
 | `k8s_source_identity` | `source_id` | Insert-if-missing. Typed fields of a `k8s` source (namespace, workload kind/name, container). A new platform gets its own `<platform>_source_identity` table. |
 | `transactions` | `transaction_id` | Overwrite. The id is a hash of `(service, namespace, operation, entry_kind, source identity)`; `source_id` points at its source. `operation` is the entry span's name with the identity dimensions appended (`POST /buy [http.response.status_code=200]`); `operation_name` and `attributes` hold the two parts. The namespace is not stored here - it belongs to the source. |
 | `transaction_activity` | `transaction_id` | `volume` summed, `last_seen` max. Powers "most active" ordering. |
+| `source_versions` | `(source_id, tag)` | `first_seen` min, `last_seen` max. The image tags (`container.image.tag`) a source has run. Retention keeps the 3 newest per source. |
 
 Queries that need a transaction's namespace join the source's platform table
 through the `namespaceJoin` / `transactionNamespace` constants in
@@ -91,7 +92,8 @@ A flush writes all three tables in one transaction.
 The leader runs an hourly retention job instead of per-table TTLs. It deletes
 `relation` samples after 14 days, other samples after
 `system_settings.observation_retention_days`, and delivery attempts after 30
-days, then records the outcome in `maintenance_runs` for the Storage page.
+days, and trims `source_versions` to the 3 newest per source, then records the
+outcome in `maintenance_runs` for the Storage page.
 
 Unset timestamps are stored as the Unix epoch rather than NULL, so the
 GREATEST/LEAST merges and the Go side treat "never" uniformly.

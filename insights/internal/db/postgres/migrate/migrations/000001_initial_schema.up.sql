@@ -19,6 +19,16 @@ CREATE TABLE IF NOT EXISTS k8s_source_identity (
 CREATE UNIQUE INDEX IF NOT EXISTS k8s_source_identity_workload_idx
     ON k8s_source_identity (namespace, workload_kind, workload_name, container_name);
 
+-- The image tags each source has run, from the container.image.tag resource
+-- attribute. Retention keeps only the newest few per source.
+CREATE TABLE IF NOT EXISTS source_versions (
+    source_id  bigint NOT NULL REFERENCES sources ON DELETE CASCADE,
+    tag        text NOT NULL,
+    first_seen timestamptz NOT NULL,
+    last_seen  timestamptz NOT NULL,
+    PRIMARY KEY (source_id, tag)
+);
+
 CREATE TABLE IF NOT EXISTS transactions (
     transaction_id  bigint PRIMARY KEY,
     source_id       bigint NOT NULL REFERENCES sources,

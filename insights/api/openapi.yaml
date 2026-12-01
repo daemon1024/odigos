@@ -213,6 +213,35 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
+  /api/v1/services/versions:
+    get:
+      tags: [services]
+      summary: List a service's versions
+      description: >
+        The image tags (container.image.tag) the service's sources have run,
+        newest first. Insights keeps the 3 newest versions per source. A
+        service whose spans carry no image tag has no versions.
+      operationId: listServiceVersions
+      parameters:
+        - name: namespace
+          in: query
+          required: true
+          description: Namespace of the service.
+          schema: { type: string }
+        - name: service
+          in: query
+          required: true
+          description: Service name.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The service's versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceVersionList" }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
   /api/v1/transactions:
     get:
       tags: [transactions]
@@ -1778,6 +1807,28 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/ServiceStat" }
+      required: [count, items]
+
+    ServiceVersion:
+      type: object
+      properties:
+        tag:
+          type: string
+          description: The container.image.tag the source ran, e.g. "2.4.1".
+        container_name:
+          type: string
+          description: The container that ran it. Empty when the platform has no containers.
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+      required: [tag, container_name, first_seen, last_seen]
+
+    ServiceVersionList:
+      type: object
+      properties:
+        count: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ServiceVersion" }
       required: [count, items]
 
     ServiceNameList:

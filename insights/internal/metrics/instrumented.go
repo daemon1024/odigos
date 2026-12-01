@@ -98,6 +98,22 @@ func (m *instrumentedRepo) RecordActivity(ctx context.Context, deltas []repo.Act
 	})
 }
 
+func (m *instrumentedRepo) UpsertSourceVersions(ctx context.Context, versions []repo.SourceVersion) error {
+	return observe("UpsertSourceVersions", func() error {
+		return m.inner.UpsertSourceVersions(ctx, versions)
+	})
+}
+
+func (m *instrumentedRepo) ListServiceVersions(ctx context.Context, namespace, service string) ([]repo.ServiceVersion, error) {
+	var out []repo.ServiceVersion
+	err := observe("ListServiceVersions", func() error {
+		var e error
+		out, e = m.inner.ListServiceVersions(ctx, namespace, service)
+		return e
+	})
+	return out, err
+}
+
 func (m *instrumentedRepo) ListServiceStats(ctx context.Context, limit int) ([]repo.ServiceStat, error) {
 	var out []repo.ServiceStat
 	err := observe("ListServiceStats", func() error {

@@ -1862,6 +1862,23 @@ type ServiceStatList struct {
 	Items []ServiceStat `json:"items"`
 }
 
+// ServiceVersion defines model for ServiceVersion.
+type ServiceVersion struct {
+	// ContainerName The container that ran it. Empty when the platform has no containers.
+	ContainerName string    `json:"container_name"`
+	FirstSeen     time.Time `json:"first_seen"`
+	LastSeen      time.Time `json:"last_seen"`
+
+	// Tag The container.image.tag the source ran, e.g. "2.4.1".
+	Tag string `json:"tag"`
+}
+
+// ServiceVersionList defines model for ServiceVersionList.
+type ServiceVersionList struct {
+	Count int              `json:"count"`
+	Items []ServiceVersion `json:"items"`
+}
+
 // Severity defines model for Severity.
 type Severity string
 
@@ -2420,6 +2437,15 @@ type EnableTransactionGuardrailParams struct {
 type ForcePromoteServiceTransactionsParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
 	Service   string `form:"service" json:"service"`
+}
+
+// ListServiceVersionsParams defines parameters for ListServiceVersions.
+type ListServiceVersionsParams struct {
+	// Namespace Namespace of the service.
+	Namespace string `form:"namespace" json:"namespace"`
+
+	// Service Service name.
+	Service string `form:"service" json:"service"`
 }
 
 // ListTransactionsParams defines parameters for ListTransactions.

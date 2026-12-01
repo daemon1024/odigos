@@ -362,7 +362,7 @@ func (r *Repo) DeleteAllTransactions(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, `TRUNCATE anomaly_issues, trace_observations,
 			baseline_meta, baseline_set_members, baseline_counters,
 			guardrail_recommendations, recommendation_live_counts, recommendation_mining_runs,
-			transaction_activity, transactions, k8s_source_identity, sources`); err != nil {
+			transaction_activity, transactions, source_versions, k8s_source_identity, sources`); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM learning_policies WHERE scope_type = $1`, scope); err != nil {

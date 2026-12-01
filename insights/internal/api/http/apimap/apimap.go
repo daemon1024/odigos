@@ -46,6 +46,19 @@ func ServiceNameList(in []string) apitypes.ServiceNameList {
 	return apitypes.ServiceNameList{Count: len(in), Items: in}
 }
 
+func ServiceVersionList(in []repo.ServiceVersion) apitypes.ServiceVersionList {
+	items := make([]apitypes.ServiceVersion, 0, len(in))
+	for _, v := range in {
+		items = append(items, apitypes.ServiceVersion{
+			Tag:           v.Tag,
+			ContainerName: v.ContainerName,
+			FirstSeen:     v.FirstSeen,
+			LastSeen:      v.LastSeen,
+		})
+	}
+	return apitypes.ServiceVersionList{Count: len(items), Items: items}
+}
+
 // FromServiceProfile maps one repo.ServiceProfile to its wire type.
 func FromServiceProfile(p repo.ServiceProfile) apitypes.ServiceProfile {
 	callers := p.Callers

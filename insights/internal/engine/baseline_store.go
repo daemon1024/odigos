@@ -4,6 +4,8 @@ import (
 	"container/list"
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -84,6 +86,33 @@ type transactionEntry struct {
 	// into a repo.ActivityDelta so the UI can rank transactions by frequency.
 	activityVolume int64
 	lastSeen       time.Time
+
+	// versions holds the image tags seen since the last flush.
+	versions map[string]versionSighting
+}
+
+type versionSighting struct {
+	firstSeen time.Time
+	lastSeen  time.Time
+}
+
+// Caller holds e.mu.
+func (e *transactionEntry) observeVersion(tag string, s versionSighting) {
+	if e.versions == nil {
+		e.versions = map[string]versionSighting{}
+	}
+	cur, ok := e.versions[tag]
+	if !ok {
+		e.versions[tag] = s
+		return
+	}
+	if s.firstSeen.Before(cur.firstSeen) {
+		cur.firstSeen = s.firstSeen
+	}
+	if s.lastSeen.After(cur.lastSeen) {
+		cur.lastSeen = s.lastSeen
+	}
+	e.versions[tag] = cur
 }
 
 // classState is the in-memory value plus the since-last-flush delta for one
@@ -435,6 +464,8 @@ func (s *baselineStore) flush(ctx context.Context) error {
 		snaps      []flushSnap
 		activity   []repo.ActivityDelta
 		actSnaps   []activitySnap
+		versions   = map[versionKey]repo.SourceVersion{}
+		verSnaps   []versionSnap
 	)
 	for _, id := range transactionIDs {
 		s.mu.Lock()
@@ -455,6 +486,14 @@ func (s *baselineStore) flush(ctx context.Context) error {
 			})
 			actSnaps = append(actSnaps, activitySnap{entry: e, volume: e.activityVolume})
 			e.activityVolume = 0
+		}
+		if len(e.versions) > 0 {
+			sourceID := repo.HashSourceID(e.identity.SourceIdentity)
+			for tag, sighting := range e.versions {
+				addSourceVersion(versions, sourceID, tag, sighting)
+			}
+			verSnaps = append(verSnaps, versionSnap{entry: e, versions: e.versions})
+			e.versions = nil
 		}
 		for class, cs := range e.classes {
 			if !cs.dirty {
@@ -510,6 +549,16 @@ func (s *baselineStore) flush(ctx context.Context) error {
 	// when only activity/baselines follow in the same cycle.
 	if len(identities) > 0 {
 		if err := s.repo.UpsertTransactions(ctx, identities); err != nil {
+			s.rollbackVersions(verSnaps)
+			s.rollbackActivity(actSnaps)
+			s.rollback(snaps)
+			return err
+		}
+	}
+	// After the identities, which store the sources the versions reference.
+	if len(versions) > 0 {
+		if err := s.repo.UpsertSourceVersions(ctx, slices.Collect(maps.Values(versions))); err != nil {
+			s.rollbackVersions(verSnaps)
 			s.rollbackActivity(actSnaps)
 			s.rollback(snaps)
 			return err
@@ -536,6 +585,53 @@ func (s *baselineStore) flush(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+type versionKey struct {
+	sourceID int64
+	tag      string
+}
+
+// A source's transactions all report its versions, so their sightings merge
+// into one row.
+func addSourceVersion(versions map[versionKey]repo.SourceVersion, sourceID int64, tag string, s versionSighting) {
+	key := versionKey{sourceID: sourceID, tag: tag}
+	v, ok := versions[key]
+	if !ok {
+		versions[key] = repo.SourceVersion{SourceID: sourceID, Tag: tag, FirstSeen: s.firstSeen, LastSeen: s.lastSeen}
+		return
+	}
+	if s.firstSeen.Before(v.FirstSeen) {
+		v.FirstSeen = s.firstSeen
+	}
+	if s.lastSeen.After(v.LastSeen) {
+		v.LastSeen = s.lastSeen
+	}
+	versions[key] = v
+}
+
+type versionSnap struct {
+	entry    *transactionEntry
+	versions map[string]versionSighting
+}
+
+func (s *baselineStore) rollbackVersions(snaps []versionSnap) {
+	if len(snaps) == 0 {
+		return
+	}
+	for _, sn := range snaps {
+		sn.entry.mu.Lock()
+		for tag, sighting := range sn.versions {
+			sn.entry.observeVersion(tag, sighting)
+		}
+		sn.entry.mu.Unlock()
+	}
+	s.mu.Lock()
+	for _, sn := range snaps {
+		s.dirty[sn.entry.transactionID] = struct{}{}
+	}
+	metrics.SetBaselineDirty(len(s.dirty))
+	s.mu.Unlock()
 }
 
 // activitySnap captures a drained activity volume so a failed RecordActivity

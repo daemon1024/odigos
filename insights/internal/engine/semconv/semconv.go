@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/odigos-io/odigos/common/consts"
 	otelsemconv "go.opentelemetry.io/otel/semconv/v1.27.0"
 )
 
@@ -24,6 +25,9 @@ var (
 	ServerPort          = string(otelsemconv.ServerPortKey)
 	RPCSystem           = string(otelsemconv.RPCSystemKey)
 	FaaSTrigger         = string(otelsemconv.FaaSTriggerKey)
+
+	// Set by Odigos agents as a single string, not semconv's container.image.tags array.
+	ContainerImageTag = consts.ContainerImageTagAttribute
 
 	// Database attributes (D6). db.operation.name is only set when the
 	// gateway's odigossqldboperationprocessor ran; the D6 scorer derives it
