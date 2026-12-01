@@ -169,6 +169,44 @@ func TestD1_NewServiceSameOpDeviates(t *testing.T) {
 	}
 }
 
+// A caller records its call only while serving a request, so a call it makes
+// on a timer (a metrics scrape) is learned by the service it reaches. A new
+// caller is the guardrail's to report, not a D1 deviation.
+func TestD1_LearnsItsCallerWithoutScoringIt(t *testing.T) {
+	ctx := context.Background()
+	r := newFakeRepo()
+	eng := New(r, nil, countOnlyConfig(DefaultMinObservations), alertConfigFrom(repo.Policy{ID: 1, Name: "fire-at-1", Enabled: true, FireAtScore: 1}))
+	for i := int64(0); i < DefaultMinObservations; i++ {
+		for _, tr := range decodeRequest(withMosheBranch(buyChainOTLP(1, "rates.fetch", "rates", "okhttp3"))) {
+			eng.Process(ctx, tr)
+		}
+	}
+	if err := eng.Flush(ctx); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	var moshe int64
+	for _, tx := range r.transactions {
+		if tx.Service == "moshe" {
+			moshe = tx.ID
+		}
+	}
+	var baseline json.RawMessage
+	for _, b := range r.baselines {
+		if b.TransactionID == moshe && b.Class == repo.D1CallEdges {
+			baseline = b.Data
+		}
+	}
+	if !contains(string(baseline), `{"from":{"svc":"frontend","op":""},"to":{"svc":"moshe","op":"POST /moshe"}}`) {
+		t.Fatalf("moshe's D1 baseline = %s, want the call from frontend", baseline)
+	}
+
+	scraped := mkTrace(withRoot("POST /moshe", "moshe", tracepb.Span_SPAN_KIND_SERVER, nil))
+	scraped.CallerService = "prometheus"
+	if dev, ev, _ := (d1CallEdges{}).Score(scraped, baseline); dev {
+		t.Errorf("a new caller deviated: %s", ev)
+	}
+}
+
 func TestD2_NewPeerDeviates(t *testing.T) {
 	tr := mkTrace(
 		withRoot("checkout", "user-svc", tracepb.Span_SPAN_KIND_SERVER, nil),

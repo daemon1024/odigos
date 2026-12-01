@@ -107,7 +107,7 @@ func (d1CallEdges) Merge(t *Trace, current json.RawMessage) (json.RawMessage, er
 	for _, e := range baseline.Edges {
 		set[e] = struct{}{}
 	}
-	for _, e := range edgesFromTrace(t) {
+	for _, e := range learnedEdges(t) {
 		set[e] = struct{}{}
 	}
 	merged := make([]d1Edge, 0, len(set))
@@ -120,7 +120,19 @@ func (d1CallEdges) Merge(t *Trace, current json.RawMessage) (json.RawMessage, er
 
 func (d1CallEdges) decodeLearning(raw json.RawMessage) learningBaseline {
 	d, _ := decodeD1(raw)
-	return newSetLearning(d.Edges, edgesFromTrace, lessD1Edge, func(e []d1Edge) any { return d1Data{Edges: e} })
+	return newSetLearning(d.Edges, learnedEdges, lessD1Edge, func(e []d1Edge) any { return d1Data{Edges: e} })
+}
+
+// learnedEdges is edgesFromTrace plus the call that reached the trace, which
+// Score leaves out.
+func learnedEdges(t *Trace) []d1Edge {
+	edges := edgesFromTrace(t)
+	// A call made on a timer, like a metrics scrape, is in no transaction of its
+	// caller, so only the service it reached can learn who its caller is.
+	if t.CallerService != "" {
+		edges = append(edges, d1Edge{From: d1Node{Svc: t.CallerService}, To: d1Node{Svc: t.Root.Service, Op: t.Root.Name}})
+	}
+	return edges
 }
 
 // lessD1Edge orders edges by (from.svc, from.op, to.svc, to.op) so the
