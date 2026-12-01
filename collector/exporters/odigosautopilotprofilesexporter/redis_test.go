@@ -98,6 +98,83 @@ func TestInsertStacks_DifferentStacksSameSpan(t *testing.T) {
 	assert.Len(t, fields, 2)
 }
 
+// roundTrips counts the requests a client sends: a single command or a whole pipeline each count once.
+type roundTrips struct{ n int }
+
+func (h *roundTrips) DialHook(next redis.DialHook) redis.DialHook { return next }
+
+func (h *roundTrips) ProcessHook(next redis.ProcessHook) redis.ProcessHook {
+	return func(ctx context.Context, cmd redis.Cmder) error {
+		h.n++
+		return next(ctx, cmd)
+	}
+}
+
+func (h *roundTrips) ProcessPipelineHook(next redis.ProcessPipelineHook) redis.ProcessPipelineHook {
+	return func(ctx context.Context, cmds []redis.Cmder) error {
+		h.n++
+		return next(ctx, cmds)
+	}
+}
+
+func TestInsertStacks_ManyTracesInOnePipeline(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	trips := &roundTrips{}
+	rdb.AddHook(trips)
+	pr := &profilesRedis{rdb: rdb, logger: zap.NewNop(), keyTTL: 2 * defaultGroupByTraceWaitDuration}
+
+	const traces = 20
+	batch := func(fn string) []profileStack {
+		stacks := make([]profileStack, 0, traces)
+		for i := 0; i < traces; i++ {
+			stacks = append(stacks, profileStack{
+				TraceID:    []byte{byte(i), 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16},
+				SpanID:     []byte{1, 2, 3, 4, 5, 6, 7, 8},
+				SampleType: "samples",
+				Frames:     []profileFrame{{FunctionName: fn, FrameType: "jvm"}},
+			})
+		}
+		return stacks
+	}
+	fieldsPerTrace := func() []int {
+		counts := make([]int, 0, traces)
+		for i := 0; i < traces; i++ {
+			key := consts.RedisAutopilotProfileKeyPrefix + hex.EncodeToString([]byte{byte(i), 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16})
+			n, err := rdb.HLen(context.Background(), key).Result()
+			require.NoError(t, err)
+			counts = append(counts, int(n))
+		}
+		return counts
+	}
+	all := func(n int) []int {
+		out := make([]int, traces)
+		for i := range out {
+			out[i] = n
+		}
+		return out
+	}
+
+	// Redis does not have the script yet: one EVALSHA pipeline, then one EVAL pipeline.
+	require.NoError(t, pr.insertStacks(context.Background(), batch("com.app.A")))
+	assert.Equal(t, 2, trips.n)
+	assert.Equal(t, all(1), fieldsPerTrace())
+
+	// The script is cached now: the whole batch is one round trip.
+	trips.n = 0
+	require.NoError(t, pr.insertStacks(context.Background(), batch("com.app.B")))
+	assert.Equal(t, 1, trips.n)
+	assert.Equal(t, all(2), fieldsPerTrace())
+
+	// Redis lost its script cache (a restart): the batch is sent again with EVAL.
+	require.NoError(t, rdb.ScriptFlush(context.Background()).Err())
+	trips.n = 0
+	require.NoError(t, pr.insertStacks(context.Background(), batch("com.app.C")))
+	assert.Equal(t, 2, trips.n)
+	assert.Equal(t, all(3), fieldsPerTrace())
+}
+
 // A span's end event and its on-CPU samples arrive in the same profiler report.
 // The event stack is written first and must not hide the samples.
 func TestProfileStacksFrom_EventAndSamplesSameSpanSameReport(t *testing.T) {

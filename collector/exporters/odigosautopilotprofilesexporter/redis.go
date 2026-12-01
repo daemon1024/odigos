@@ -179,14 +179,31 @@ func (r *profilesRedis) insertStacks(ctx context.Context, stacks []profileStack)
 	return r.writeEncoded(ctx, byTrace)
 }
 
-// writeEncoded runs one Lua script per trace key with that trace's field/blob pairs.
+// traceScriptCall is one trace key's script call within a pipelined batch.
+type traceScriptCall struct {
+	// keys and args are kept to send the call again with EVAL when it fails
+	// with NOSCRIPT.
+	keys []string
+	args []any
+	cmd  *redis.Cmd
+}
+
+// writeEncoded runs one Lua script per trace key with that trace's field/blob
+// pairs, all in one pipeline, so a batch costs one round trip.
+//
+// The calls use EVALSHA. When Redis does not have the script cached (it
+// restarted, or this is the first write), they fail with NOSCRIPT, and those
+// calls are sent again in a second pipeline with EVAL, which also caches it.
+// The script is idempotent, so a repeated call writes nothing new.
 func (r *profilesRedis) writeEncoded(ctx context.Context, byTrace map[string][]fieldBlob) error {
 	if r == nil || r.rdb == nil || len(byTrace) == 0 {
 		return nil
 	}
 
 	ttlSeconds := int(r.keyTTL / time.Second)
-	var added, skipped, stackN int64
+	var stackN int64
+	calls := make([]traceScriptCall, 0, len(byTrace))
+	pipe := r.rdb.Pipeline()
 	for traceHex, pairs := range byTrace {
 		if len(pairs) == 0 {
 			continue
@@ -197,15 +214,52 @@ func (r *profilesRedis) writeEncoded(ctx context.Context, byTrace map[string][]f
 		for _, p := range pairs {
 			args = append(args, p.field, p.blob)
 		}
-		key := consts.RedisAutopilotProfileKeyPrefix + traceHex
-		res, err := appendProfileStacksScript.Run(ctx, r.rdb, []string{key}, args...).Int64Slice()
+		keys := []string{consts.RedisAutopilotProfileKeyPrefix + traceHex}
+		calls = append(calls, traceScriptCall{
+			keys: keys,
+			args: args,
+			cmd:  appendProfileStacksScript.EvalSha(ctx, pipe, keys, args...),
+		})
+	}
+	if len(calls) == 0 {
+		return nil
+	}
+	// Exec's error is the first failed command's; every command is checked below.
+	_, _ = pipe.Exec(ctx)
+
+	var noScript []int
+	for i := range calls {
+		if err := calls[i].cmd.Err(); err != nil && redis.HasErrorPrefix(err, "NOSCRIPT") {
+			noScript = append(noScript, i)
+		}
+	}
+	if len(noScript) > 0 {
+		pipe = r.rdb.Pipeline()
+		for _, i := range noScript {
+			calls[i].cmd = appendProfileStacksScript.Eval(ctx, pipe, calls[i].keys, calls[i].args...)
+		}
+		_, _ = pipe.Exec(ctx)
+	}
+
+	var added, skipped int64
+	var firstErr error
+	failed := 0
+	for i := range calls {
+		res, err := calls[i].cmd.Int64Slice()
 		if err != nil {
-			return fmt.Errorf("redis append profile stacks: %w", err)
+			if firstErr == nil {
+				firstErr = err
+			}
+			failed++
+			continue
 		}
 		if len(res) >= 2 {
 			added += res[0]
 			skipped += res[1]
 		}
+	}
+	if firstErr != nil {
+		return fmt.Errorf("redis append profile stacks: %d of %d traces failed: %w", failed, len(calls), firstErr)
 	}
 	if skipped > 0 {
 		r.logger.Debug("dropped profile stacks: trace hash full",
