@@ -8,6 +8,7 @@ import (
 
 	centralapi "github.com/odigos-io/odigos/connectors/base/api"
 	"github.com/odigos-io/odigos/connectors/base/domain/collectordestination"
+	domaindest "github.com/odigos-io/odigos/connectors/base/domain/destination"
 	connlog "github.com/odigos-io/odigos/connectors/base/log"
 )
 
@@ -60,6 +61,12 @@ func (a *ManagedCollectorDestinationAPI) GetManagedCollectorDestination(ctx cont
 
 func (a *ManagedCollectorDestinationAPI) CreateManagedCollectorDestination(ctx context.Context, input model.CreateManagedCollectorDestinationInput) (*model.Destination, error) {
 	dest := collectordestination.FromCreateInput(input)
+	// A create has nothing stored, so a redacted value in it is refused rather than saved as a credential.
+	cfg, err := domaindest.RestoreRedactedConfig(dest.Type, dest.Config, nil)
+	if err != nil {
+		return nil, fmt.Errorf("createManagedCollectorDestination: %w", err)
+	}
+	dest.Config = cfg
 	if err := a.Central.CreateManagedCollectorDestination(ctx, dest); err != nil {
 		collectorDestinationAPILog.Error("create collector destination failed",
 			"region", input.Region, "name", input.Name, "error", err)
@@ -80,6 +87,13 @@ func (a *ManagedCollectorDestinationAPI) UpdateManagedCollectorDestination(ctx c
 			input.Region, input.Name)
 	}
 	dest := collectordestination.ApplyUpdateInput(*existing, input)
+	// Credentials are returned redacted, so a client saving what it read sends the mask back: keep the
+	// stored value for each one.
+	cfg, err := domaindest.RestoreRedactedConfig(dest.Type, dest.Config, existing.Config)
+	if err != nil {
+		return nil, fmt.Errorf("updateManagedCollectorDestination: %w", err)
+	}
+	dest.Config = cfg
 	if err := a.Central.UpdateManagedCollectorDestination(ctx, dest); err != nil {
 		collectorDestinationAPILog.Error("update collector destination failed",
 			"region", input.Region, "name", input.Name, "error", err)

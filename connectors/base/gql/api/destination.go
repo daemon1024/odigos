@@ -49,6 +49,12 @@ func (a *DestinationAPI) Destination(ctx context.Context, name string) (*model.D
 func (a *DestinationAPI) CreateDestination(ctx context.Context, input model.CreateDestinationInput) (*model.Destination, error) {
 	destinationAPILog.Info("create destination", "name", input.Name, "type", input.Type)
 	dest := domaindest.DestinationFromCreateInput(input)
+	// A create has nothing stored, so a redacted value in it is refused rather than saved as a credential.
+	cfg, err := domaindest.RestoreRedactedConfig(dest.Type, dest.Config, nil)
+	if err != nil {
+		return nil, fmt.Errorf("createDestination: %w", err)
+	}
+	dest.Config = cfg
 	if err := a.Central.CreateDestination(ctx, dest); err != nil {
 		destinationAPILog.Error("create destination failed", "name", input.Name, "error", err)
 		return nil, fmt.Errorf("createDestination: %w", err)
@@ -70,6 +76,13 @@ func (a *DestinationAPI) UpdateDestination(ctx context.Context, input model.Upda
 	}
 	updated := *current
 	updated.ApplyUpdateInput(input)
+	// Credentials are returned redacted, so a client saving what it read sends the mask back: keep the
+	// stored value for each one.
+	cfg, err := domaindest.RestoreRedactedConfig(updated.Type, updated.Config, current.Config)
+	if err != nil {
+		return nil, fmt.Errorf("updateDestination: %w", err)
+	}
+	updated.Config = cfg
 	if err := a.Central.UpdateDestination(ctx, updated); err != nil {
 		destinationAPILog.Error("update destination failed", "name", input.Name, "error", err)
 		return nil, fmt.Errorf("updateDestination: %w", err)

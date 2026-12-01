@@ -44,12 +44,13 @@ func (d *Destination) ApplyUpdateInput(in model.UpdateDestinationInput) {
 	}
 }
 
-// ToDestinationModel converts a domain Destination to the agents-api GraphQL model.
+// ToDestinationModel converts a domain Destination to the agents-api GraphQL model. Credentials are
+// redacted (RedactConfig): every caller is an API response, and Central relays it to any role.
 func (d *Destination) ToDestinationModel() *model.Destination {
 	if d == nil {
 		return nil
 	}
-	cfg := copyStringAnyMap(d.Config)
+	cfg := RedactConfig(d.Type, d.Config)
 	if cfg == nil {
 		cfg = map[string]any{}
 	}
