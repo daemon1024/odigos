@@ -110,6 +110,7 @@ func (e *Engine) buildServiceGuardrailRecommendation(ctx context.Context, namesp
 		// replaced. Service and host names match case-insensitively at
 		// enforcement time, transaction identities exactly.
 		entry := repo.RecommendationRule{Rule: rule, Items: mergeAllowlist(rule != risk.RuleAllowedTransactions, g.RuleLists[rule], learned)}
+		entry.ListHash = repo.RuleListHash(entry.Items)
 		if rule == risk.RuleAllowedTransactions {
 			entry.Fingerprint = fingerprint
 		}
@@ -163,7 +164,7 @@ func sameRecommendationRules(a, b []repo.RecommendationRule) bool {
 		return false
 	}
 	for i := range a {
-		if a[i].Rule != b[i].Rule || a[i].Fingerprint != b[i].Fingerprint || !slices.Equal(a[i].Items, b[i].Items) {
+		if a[i].Rule != b[i].Rule || a[i].Fingerprint != b[i].Fingerprint || a[i].ListHash != b[i].ListHash || !slices.Equal(a[i].Items, b[i].Items) {
 			return false
 		}
 	}

@@ -79,6 +79,10 @@ type RecommendationRule struct {
 	// built under (see ServiceGuardrail.RuleFingerprints); empty for the rules
 	// that list service and host names.
 	Fingerprint string `json:"fingerprint,omitempty"`
+	// ListHash stamps the live counters checked against Items, so counts taken
+	// against an earlier list, even by a replica still holding it, are not shown
+	// next to this one.
+	ListHash string `json:"list_hash,omitempty"`
 	// Prior is what the rule looked like on the guardrail just before an apply
 	// turned it on, so a revert puts that back instead of dropping the rule
 	// whole. Nil until the recommendation is applied.
@@ -240,6 +244,16 @@ func ServiceGuardrailRecommendationID(namespace, service string) string {
 	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
+// RuleListHash identifies one proposed allowlist; see RecommendationRule.ListHash.
+func RuleListHash(items []string) string {
+	h := sha256.New()
+	for _, item := range items {
+		h.Write([]byte(item))
+		h.Write([]byte{0})
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
 // RecommendationFilter narrows ListRecommendations. Zero values mean "any".
 // Stale rows are excluded unless IncludeStale is set.
 type RecommendationFilter struct {
@@ -269,6 +283,7 @@ type RecommendationLiveDelta struct {
 	ScopeKey      string
 	TransactionID int64
 	Rule          RuleKey
+	ListHash      string
 	Held          int64
 	Broken        int64
 	FirstAt       time.Time

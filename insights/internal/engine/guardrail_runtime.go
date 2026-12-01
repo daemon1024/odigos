@@ -104,7 +104,7 @@ func (g *guardrailRuntime) shadowEvaluateService(ctx context.Context, cfg *Guard
 			continue
 		}
 		held := len(offending) == 0
-		g.shadow.addRule(card.id, serviceKey, rule, held, now)
+		g.shadow.addRule(card.id, serviceKey, rule, card.listHashes[rule], held, now)
 		if !held && full != nil {
 			g.keep(ctx, full, tx, repo.RecommendationRuleShadowReason(card.id, rule), 1, nil)
 		}

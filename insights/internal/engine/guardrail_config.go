@@ -50,9 +50,10 @@ type shadowSpec struct {
 // the per-trace path: the proposed lists as a guardrail so the same allowlist
 // extractors that police enforced rules can be reused unchanged.
 type shadowServiceCard struct {
-	id        string
-	rules     []repo.RuleKey
-	guardrail repo.ServiceGuardrail
+	id         string
+	rules      []repo.RuleKey
+	listHashes map[repo.RuleKey]string
+	guardrail  repo.ServiceGuardrail
 }
 
 // maxShadowSpecsPerTransaction bounds the per-trace cost of shadow evaluation:
@@ -183,13 +184,14 @@ func loadShadowServiceCards(ctx context.Context, r repo.Repository) (map[string]
 		if len(rec.Rules) == 0 {
 			continue
 		}
-		card := shadowServiceCard{id: rec.ID, guardrail: repo.ServiceGuardrail{
+		card := shadowServiceCard{id: rec.ID, listHashes: make(map[repo.RuleKey]string, len(rec.Rules)), guardrail: repo.ServiceGuardrail{
 			Scope: repo.ScopeService, ScopeKey: rec.ScopeKey,
 			RuleLists: make(map[repo.RuleKey][]string, len(rec.Rules)),
 			RuleModes: make(map[repo.RuleKey]repo.RuleMode, len(rec.Rules)),
 		}}
 		for _, rule := range rec.Rules {
 			card.rules = append(card.rules, rule.Rule)
+			card.listHashes[rule.Rule] = rule.ListHash
 			card.guardrail.RuleLists[rule.Rule] = rule.Items
 			card.guardrail.RuleModes[rule.Rule] = repo.RuleModeEnforce
 			if rule.Fingerprint != "" {

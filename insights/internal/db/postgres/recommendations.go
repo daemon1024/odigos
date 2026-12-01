@@ -137,19 +137,24 @@ const (
 
 const recommendationFrom = `
 	FROM guardrail_recommendations AS r
-	LEFT JOIN (
-		SELECT recommendation_id, sum(held)::bigint AS live_held, sum(broken)::bigint AS live_broken,
+	LEFT JOIN LATERAL (
+		SELECT sum(held)::bigint AS live_held, sum(broken)::bigint AS live_broken,
 		       min(first_at) AS live_first_at, max(last_at) AS live_last_at,
 		       array_agg(concat_ws('|', rule_key, held, broken,
 		                           (extract(epoch FROM first_at) * 1000)::bigint, (extract(epoch FROM last_at) * 1000)::bigint))
 		           FILTER (WHERE rule_key <> '') AS live_by_rule
 		FROM (
-			SELECT recommendation_id, rule_key, sum(held)::bigint AS held, sum(broken)::bigint AS broken,
-			       min(first_at) AS first_at, max(last_at) AS last_at
-			FROM recommendation_live_counts GROUP BY recommendation_id, rule_key
+			SELECT c.rule_key, sum(c.held)::bigint AS held, sum(c.broken)::bigint AS broken,
+			       min(c.first_at) AS first_at, max(c.last_at) AS last_at
+			FROM recommendation_live_counts AS c
+			WHERE c.recommendation_id = r.recommendation_id
+			  -- A rule counts only what was checked against its current list.
+			  AND (c.rule_key = '' OR c.list_hash = (
+			      SELECT COALESCE(e->>'list_hash', '') FROM jsonb_array_elements(r.rules::jsonb) AS e
+			      WHERE e->>'rule' = c.rule_key LIMIT 1))
+			GROUP BY c.rule_key
 		) AS per_rule
-		GROUP BY recommendation_id
-	) AS lc ON lc.recommendation_id = r.recommendation_id
+	) AS lc ON true
 	LEFT JOIN transactions AS t ON t.transaction_id = r.transaction_id
 	` + namespaceJoin
 
@@ -320,8 +325,8 @@ func (r *Repo) AddRecommendationLiveCounts(ctx context.Context, deltas []repo.Re
 	for _, d := range deltas {
 		scope, scopeKey := repo.NormalizeRecommendationScope(d.Scope, d.ScopeKey, d.TransactionID)
 		rows = append(rows, keyed{
-			key:  string(scope) + "\x00" + scopeKey + "\x00" + d.ID + "\x00" + string(d.Rule),
-			args: []any{string(scope), scopeKey, d.ID, string(d.Rule), d.TransactionID, int64(d.Held), int64(d.Broken), d.FirstAt, d.LastAt},
+			key:  string(scope) + "\x00" + scopeKey + "\x00" + d.ID + "\x00" + string(d.Rule) + "\x00" + d.ListHash,
+			args: []any{string(scope), scopeKey, d.ID, string(d.Rule), d.ListHash, d.TransactionID, int64(d.Held), int64(d.Broken), d.FirstAt, d.LastAt},
 		})
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].key < rows[j].key })
@@ -331,9 +336,9 @@ func (r *Repo) AddRecommendationLiveCounts(ctx context.Context, deltas []repo.Re
 	}
 	err := execBatch(ctx, r.pool,
 		`INSERT INTO recommendation_live_counts AS c
-			(scope_type, scope_key, recommendation_id, rule_key, transaction_id, held, broken, first_at, last_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-		 ON CONFLICT (scope_type, scope_key, recommendation_id, rule_key) DO UPDATE SET
+			(scope_type, scope_key, recommendation_id, rule_key, list_hash, transaction_id, held, broken, first_at, last_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		 ON CONFLICT (scope_type, scope_key, recommendation_id, rule_key, list_hash) DO UPDATE SET
 			held = c.held + EXCLUDED.held,
 			broken = c.broken + EXCLUDED.broken,
 			first_at = LEAST(c.first_at, EXCLUDED.first_at),

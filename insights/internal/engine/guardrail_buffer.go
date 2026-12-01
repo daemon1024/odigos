@@ -141,9 +141,9 @@ func (b *shadowBuffer) add(id string, transactionID int64, held bool, at time.Ti
 
 // addRule records one live trace on which a proposed rule of a service
 // guardrail card held or broke; each rule keeps its own counter.
-func (b *shadowBuffer) addRule(id, serviceKey string, rule repo.RuleKey, held bool, at time.Time) {
-	b.record(id+"\x00"+string(rule), repo.RecommendationLiveDelta{
-		ID: id, Scope: repo.ScopeService, ScopeKey: serviceKey, Rule: rule,
+func (b *shadowBuffer) addRule(id, serviceKey string, rule repo.RuleKey, listHash string, held bool, at time.Time) {
+	b.record(id+"\x00"+string(rule)+"\x00"+listHash, repo.RecommendationLiveDelta{
+		ID: id, Scope: repo.ScopeService, ScopeKey: serviceKey, Rule: rule, ListHash: listHash,
 	}, held, at)
 }
 

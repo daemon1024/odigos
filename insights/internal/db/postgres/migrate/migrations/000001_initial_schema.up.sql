@@ -221,12 +221,14 @@ CREATE TABLE IF NOT EXISTS recommendation_live_counts (
     scope_key         text NOT NULL,
     recommendation_id text NOT NULL,
     rule_key          text NOT NULL DEFAULT '',
+    -- The rule's list_hash the counts were checked against.
+    list_hash         text NOT NULL DEFAULT '',
     transaction_id    bigint NOT NULL DEFAULT 0,
     held              bigint NOT NULL DEFAULT 0,
     broken            bigint NOT NULL DEFAULT 0,
     first_at          timestamptz NOT NULL,
     last_at           timestamptz NOT NULL,
-    PRIMARY KEY (scope_type, scope_key, recommendation_id, rule_key)
+    PRIMARY KEY (scope_type, scope_key, recommendation_id, rule_key, list_hash)
 );
 CREATE INDEX IF NOT EXISTS recommendation_live_counts_id_idx ON recommendation_live_counts (recommendation_id);
 CREATE INDEX IF NOT EXISTS recommendation_live_counts_tx_idx ON recommendation_live_counts (transaction_id);
