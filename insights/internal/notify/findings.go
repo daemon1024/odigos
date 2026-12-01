@@ -54,18 +54,14 @@ func EventFromAnomaly(a repo.AnomalyIssue, action repo.DispatchAction) Event {
 
 // EventFromViolation maps a guardrail violation group to an Event.
 func EventFromViolation(g repo.GuardrailViolationGroup, action repo.DispatchAction) Event {
-	label := string(g.RuleKey)
-	if rule, ok := risk.GuardrailRuleByKey(g.RuleKey); ok {
-		label = rule.Label
-	}
 	return Event{
 		Key:         repo.ViolationFindingKey(g.ScopeKey, g.RuleKey, g.Offending),
 		Kind:        KindViolation,
 		Action:      action,
 		Service:     g.Service,
 		Namespace:   g.Namespace,
-		Title:       label,
-		Summary:     risk.ViolationSummary(label, g.Offending),
+		Title:       risk.ViolationTitle(g.RuleKey),
+		Summary:     risk.ViolationSummary(g.RuleKey, g.Offending),
 		Offending:   g.Offending,
 		Score:       g.MaxScore,
 		Severity:    risk.SeverityForScore(g.MaxScore),

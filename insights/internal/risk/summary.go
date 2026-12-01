@@ -7,12 +7,61 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
+// ViolationTitle names a guardrail violation finding by what happened.
+func ViolationTitle(key repo.RuleKey) string {
+	rule, ok := GuardrailRuleByKey(key)
+	switch {
+	case !ok:
+		return string(key)
+	case rule.ViolationTitle != "":
+		return rule.ViolationTitle
+	default:
+		return rule.Label
+	}
+}
+
 // ViolationSummary is the render-ready sentence for a guardrail violation. It
 // deliberately omits the service: callers show service and title separately,
 // so the sentence only adds what broke the rule. Shared by the product API
 // and the notifier so a Slack message reads like the findings feed.
-func ViolationSummary(ruleLabel, offending string) string {
-	return fmt.Sprintf("%s broken by %s.", ruleLabel, offending)
+func ViolationSummary(key repo.RuleKey, offending string) string {
+	rule, ok := GuardrailRuleByKey(key)
+	if !ok {
+		return fmt.Sprintf("%s broken by %s.", key, offending)
+	}
+	if rule.NewItem == "" {
+		return fmt.Sprintf("%s broken by %s.", rule.Label, offending)
+	}
+	if key == RuleAllowedTransactions {
+		offending = describeTransaction(offending)
+	}
+	return fmt.Sprintf("%s: %s.", rule.NewItem, offending)
+}
+
+// describeTransaction renders a transaction identity (see repo.TransactionIdentity)
+// for prose: "HTTP\tGET /a [http.response.status_code=404]" reads "HTTP GET /a returning 404".
+func describeTransaction(identity string) string {
+	kind, operation, found := strings.Cut(identity, "\t")
+	if !found {
+		kind, operation = "", identity
+	}
+	name, dims := repo.SplitOperationIdentity(operation)
+	parts := make([]string, 0, len(dims)+2)
+	if kind != "" {
+		parts = append(parts, kind)
+	}
+	parts = append(parts, name)
+	for _, d := range dims {
+		switch d.Key {
+		case repo.IdentityDimHTTPStatusCode:
+			parts = append(parts, "returning "+d.Value)
+		case repo.IdentityDimRPCGRPCStatus:
+			parts = append(parts, "returning gRPC status "+d.Value)
+		default:
+			parts = append(parts, fmt.Sprintf("with %s=%s", d.Key, d.Value))
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 // AnomalySummary is the render-ready sentence for an anomaly finding: the

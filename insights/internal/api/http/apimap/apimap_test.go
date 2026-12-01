@@ -262,7 +262,7 @@ func TestViolationSummaryOnDetail(t *testing.T) {
 		Service: "frontend", Namespace: "default", ScopeKey: "default/frontend",
 		RuleKey: "allowed_callees", Offending: "currency", Occurrences: 12, MaxScore: 60,
 	})
-	if d.Summary != "Allowed callees broken by currency." {
+	if d.Summary != "New call to: currency." {
 		t.Errorf("summary = %q", d.Summary)
 	}
 	if strings.Contains(d.Summary, "frontend") {

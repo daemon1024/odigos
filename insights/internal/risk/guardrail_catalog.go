@@ -49,57 +49,67 @@ const (
 // violated rule is a declared-intent break, not a fuzzy anomaly - so an
 // enforced violation lands in the "high" band on its own.
 type GuardrailRule struct {
-	Key       repo.RuleKey
-	Source    repo.SignalSource
-	Category  Category
-	Weight    int
-	Label     string       // editor heading, e.g. "Allowed callers"
-	Desc      string       // one-line "what it enforces"
-	Hint      string       // editor textarea hint
-	SeedFacet ProfileFacet // which observed facet pre-fills the allowlist
+	Key            repo.RuleKey
+	Source         repo.SignalSource
+	Category       Category
+	Weight         int
+	Label          string       // editor heading, e.g. "Allowed callers"
+	ViolationTitle string       // finding title, e.g. "Caller not allowed"
+	NewItem        string       // leads the finding summary, e.g. "New caller" in "New caller: shop/frontend."
+	Desc           string       // one-line "what it enforces"
+	Hint           string       // editor textarea hint
+	SeedFacet      ProfileFacet // which observed facet pre-fills the allowlist
 }
 
 // GuardrailRules is the rule-type catalog. One line per rule type.
 var GuardrailRules = []GuardrailRule{
 	{
-		Key:       RuleAllowedCallers,
-		Source:    SignalForbiddenCaller,
-		Category:  CategoryLateralMovement,
-		Weight:    60,
-		Label:     "Allowed callers",
-		Desc:      "Only these services may call this service; any other caller is a violation (inbound).",
-		Hint:      "Comma- or newline-separated service names allowed to call this service.",
-		SeedFacet: FacetCallers,
+		Key:            RuleAllowedCallers,
+		Source:         SignalForbiddenCaller,
+		Category:       CategoryLateralMovement,
+		Weight:         60,
+		Label:          "Allowed callers",
+		ViolationTitle: "Caller not allowed",
+		NewItem:        "New caller",
+		Desc:           "Only these services may call this service; any other caller is a violation (inbound).",
+		Hint:           "Comma- or newline-separated service names allowed to call this service.",
+		SeedFacet:      FacetCallers,
 	},
 	{
-		Key:       RuleAllowedCallees,
-		Source:    SignalForbiddenCallee,
-		Category:  CategoryLateralMovement,
-		Weight:    55,
-		Label:     "Allowed callees",
-		Desc:      "This service may only call these internal services; any other dependency is a violation (outbound).",
-		Hint:      "Comma- or newline-separated internal service names this service is allowed to call.",
-		SeedFacet: FacetCallees,
+		Key:            RuleAllowedCallees,
+		Source:         SignalForbiddenCallee,
+		Category:       CategoryLateralMovement,
+		Weight:         55,
+		Label:          "Allowed callees",
+		ViolationTitle: "Call not allowed",
+		NewItem:        "New call to",
+		Desc:           "This service may only call these internal services; any other dependency is a violation (outbound).",
+		Hint:           "Comma- or newline-separated internal service names this service is allowed to call.",
+		SeedFacet:      FacetCallees,
 	},
 	{
-		Key:       RuleAllowedEgress,
-		Source:    SignalForbiddenEgress,
-		Category:  CategoryExfiltration,
-		Weight:    55,
-		Label:     "Allowed egress",
-		Desc:      "This service may only reach these external destinations; any other egress is a violation.",
-		Hint:      "Comma- or newline-separated external destinations. Use host (e.g. api.stripe.com) to allow any port, or host:port (e.g. api.stripe.com:443) to pin a port.",
-		SeedFacet: FacetEgress,
+		Key:            RuleAllowedEgress,
+		Source:         SignalForbiddenEgress,
+		Category:       CategoryExfiltration,
+		Weight:         55,
+		Label:          "Allowed egress",
+		ViolationTitle: "Destination not allowed",
+		NewItem:        "New external destination",
+		Desc:           "This service may only reach these external destinations; any other egress is a violation.",
+		Hint:           "Comma- or newline-separated external destinations. Use host (e.g. api.stripe.com) to allow any port, or host:port (e.g. api.stripe.com:443) to pin a port.",
+		SeedFacet:      FacetEgress,
 	},
 	{
-		Key:       RuleAllowedTransactions,
-		Source:    SignalForbiddenTransaction,
-		Category:  CategoryRecon,
-		Weight:    40,
-		Label:     "Allowed transactions",
-		Desc:      "This service may only expose these transactions; any new operation/kind is a violation.",
-		Hint:      "One entry per line as KIND operation (e.g. HTTP GET /products, GRPC myapp.User/Login).",
-		SeedFacet: FacetTransactions,
+		Key:            RuleAllowedTransactions,
+		Source:         SignalForbiddenTransaction,
+		Category:       CategoryRecon,
+		Weight:         40,
+		Label:          "Allowed transactions",
+		ViolationTitle: "Transaction not allowed",
+		NewItem:        "New transaction",
+		Desc:           "This service may only expose these transactions; any new operation/kind is a violation.",
+		Hint:           "One entry per line as KIND operation (e.g. HTTP GET /products, GRPC myapp.User/Login).",
+		SeedFacet:      FacetTransactions,
 	},
 	{
 		Key:      RuleAttributeCorrelation,

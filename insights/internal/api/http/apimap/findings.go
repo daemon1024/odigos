@@ -136,14 +136,14 @@ func FromGuardrailViolationDetail(g repo.GuardrailViolationGroup) apitypes.Guard
 		FirstSeen:   v.FirstSeen,
 		LastSeen:    v.LastSeen,
 		Status:      v.Status,
-		Summary:     ViolationSummary(v.RuleLabel, v.Offending),
+		Summary:     ViolationSummary(g.RuleKey, g.Offending),
 	}
 }
 
 // ViolationSummary is the render-ready investigate/list sentence for a guardrail
 // violation. The UI should display it as-is. Shared with the notifier via risk.
-func ViolationSummary(ruleLabel, offending string) string {
-	return risk.ViolationSummary(ruleLabel, offending)
+func ViolationSummary(key repo.RuleKey, offending string) string {
+	return risk.ViolationSummary(key, offending)
 }
 
 // AnomalySummary is the render-ready list sentence for an anomaly finding.
@@ -283,8 +283,8 @@ func FindingFromViolation(g repo.GuardrailViolationGroup) apitypes.Finding {
 		Kind:        apitypes.Violation,
 		Service:     g.Service,
 		Namespace:   g.Namespace,
-		Title:       ruleLabel(g.RuleKey),
-		Summary:     ViolationSummary(ruleLabel(g.RuleKey), g.Offending),
+		Title:       risk.ViolationTitle(g.RuleKey),
+		Summary:     ViolationSummary(g.RuleKey, g.Offending),
 		Offending:   g.Offending,
 		Score:       g.MaxScore,
 		Severity:    severityFor(g.MaxScore),
