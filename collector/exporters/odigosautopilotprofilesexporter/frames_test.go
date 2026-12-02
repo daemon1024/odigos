@@ -1,7 +1,6 @@
 package odigosautopilotprofilesexporter
 
 import (
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,17 +49,4 @@ func TestRootFirstJavaFramesKeepsLibraryFrames(t *testing.T) {
 	names, types := rootFirstJavaFrames(in, jvmTypes(len(in)))
 	assert.Equal(t, []string{"com.app.Root.run", testTomcat, "void org.springframework.web.servlet.FrameworkServlet.service()", testSpring, "com.app.Leaf.run"}, names)
 	assert.Equal(t, jvmTypes(5), types)
-}
-
-func TestRootFirstJavaFramesCapKeepsLeafMost(t *testing.T) {
-	var in []string
-	for i := 0; i < 80; i++ {
-		in = append(in, fmt.Sprintf("com.app.F%d.run", i))
-	}
-	names, types := rootFirstJavaFrames(in, jvmTypes(len(in)))
-	assert.Len(t, names, 64)
-	assert.Len(t, types, 64)
-	// leaf-most 64 frames (F0..F63), root-first.
-	assert.Equal(t, "com.app.F63.run", names[0])
-	assert.Equal(t, "com.app.F0.run", names[63])
 }

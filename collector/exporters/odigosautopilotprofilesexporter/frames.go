@@ -9,15 +9,11 @@ import (
 const (
 	frameTypeJVM     = "jvm"
 	frameTypeHotspot = "hotspot"
-
-	// maxFramesPerSample caps stack depth written per profile sample after filtering.
-	maxFramesPerSample = 64
 )
 
 // rootFirstJavaFrames keeps jvm/hotspot frames with non-empty names and reverses
 // leaf-first stacks to root-first. Parallel arrays stay aligned. Runtime and
-// Odigos instrumentation frames are dropped. Stacks deeper than
-// maxFramesPerSample keep their leaf-most frames.
+// Odigos instrumentation frames are dropped.
 func rootFirstJavaFrames(names, frameTypes []string) (outNames, outTypes []string) {
 	n := len(names)
 	if n == 0 || n != len(frameTypes) {
@@ -41,9 +37,6 @@ func rootFirstJavaFrames(names, frameTypes []string) (outNames, outTypes []strin
 	}
 	if len(outNames) == 0 {
 		return nil, nil
-	}
-	if len(outNames) > maxFramesPerSample {
-		outNames, outTypes = outNames[:maxFramesPerSample], outTypes[:maxFramesPerSample]
 	}
 	for i, j := 0, len(outNames)-1; i < j; i, j = i+1, j-1 {
 		outNames[i], outNames[j] = outNames[j], outNames[i]

@@ -98,6 +98,81 @@ func TestInsertStacks_DifferentStacksSameSpan(t *testing.T) {
 	assert.Len(t, fields, 2)
 }
 
+// testProfiles builds pprofile.Profiles of Java stacks whose samples all link to one span.
+type testProfiles struct {
+	pd pprofile.Profiles
+	sp pprofile.ScopeProfiles
+}
+
+func newTestProfiles(traceID pcommon.TraceID, spanID pcommon.SpanID) *testProfiles {
+	pd := pprofile.NewProfiles()
+	dic := pd.Dictionary()
+	dic.StringTable().Append("")
+	dic.LinkTable().AppendEmpty()
+	link := dic.LinkTable().AppendEmpty()
+	link.SetTraceID(traceID)
+	link.SetSpanID(spanID)
+	dic.StackTable().AppendEmpty()
+	dic.LocationTable().AppendEmpty()
+	dic.FunctionTable().AppendEmpty()
+	b := &testProfiles{pd: pd, sp: pd.ResourceProfiles().AppendEmpty().ScopeProfiles().AppendEmpty()}
+	attrs := dic.AttributeTable()
+	attrs.AppendEmpty()
+	frameTypeAttr := attrs.AppendEmpty()
+	frameTypeAttr.SetKeyStrindex(b.str(profileFrameTypeKey))
+	frameTypeAttr.Value().SetStr("jvm")
+	return b
+}
+
+func (b *testProfiles) str(s string) int32 {
+	strs := b.pd.Dictionary().StringTable()
+	strs.Append(s)
+	return int32(strs.Len() - 1)
+}
+
+// stack builds a root-first Java stack and returns its stack-table index.
+func (b *testProfiles) stack(rootFirst ...string) int32 {
+	dic := b.pd.Dictionary()
+	st := dic.StackTable().AppendEmpty()
+	for i := len(rootFirst) - 1; i >= 0; i-- {
+		fn := dic.FunctionTable().AppendEmpty()
+		fn.SetNameStrindex(b.str(rootFirst[i]))
+		loc := dic.LocationTable().AppendEmpty()
+		loc.AttributeIndices().Append(1)
+		loc.Lines().AppendEmpty().SetFunctionIndex(int32(dic.FunctionTable().Len() - 1))
+		st.LocationIndices().Append(int32(dic.LocationTable().Len() - 1))
+	}
+	return int32(dic.StackTable().Len() - 1)
+}
+
+func (b *testProfiles) addProfile(sampleType string, stacks ...int32) {
+	prof := b.sp.Profiles().AppendEmpty()
+	prof.SetTime(pcommon.NewTimestampFromTime(time.Unix(100, 0)))
+	prof.SampleType().SetTypeStrindex(b.str(sampleType))
+	for _, s := range stacks {
+		sample := prof.Samples().AppendEmpty()
+		sample.SetStackIndex(s)
+		sample.SetLinkIndex(1)
+	}
+}
+
+func TestProfileStacksFrom_KeepsEveryFrame(t *testing.T) {
+	b := newTestProfiles(pcommon.TraceID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}, pcommon.SpanID{1, 2, 3, 4, 5, 6, 7, 8})
+	const depth = 2000
+	rootFirst := make([]string, depth)
+	for i := range rootFirst {
+		rootFirst[i] = fmt.Sprintf("void com.app.F%d.run()", i)
+	}
+	b.addProfile("samples", b.stack(rootFirst...))
+
+	stacks := profileStacksFrom(b.pd)
+	require.Len(t, stacks, 1)
+	frames := stacks[0].Frames
+	require.Len(t, frames, depth)
+	assert.Equal(t, "void com.app.F0.run()", frames[0].FunctionName)
+	assert.Equal(t, fmt.Sprintf("void com.app.F%d.run()", depth-1), frames[depth-1].FunctionName)
+}
+
 // roundTrips counts the requests a client sends: a single command or a whole pipeline each count once.
 type roundTrips struct{ n int }
 
@@ -184,61 +259,15 @@ func TestProfileStacksFrom_EventAndSamplesSameSpanSameReport(t *testing.T) {
 
 	traceID := pcommon.TraceID{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}
 	spanID := pcommon.SpanID{1, 2, 3, 4, 5, 6, 7, 8}
-	reportTime := pcommon.NewTimestampFromTime(time.Unix(100, 0))
 
-	pd := pprofile.NewProfiles()
-	dic := pd.Dictionary()
-	strs := dic.StringTable()
-	str := func(s string) int32 {
-		strs.Append(s)
-		return int32(strs.Len() - 1)
-	}
-	str("")
-	dic.LinkTable().AppendEmpty()
-	link := dic.LinkTable().AppendEmpty()
-	link.SetTraceID(traceID)
-	link.SetSpanID(spanID)
-	dic.StackTable().AppendEmpty()
-	dic.LocationTable().AppendEmpty()
-	dic.FunctionTable().AppendEmpty()
-	attrs := dic.AttributeTable()
-	attrs.AppendEmpty()
-	frameTypeAttr := attrs.AppendEmpty()
-	frameTypeAttr.SetKeyStrindex(str(profileFrameTypeKey))
-	frameTypeAttr.Value().SetStr("jvm")
+	b := newTestProfiles(traceID, spanID)
+	eventStack := b.stack("void com.app.Api.handle()", "void com.app.Service.run()")
+	cpuStackA := b.stack("void com.app.Api.handle()", "void com.app.Service.run()", "void com.app.Scorer.score()")
+	cpuStackB := b.stack("void com.app.Api.handle()", "void com.app.Service.run()", "void com.app.Renderer.render()")
+	b.addProfile("events", eventStack)
+	b.addProfile("samples", cpuStackA, cpuStackB, cpuStackA)
 
-	// stack builds a root-first Java stack and returns its stack-table index.
-	stack := func(rootFirst ...string) int32 {
-		st := dic.StackTable().AppendEmpty()
-		for i := len(rootFirst) - 1; i >= 0; i-- {
-			fn := dic.FunctionTable().AppendEmpty()
-			fn.SetNameStrindex(str(rootFirst[i]))
-			loc := dic.LocationTable().AppendEmpty()
-			loc.AttributeIndices().Append(1)
-			loc.Lines().AppendEmpty().SetFunctionIndex(int32(dic.FunctionTable().Len() - 1))
-			st.LocationIndices().Append(int32(dic.LocationTable().Len() - 1))
-		}
-		return int32(dic.StackTable().Len() - 1)
-	}
-	eventStack := stack("void com.app.Api.handle()", "void com.app.Service.run()")
-	cpuStackA := stack("void com.app.Api.handle()", "void com.app.Service.run()", "void com.app.Scorer.score()")
-	cpuStackB := stack("void com.app.Api.handle()", "void com.app.Service.run()", "void com.app.Renderer.render()")
-
-	sp := pd.ResourceProfiles().AppendEmpty().ScopeProfiles().AppendEmpty()
-	addProfile := func(sampleType string, stacks ...int32) {
-		prof := sp.Profiles().AppendEmpty()
-		prof.SetTime(reportTime)
-		prof.SampleType().SetTypeStrindex(str(sampleType))
-		for _, s := range stacks {
-			sample := prof.Samples().AppendEmpty()
-			sample.SetStackIndex(s)
-			sample.SetLinkIndex(1)
-		}
-	}
-	addProfile("events", eventStack)
-	addProfile("samples", cpuStackA, cpuStackB, cpuStackA)
-
-	stacks := profileStacksFrom(pd)
+	stacks := profileStacksFrom(b.pd)
 	require.Len(t, stacks, 4)
 
 	pr := &profilesRedis{rdb: rdb, logger: zap.NewNop(), keyTTL: 2 * defaultGroupByTraceWaitDuration}
