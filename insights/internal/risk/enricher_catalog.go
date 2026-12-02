@@ -146,6 +146,17 @@ func EnricherWeight(source repo.SignalSource) (int, bool) {
 	return 0, false
 }
 
+// HasAttackSignal reports whether an assessment carries an enricher signal: a
+// sign of an attack, not just of something new.
+func HasAttackSignal(a Assessment) bool {
+	for _, s := range a.Signals {
+		if _, ok := EnricherWeight(s.Source); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // DefaultList returns the built-in default list for an enricher list key, or nil
 // if no enricher defines that key. Used by both the engine (as the fallback when
 // a scope has no override) and the editor (to pre-fill the textarea).

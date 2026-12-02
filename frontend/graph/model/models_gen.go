@@ -862,6 +862,8 @@ type Insights struct {
 	Observations        []*InsightsObservationSummary `json:"observations"`
 	Observation         *InsightsObservation          `json:"observation,omitempty"`
 	Findings            []*InsightsFinding            `json:"findings"`
+	Upgrades            []*InsightsUpgrade            `json:"upgrades"`
+	Upgrade             *InsightsUpgradeDetail        `json:"upgrade,omitempty"`
 	Anomalies           []*InsightsAnomalySummary     `json:"anomalies"`
 	Anomaly             *InsightsAnomalyIssue         `json:"anomaly,omitempty"`
 	Policies            []*InsightsPolicy             `json:"policies"`
@@ -911,8 +913,10 @@ type InsightsAnomalyClassFinding struct {
 type InsightsAnomalyIssue struct {
 	TransactionID string `json:"transactionId"`
 	Signature     string `json:"signature"`
-	Service       string `json:"service"`
-	Namespace     string `json:"namespace"`
+	// The upgrade (container.image.tag) that caused the anomaly, if any.
+	CausedByVersion *string `json:"causedByVersion,omitempty"`
+	Service         string  `json:"service"`
+	Namespace       string  `json:"namespace"`
 	// Full canonical identity string.
 	Operation string `json:"operation"`
 	// Entry-span operation without dimension suffixes.
@@ -1277,6 +1281,15 @@ type InsightsFinding struct {
 	ScopeKey *string `json:"scopeKey,omitempty"`
 	// Violation drill-down key; set when kind is violation.
 	RuleKey *string `json:"ruleKey,omitempty"`
+	// Upgrades: the version (container.image.tag) the service moved to.
+	Version *string `json:"version,omitempty"`
+	// Upgrades: the version the service ran before.
+	PreviousVersion *string `json:"previousVersion,omitempty"`
+	// Anomalies and violations: the upgrade that caused the finding. A caller
+	// violation is caused by the caller's upgrade (its offending service).
+	CausedByVersion *string `json:"causedByVersion,omitempty"`
+	// Upgrades: how many findings the upgrade caused.
+	Changes *int `json:"changes,omitempty"`
 }
 
 type InsightsGuardrail struct {
@@ -1294,11 +1307,19 @@ type InsightsGuardrailInput struct {
 	Rules    []*InsightsGuardrailRuleInput  `json:"rules"`
 }
 
+type InsightsGuardrailLearnedItem struct {
+	Item string `json:"item"`
+	// The release that auto-learned it, e.g. "payments-api 1.1.0".
+	Release string `json:"release"`
+}
+
 type InsightsGuardrailRule struct {
 	Key       string           `json:"key"`
 	Label     string           `json:"label"`
 	Mode      InsightsRuleMode `json:"mode"`
 	Allowlist []string         `json:"allowlist,omitempty"`
+	// Allowlist items a release auto-learned, each with that release.
+	LearnedFrom []*InsightsGuardrailLearnedItem `json:"learnedFrom,omitempty"`
 	// Cross-span correlation specs. Only used by `attribute_correlation`
 	// (transaction-scoped): each spec asserts two captured span attributes stay
 	// consistent within one trace.
@@ -1495,9 +1516,10 @@ type InsightsPolicy struct {
 	// JSON-encoded map[string]int of per-signal weights.
 	SignalWeights *string `json:"signalWeights,omitempty"`
 	// JSON-encoded map[string][]string of enricher keyword lists.
-	EnricherLists *string             `json:"enricherLists,omitempty"`
-	Scope         InsightsPolicyScope `json:"scope"`
-	ScopeKey      string              `json:"scopeKey"`
+	EnricherLists *string              `json:"enricherLists,omitempty"`
+	Scope         InsightsPolicyScope  `json:"scope"`
+	ScopeKey      string               `json:"scopeKey"`
+	UpgradeMode   *InsightsUpgradeMode `json:"upgradeMode,omitempty"`
 }
 
 type InsightsPolicyInput struct {
@@ -1510,9 +1532,10 @@ type InsightsPolicyInput struct {
 	// JSON-encoded map[string]int of per-signal weights.
 	SignalWeights *string `json:"signalWeights,omitempty"`
 	// JSON-encoded map[string][]string of enricher keyword lists.
-	EnricherLists *string             `json:"enricherLists,omitempty"`
-	Scope         InsightsPolicyScope `json:"scope"`
-	ScopeKey      string              `json:"scopeKey"`
+	EnricherLists *string              `json:"enricherLists,omitempty"`
+	Scope         InsightsPolicyScope  `json:"scope"`
+	ScopeKey      string               `json:"scopeKey"`
+	UpgradeMode   *InsightsUpgradeMode `json:"upgradeMode,omitempty"`
 }
 
 type InsightsPromoteResult struct {
@@ -1725,6 +1748,51 @@ type InsightsRecommendationRule struct {
 	LiveSince *string `json:"liveSince,omitempty"`
 	// Null until the first live trace was checked against this rule.
 	LiveLast *string `json:"liveLast,omitempty"`
+}
+
+type InsightsReleaseChange struct {
+	Kind            string                           `json:"kind"`
+	Title           string                           `json:"title"`
+	TargetService   *string                          `json:"targetService,omitempty"`
+	TargetOperation *string                          `json:"targetOperation,omitempty"`
+	Count           int                              `json:"count"`
+	Score           int                              `json:"score"`
+	Severity        string                           `json:"severity"`
+	Status          string                           `json:"status"`
+	Libraries       []string                         `json:"libraries"`
+	Latency         *InsightsReleaseLatency          `json:"latency,omitempty"`
+	Payload         *InsightsReleasePayload          `json:"payload,omitempty"`
+	Downstream      []*InsightsReleaseDownstreamItem `json:"downstream"`
+	Guardrails      []*InsightsReleaseGuardrailItem  `json:"guardrails"`
+	Details         []string                         `json:"details"`
+	// file_access only: the paths the release's sample traces opened.
+	Files []string `json:"files"`
+}
+
+type InsightsReleaseDownstreamItem struct {
+	Item     string  `json:"item"`
+	Known    bool    `json:"known"`
+	Response *string `json:"response,omitempty"`
+}
+
+type InsightsReleaseGuardrailItem struct {
+	Service   string `json:"service"`
+	RuleKey   string `json:"ruleKey"`
+	RuleLabel string `json:"ruleLabel"`
+	Item      string `json:"item"`
+	Status    string `json:"status"`
+}
+
+type InsightsReleaseLatency struct {
+	ObservedUs int `json:"observedUs"`
+	BaselineUs int `json:"baselineUs"`
+}
+
+type InsightsReleasePayload struct {
+	// request or response.
+	Direction     string `json:"direction"`
+	ObservedBytes int    `json:"observedBytes"`
+	BaselineBytes int    `json:"baselineBytes"`
 }
 
 type InsightsRiskAssessment struct {
@@ -2032,6 +2100,42 @@ type InsightsTransactionStat struct {
 	// frozen, never promoted and never scored; the other classes keep working.
 	// Empty when no class saturated.
 	SaturatedClasses []InsightsDeviationClass `json:"saturatedClasses"`
+	// The service's release (image tag) this transaction auto-learned changes
+	// from, or that added it.
+	LearnedFrom *string `json:"learnedFrom,omitempty"`
+}
+
+// A version a service moved to, with the findings it caused.
+type InsightsUpgrade struct {
+	Namespace     string `json:"namespace"`
+	Service       string `json:"service"`
+	ContainerName string `json:"containerName"`
+	Version       string `json:"version"`
+	// Empty for the oldest kept version.
+	PreviousVersion string           `json:"previousVersion"`
+	FirstSeen       string           `json:"firstSeen"`
+	LastSeen        string           `json:"lastSeen"`
+	Changes         int              `json:"changes"`
+	Score           int              `json:"score"`
+	Severity        InsightsSeverity `json:"severity"`
+	LastChangeAt    *string          `json:"lastChangeAt,omitempty"`
+	// How many changes are held for review. More than 0 means it waits for a decision.
+	Held           int    `json:"held"`
+	LearningEndsAt string `json:"learningEndsAt"`
+	// Empty while undecided, else accepted or rejected.
+	ReviewDecision string  `json:"reviewDecision"`
+	ReviewedAt     *string `json:"reviewedAt,omitempty"`
+}
+
+type InsightsUpgradeDetail struct {
+	Upgrade        *InsightsUpgrade         `json:"upgrade"`
+	Changes        []*InsightsFinding       `json:"changes"`
+	ReleaseChanges []*InsightsReleaseChange `json:"releaseChanges"`
+}
+
+type InsightsUpgradeReviewResult struct {
+	Decision string `json:"decision"`
+	Findings int    `json:"findings"`
 }
 
 type InsightsViolationActionInput struct {
@@ -4407,16 +4511,18 @@ type InsightsFindingKind string
 const (
 	InsightsFindingKindAnomaly   InsightsFindingKind = "anomaly"
 	InsightsFindingKindViolation InsightsFindingKind = "violation"
+	InsightsFindingKindUpgrade   InsightsFindingKind = "upgrade"
 )
 
 var AllInsightsFindingKind = []InsightsFindingKind{
 	InsightsFindingKindAnomaly,
 	InsightsFindingKindViolation,
+	InsightsFindingKindUpgrade,
 }
 
 func (e InsightsFindingKind) IsValid() bool {
 	switch e {
-	case InsightsFindingKindAnomaly, InsightsFindingKindViolation:
+	case InsightsFindingKindAnomaly, InsightsFindingKindViolation, InsightsFindingKindUpgrade:
 		return true
 	}
 	return false
@@ -4981,6 +5087,50 @@ func (e *InsightsTransactionKind) UnmarshalGQL(v any) error {
 }
 
 func (e InsightsTransactionKind) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+// What findings caused by a recent service upgrade do.
+type InsightsUpgradeMode string
+
+const (
+	InsightsUpgradeModeAutoLearn     InsightsUpgradeMode = "auto_learn"
+	InsightsUpgradeModeReview        InsightsUpgradeMode = "review"
+	InsightsUpgradeModeAlwaysAnomaly InsightsUpgradeMode = "always_anomaly"
+)
+
+var AllInsightsUpgradeMode = []InsightsUpgradeMode{
+	InsightsUpgradeModeAutoLearn,
+	InsightsUpgradeModeReview,
+	InsightsUpgradeModeAlwaysAnomaly,
+}
+
+func (e InsightsUpgradeMode) IsValid() bool {
+	switch e {
+	case InsightsUpgradeModeAutoLearn, InsightsUpgradeModeReview, InsightsUpgradeModeAlwaysAnomaly:
+		return true
+	}
+	return false
+}
+
+func (e InsightsUpgradeMode) String() string {
+	return string(e)
+}
+
+func (e *InsightsUpgradeMode) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = InsightsUpgradeMode(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid InsightsUpgradeMode", str)
+	}
+	return nil
+}
+
+func (e InsightsUpgradeMode) MarshalGQL(w io.Writer) {
 	fmt.Fprint(w, strconv.Quote(e.String()))
 }
 

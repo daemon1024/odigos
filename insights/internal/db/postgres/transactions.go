@@ -260,7 +260,15 @@ func (r *Repo) ListTransactionStats(ctx context.Context, params repo.Transaction
 			COALESCE(a.volume, 0) AS volume, COALESCE(a.last_seen, 'epoch') AS last_seen,
 			COALESCE(p.total, 0) > 0 AS has_baseline,
 			COALESCE(p.total, 0) > 0 AND p.settled = p.total AS promoted,
-			p.saturated_classes
+			p.saturated_classes,
+			COALESCE(
+				(SELECT ai.caused_by_tag FROM anomaly_issues AS ai
+				 WHERE ai.transaction_id = t.transaction_id AND ai.learned ORDER BY ai.first_seen DESC LIMIT 1),
+				(SELECT gv.caused_by_tag FROM guardrail_violations AS gv
+				 WHERE gv.scope_type = 'service' AND gv.scope_key = `+transactionNamespace+` || '/' || t.service
+					AND gv.rule_key = 'allowed_transactions' AND gv.offending = t.entry_kind || E'\t' || t.operation AND gv.learned
+				 ORDER BY gv.first_seen DESC LIMIT 1),
+				'') AS learned_from
 		 FROM `+transactionsWithNamespace+`
 		 LEFT JOIN transaction_activity AS a ON a.transaction_id = t.transaction_id
 		 LEFT JOIN (
@@ -305,7 +313,7 @@ func scanTransactionStat(s rowScanner) (repo.TransactionStat, error) {
 	)
 	if err := s.Scan(
 		&stat.ID, &stat.Service, &stat.Namespace, &stat.Operation, &kind,
-		&stat.Volume, &stat.LastSeen, &stat.HasBaseline, &stat.Promoted, &saturated,
+		&stat.Volume, &stat.LastSeen, &stat.HasBaseline, &stat.Promoted, &saturated, &stat.LearnedFrom,
 	); err != nil {
 		return repo.TransactionStat{}, err
 	}

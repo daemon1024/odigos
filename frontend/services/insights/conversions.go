@@ -430,7 +430,15 @@ func TransactionStatToModel(stat TransactionStat) *model.InsightsTransactionStat
 		HasBaseline:        stat.HasBaseline,
 		Promoted:           stat.Promoted,
 		SaturatedClasses:   SaturatedClassesToModel(stat.SaturatedClasses),
+		LearnedFrom:        optionalString(stat.LearnedFrom),
 	}
+}
+
+func optionalString(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func TransactionStatsToModel(stats []TransactionStat) []*model.InsightsTransactionStat {
@@ -594,6 +602,7 @@ func PolicyToModel(policy Policy) (*model.InsightsPolicy, error) {
 		EnricherLists: enricherLists,
 		Scope:         PolicyScopeToModel(policy.Scope),
 		ScopeKey:      policy.ScopeKey,
+		UpgradeMode:   (*model.InsightsUpgradeMode)(policy.UpgradeMode),
 	}, nil
 }
 
@@ -658,7 +667,88 @@ func FindingToModel(finding Finding) *model.InsightsFinding {
 		TriggeredClasses:   mapSlice(finding.TriggeredClasses, DeviationClassToModel),
 		ScopeKey:           finding.ScopeKey,
 		RuleKey:            finding.RuleKey,
+		Version:            finding.Version,
+		PreviousVersion:    finding.PreviousVersion,
+		CausedByVersion:    finding.CausedByVersion,
+		Changes:            finding.Changes,
 	}
+}
+
+func UpgradeToModel(upgrade Upgrade) *model.InsightsUpgrade {
+	return &model.InsightsUpgrade{
+		Namespace:       upgrade.Namespace,
+		Service:         upgrade.Service,
+		ContainerName:   upgrade.ContainerName,
+		Version:         upgrade.Version,
+		PreviousVersion: upgrade.PreviousVersion,
+		FirstSeen:       upgrade.FirstSeen,
+		LastSeen:        upgrade.LastSeen,
+		Changes:         upgrade.Changes,
+		Score:           upgrade.Score,
+		Severity:        SeverityToModel(upgrade.Severity),
+		LastChangeAt:    upgrade.LastChangeAt,
+		Held:            upgrade.Held,
+		LearningEndsAt:  upgrade.LearningEndsAt,
+		ReviewDecision:  upgrade.ReviewDecision,
+		ReviewedAt:      upgrade.ReviewedAt,
+	}
+}
+
+func UpgradesToModel(upgrades []Upgrade) []*model.InsightsUpgrade {
+	return mapSlice(upgrades, UpgradeToModel)
+}
+
+func UpgradeDetailToModel(detail UpgradeDetail) *model.InsightsUpgradeDetail {
+	return &model.InsightsUpgradeDetail{
+		Upgrade:        UpgradeToModel(detail.Upgrade),
+		Changes:        FindingsToModel(detail.Changes),
+		ReleaseChanges: mapSlice(detail.ReleaseChanges, ReleaseChangeToModel),
+	}
+}
+
+func ReleaseChangeToModel(change ReleaseChange) *model.InsightsReleaseChange {
+	out := &model.InsightsReleaseChange{
+		Kind:      change.Kind,
+		Title:     change.Title,
+		Count:     int(change.Count),
+		Score:     change.Score,
+		Severity:  change.Severity,
+		Status:    change.Status,
+		Libraries: change.Libraries,
+		Downstream: mapSlice(change.Downstream, func(item ReleaseDownstreamItem) *model.InsightsReleaseDownstreamItem {
+			out := &model.InsightsReleaseDownstreamItem{Item: item.Item, Known: item.Known}
+			if item.Response != "" {
+				out.Response = &item.Response
+			}
+			return out
+		}),
+		Guardrails: mapSlice(change.Guardrails, func(item ReleaseGuardrailItem) *model.InsightsReleaseGuardrailItem {
+			return &model.InsightsReleaseGuardrailItem{
+				Service: item.Service, RuleKey: item.RuleKey, RuleLabel: item.RuleLabel, Item: item.Item, Status: item.Status,
+			}
+		}),
+		Details: change.Details,
+		Files:   change.Files,
+	}
+	if change.TargetService != "" {
+		out.TargetService = &change.TargetService
+	}
+	if change.TargetOperation != "" {
+		out.TargetOperation = &change.TargetOperation
+	}
+	if change.Latency != nil {
+		out.Latency = &model.InsightsReleaseLatency{ObservedUs: int(change.Latency.ObservedUs), BaselineUs: int(change.Latency.BaselineUs)}
+	}
+	if change.Payload != nil {
+		out.Payload = &model.InsightsReleasePayload{
+			Direction: change.Payload.Direction, ObservedBytes: int(change.Payload.ObservedBytes), BaselineBytes: int(change.Payload.BaselineBytes),
+		}
+	}
+	return out
+}
+
+func UpgradeReviewResultToModel(result UpgradeReviewResult) *model.InsightsUpgradeReviewResult {
+	return &model.InsightsUpgradeReviewResult{Decision: result.Decision, Findings: result.Findings}
 }
 
 func FindingsToModel(findings []Finding) []*model.InsightsFinding {
@@ -789,6 +879,7 @@ func AnomalyIssueToModel(anomaly AnomalyIssue) (*model.InsightsAnomalyIssue, err
 	return &model.InsightsAnomalyIssue{
 		TransactionID:      FormatID(anomaly.TransactionID),
 		Signature:          anomaly.Signature,
+		CausedByVersion:    anomaly.CausedByVersion,
 		Service:            anomaly.Service,
 		Namespace:          anomaly.Namespace,
 		Operation:          anomaly.Operation,
@@ -923,9 +1014,21 @@ func GuardrailRuleToModel(rule GuardrailRule) *model.InsightsGuardrailRule {
 		Label:        rule.Label,
 		Mode:         RuleModeToModel(rule.Mode),
 		Allowlist:    rule.Allowlist,
+		LearnedFrom:  guardrailLearnedItems(rule),
 		Correlations: correlations,
 		Origin:       origin,
 	}
+}
+
+// guardrailLearnedItems lists the learned items in allowlist order.
+func guardrailLearnedItems(rule GuardrailRule) []*model.InsightsGuardrailLearnedItem {
+	var out []*model.InsightsGuardrailLearnedItem
+	for _, item := range rule.Allowlist {
+		if release, ok := rule.LearnedFrom[item]; ok {
+			out = append(out, &model.InsightsGuardrailLearnedItem{Item: item, Release: release})
+		}
+	}
+	return out
 }
 
 func GuardrailToModel(guardrail Guardrail) *model.InsightsGuardrail {
@@ -1241,6 +1344,7 @@ func PolicyFromInput(input model.InsightsPolicyInput) (Policy, error) {
 		EnricherLists: enricherLists,
 		Scope:         PolicyScopeFromModel(input.Scope),
 		ScopeKey:      input.ScopeKey,
+		UpgradeMode:   (*string)(input.UpgradeMode),
 	}
 	if id != nil {
 		policy.ID = *id

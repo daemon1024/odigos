@@ -16,7 +16,8 @@ type guardrailRuntime struct {
 	clock        func() time.Time
 	warn         func(msg string, err error)
 	keep         keepSampleFunc
-	findingCause func(span *Span, tx repo.Transaction, score int) upgradeCause
+	findingCause func(span *Span, tx repo.Transaction, attack bool) upgradeCause
+	egressAttack func(tx repo.Transaction, destination string) bool
 
 	config   atomic.Pointer[GuardrailConfig]
 	buf      *guardrailBuffer
@@ -30,9 +31,10 @@ func newGuardrailRuntime(
 	clock func() time.Time,
 	warn func(string, error),
 	keep keepSampleFunc,
-	findingCause func(*Span, repo.Transaction, int) upgradeCause,
+	findingCause func(*Span, repo.Transaction, bool) upgradeCause,
+	egressAttack func(repo.Transaction, string) bool,
 ) *guardrailRuntime {
-	return &guardrailRuntime{repo: r, clock: clock, warn: warn, keep: keep, findingCause: findingCause, buf: newGuardrailBuffer(), shadow: newShadowBuffer()}
+	return &guardrailRuntime{repo: r, clock: clock, warn: warn, keep: keep, findingCause: findingCause, egressAttack: egressAttack, buf: newGuardrailBuffer(), shadow: newShadowBuffer()}
 }
 
 // setConfig installs (or replaces) the guardrail snapshot; a nil snapshot
@@ -71,7 +73,8 @@ func (g *guardrailRuntime) evaluate(ctx context.Context, t *Trace, tx repo.Trans
 			if violation.rule == risk.RuleAllowedCallers {
 				code = t.Caller
 			}
-			g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, t.TraceID, now, g.findingCause(code, tx, violation.score), inventoryEpoch)
+			attack := violation.rule == risk.RuleAllowedEgress && g.egressAttack(tx, violation.item)
+			g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, t.TraceID, now, g.findingCause(code, tx, attack), inventoryEpoch)
 			g.captureEvidence(ctx, full, tx, serviceKey, violation.rule, violation.item)
 		}
 	}
@@ -141,7 +144,7 @@ func (g *guardrailRuntime) evaluateTransactionGuardrail(ctx context.Context, t *
 		return
 	}
 	for _, violation := range correlationViolations(full, txnGuardrail) {
-		g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, full.TraceID, now, g.findingCause(t.Root, tx, violation.score), inventoryEpoch)
+		g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, full.TraceID, now, g.findingCause(t.Root, tx, false), inventoryEpoch)
 		g.captureEvidence(ctx, full, tx, serviceKey, violation.rule, violation.item)
 	}
 }

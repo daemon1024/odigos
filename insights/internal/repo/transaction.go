@@ -116,6 +116,9 @@ type TransactionStat struct {
 	HasBaseline      bool
 	Promoted         bool
 	SaturatedClasses []DeviationClass
+	// LearnedFrom is the tag of the latest release of the service whose
+	// changes this transaction auto-learned, or that added it.
+	LearnedFrom string
 }
 
 // ServiceStat rolls transactions up to one (namespace, service): count, combined

@@ -112,6 +112,7 @@ func (b *guardrailBuffer) drain(currentInventoryEpoch int) []repo.GuardrailViola
 			CausedByTag:      group.cause.tag,
 			HeldForReview:    group.cause.heldForReview,
 			Learned:          group.cause.learned,
+			InRelease:        group.cause.inRelease,
 		})
 	}
 	return hits

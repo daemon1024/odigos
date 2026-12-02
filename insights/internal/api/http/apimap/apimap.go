@@ -118,6 +118,7 @@ func FromTransactionStat(t repo.TransactionStat) apitypes.TransactionStat {
 		HasBaseline:        &t.HasBaseline,
 		Promoted:           &t.Promoted,
 		SaturatedClasses:   saturatedClasses(t.SaturatedClasses),
+		LearnedFrom:        t.LearnedFrom,
 	}
 }
 

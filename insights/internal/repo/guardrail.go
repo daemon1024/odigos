@@ -94,6 +94,9 @@ type ServiceGuardrail struct {
 	// absent rule has no correlations. Unlike RuleLists, these carry span
 	// selectors, a relation, and a per-rule severity rather than plain strings.
 	RuleCorrelations map[RuleKey][]CorrelationSpec
+	// RuleLearned names, per rule and item, the release that brought the item
+	// into the allowlist, auto-learned or accepted in review. Written only with the item, never by an upsert.
+	RuleLearned map[RuleKey]map[string]string
 	// Delivery controls which integrations receive this guardrail's violations.
 	Delivery Delivery
 }
@@ -188,6 +191,8 @@ type GuardrailViolationHit struct {
 	HeldForReview    bool
 	// Learned is accepted on arrival: an auto-learned upgrade change.
 	Learned bool
+	// InRelease is as in AnomalyOccurrence.
+	InRelease bool
 }
 
 // GuardrailViolationStatus is where a violation group sits in its lifecycle,
@@ -241,6 +246,11 @@ type GuardrailViolationGroup struct {
 	// Possibly another service's upgrade (the caller's).
 	CausedByTag   string
 	HeldForReview bool
+	Learned       bool
+	// Operation is the service's transaction a sample of the violation was
+	// recorded on, e.g. the endpoint a new caller reached. Set by
+	// ListUpgradeViolations only.
+	Operation string
 }
 
 // GuardrailEvidenceReason builds the sample_reason tag

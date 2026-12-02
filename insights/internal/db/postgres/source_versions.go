@@ -117,26 +117,43 @@ func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]r
 
 func (r *Repo) ListUpgradeChanges(ctx context.Context, namespace, service, tag string) ([]repo.AnomalyIssue, error) {
 	return queryRows(ctx, r.pool, "list upgrade changes",
-		`SELECT `+anomalyIssueLeanCols+`
+		`SELECT `+anomalyIssueCols+`
 		 FROM anomaly_issues AS a
 		 JOIN transactions AS t ON t.transaction_id = a.transaction_id
 		 `+namespaceJoin+`
 		 WHERE k.namespace = $1 AND t.service = $2 AND a.caused_by_tag = $3
 		 ORDER BY a.max_score DESC, a.last_seen DESC`,
-		scanAnomalyIssueLean, namespace, service, tag)
+		scanAnomalyIssue, namespace, service, tag)
 }
 
 // ListUpgradeViolations includes the violations the upgrade caused in other
 // services.
 func (r *Repo) ListUpgradeViolations(ctx context.Context, namespace, service, tag string) ([]repo.GuardrailViolationGroup, error) {
 	return queryRows(ctx, r.pool, "list upgrade violations",
-		`SELECT `+guardrailViolationCols+`
+		`SELECT `+guardrailViolationCols+`, COALESCE((
+			SELECT t.operation FROM trace_observations AS o
+			JOIN transactions AS t ON t.transaction_id = o.transaction_id
+			WHERE o.sample_reason = 'guardrail:' || g.rule_key || ':' || g.offending AND t.service = split_part(g.scope_key, '/', 2)
+			ORDER BY o.observed_at DESC LIMIT 1), '')
 		 FROM guardrail_violations AS g
 		 WHERE g.caused_by_tag = $3 AND g.caused_by_source_id IN (
 			SELECT t.source_id FROM `+transactionsWithNamespace+` WHERE k.namespace = $1 AND t.service = $2)
 		 ORDER BY g.max_score DESC, g.last_seen DESC`,
-		scanGuardrailViolationGroup, namespace, service, tag)
+		func(s rowScanner) (repo.GuardrailViolationGroup, error) {
+			var operation string
+			g, err := scanGuardrailViolationGroup(withExtra{s, []any{&operation}})
+			g.Operation = operation
+			return g, err
+		}, namespace, service, tag)
 }
+
+// withExtra scans columns a query selects after a shared scanner's.
+type withExtra struct {
+	rowScanner
+	extra []any
+}
+
+func (s withExtra) Scan(dest ...any) error { return s.rowScanner.Scan(append(dest, s.extra...)...) }
 
 func (r *Repo) SetUpgradeReviewDecision(ctx context.Context, namespace, service, tag string, decision repo.UpgradeReviewDecision) error {
 	if _, err := r.pool.Exec(ctx,

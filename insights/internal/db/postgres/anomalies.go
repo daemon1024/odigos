@@ -17,11 +17,13 @@ import (
 // carries last_seen = epoch, so it never replaces the descriptive columns.
 const upsertAnomalyIssueSQL = `INSERT INTO anomaly_issues AS a
 	(transaction_id, signature, triggered_classes, offending, summary, evidence, policy_id,
-	 occurrences, max_score, first_seen, last_seen, accepted_at, dismissed_at, reopened_at, last_trace_id, caused_by_tag, held_for_review)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+	 occurrences, max_score, first_seen, last_seen, accepted_at, dismissed_at, reopened_at, last_trace_id, caused_by_tag, held_for_review, learned, in_release)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 	ON CONFLICT (transaction_id, signature) DO UPDATE SET
 		caused_by_tag     = CASE WHEN EXCLUDED.first_seen < a.first_seen THEN EXCLUDED.caused_by_tag ELSE a.caused_by_tag END,
 		held_for_review   = CASE WHEN EXCLUDED.first_seen < a.first_seen THEN EXCLUDED.held_for_review ELSE a.held_for_review END,
+		learned           = CASE WHEN EXCLUDED.first_seen < a.first_seen THEN EXCLUDED.learned ELSE a.learned END,
+		in_release        = CASE WHEN EXCLUDED.first_seen < a.first_seen THEN EXCLUDED.in_release ELSE a.in_release END,
 		triggered_classes = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.triggered_classes ELSE a.triggered_classes END,
 		offending         = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.offending ELSE a.offending END,
 		summary           = CASE WHEN EXCLUDED.last_seen >= a.last_seen THEN EXCLUDED.summary ELSE a.summary END,
@@ -72,7 +74,7 @@ func (r *Repo) RecordAnomalyOccurrences(ctx context.Context, occs []repo.Anomaly
 		}
 		rows = append(rows, []any{
 			o.TransactionID, o.Signature, string(triggered), o.Offending, o.Summary, string(evidence), o.PolicyID,
-			int64(count), int32(o.MaxScore), firstSeen, lastSeen, acceptedAt, epoch, epoch, o.LastTraceID, o.CausedByTag, o.HeldForReview,
+			int64(count), int32(o.MaxScore), firstSeen, lastSeen, acceptedAt, epoch, epoch, o.LastTraceID, o.CausedByTag, o.HeldForReview, o.Learned, o.InRelease,
 		})
 	}
 	if err := execBatch(ctx, r.pool, upsertAnomalyIssueSQL, rows); err != nil {
@@ -95,7 +97,7 @@ func (r *Repo) ResolveAnomalyIssue(ctx context.Context, transactionID int64, sig
 	}
 	if _, err := r.pool.Exec(ctx, upsertAnomalyIssueSQL,
 		transactionID, signature, "", "", "", "{}", int64(0),
-		int64(0), int32(0), firstSeenFuture, epoch, acceptedAt, dismissedAt, reopenedAt, "", "", false,
+		int64(0), int32(0), firstSeenFuture, epoch, acceptedAt, dismissedAt, reopenedAt, "", "", false, false, false,
 	); err != nil {
 		return fmt.Errorf("resolve anomaly issue %d/%s: %w", transactionID, signature, err)
 	}
@@ -104,12 +106,12 @@ func (r *Repo) ResolveAnomalyIssue(ctx context.Context, transactionID int64, sig
 
 // anomalyIssueLeanCols is scanAnomalyIssueLean's column order (no evidence).
 const anomalyIssueLeanCols = `a.transaction_id, a.signature, a.triggered_classes, a.offending, a.summary, a.policy_id,
-	a.occurrences, a.max_score, a.first_seen, a.last_seen, a.accepted_at, a.dismissed_at, a.reopened_at, a.last_trace_id, a.caused_by_tag, a.held_for_review,
+	a.occurrences, a.max_score, a.first_seen, a.last_seen, a.accepted_at, a.dismissed_at, a.reopened_at, a.last_trace_id, a.caused_by_tag, a.held_for_review, a.learned,
 	COALESCE(t.service, ''), ` + optionalTransactionNamespace + `, COALESCE(t.operation, ''), COALESCE(t.entry_kind, '')`
 
 // anomalyIssueCols is scanAnomalyIssue's column order (includes evidence).
 const anomalyIssueCols = `a.transaction_id, a.signature, a.triggered_classes, a.offending, a.summary, a.evidence, a.policy_id,
-	a.occurrences, a.max_score, a.first_seen, a.last_seen, a.accepted_at, a.dismissed_at, a.reopened_at, a.last_trace_id, a.caused_by_tag, a.held_for_review,
+	a.occurrences, a.max_score, a.first_seen, a.last_seen, a.accepted_at, a.dismissed_at, a.reopened_at, a.last_trace_id, a.caused_by_tag, a.held_for_review, a.learned,
 	COALESCE(t.service, ''), ` + optionalTransactionNamespace + `, COALESCE(t.operation, ''), COALESCE(t.entry_kind, '')`
 
 // ListAnomalyIssues returns issue summaries whose newest timestamp is within
@@ -127,7 +129,7 @@ func (r *Repo) ListAnomalyIssues(ctx context.Context, f repo.FindingListFilter) 
 	appendActivityWindowFilter(&where, &a, f, "a")
 	appendTxnIdentityFilter(&where, &a, f, "t")
 	appendAnomalyStatusFilter(&where, f.Status)
-	appendHeldForReviewFilter(&where, "a", "t.source_id")
+	appendInReleaseFilter(&where, f, "a", "t.source_id")
 
 	q := fmt.Sprintf(`SELECT %s
 		 FROM anomaly_issues AS a
@@ -200,7 +202,7 @@ func scanAnomalyIssueLean(s rowScanner) (repo.AnomalyIssue, error) {
 	)
 	if err := s.Scan(
 		&issue.TransactionID, &issue.Signature, &triggered, &issue.Offending, &issue.Summary, &issue.PolicyID,
-		&occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &issue.LastTraceID, &issue.CausedByTag, &issue.HeldForReview,
+		&occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &issue.LastTraceID, &issue.CausedByTag, &issue.HeldForReview, &issue.Learned,
 		&issue.Service, &issue.Namespace, &issue.Operation, &kind,
 	); err != nil {
 		return repo.AnomalyIssue{}, err
@@ -220,7 +222,7 @@ func scanAnomalyIssue(s rowScanner) (repo.AnomalyIssue, error) {
 	)
 	if err := s.Scan(
 		&issue.TransactionID, &issue.Signature, &triggered, &issue.Offending, &issue.Summary, &evidence, &issue.PolicyID,
-		&occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &issue.LastTraceID, &issue.CausedByTag, &issue.HeldForReview,
+		&occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &issue.LastTraceID, &issue.CausedByTag, &issue.HeldForReview, &issue.Learned,
 		&issue.Service, &issue.Namespace, &issue.Operation, &kind,
 	); err != nil {
 		return repo.AnomalyIssue{}, err

@@ -123,6 +123,7 @@ type TransactionStat struct {
 	HasBaseline        *bool                      `json:"has_baseline,omitempty"`
 	Promoted           *bool                      `json:"promoted,omitempty"`
 	SaturatedClasses   []DeviationClass           `json:"saturated_classes,omitempty"`
+	LearnedFrom        string                     `json:"learned_from,omitempty"`
 }
 
 type Transaction struct {
@@ -263,6 +264,7 @@ type Policy struct {
 	EnricherLists map[string][]string `json:"enricher_lists,omitempty"`
 	Scope         PolicyScope         `json:"scope"`
 	ScopeKey      string              `json:"scope_key"`
+	UpgradeMode   *string             `json:"upgrade_mode,omitempty"`
 }
 
 // LearningCondition is a single promotion criterion. JSON (un)marshaling is
@@ -306,6 +308,89 @@ type Finding struct {
 	TriggeredClasses   []DeviationClass           `json:"triggered_classes,omitempty"`
 	ScopeKey           *string                    `json:"scope_key,omitempty"`
 	RuleKey            *string                    `json:"rule_key,omitempty"`
+	Version            *string                    `json:"version,omitempty"`
+	PreviousVersion    *string                    `json:"previous_version,omitempty"`
+	CausedByVersion    *string                    `json:"caused_by_version,omitempty"`
+	Changes            *int                       `json:"changes,omitempty"`
+}
+
+// Upgrade is a version a service moved to, with the findings it caused.
+type Upgrade struct {
+	Namespace       string   `json:"namespace"`
+	Service         string   `json:"service"`
+	ContainerName   string   `json:"container_name"`
+	Version         string   `json:"version"`
+	PreviousVersion string   `json:"previous_version"`
+	FirstSeen       string   `json:"first_seen"`
+	LastSeen        string   `json:"last_seen"`
+	Changes         int      `json:"changes"`
+	Score           int      `json:"score"`
+	Severity        Severity `json:"severity"`
+	LastChangeAt    *string  `json:"last_change_at,omitempty"`
+	Held            int      `json:"held"`
+	LearningEndsAt  string   `json:"learning_ends_at"`
+	ReviewDecision  string   `json:"review_decision"`
+	ReviewedAt      *string  `json:"reviewed_at,omitempty"`
+}
+
+type UpgradeDetail struct {
+	Upgrade        Upgrade         `json:"upgrade"`
+	Changes        []Finding       `json:"changes"`
+	ReleaseChanges []ReleaseChange `json:"release_changes"`
+}
+
+type ReleaseChange struct {
+	Kind            string                  `json:"kind"`
+	Title           string                  `json:"title"`
+	TargetService   string                  `json:"target_service,omitempty"`
+	TargetOperation string                  `json:"target_operation,omitempty"`
+	Count           int64                   `json:"count"`
+	Score           int                     `json:"score"`
+	Severity        string                  `json:"severity"`
+	Status          string                  `json:"status"`
+	Libraries       []string                `json:"libraries,omitempty"`
+	Latency         *ReleaseLatency         `json:"latency,omitempty"`
+	Payload         *ReleasePayload         `json:"payload,omitempty"`
+	Downstream      []ReleaseDownstreamItem `json:"downstream,omitempty"`
+	Guardrails      []ReleaseGuardrailItem  `json:"guardrails,omitempty"`
+	Details         []string                `json:"details,omitempty"`
+	Files           []string                `json:"files,omitempty"`
+}
+
+type ReleaseLatency struct {
+	ObservedUs int64 `json:"observed_us"`
+	BaselineUs int64 `json:"baseline_us"`
+}
+
+type ReleasePayload struct {
+	Direction     string `json:"direction"`
+	ObservedBytes int64  `json:"observed_bytes"`
+	BaselineBytes int64  `json:"baseline_bytes"`
+}
+
+type ReleaseDownstreamItem struct {
+	Item     string `json:"item"`
+	Known    bool   `json:"known"`
+	Response string `json:"response,omitempty"`
+}
+
+type ReleaseGuardrailItem struct {
+	Service   string `json:"service"`
+	RuleKey   string `json:"rule_key"`
+	RuleLabel string `json:"rule_label"`
+	Item      string `json:"item"`
+	Status    string `json:"status"`
+}
+
+type UpgradeRef struct {
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	Version   string `json:"version"`
+}
+
+type UpgradeReviewResult struct {
+	Decision string `json:"decision"`
+	Findings int    `json:"findings"`
 }
 
 type RiskSignal struct {
@@ -384,6 +469,7 @@ type AnomalyClassFinding struct {
 type AnomalyIssue struct {
 	TransactionID      int64                      `json:"transaction_id"`
 	Signature          string                     `json:"signature"`
+	CausedByVersion    *string                    `json:"caused_by_version,omitempty"`
 	Service            string                     `json:"service"`
 	Namespace          string                     `json:"namespace"`
 	Operation          string                     `json:"operation"`
@@ -454,6 +540,8 @@ type GuardrailRule struct {
 	Label     string   `json:"label"`
 	Mode      RuleMode `json:"mode"`
 	Allowlist []string `json:"allowlist,omitempty"`
+	// LearnedFrom names the release that auto-learned an allowlist item.
+	LearnedFrom map[string]string `json:"learned_from,omitempty"`
 	// Correlations is used by attribute_correlation (transaction-scoped).
 	Correlations []CorrelationSpec `json:"correlations,omitempty"`
 	// Origin is how the rule was created (e.g. auto_transaction_guardrail).

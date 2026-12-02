@@ -158,6 +158,11 @@ CREATE TABLE IF NOT EXISTS anomaly_issues (
     -- Hidden from the feed and notifications until the upgrade that caused it
     -- is accepted or rejected.
     held_for_review   boolean NOT NULL DEFAULT false,
+    -- Auto-learned as part of a release: shown inside the release, not the feed.
+    learned           boolean NOT NULL DEFAULT false,
+    -- An attack a release caused: shown inside the release, not the feed, still
+    -- notified and never learned.
+    in_release        boolean NOT NULL DEFAULT false,
     PRIMARY KEY (transaction_id, signature)
 );
 CREATE INDEX IF NOT EXISTS anomaly_issues_last_seen_idx ON anomaly_issues (last_seen DESC);
@@ -176,6 +181,8 @@ CREATE TABLE IF NOT EXISTS service_guardrails (
     rule_fingerprints jsonb NOT NULL DEFAULT '{}',
     -- rule_key -> JSON-encoded []CorrelationSpec for attribute_correlation.
     rule_correlations jsonb NOT NULL DEFAULT '{}',
+    -- rule_key -> item -> the release that auto-learned it, e.g. "payments-api 1.1.0".
+    rule_learned jsonb NOT NULL DEFAULT '{}',
     notify_muted             boolean NOT NULL DEFAULT false,
     excluded_integration_ids text[] NOT NULL DEFAULT '{}',
     updated_at timestamptz NOT NULL DEFAULT now(),
@@ -201,6 +208,8 @@ CREATE TABLE IF NOT EXISTS guardrail_violations (
     caused_by_tag       text NOT NULL DEFAULT '',
     -- As in anomaly_issues.
     held_for_review     boolean NOT NULL DEFAULT false,
+    learned             boolean NOT NULL DEFAULT false,
+    in_release          boolean NOT NULL DEFAULT false,
     PRIMARY KEY (scope_type, scope_key, rule_key, offending)
 );
 CREATE INDEX IF NOT EXISTS guardrail_violations_last_seen_idx ON guardrail_violations (last_seen DESC);

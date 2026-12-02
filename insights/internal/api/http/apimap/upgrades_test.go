@@ -18,12 +18,12 @@ func TestFindingFromUpgrade(t *testing.T) {
 	got := FindingFromUpgrade(u, t0)
 	want := apitypes.Finding{
 		Kind: apitypes.UpgradeKind, Service: "checkout", Namespace: "shop",
-		Title: "checkout upgraded", Summary: "6 changes since the upgrade",
-		Severity: apitypes.SeverityInfo, FirstSeen: t0, LastSeen: t0.Add(time.Hour), Status: "open",
+		Title: "checkout 2.4.1 released", Summary: "6 changes", Score: 70,
+		Severity: apitypes.SeverityHigh, FirstSeen: t0, LastSeen: t0.Add(time.Hour), Status: "open",
 		Version: "2.4.1", PreviousVersion: "2.4.0", Changes: 6,
 	}
 	if got.Kind != want.Kind || got.Title != want.Title || got.Summary != want.Summary || got.Severity != want.Severity ||
-		got.Score != 0 || got.Version != want.Version || got.PreviousVersion != want.PreviousVersion ||
+		got.Score != want.Score || got.Version != want.Version || got.PreviousVersion != want.PreviousVersion ||
 		got.Changes != want.Changes || !got.LastSeen.Equal(want.LastSeen) || got.Status != want.Status {
 		t.Errorf("FindingFromUpgrade = %+v, want %+v", got, want)
 	}

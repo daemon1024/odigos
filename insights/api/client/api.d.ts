@@ -1347,6 +1347,76 @@ export interface components {
             upgrade: components["schemas"]["Upgrade"];
             /** @description The findings credited to the upgrade, worst first. */
             changes: components["schemas"]["Finding"][];
+            /** @description The same findings grouped by what changed in the code: each new call, endpoint or egress of the released service is one change, with what happened because of it nested inside. Worst first. */
+            release_changes: components["schemas"]["ReleaseChange"][];
+        };
+        /**
+         * @description call: a service it now calls. endpoint: an HTTP or gRPC transaction it now serves. operation: any other new transaction (consumer, producer, internal). egress: a host outside the cluster it now reaches. behavior: an existing transaction that now behaves differently (latency, payload, arguments, database access). file_access: operations that now open files.
+         * @enum {string}
+         */
+        ReleaseChangeKind: "call" | "endpoint" | "operation" | "egress" | "behavior" | "file_access" | "other";
+        /**
+         * @description learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+         * @enum {string}
+         */
+        ReleaseChangeStatus: "learned" | "held" | "alerted";
+        ReleaseChange: {
+            kind: components["schemas"]["ReleaseChangeKind"];
+            /** @description For example "payments-api → account-service GET /accounts/{id}". */
+            title: string;
+            /** @description Calls and egress. The service or host the release now reaches. */
+            target_service?: string;
+            target_operation?: string;
+            /**
+             * Format: int64
+             * @description How many times the change was seen.
+             */
+            count: number;
+            score: number;
+            severity: components["schemas"]["Severity"];
+            status: components["schemas"]["ReleaseChangeStatus"];
+            /** @description Calls. New instrumentation libraries the release uses for the call. */
+            libraries?: string[];
+            latency?: components["schemas"]["ReleaseLatency"];
+            payload?: components["schemas"]["ReleasePayload"];
+            /** @description Calls. What the called service does along the new call. */
+            downstream?: components["schemas"]["ReleaseDownstreamItem"][];
+            /** @description The guardrail entries the change added or broke. */
+            guardrails?: components["schemas"]["ReleaseGuardrailItem"][];
+            /** @description Other. One line per item that does not belong to a call or endpoint. */
+            details?: string[];
+            /** @description file_access only. The paths the release's sample traces opened. */
+            files?: string[];
+        };
+        /** @description The transaction's latency against its learned p99, worst seen. */
+        ReleaseLatency: {
+            /** Format: int64 */
+            observed_us: number;
+            /** Format: int64 */
+            baseline_us: number;
+        };
+        /** @description The transaction's payload size against its learned p99, worst seen. */
+        ReleasePayload: {
+            /** @enum {string} */
+            direction: "request" | "response";
+            /** Format: int64 */
+            observed_bytes: number;
+            /** Format: int64 */
+            baseline_bytes: number;
+        };
+        ReleaseDownstreamItem: {
+            item: string;
+            /** @description The called service already does this; the release only made it reachable. */
+            known: boolean;
+            /** @description The status code the called service returns for this operation, e.g. "404". */
+            response?: string;
+        };
+        ReleaseGuardrailItem: {
+            service: string;
+            rule_key: string;
+            rule_label: string;
+            item: string;
+            status: components["schemas"]["ReleaseChangeStatus"];
         };
         /**
          * @example {
@@ -1511,6 +1581,8 @@ export interface components {
             promoted?: boolean;
             /** @description Baseline classes whose learned set crossed `max_baseline_set_members`. They are frozen and never enforced, so this transaction is only protected by its other classes. Usually means the transaction's identity leaks per-request values (ids in span names, per-request peers); fix the instrumentation or identity settings and re-learn. Omitted when no class saturated. */
             saturated_classes?: components["schemas"]["DeviationClass"][];
+            /** @description The service's release (image tag) this transaction auto-learned changes from, or that added it. Omitted when none. */
+            learned_from?: string;
         };
         TransactionStatList: {
             count: number;
@@ -2391,6 +2463,10 @@ export interface components {
             label: string;
             mode: components["schemas"]["RuleMode"];
             allowlist?: string[];
+            /** @description Allowlist items a release auto-learned, each with that release, e.g. "payments-api 1.1.0". */
+            learned_from?: {
+                [key: string]: string;
+            };
             /** @description Cross-span correlation specs. Only used by the `attribute_correlation` rule (transaction-scoped): each spec asserts two captured span attributes stay consistent within one trace. */
             correlations?: components["schemas"]["CorrelationSpec"][];
             /** @description How this rule was created. `auto_transaction_guardrail` means it was created automatically when the service's transactions promoted (not a manual edit). `recommendation` means an operator applied a mined recommendation. */

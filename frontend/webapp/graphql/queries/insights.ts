@@ -26,6 +26,7 @@ const TRANSACTION_STAT_FIELDS = `
   hasBaseline
   promoted
   saturatedClasses
+  learnedFrom
 `;
 
 const TRANSACTION_FIELDS = `
@@ -123,6 +124,28 @@ const FINDING_FIELDS = `
   triggeredClasses
   scopeKey
   ruleKey
+  version
+  previousVersion
+  causedByVersion
+  changes
+`;
+
+const UPGRADE_FIELDS = `
+  namespace
+  service
+  containerName
+  version
+  previousVersion
+  firstSeen
+  lastSeen
+  changes
+  score
+  severity
+  lastChangeAt
+  held
+  learningEndsAt
+  reviewDecision
+  reviewedAt
 `;
 
 const ANOMALY_SUMMARY_FIELDS = `
@@ -178,6 +201,7 @@ const POLICY_FIELDS = `
   enricherLists
   scope
   scopeKey
+  upgradeMode
 `;
 
 const LEARNING_POLICY_FIELDS = `
@@ -204,6 +228,7 @@ const GUARDRAIL_FIELDS = `
     label
     mode
     allowlist
+    learnedFrom { item release }
     correlations {
       name
       left {
@@ -588,6 +613,42 @@ export const GET_INSIGHTS_FINDINGS = gql`
   }
 `;
 
+export const GET_INSIGHTS_UPGRADES = gql`
+  query GetInsightsUpgrades($namespace: String, $service: String) {
+    insights {
+      upgrades(namespace: $namespace, service: $service) { ${UPGRADE_FIELDS} }
+    }
+  }
+`;
+
+export const GET_INSIGHTS_UPGRADE = gql`
+  query GetInsightsUpgrade($namespace: String!, $service: String!, $version: String!) {
+    insights {
+      upgrade(namespace: $namespace, service: $service, version: $version) {
+        upgrade { ${UPGRADE_FIELDS} }
+        changes { ${FINDING_FIELDS} }
+        releaseChanges {
+          kind
+          title
+          targetService
+          targetOperation
+          count
+          score
+          severity
+          status
+          libraries
+          latency { observedUs baselineUs }
+          payload { direction observedBytes baselineBytes }
+          downstream { item known response }
+          guardrails { service ruleKey ruleLabel item status }
+          details
+          files
+        }
+      }
+    }
+  }
+`;
+
 export const GET_INSIGHTS_ANOMALIES = gql`
   query GetInsightsAnomalies($windowHours: Int, $service: String, $namespace: String, $status: String) {
     insights {
@@ -629,6 +690,7 @@ export const GET_INSIGHTS_ANOMALY = gql`
     insights {
       anomaly(transactionId: $transactionId, signature: $signature) {
         ${ANOMALY_SUMMARY_FIELDS}
+        causedByVersion
         evidence
         risk { ${RISK_ASSESSMENT_FIELDS} }
         classFindings { ${ANOMALY_CLASS_FINDING_FIELDS} }

@@ -57,6 +57,16 @@ enum InsightsSeverity {
 enum InsightsFindingKind {
   anomaly
   violation
+  upgrade
+}
+
+"""
+What findings caused by a recent service upgrade do.
+"""
+enum InsightsUpgradeMode {
+  auto_learn
+  review
+  always_anomaly
 }
 
 enum InsightsAnomalyStatus {
@@ -229,6 +239,11 @@ type InsightsTransactionStat {
   Empty when no class saturated.
   """
   saturatedClasses: [InsightsDeviationClass!]!
+  """
+  The service's release (image tag) this transaction auto-learned changes
+  from, or that added it.
+  """
+  learnedFrom: String
 }
 
 type InsightsTransaction {
@@ -396,6 +411,7 @@ type InsightsPolicy {
   enricherLists: String
   scope: InsightsPolicyScope!
   scopeKey: String!
+  upgradeMode: InsightsUpgradeMode
 }
 
 input InsightsPolicyInput {
@@ -418,6 +434,7 @@ input InsightsPolicyInput {
   enricherLists: String
   scope: InsightsPolicyScope!
   scopeKey: String!
+  upgradeMode: InsightsUpgradeMode
 }
 
 type InsightsLearningCondition {
@@ -515,6 +532,23 @@ type InsightsFinding {
   Violation drill-down key; set when kind is violation.
   """
   ruleKey: String
+  """
+  Upgrades: the version (container.image.tag) the service moved to.
+  """
+  version: String
+  """
+  Upgrades: the version the service ran before.
+  """
+  previousVersion: String
+  """
+  Anomalies and violations: the upgrade that caused the finding. A caller
+  violation is caused by the caller's upgrade (its offending service).
+  """
+  causedByVersion: String
+  """
+  Upgrades: how many findings the upgrade caused.
+  """
+  changes: Int
 }
 
 # Anomalies
@@ -617,6 +651,10 @@ type InsightsAnomalyClassFinding {
 type InsightsAnomalyIssue {
   transactionId: ID!
   signature: String!
+  """
+  The upgrade (container.image.tag) that caused the anomaly, if any.
+  """
+  causedByVersion: String
   service: String!
   namespace: String!
   """
@@ -752,6 +790,10 @@ type InsightsGuardrailRule {
   mode: InsightsRuleMode!
   allowlist: [String!]
   """
+  Allowlist items a release auto-learned, each with that release.
+  """
+  learnedFrom: [InsightsGuardrailLearnedItem!]
+  """
   Cross-span correlation specs. Only used by `attribute_correlation`
   (transaction-scoped): each spec asserts two captured span attributes stay
   consistent within one trace.
@@ -762,6 +804,14 @@ type InsightsGuardrailRule {
   automatically when the service's transactions promoted (not a manual edit).
   """
   origin: String
+}
+
+type InsightsGuardrailLearnedItem {
+  item: String!
+  """
+  The release that auto-learned it, e.g. "payments-api 1.1.0".
+  """
+  release: String!
 }
 
 type InsightsGuardrail {
@@ -1539,6 +1589,8 @@ type Insights {
     status: String
     kind: InsightsFindingKind
   ): [InsightsFinding!]!
+  upgrades(namespace: String, service: String): [InsightsUpgrade!]!
+  upgrade(namespace: String!, service: String!, version: String!): InsightsUpgradeDetail
   anomalies(
     windowHours: Int
     service: String
@@ -1691,6 +1743,19 @@ extend type Mutation {
   acceptInsightsGuardrailViolation(
     action: InsightsViolationActionInput!
   ): Boolean!
+  acceptInsightsUpgrade(
+    namespace: String!
+    service: String!
+    version: String!
+  ): InsightsUpgradeReviewResult!
+  """
+  Only an upgrade waiting for review (review mode) can be rejected.
+  """
+  rejectInsightsUpgrade(
+    namespace: String!
+    service: String!
+    version: String!
+  ): InsightsUpgradeReviewResult!
   dismissInsightsGuardrailViolation(
     action: InsightsViolationActionInput!
   ): Boolean!
@@ -1888,4 +1953,94 @@ extend type Mutation {
   deleteInsightsIntegration(id: ID!): Boolean!
   testInsightsIntegration(id: ID!): Boolean!
   retryInsightsIntegrationDeliveries(id: ID!, findingKeys: [String!]): Boolean!
+}
+
+"""
+A version a service moved to, with the findings it caused.
+"""
+type InsightsUpgrade {
+  namespace: String!
+  service: String!
+  containerName: String!
+  version: String!
+  """
+  Empty for the oldest kept version.
+  """
+  previousVersion: String!
+  firstSeen: String!
+  lastSeen: String!
+  changes: Int!
+  score: Int!
+  severity: InsightsSeverity!
+  lastChangeAt: String
+  """
+  How many changes are held for review. More than 0 means it waits for a decision.
+  """
+  held: Int!
+  learningEndsAt: String!
+  """
+  Empty while undecided, else accepted or rejected.
+  """
+  reviewDecision: String!
+  reviewedAt: String
+}
+
+type InsightsUpgradeDetail {
+  upgrade: InsightsUpgrade!
+  changes: [InsightsFinding!]!
+  releaseChanges: [InsightsReleaseChange!]!
+}
+
+type InsightsReleaseChange {
+  kind: String!
+  title: String!
+  targetService: String
+  targetOperation: String
+  count: Int!
+  score: Int!
+  severity: String!
+  status: String!
+  libraries: [String!]!
+  latency: InsightsReleaseLatency
+  payload: InsightsReleasePayload
+  downstream: [InsightsReleaseDownstreamItem!]!
+  guardrails: [InsightsReleaseGuardrailItem!]!
+  details: [String!]!
+  """
+  file_access only: the paths the release's sample traces opened.
+  """
+  files: [String!]!
+}
+
+type InsightsReleaseLatency {
+  observedUs: Int!
+  baselineUs: Int!
+}
+
+type InsightsReleasePayload {
+  """
+  request or response.
+  """
+  direction: String!
+  observedBytes: Int!
+  baselineBytes: Int!
+}
+
+type InsightsReleaseDownstreamItem {
+  item: String!
+  known: Boolean!
+  response: String
+}
+
+type InsightsReleaseGuardrailItem {
+  service: String!
+  ruleKey: String!
+  ruleLabel: String!
+  item: String!
+  status: String!
+}
+
+type InsightsUpgradeReviewResult {
+  decision: String!
+  findings: Int!
 }

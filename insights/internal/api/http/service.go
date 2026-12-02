@@ -674,7 +674,7 @@ func (a *API) ReviewUpgrade(ctx context.Context, namespace, service, tag string,
 	if decision == repo.UpgradeRejected &&
 		!slices.ContainsFunc(anomalies, func(i repo.AnomalyIssue) bool { return i.HeldForReview }) &&
 		!slices.ContainsFunc(violations, func(v repo.GuardrailViolationGroup) bool { return v.HeldForReview }) {
-		return 0, fmt.Errorf("%w: only an upgrade waiting for review can be rejected", errBadRequest)
+		return 0, fmt.Errorf("%w: only a release waiting for review can be rejected", errBadRequest)
 	}
 	// Released findings must be visible before they are reopened; accepted ones
 	// stay hidden until every accept succeeded, so a failure can be retried.
@@ -703,7 +703,10 @@ func (a *API) ReviewUpgrade(ctx context.Context, namespace, service, tag string,
 			continue
 		}
 		if decision == repo.UpgradeAccepted {
-			err = a.AcceptGuardrailViolation(ctx, v.ScopeKey, v.RuleKey, v.Offending)
+			// Tagged first: accepting then finds the item already allowed and keeps the tag.
+			if err = a.Repo.LearnGuardrailItem(ctx, repo.ScopeService, v.ScopeKey, v.RuleKey, v.Offending); err == nil {
+				err = a.AcceptGuardrailViolation(ctx, v.ScopeKey, v.RuleKey, v.Offending)
+			}
 		} else {
 			err = a.Repo.ResolveGuardrailViolation(ctx, repo.ScopeService, v.ScopeKey, v.RuleKey, v.Offending, repo.GuardrailResolveReopen)
 		}

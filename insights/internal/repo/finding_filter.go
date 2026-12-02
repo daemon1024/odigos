@@ -12,6 +12,9 @@ type FindingListFilter struct {
 	Service   string
 	Namespace string
 	Status    string
+	// ForNotifications keeps the attacks shown inside their release, which the
+	// feed leaves out but integrations are still told about.
+	ForNotifications bool
 }
 
 // FindingListSince builds a filter with only the lower time bound and limit.

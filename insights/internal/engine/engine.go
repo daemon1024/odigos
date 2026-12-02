@@ -16,6 +16,7 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
 	"github.com/odigos-io/odigos/insights/internal/metrics"
 	"github.com/odigos-io/odigos/insights/internal/repo"
+	"github.com/odigos-io/odigos/insights/internal/risk"
 )
 
 // warnInterval bounds how often a given engine warning is logged. During a DB
@@ -114,7 +115,7 @@ func New(r repo.Repository, logger *commonlogger.OdigosLogger, learning *Learnin
 	// The runtimes read the clock through a closure (not e.clock's current value)
 	// so a test that overrides e.clock after New still drives their timing.
 	e.samples.afterInsert = e.sampleCounts.refresh
-	e.guardrails = newGuardrailRuntime(r, func() time.Time { return e.clock() }, e.warn, e.keepSample, e.findingCause)
+	e.guardrails = newGuardrailRuntime(r, func() time.Time { return e.clock() }, e.warn, e.keepSample, e.findingCause, e.egressAttack)
 	e.anomalies = newAnomalyRuntime(r, func() time.Time { return e.clock() }, e.warn, e.keepSample)
 	e.recommendations = newRecommendationMiner(e)
 	return e
@@ -312,7 +313,7 @@ func (e *Engine) processOne(ctx context.Context, t *Trace, full *Trace, claims *
 				confirmed, confEv := e.confirmAnomaly(ctx, t, entry, deviated, evidence)
 				if len(confirmed) > 0 {
 					if assessment := e.assessRisk(confirmed, confEv, policy); assessment.Score >= threshold {
-						cause := e.findingCause(t.Root, tx, assessment.Score)
+						cause := e.findingCause(t.Root, tx, risk.HasAttackSignal(assessment))
 						if cause.learned {
 							e.widenBaselines(entry, t, confirmed)
 						}

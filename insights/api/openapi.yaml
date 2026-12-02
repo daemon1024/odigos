@@ -2022,7 +2022,117 @@ components:
           type: array
           description: The findings credited to the upgrade, worst first.
           items: { $ref: "#/components/schemas/Finding" }
-      required: [upgrade, changes]
+        release_changes:
+          type: array
+          description: >
+            The same findings grouped by what changed in the code: each new call,
+            endpoint or egress of the released service is one change, with what
+            happened because of it nested inside. Worst first.
+          items: { $ref: "#/components/schemas/ReleaseChange" }
+      required: [upgrade, changes, release_changes]
+
+    ReleaseChangeKind:
+      type: string
+      description: >
+        call: a service it now calls. endpoint: an HTTP or gRPC transaction it
+        now serves. operation: any other new transaction (consumer, producer,
+        internal). egress: a host outside the cluster it now reaches.
+        behavior: an existing transaction that now behaves differently
+        (latency, payload, arguments, database access). file_access:
+        operations that now open files.
+      enum: [call, endpoint, operation, egress, behavior, file_access, other]
+      x-enum-varnames: [Call, Endpoint, Operation, Egress, ChangedBehavior, FileAccess, Other]
+
+    ReleaseChangeStatus:
+      type: string
+      description: >
+        learned: auto-learned with the release. held: waiting for the release's
+        review. alerted: an open finding.
+      enum: [learned, held, alerted]
+
+    ReleaseChange:
+      type: object
+      properties:
+        kind: { $ref: "#/components/schemas/ReleaseChangeKind" }
+        title:
+          type: string
+          description: For example "payments-api → account-service GET /accounts/{id}".
+        target_service:
+          type: string
+          description: Calls and egress. The service or host the release now reaches.
+        target_operation: { type: string }
+        count:
+          type: integer
+          format: int64
+          description: How many times the change was seen.
+        score: { type: integer }
+        severity: { $ref: "#/components/schemas/Severity" }
+        status: { $ref: "#/components/schemas/ReleaseChangeStatus" }
+        libraries:
+          type: array
+          description: Calls. New instrumentation libraries the release uses for the call.
+          items: { type: string }
+        latency: { $ref: "#/components/schemas/ReleaseLatency" }
+        payload: { $ref: "#/components/schemas/ReleasePayload" }
+        downstream:
+          type: array
+          description: Calls. What the called service does along the new call.
+          items: { $ref: "#/components/schemas/ReleaseDownstreamItem" }
+        guardrails:
+          type: array
+          description: The guardrail entries the change added or broke.
+          items: { $ref: "#/components/schemas/ReleaseGuardrailItem" }
+        details:
+          type: array
+          description: Other. One line per item that does not belong to a call or endpoint.
+          items: { type: string }
+        files:
+          type: array
+          description: file_access only. The paths the release's sample traces opened.
+          items: { type: string }
+      required: [kind, title, count, score, severity, status]
+
+    ReleaseLatency:
+      type: object
+      x-go-type-skip-optional-pointer: false
+      description: The transaction's latency against its learned p99, worst seen.
+      properties:
+        observed_us: { type: integer, format: int64 }
+        baseline_us: { type: integer, format: int64 }
+      required: [observed_us, baseline_us]
+
+    ReleasePayload:
+      type: object
+      x-go-type-skip-optional-pointer: false
+      description: The transaction's payload size against its learned p99, worst seen.
+      properties:
+        direction: { type: string, enum: [request, response] }
+        observed_bytes: { type: integer, format: int64 }
+        baseline_bytes: { type: integer, format: int64 }
+      required: [direction, observed_bytes, baseline_bytes]
+
+    ReleaseDownstreamItem:
+      type: object
+      properties:
+        item: { type: string }
+        known:
+          type: boolean
+          description: The called service already does this; the release only made it reachable.
+        response:
+          type: string
+          description: The status code the called service returns for this operation, e.g. "404".
+          x-go-type-skip-optional-pointer: true
+      required: [item, known]
+
+    ReleaseGuardrailItem:
+      type: object
+      properties:
+        service: { type: string }
+        rule_key: { type: string }
+        rule_label: { type: string }
+        item: { type: string }
+        status: { $ref: "#/components/schemas/ReleaseChangeStatus" }
+      required: [service, rule_key, rule_label, item, status]
 
     ServiceNameList:
       type: object
@@ -2189,6 +2299,12 @@ components:
             identity leaks per-request values (ids in span names, per-request
             peers); fix the instrumentation or identity settings and re-learn.
             Omitted when no class saturated.
+        learned_from:
+          type: string
+          description: >
+            The service's release (image tag) this transaction auto-learned
+            changes from, or that added it. Omitted when none.
+          x-go-type-skip-optional-pointer: true
       required: [id, service, namespace, operation, operation_name, identity_dimensions, kind, volume, last_seen]
       examples:
         - id: 4211
@@ -3336,6 +3452,11 @@ components:
         allowlist:
           type: array
           items: { type: string }
+        learned_from:
+          type: object
+          description: Allowlist items a release auto-learned, each with that release, e.g. "payments-api 1.1.0".
+          additionalProperties: { type: string }
+          x-go-type-skip-optional-pointer: true
         correlations:
           type: array
           description: >

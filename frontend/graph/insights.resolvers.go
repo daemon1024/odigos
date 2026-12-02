@@ -226,6 +226,35 @@ func (r *insightsResolver) Findings(ctx context.Context, obj *model.Insights, wi
 	return insights.FindingsToModel(findings), nil
 }
 
+// Upgrades is the resolver for the upgrades field.
+func (r *insightsResolver) Upgrades(ctx context.Context, obj *model.Insights, namespace *string, service *string) ([]*model.InsightsUpgrade, error) {
+	client, err := r.insightsClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	upgrades, err := client.ListUpgrades(ctx, insights.UpgradeFilter(namespace), insights.UpgradeFilter(service))
+	if err != nil {
+		return nil, insights.GraphQLError(ctx, err)
+	}
+	return insights.UpgradesToModel(upgrades), nil
+}
+
+// Upgrade is the resolver for the upgrade field.
+func (r *insightsResolver) Upgrade(ctx context.Context, obj *model.Insights, namespace string, service string, version string) (*model.InsightsUpgradeDetail, error) {
+	client, err := r.insightsClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	detail, err := client.GetUpgrade(ctx, insights.UpgradeRef{Namespace: namespace, Service: service, Version: version})
+	if err != nil {
+		if errors.Is(err, insights.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, insights.GraphQLError(ctx, err)
+	}
+	return insights.UpgradeDetailToModel(*detail), nil
+}
+
 // Anomalies is the resolver for the anomalies field.
 func (r *insightsResolver) Anomalies(ctx context.Context, obj *model.Insights, windowHours *int, service *string, namespace *string, status *string) ([]*model.InsightsAnomalySummary, error) {
 	client, err := r.insightsClient(ctx)
@@ -740,6 +769,32 @@ func (r *mutationResolver) AcceptInsightsGuardrailViolation(ctx context.Context,
 		return false, insights.GraphQLError(ctx, err)
 	}
 	return true, nil
+}
+
+// AcceptInsightsUpgrade is the resolver for the acceptInsightsUpgrade field.
+func (r *mutationResolver) AcceptInsightsUpgrade(ctx context.Context, namespace string, service string, version string) (*model.InsightsUpgradeReviewResult, error) {
+	client, err := r.insightsClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := client.AcceptUpgrade(ctx, insights.UpgradeRef{Namespace: namespace, Service: service, Version: version})
+	if err != nil {
+		return nil, insights.GraphQLError(ctx, err)
+	}
+	return insights.UpgradeReviewResultToModel(*result), nil
+}
+
+// RejectInsightsUpgrade is the resolver for the rejectInsightsUpgrade field.
+func (r *mutationResolver) RejectInsightsUpgrade(ctx context.Context, namespace string, service string, version string) (*model.InsightsUpgradeReviewResult, error) {
+	client, err := r.insightsClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result, err := client.RejectUpgrade(ctx, insights.UpgradeRef{Namespace: namespace, Service: service, Version: version})
+	if err != nil {
+		return nil, insights.GraphQLError(ctx, err)
+	}
+	return insights.UpgradeReviewResultToModel(*result), nil
 }
 
 // DismissInsightsGuardrailViolation is the resolver for the dismissInsightsGuardrailViolation field.

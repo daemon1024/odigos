@@ -172,6 +172,7 @@ func FromServiceGuardrail(g repo.ServiceGuardrail) apitypes.ServiceGuardrail {
 			Label:        rule.Label,
 			Mode:         apitypes.RuleMode(repo.NormalizeRuleMode(mode)),
 			Allowlist:    list,
+			LearnedFrom:  learnedFrom(list, g.RuleLearned[rule.Key]),
 			Correlations: fromCorrelationSpecs(g.RuleCorrelations[rule.Key]),
 			Origin:       g.RuleOrigins[rule.Key],
 		})
@@ -182,6 +183,21 @@ func FromServiceGuardrail(g repo.ServiceGuardrail) apitypes.ServiceGuardrail {
 		Rules:          rules,
 		Delivery:       FromDeliverySettings(g.Delivery),
 	}
+}
+
+// learnedFrom keeps the release tags of items still in the allowlist: an
+// operator may have removed one since.
+func learnedFrom(list []string, learned map[string]string) map[string]string {
+	var out map[string]string
+	for _, item := range list {
+		if release, ok := learned[item]; ok {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[item] = release
+		}
+	}
+	return out
 }
 
 // fromCorrelationSpecs maps repo correlation specs to their wire form. Returns
@@ -283,16 +299,17 @@ func FindingFromAnomaly(a repo.AnomalyIssue) apitypes.Finding {
 	}
 }
 
-// An upgrade finding is informational: the findings it caused carry the
-// severity.
+// A release finding stands for the changes inside it, so it takes the worst
+// of their scores.
 func FindingFromUpgrade(u repo.Upgrade, now time.Time) apitypes.Finding {
 	return apitypes.Finding{
 		Kind:            apitypes.UpgradeKind,
 		Service:         u.Service,
 		Namespace:       u.Namespace,
-		Title:           u.Service + " upgraded",
+		Title:           u.Service + " " + u.Tag + " released",
 		Summary:         UpgradeSummary(u.Changes),
-		Severity:        apitypes.SeverityInfo,
+		Score:           u.MaxScore,
+		Severity:        severityFor(u.MaxScore),
 		FirstSeen:       u.FirstSeen,
 		LastSeen:        u.LastChangeAt,
 		Status:          UpgradeStatus(u, now),
@@ -320,9 +337,9 @@ func UpgradeStatus(u repo.Upgrade, now time.Time) string {
 
 func UpgradeSummary(changes int) string {
 	if changes == 1 {
-		return "1 change since the upgrade"
+		return "1 change"
 	}
-	return fmt.Sprintf("%d changes since the upgrade", changes)
+	return fmt.Sprintf("%d changes", changes)
 }
 
 func FromUpgrade(u repo.Upgrade) apitypes.Upgrade {
@@ -358,7 +375,7 @@ func UpgradeList(in []repo.Upgrade) apitypes.UpgradeList {
 	return apitypes.UpgradeList{Count: len(items), Items: items}
 }
 
-func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup) apitypes.UpgradeDetail {
+func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior) apitypes.UpgradeDetail {
 	rows := make([]apitypes.Finding, 0, len(anomalies)+len(violations))
 	for _, a := range anomalies {
 		rows = append(rows, FindingFromAnomaly(a))
@@ -367,7 +384,7 @@ func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations
 		rows = append(rows, FindingFromViolation(v))
 	}
 	slices.SortStableFunc(rows, func(a, b apitypes.Finding) int { return b.Score - a.Score })
-	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows}
+	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows, ReleaseChanges: BuildReleaseChanges(u, anomalies, violations, known)}
 }
 
 // FindingFromViolation flattens a guardrail violation into a unified Finding row.

@@ -3,14 +3,15 @@ package engine
 import (
 	"context"
 	"fmt"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
 	"github.com/odigos-io/odigos/insights/internal/repo"
-	"github.com/odigos-io/odigos/insights/internal/risk"
 )
 
 // versionTracker knows the last versions each service ran, so Insights can tell
@@ -102,6 +103,7 @@ type upgradeCause struct {
 	tag           string
 	heldForReview bool
 	learned       bool
+	inRelease     bool
 }
 
 // upgradeCauseOf returns the upgrade the span's code runs, if it is recent.
@@ -120,21 +122,25 @@ func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
 	return upgradeCause{sourceID: sourceID, tag: tag}
 }
 
-// findingCause applies the policy's upgrade mode to a finding: review holds it,
-// auto-learn learns it. Critical findings always alert.
-func (e *Engine) findingCause(span *Span, tx repo.Transaction, score int) upgradeCause {
+// findingCause applies the policy's upgrade mode to a finding of a release:
+// review holds it, auto-learn learns it. An attack is never held or learned: it
+// alerts from inside its release.
+func (e *Engine) findingCause(span *Span, tx repo.Transaction, attack bool) upgradeCause {
 	cause := e.upgradeCauseOf(span)
 	if cause.tag == "" {
 		return cause
 	}
 	policy, ok := e.resolveAlertPolicy(tx)
-	if !ok || risk.SeverityForScore(score) == risk.SeverityCritical {
+	if !ok {
 		return cause
 	}
-	switch repo.NormalizeUpgradeMode(policy.UpgradeMode) {
-	case repo.UpgradeModeReview:
+	switch mode := repo.NormalizeUpgradeMode(policy.UpgradeMode); {
+	case mode == repo.UpgradeModeAlwaysAnomaly:
+	case attack:
+		cause.inRelease = true
+	case mode == repo.UpgradeModeReview:
 		cause.heldForReview = true
-	case repo.UpgradeModeAutoLearn:
+	case mode == repo.UpgradeModeAutoLearn:
 		cause.learned = true
 	}
 	return cause
@@ -170,4 +176,19 @@ func (e *Engine) ReloadVersions(ctx context.Context) error {
 	}
 	e.versions.replace(stored)
 	return nil
+}
+
+// egressAttack reports whether a new egress destination ("host:port") is itself
+// a sign of an attack, as the egress anomaly grades it: a cloud metadata
+// address or a suspicious port. A release never learns such a destination.
+func (e *Engine) egressAttack(tx repo.Transaction, destination string) bool {
+	host, port := destination, 0
+	if h, p, err := net.SplitHostPort(destination); err == nil {
+		host = h
+		port, _ = strconv.Atoi(p)
+	}
+	policy, _ := e.resolveAlertPolicy(tx)
+	cfg := enrichConfig{lists: policy.EnricherLists}
+	peers := []peer{{Host: host, Port: port}}
+	return len(metadataHits(peers, cfg)) > 0 || len(dangerousPortHits(peers, cfg)) > 0
 }

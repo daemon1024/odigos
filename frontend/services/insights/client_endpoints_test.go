@@ -125,6 +125,53 @@ func TestClientEndpointContract(t *testing.T) {
 			want:       &ServiceProfile{Service: "checkout"},
 		},
 		{
+			name:       "list upgrades",
+			call:       func(c *Client) (any, error) { return c.ListUpgrades(ctx, "shop", "checkout") },
+			wantMethod: http.MethodGet,
+			wantPath:   "/api/v1/upgrades",
+			wantQuery:  url.Values{"namespace": {"shop"}, "service": {"checkout"}},
+			response:   `{"items":[{"namespace":"shop","service":"checkout","version":"2.4.1","previous_version":"2.4.0","changes":2,"held":1}]}`,
+			want:       []Upgrade{{Namespace: "shop", Service: "checkout", Version: "2.4.1", PreviousVersion: "2.4.0", Changes: 2, Held: 1}},
+		},
+		{
+			name: "get upgrade",
+			call: func(c *Client) (any, error) {
+				return c.GetUpgrade(ctx, UpgradeRef{Namespace: "shop", Service: "checkout", Version: "2.4.1"})
+			},
+			wantMethod: http.MethodGet,
+			wantPath:   "/api/v1/upgrades/detail",
+			wantQuery:  url.Values{"namespace": {"shop"}, "service": {"checkout"}, "version": {"2.4.1"}},
+			response:   `{"upgrade":{"service":"checkout","version":"2.4.1"},"changes":[{"kind":"anomaly","caused_by_version":"2.4.1"}]}`,
+			want: &UpgradeDetail{
+				Upgrade: Upgrade{Service: "checkout", Version: "2.4.1"},
+				Changes: []Finding{{Kind: "anomaly", CausedByVersion: strPtr("2.4.1")}},
+			},
+		},
+		{
+			name: "accept upgrade",
+			call: func(c *Client) (any, error) {
+				return c.AcceptUpgrade(ctx, UpgradeRef{Namespace: "shop", Service: "checkout", Version: "2.4.1"})
+			},
+			wantMethod: http.MethodPost,
+			wantPath:   "/api/v1/upgrades/accept",
+			wantQuery:  url.Values{},
+			wantBody:   `{"namespace":"shop","service":"checkout","version":"2.4.1"}`,
+			response:   `{"decision":"accepted","findings":2}`,
+			want:       &UpgradeReviewResult{Decision: "accepted", Findings: 2},
+		},
+		{
+			name: "reject upgrade",
+			call: func(c *Client) (any, error) {
+				return c.RejectUpgrade(ctx, UpgradeRef{Namespace: "shop", Service: "checkout", Version: "2.4.1"})
+			},
+			wantMethod: http.MethodPost,
+			wantPath:   "/api/v1/upgrades/reject",
+			wantQuery:  url.Values{},
+			wantBody:   `{"namespace":"shop","service":"checkout","version":"2.4.1"}`,
+			response:   `{"decision":"rejected","findings":1}`,
+			want:       &UpgradeReviewResult{Decision: "rejected", Findings: 1},
+		},
+		{
 			name:       "get blast radius with depth",
 			call:       func(c *Client) (any, error) { return c.GetBlastRadius(ctx, "prod", "checkout", intPtr(3)) },
 			wantMethod: http.MethodGet,

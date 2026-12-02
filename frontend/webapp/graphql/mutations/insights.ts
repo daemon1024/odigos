@@ -232,6 +232,24 @@ export const ACCEPT_INSIGHTS_GUARDRAIL_VIOLATION = gql`
   }
 `;
 
+export const ACCEPT_INSIGHTS_UPGRADE = gql`
+  mutation AcceptInsightsUpgrade($namespace: String!, $service: String!, $version: String!) {
+    acceptInsightsUpgrade(namespace: $namespace, service: $service, version: $version) {
+      decision
+      findings
+    }
+  }
+`;
+
+export const REJECT_INSIGHTS_UPGRADE = gql`
+  mutation RejectInsightsUpgrade($namespace: String!, $service: String!, $version: String!) {
+    rejectInsightsUpgrade(namespace: $namespace, service: $service, version: $version) {
+      decision
+      findings
+    }
+  }
+`;
+
 export const DISMISS_INSIGHTS_GUARDRAIL_VIOLATION = gql`
   mutation DismissInsightsGuardrailViolation($action: InsightsViolationActionInput!) {
     dismissInsightsGuardrailViolation(action: $action)

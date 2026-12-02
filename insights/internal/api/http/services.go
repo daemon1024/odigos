@@ -1,6 +1,8 @@
 package http
 
 import (
+	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"slices"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apimap"
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
+	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
@@ -104,7 +107,7 @@ func (a *API) getUpgrade(c *gin.Context) {
 	}
 	i := slices.IndexFunc(upgrades, func(u repo.Upgrade) bool { return u.Tag == version })
 	if i < 0 {
-		writeError(c, http.StatusNotFound, errors.New("upgrade not found"))
+		writeError(c, http.StatusNotFound, errors.New("release not found"))
 		return
 	}
 	anomalies, err := a.Repo.ListUpgradeChanges(ctx, namespace, service, version)
@@ -117,7 +120,100 @@ func (a *API) getUpgrade(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
-	c.JSON(http.StatusOK, apimap.FromUpgradeDetail(upgrades[i], anomalies, violations))
+	behaviors := map[string]apimap.ServiceBehavior{}
+	var behaviorErr error
+	known := func(svc string) apimap.ServiceBehavior {
+		if b, ok := behaviors[svc]; ok {
+			return b
+		}
+		b, err := a.serviceBehavior(ctx, namespace, svc)
+		behaviorErr = cmp.Or(behaviorErr, err)
+		behaviors[svc] = b
+		return b
+	}
+	detail := apimap.FromUpgradeDetail(upgrades[i], anomalies, violations, known)
+	if behaviorErr != nil {
+		writeError(c, http.StatusInternalServerError, behaviorErr)
+		return
+	}
+	for j := range detail.ReleaseChanges {
+		if detail.ReleaseChanges[j].Kind != apitypes.FileAccess {
+			continue
+		}
+		files, err := a.openedFiles(ctx, anomalies, service)
+		if err != nil {
+			writeError(c, http.StatusInternalServerError, err)
+			return
+		}
+		detail.ReleaseChanges[j].Files = files
+	}
+	// File access is only worth showing with the files it opened.
+	detail.ReleaseChanges = slices.DeleteFunc(detail.ReleaseChanges, func(change apitypes.ReleaseChange) bool {
+		return change.Kind == apitypes.FileAccess && len(change.Files) == 0
+	})
+	c.JSON(http.StatusOK, detail)
+}
+
+// releaseFilesLimit bounds the paths a release detail lists.
+const releaseFilesLimit = 20
+
+// openedFiles lists the paths the release's sample traces opened, so its file
+// access says which files. It reads one stored sample per finding that opened
+// files.
+func (a *API) openedFiles(ctx context.Context, anomalies []repo.AnomalyIssue, service string) ([]string, error) {
+	var files []string
+	seen := map[string]bool{}
+	for _, issue := range anomalies {
+		if len(files) >= releaseFilesLimit {
+			break
+		}
+		if !strings.Contains(string(issue.Evidence), "syscall openat") {
+			continue
+		}
+		samples, err := a.Repo.ListObservationsWithRaw(ctx, issue.TransactionID, repo.AnomalySampleReason(issue.Signature), 1)
+		if err != nil {
+			return files, err
+		}
+		for _, sample := range samples {
+			for _, span := range engine.SpansFromOTLP(sample.RawOTLP) {
+				if span.Service != service || !strings.HasPrefix(span.Name, "syscall openat") {
+					continue
+				}
+				for _, attr := range span.Attrs {
+					if attr.Key == "file.path" && attr.Value != "" && !seen[attr.Value] && len(files) < releaseFilesLimit {
+						seen[attr.Value] = true
+						files = append(files, attr.Value)
+					}
+				}
+			}
+		}
+	}
+	return files, nil
+}
+
+// releaseBehaviorLimit bounds how many of a called service's transactions a
+// release detail reads.
+const releaseBehaviorLimit = 200
+
+// serviceBehavior is everything a service's own baselines already hold, so a
+// release that starts calling it is not charged with it.
+func (a *API) serviceBehavior(ctx context.Context, namespace, service string) (apimap.ServiceBehavior, error) {
+	b := apimap.ServiceBehavior{Operations: map[string]bool{}, Responses: map[string][]string{}, Edges: map[string]bool{}, Peers: map[string]bool{}, Libraries: map[string]bool{}}
+	stats, err := a.Repo.ListTransactionStats(ctx, repo.TransactionListParams{Namespace: namespace, Service: service, Limit: releaseBehaviorLimit})
+	if err != nil {
+		return b, err
+	}
+	for _, st := range stats {
+		apimap.AddTransactionBehavior(&b, st.Transaction.Operation)
+		classes, err := a.Repo.GetBaselineForTransaction(ctx, st.Transaction.ID)
+		if err != nil {
+			return b, err
+		}
+		for _, class := range classes {
+			apimap.AddBaselineBehavior(&b, class)
+		}
+	}
+	return b, nil
 }
 
 func (a *API) acceptUpgrade(c *gin.Context) { a.reviewUpgrade(c, repo.UpgradeAccepted) }

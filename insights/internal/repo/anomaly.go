@@ -30,6 +30,7 @@ type AnomalyIssue struct {
 	// The tag of the upgrade that introduced the issue, if any.
 	CausedByTag   string
 	HeldForReview bool
+	Learned       bool
 }
 
 // AnomalyOccurrence is a flush batch's worth of one signature's firings. The
@@ -54,6 +55,9 @@ type AnomalyOccurrence struct {
 	HeldForReview bool
 	// Learned is accepted on arrival: an auto-learned upgrade change.
 	Learned bool
+	// InRelease is an attack a release caused: shown inside the release instead
+	// of the feed, still notified and never learned.
+	InRelease bool
 }
 
 // AnomalyIssueStatus is where an issue sits in its lifecycle, derived from its

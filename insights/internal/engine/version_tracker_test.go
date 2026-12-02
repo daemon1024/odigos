@@ -180,15 +180,17 @@ func TestEngine_FindingCauseFollowsTheUpgradeMode(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		mode        repo.UpgradeMode
-		score       int
-		wantHeld    bool
-		wantLearned bool
+		attack        bool
+		wantHeld      bool
+		wantLearned   bool
+		wantInRelease bool
 	}{
-		{name: "review holds", mode: repo.UpgradeModeReview, score: 45, wantHeld: true},
-		{name: "review never holds critical", mode: repo.UpgradeModeReview, score: 90},
-		{name: "auto-learn learns", mode: repo.UpgradeModeAutoLearn, score: 45, wantLearned: true},
-		{name: "auto-learn never learns critical", mode: repo.UpgradeModeAutoLearn, score: 90},
-		{name: "always anomaly neither holds nor learns", mode: repo.UpgradeModeAlwaysAnomaly, score: 45},
+		{name: "review holds", mode: repo.UpgradeModeReview, wantHeld: true},
+		{name: "review alerts an attack from inside the release", mode: repo.UpgradeModeReview, attack: true, wantInRelease: true},
+		{name: "auto-learn learns", mode: repo.UpgradeModeAutoLearn, wantLearned: true},
+		{name: "auto-learn alerts an attack from inside the release", mode: repo.UpgradeModeAutoLearn, attack: true, wantInRelease: true},
+		{name: "always anomaly neither holds nor learns", mode: repo.UpgradeModeAlwaysAnomaly},
+		{name: "always anomaly keeps an attack in the feed", mode: repo.UpgradeModeAlwaysAnomaly, attack: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			eng := New(newFakeRepo(), nil, nil, alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1, UpgradeMode: tc.mode}))
@@ -201,9 +203,9 @@ func TestEngine_FindingCauseFollowsTheUpgradeMode(t *testing.T) {
 			})
 			tx := repo.NewTransaction("checkout", "shop", "POST /refunds", repo.KindHTTP, span.SourceIdentity)
 
-			cause := eng.findingCause(span, tx, tc.score)
-			if cause.tag != "2.4.1" || cause.heldForReview != tc.wantHeld || cause.learned != tc.wantLearned {
-				t.Errorf("cause = %+v, want 2.4.1 held=%v learned=%v", cause, tc.wantHeld, tc.wantLearned)
+			cause := eng.findingCause(span, tx, tc.attack)
+			if cause.tag != "2.4.1" || cause.heldForReview != tc.wantHeld || cause.learned != tc.wantLearned || cause.inRelease != tc.wantInRelease {
+				t.Errorf("cause = %+v, want 2.4.1 held=%v learned=%v inRelease=%v", cause, tc.wantHeld, tc.wantLearned, tc.wantInRelease)
 			}
 		})
 	}
@@ -253,5 +255,22 @@ func TestEngine_AutoLearnWidensTheBaseline(t *testing.T) {
 	}
 	if len(r.anomalies) != 1 {
 		t.Errorf("the widened baseline fired again: %+v", r.anomalies)
+	}
+}
+
+// A release never learns egress to a metadata address or a suspicious port: the
+// violation alerts as an attack instead of joining the allowlist.
+func TestEngine_EgressAttackIsNeverLearned(t *testing.T) {
+	eng := New(newFakeRepo(), nil, nil, alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1}))
+	tx := repo.NewTransaction("notification-api", "rowan", "POST /documents", repo.KindHTTP, nil)
+	for destination, want := range map[string]bool{
+		"169.254.169.254:80":           true,
+		"evil.example.com:4444":        true,
+		"www.treasury.gov:443":         false,
+		"statement-render-worker:8080": false,
+	} {
+		if got := eng.egressAttack(tx, destination); got != want {
+			t.Errorf("egressAttack(%q) = %v, want %v", destination, got, want)
+		}
 	}
 }

@@ -404,6 +404,78 @@ func (e RecommendationState) Valid() bool {
 	}
 }
 
+// Defines values for ReleaseChangeKind.
+const (
+	Call            ReleaseChangeKind = "call"
+	ChangedBehavior ReleaseChangeKind = "behavior"
+	Egress          ReleaseChangeKind = "egress"
+	Endpoint        ReleaseChangeKind = "endpoint"
+	FileAccess      ReleaseChangeKind = "file_access"
+	Operation       ReleaseChangeKind = "operation"
+	Other           ReleaseChangeKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseChangeKind enum.
+func (e ReleaseChangeKind) Valid() bool {
+	switch e {
+	case Call:
+		return true
+	case ChangedBehavior:
+		return true
+	case Egress:
+		return true
+	case Endpoint:
+		return true
+	case FileAccess:
+		return true
+	case Operation:
+		return true
+	case Other:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseChangeStatus.
+const (
+	Alerted ReleaseChangeStatus = "alerted"
+	Held    ReleaseChangeStatus = "held"
+	Learned ReleaseChangeStatus = "learned"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseChangeStatus enum.
+func (e ReleaseChangeStatus) Valid() bool {
+	switch e {
+	case Alerted:
+		return true
+	case Held:
+		return true
+	case Learned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleasePayloadDirection.
+const (
+	Request  ReleasePayloadDirection = "request"
+	Response ReleasePayloadDirection = "response"
+)
+
+// Valid indicates whether the value is a known member of the ReleasePayloadDirection enum.
+func (e ReleasePayloadDirection) Valid() bool {
+	switch e {
+	case Request:
+		return true
+	case Response:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RuleMode.
 const (
 	Enforce RuleMode = "enforce"
@@ -1317,6 +1389,9 @@ type GuardrailRuleConfig struct {
 	Key          string            `json:"key"`
 	Label        string            `json:"label"`
 
+	// LearnedFrom Allowlist items a release auto-learned, each with that release, e.g. "payments-api 1.1.0".
+	LearnedFrom map[string]string `json:"learned_from,omitempty"`
+
 	// Mode suggest = observe only; enforce = fire findings; off = disabled (per-service disable for auto transaction guardrail).
 	Mode RuleMode `json:"mode"`
 
@@ -1832,6 +1907,92 @@ type RecommendationRule struct {
 // RecommendationState Lifecycle bucket. `open` awaits a decision, `applied` became a guardrail rule, `dismissed` was rejected (sticky across re-mining).
 type RecommendationState string
 
+// ReleaseChange defines model for ReleaseChange.
+type ReleaseChange struct {
+	// Count How many times the change was seen.
+	Count int64 `json:"count"`
+
+	// Details Other. One line per item that does not belong to a call or endpoint.
+	Details []string `json:"details,omitempty"`
+
+	// Downstream Calls. What the called service does along the new call.
+	Downstream []ReleaseDownstreamItem `json:"downstream,omitempty"`
+
+	// Files file_access only. The paths the release's sample traces opened.
+	Files []string `json:"files,omitempty"`
+
+	// Guardrails The guardrail entries the change added or broke.
+	Guardrails []ReleaseGuardrailItem `json:"guardrails,omitempty"`
+
+	// Kind call: a service it now calls. endpoint: an HTTP or gRPC transaction it now serves. operation: any other new transaction (consumer, producer, internal). egress: a host outside the cluster it now reaches. behavior: an existing transaction that now behaves differently (latency, payload, arguments, database access). file_access: operations that now open files.
+	Kind ReleaseChangeKind `json:"kind"`
+
+	// Latency The transaction's latency against its learned p99, worst seen.
+	Latency *ReleaseLatency `json:"latency,omitempty"`
+
+	// Libraries Calls. New instrumentation libraries the release uses for the call.
+	Libraries []string `json:"libraries,omitempty"`
+
+	// Payload The transaction's payload size against its learned p99, worst seen.
+	Payload  *ReleasePayload `json:"payload,omitempty"`
+	Score    int             `json:"score"`
+	Severity Severity        `json:"severity"`
+
+	// Status learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+	Status          ReleaseChangeStatus `json:"status"`
+	TargetOperation string              `json:"target_operation,omitempty"`
+
+	// TargetService Calls and egress. The service or host the release now reaches.
+	TargetService string `json:"target_service,omitempty"`
+
+	// Title For example "payments-api → account-service GET /accounts/{id}".
+	Title string `json:"title"`
+}
+
+// ReleaseChangeKind call: a service it now calls. endpoint: an HTTP or gRPC transaction it now serves. operation: any other new transaction (consumer, producer, internal). egress: a host outside the cluster it now reaches. behavior: an existing transaction that now behaves differently (latency, payload, arguments, database access). file_access: operations that now open files.
+type ReleaseChangeKind string
+
+// ReleaseChangeStatus learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+type ReleaseChangeStatus string
+
+// ReleaseDownstreamItem defines model for ReleaseDownstreamItem.
+type ReleaseDownstreamItem struct {
+	Item string `json:"item"`
+
+	// Known The called service already does this; the release only made it reachable.
+	Known bool `json:"known"`
+
+	// Response The status code the called service returns for this operation, e.g. "404".
+	Response string `json:"response,omitempty"`
+}
+
+// ReleaseGuardrailItem defines model for ReleaseGuardrailItem.
+type ReleaseGuardrailItem struct {
+	Item      string `json:"item"`
+	RuleKey   string `json:"rule_key"`
+	RuleLabel string `json:"rule_label"`
+	Service   string `json:"service"`
+
+	// Status learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+	Status ReleaseChangeStatus `json:"status"`
+}
+
+// ReleaseLatency The transaction's latency against its learned p99, worst seen.
+type ReleaseLatency struct {
+	BaselineUs int64 `json:"baseline_us"`
+	ObservedUs int64 `json:"observed_us"`
+}
+
+// ReleasePayload The transaction's payload size against its learned p99, worst seen.
+type ReleasePayload struct {
+	BaselineBytes int64                   `json:"baseline_bytes"`
+	Direction     ReleasePayloadDirection `json:"direction"`
+	ObservedBytes int64                   `json:"observed_bytes"`
+}
+
+// ReleasePayloadDirection defines model for ReleasePayload.Direction.
+type ReleasePayloadDirection string
+
 // RiskAssessment Examples: {"categories":["exfiltration","lateral_movement"],"correlated":true,"correlation_bonus":15,"fire_at_score":60,"score":70,"severity":"high","signals":[{"category":"lateral_movement","confidence":1,"contribution":25,"mitre":"TA0008","owasp":"API10:2023","rationale":"new egress peer not in the learned baseline","source":"D2_egress","weight":25},{"category":"exfiltration","confidence":1,"contribution":30,"mitre":"TA0010","rationale":"egress to a sensitive port outside the mesh","source":"d2_dangerous_port","weight":30}]}
 type RiskAssessment struct {
 	Categories       []string     `json:"categories,omitempty"`
@@ -2241,7 +2402,10 @@ type TransactionStat struct {
 	IdentityDimensions []TransactionIdentityValue `json:"identity_dimensions"`
 	Kind               TransactionKind            `json:"kind"`
 	LastSeen           time.Time                  `json:"last_seen"`
-	Namespace          string                     `json:"namespace"`
+
+	// LearnedFrom The service's release (image tag) this transaction auto-learned changes from, or that added it. Omitted when none.
+	LearnedFrom string `json:"learned_from,omitempty"`
+	Namespace   string `json:"namespace"`
 
 	// Operation Full canonical identity string (hashed).
 	Operation string `json:"operation"`
@@ -2304,6 +2468,9 @@ type Upgrade struct {
 type UpgradeDetail struct {
 	// Changes The findings credited to the upgrade, worst first.
 	Changes []Finding `json:"changes"`
+
+	// ReleaseChanges The same findings grouped by what changed in the code: each new call, endpoint or egress of the released service is one change, with what happened because of it nested inside. Worst first.
+	ReleaseChanges []ReleaseChange `json:"release_changes"`
 
 	// Upgrade A version a source moved to, with the findings credited to it.
 	Upgrade Upgrade `json:"upgrade"`

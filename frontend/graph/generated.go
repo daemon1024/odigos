@@ -719,6 +719,8 @@ type ComplexityRoot struct {
 		SystemSettings        func(childComplexity int) int
 		Transaction           func(childComplexity int, id string) int
 		Transactions          func(childComplexity int, namespace *string, service *string, kind *model.InsightsTransactionKind, windowHours *int) int
+		Upgrade               func(childComplexity int, namespace string, service string, version string) int
+		Upgrades              func(childComplexity int, namespace *string, service *string) int
 	}
 
 	InsightsAnomalyAttrHighlight struct {
@@ -741,6 +743,7 @@ type ComplexityRoot struct {
 	InsightsAnomalyIssue struct {
 		AnomalyTrace       func(childComplexity int) int
 		BaselineTrace      func(childComplexity int) int
+		CausedByVersion    func(childComplexity int) int
 		ClassFindings      func(childComplexity int) int
 		Evidence           func(childComplexity int) int
 		FirstSeen          func(childComplexity int) int
@@ -998,6 +1001,8 @@ type ComplexityRoot struct {
 	}
 
 	InsightsFinding struct {
+		CausedByVersion    func(childComplexity int) int
+		Changes            func(childComplexity int) int
 		FirstSeen          func(childComplexity int) int
 		IdentityDimensions func(childComplexity int) int
 		Kind               func(childComplexity int) int
@@ -1007,6 +1012,7 @@ type ComplexityRoot struct {
 		Offending          func(childComplexity int) int
 		Operation          func(childComplexity int) int
 		OperationName      func(childComplexity int) int
+		PreviousVersion    func(childComplexity int) int
 		RuleKey            func(childComplexity int) int
 		ScopeKey           func(childComplexity int) int
 		Score              func(childComplexity int) int
@@ -1018,6 +1024,7 @@ type ComplexityRoot struct {
 		Title              func(childComplexity int) int
 		TransactionID      func(childComplexity int) int
 		TriggeredClasses   func(childComplexity int) int
+		Version            func(childComplexity int) int
 	}
 
 	InsightsGuardrail struct {
@@ -1027,11 +1034,17 @@ type ComplexityRoot struct {
 		ScopeKey func(childComplexity int) int
 	}
 
+	InsightsGuardrailLearnedItem struct {
+		Item    func(childComplexity int) int
+		Release func(childComplexity int) int
+	}
+
 	InsightsGuardrailRule struct {
 		Allowlist    func(childComplexity int) int
 		Correlations func(childComplexity int) int
 		Key          func(childComplexity int) int
 		Label        func(childComplexity int) int
+		LearnedFrom  func(childComplexity int) int
 		Mode         func(childComplexity int) int
 		Origin       func(childComplexity int) int
 	}
@@ -1166,6 +1179,7 @@ type ComplexityRoot struct {
 		Scope         func(childComplexity int) int
 		ScopeKey      func(childComplexity int) int
 		SignalWeights func(childComplexity int) int
+		UpgradeMode   func(childComplexity int) int
 	}
 
 	InsightsPromoteResult struct {
@@ -1253,6 +1267,49 @@ type ComplexityRoot struct {
 		LiveSince    func(childComplexity int) int
 		LiveViolated func(childComplexity int) int
 		Rule         func(childComplexity int) int
+	}
+
+	InsightsReleaseChange struct {
+		Count           func(childComplexity int) int
+		Details         func(childComplexity int) int
+		Downstream      func(childComplexity int) int
+		Files           func(childComplexity int) int
+		Guardrails      func(childComplexity int) int
+		Kind            func(childComplexity int) int
+		Latency         func(childComplexity int) int
+		Libraries       func(childComplexity int) int
+		Payload         func(childComplexity int) int
+		Score           func(childComplexity int) int
+		Severity        func(childComplexity int) int
+		Status          func(childComplexity int) int
+		TargetOperation func(childComplexity int) int
+		TargetService   func(childComplexity int) int
+		Title           func(childComplexity int) int
+	}
+
+	InsightsReleaseDownstreamItem struct {
+		Item     func(childComplexity int) int
+		Known    func(childComplexity int) int
+		Response func(childComplexity int) int
+	}
+
+	InsightsReleaseGuardrailItem struct {
+		Item      func(childComplexity int) int
+		RuleKey   func(childComplexity int) int
+		RuleLabel func(childComplexity int) int
+		Service   func(childComplexity int) int
+		Status    func(childComplexity int) int
+	}
+
+	InsightsReleaseLatency struct {
+		BaselineUs func(childComplexity int) int
+		ObservedUs func(childComplexity int) int
+	}
+
+	InsightsReleasePayload struct {
+		BaselineBytes func(childComplexity int) int
+		Direction     func(childComplexity int) int
+		ObservedBytes func(childComplexity int) int
 	}
 
 	InsightsRiskAssessment struct {
@@ -1474,6 +1531,7 @@ type ComplexityRoot struct {
 		IdentityDimensions func(childComplexity int) int
 		Kind               func(childComplexity int) int
 		LastSeen           func(childComplexity int) int
+		LearnedFrom        func(childComplexity int) int
 		Namespace          func(childComplexity int) int
 		Operation          func(childComplexity int) int
 		OperationName      func(childComplexity int) int
@@ -1481,6 +1539,35 @@ type ComplexityRoot struct {
 		SaturatedClasses   func(childComplexity int) int
 		Service            func(childComplexity int) int
 		Volume             func(childComplexity int) int
+	}
+
+	InsightsUpgrade struct {
+		Changes         func(childComplexity int) int
+		ContainerName   func(childComplexity int) int
+		FirstSeen       func(childComplexity int) int
+		Held            func(childComplexity int) int
+		LastChangeAt    func(childComplexity int) int
+		LastSeen        func(childComplexity int) int
+		LearningEndsAt  func(childComplexity int) int
+		Namespace       func(childComplexity int) int
+		PreviousVersion func(childComplexity int) int
+		ReviewDecision  func(childComplexity int) int
+		ReviewedAt      func(childComplexity int) int
+		Score           func(childComplexity int) int
+		Service         func(childComplexity int) int
+		Severity        func(childComplexity int) int
+		Version         func(childComplexity int) int
+	}
+
+	InsightsUpgradeDetail struct {
+		Changes        func(childComplexity int) int
+		ReleaseChanges func(childComplexity int) int
+		Upgrade        func(childComplexity int) int
+	}
+
+	InsightsUpgradeReviewResult struct {
+		Decision func(childComplexity int) int
+		Findings func(childComplexity int) int
 	}
 
 	InstrumentationAgent struct {
@@ -2039,6 +2126,7 @@ type ComplexityRoot struct {
 
 	Mutation struct {
 		AcceptInsightsGuardrailViolation    func(childComplexity int, action model.InsightsViolationActionInput) int
+		AcceptInsightsUpgrade               func(childComplexity int, namespace string, service string, version string) int
 		ApplyInsightsRecommendations        func(childComplexity int, items []*model.InsightsRecommendationApplyItemInput) int
 		ApplyRecommendationRemediation      func(childComplexity int, recommendationType string, remediationType string) int
 		BulkDeleteInsightsTransactions      func(childComplexity int, transactionIds []string) int
@@ -2081,6 +2169,7 @@ type ComplexityRoot struct {
 		PromoteInsightsTransactionBaselines func(childComplexity int, transactionID string) int
 		RecomputeInsightsRecommendations    func(childComplexity int, transactionID *string, namespace *string, service *string) int
 		RecoverFromRollbackForWorkload      func(childComplexity int, sourceID model.K8sSourceID) int
+		RejectInsightsUpgrade               func(childComplexity int, namespace string, service string, version string) int
 		ReopenInsightsGuardrailViolation    func(childComplexity int, action model.InsightsViolationActionInput) int
 		ResetInsightsBaselineClass          func(childComplexity int, transactionID string, class model.InsightsDeviationClass) int
 		ResetInsightsTransactionBaselines   func(childComplexity int, transactionID string) int
@@ -2629,6 +2718,8 @@ type InsightsResolver interface {
 	Observations(ctx context.Context, obj *model.Insights, transactionID string, sampleReason *model.InsightsSampleReason) ([]*model.InsightsObservationSummary, error)
 	Observation(ctx context.Context, obj *model.Insights, transactionID string, traceID string) (*model.InsightsObservation, error)
 	Findings(ctx context.Context, obj *model.Insights, windowHours *int, service *string, namespace *string, status *string, kind *model.InsightsFindingKind) ([]*model.InsightsFinding, error)
+	Upgrades(ctx context.Context, obj *model.Insights, namespace *string, service *string) ([]*model.InsightsUpgrade, error)
+	Upgrade(ctx context.Context, obj *model.Insights, namespace string, service string, version string) (*model.InsightsUpgradeDetail, error)
 	Anomalies(ctx context.Context, obj *model.Insights, windowHours *int, service *string, namespace *string, status *string) ([]*model.InsightsAnomalySummary, error)
 	Anomaly(ctx context.Context, obj *model.Insights, transactionID string, signature string) (*model.InsightsAnomalyIssue, error)
 	Policies(ctx context.Context, obj *model.Insights) ([]*model.InsightsPolicy, error)
@@ -2728,6 +2819,8 @@ type MutationResolver interface {
 	DeleteInsightsGuardrail(ctx context.Context, scopeKey string, scope *model.InsightsPolicyScope) (bool, error)
 	SeedInsightsGuardrail(ctx context.Context, seed model.InsightsGuardrailSeedInput) (bool, error)
 	AcceptInsightsGuardrailViolation(ctx context.Context, action model.InsightsViolationActionInput) (bool, error)
+	AcceptInsightsUpgrade(ctx context.Context, namespace string, service string, version string) (*model.InsightsUpgradeReviewResult, error)
+	RejectInsightsUpgrade(ctx context.Context, namespace string, service string, version string) (*model.InsightsUpgradeReviewResult, error)
 	DismissInsightsGuardrailViolation(ctx context.Context, action model.InsightsViolationActionInput) (bool, error)
 	ReopenInsightsGuardrailViolation(ctx context.Context, action model.InsightsViolationActionInput) (bool, error)
 	UpdateInsightsSystemSettings(ctx context.Context, settings model.InsightsSystemSettingsInput) (*model.InsightsSystemSettings, error)
@@ -6003,6 +6096,30 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Insights.Transactions(childComplexity, args["namespace"].(*string), args["service"].(*string), args["kind"].(*model.InsightsTransactionKind), args["windowHours"].(*int)), true
 
+	case "Insights.upgrade":
+		if e.complexity.Insights.Upgrade == nil {
+			break
+		}
+
+		args, err := ec.field_Insights_upgrade_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Insights.Upgrade(childComplexity, args["namespace"].(string), args["service"].(string), args["version"].(string)), true
+
+	case "Insights.upgrades":
+		if e.complexity.Insights.Upgrades == nil {
+			break
+		}
+
+		args, err := ec.field_Insights_upgrades_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Insights.Upgrades(childComplexity, args["namespace"].(*string), args["service"].(*string)), true
+
 	case "InsightsAnomalyAttrHighlight.key":
 		if e.complexity.InsightsAnomalyAttrHighlight.Key == nil {
 			break
@@ -6093,6 +6210,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsAnomalyIssue.BaselineTrace(childComplexity), true
+
+	case "InsightsAnomalyIssue.causedByVersion":
+		if e.complexity.InsightsAnomalyIssue.CausedByVersion == nil {
+			break
+		}
+
+		return e.complexity.InsightsAnomalyIssue.CausedByVersion(childComplexity), true
 
 	case "InsightsAnomalyIssue.classFindings":
 		if e.complexity.InsightsAnomalyIssue.ClassFindings == nil {
@@ -7305,6 +7429,20 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsEnricherList.Label(childComplexity), true
 
+	case "InsightsFinding.causedByVersion":
+		if e.complexity.InsightsFinding.CausedByVersion == nil {
+			break
+		}
+
+		return e.complexity.InsightsFinding.CausedByVersion(childComplexity), true
+
+	case "InsightsFinding.changes":
+		if e.complexity.InsightsFinding.Changes == nil {
+			break
+		}
+
+		return e.complexity.InsightsFinding.Changes(childComplexity), true
+
 	case "InsightsFinding.firstSeen":
 		if e.complexity.InsightsFinding.FirstSeen == nil {
 			break
@@ -7367,6 +7505,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsFinding.OperationName(childComplexity), true
+
+	case "InsightsFinding.previousVersion":
+		if e.complexity.InsightsFinding.PreviousVersion == nil {
+			break
+		}
+
+		return e.complexity.InsightsFinding.PreviousVersion(childComplexity), true
 
 	case "InsightsFinding.ruleKey":
 		if e.complexity.InsightsFinding.RuleKey == nil {
@@ -7445,6 +7590,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsFinding.TriggeredClasses(childComplexity), true
 
+	case "InsightsFinding.version":
+		if e.complexity.InsightsFinding.Version == nil {
+			break
+		}
+
+		return e.complexity.InsightsFinding.Version(childComplexity), true
+
 	case "InsightsGuardrail.delivery":
 		if e.complexity.InsightsGuardrail.Delivery == nil {
 			break
@@ -7473,6 +7625,20 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsGuardrail.ScopeKey(childComplexity), true
 
+	case "InsightsGuardrailLearnedItem.item":
+		if e.complexity.InsightsGuardrailLearnedItem.Item == nil {
+			break
+		}
+
+		return e.complexity.InsightsGuardrailLearnedItem.Item(childComplexity), true
+
+	case "InsightsGuardrailLearnedItem.release":
+		if e.complexity.InsightsGuardrailLearnedItem.Release == nil {
+			break
+		}
+
+		return e.complexity.InsightsGuardrailLearnedItem.Release(childComplexity), true
+
 	case "InsightsGuardrailRule.allowlist":
 		if e.complexity.InsightsGuardrailRule.Allowlist == nil {
 			break
@@ -7500,6 +7666,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsGuardrailRule.Label(childComplexity), true
+
+	case "InsightsGuardrailRule.learnedFrom":
+		if e.complexity.InsightsGuardrailRule.LearnedFrom == nil {
+			break
+		}
+
+		return e.complexity.InsightsGuardrailRule.LearnedFrom(childComplexity), true
 
 	case "InsightsGuardrailRule.mode":
 		if e.complexity.InsightsGuardrailRule.Mode == nil {
@@ -8166,6 +8339,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsPolicy.SignalWeights(childComplexity), true
 
+	case "InsightsPolicy.upgradeMode":
+		if e.complexity.InsightsPolicy.UpgradeMode == nil {
+			break
+		}
+
+		return e.complexity.InsightsPolicy.UpgradeMode(childComplexity), true
+
 	case "InsightsPromoteResult.class":
 		if e.complexity.InsightsPromoteResult.Class == nil {
 			break
@@ -8606,6 +8786,202 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsRecommendationRule.Rule(childComplexity), true
+
+	case "InsightsReleaseChange.count":
+		if e.complexity.InsightsReleaseChange.Count == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Count(childComplexity), true
+
+	case "InsightsReleaseChange.details":
+		if e.complexity.InsightsReleaseChange.Details == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Details(childComplexity), true
+
+	case "InsightsReleaseChange.downstream":
+		if e.complexity.InsightsReleaseChange.Downstream == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Downstream(childComplexity), true
+
+	case "InsightsReleaseChange.files":
+		if e.complexity.InsightsReleaseChange.Files == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Files(childComplexity), true
+
+	case "InsightsReleaseChange.guardrails":
+		if e.complexity.InsightsReleaseChange.Guardrails == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Guardrails(childComplexity), true
+
+	case "InsightsReleaseChange.kind":
+		if e.complexity.InsightsReleaseChange.Kind == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Kind(childComplexity), true
+
+	case "InsightsReleaseChange.latency":
+		if e.complexity.InsightsReleaseChange.Latency == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Latency(childComplexity), true
+
+	case "InsightsReleaseChange.libraries":
+		if e.complexity.InsightsReleaseChange.Libraries == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Libraries(childComplexity), true
+
+	case "InsightsReleaseChange.payload":
+		if e.complexity.InsightsReleaseChange.Payload == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Payload(childComplexity), true
+
+	case "InsightsReleaseChange.score":
+		if e.complexity.InsightsReleaseChange.Score == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Score(childComplexity), true
+
+	case "InsightsReleaseChange.severity":
+		if e.complexity.InsightsReleaseChange.Severity == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Severity(childComplexity), true
+
+	case "InsightsReleaseChange.status":
+		if e.complexity.InsightsReleaseChange.Status == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Status(childComplexity), true
+
+	case "InsightsReleaseChange.targetOperation":
+		if e.complexity.InsightsReleaseChange.TargetOperation == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.TargetOperation(childComplexity), true
+
+	case "InsightsReleaseChange.targetService":
+		if e.complexity.InsightsReleaseChange.TargetService == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.TargetService(childComplexity), true
+
+	case "InsightsReleaseChange.title":
+		if e.complexity.InsightsReleaseChange.Title == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseChange.Title(childComplexity), true
+
+	case "InsightsReleaseDownstreamItem.item":
+		if e.complexity.InsightsReleaseDownstreamItem.Item == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseDownstreamItem.Item(childComplexity), true
+
+	case "InsightsReleaseDownstreamItem.known":
+		if e.complexity.InsightsReleaseDownstreamItem.Known == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseDownstreamItem.Known(childComplexity), true
+
+	case "InsightsReleaseDownstreamItem.response":
+		if e.complexity.InsightsReleaseDownstreamItem.Response == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseDownstreamItem.Response(childComplexity), true
+
+	case "InsightsReleaseGuardrailItem.item":
+		if e.complexity.InsightsReleaseGuardrailItem.Item == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseGuardrailItem.Item(childComplexity), true
+
+	case "InsightsReleaseGuardrailItem.ruleKey":
+		if e.complexity.InsightsReleaseGuardrailItem.RuleKey == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseGuardrailItem.RuleKey(childComplexity), true
+
+	case "InsightsReleaseGuardrailItem.ruleLabel":
+		if e.complexity.InsightsReleaseGuardrailItem.RuleLabel == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseGuardrailItem.RuleLabel(childComplexity), true
+
+	case "InsightsReleaseGuardrailItem.service":
+		if e.complexity.InsightsReleaseGuardrailItem.Service == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseGuardrailItem.Service(childComplexity), true
+
+	case "InsightsReleaseGuardrailItem.status":
+		if e.complexity.InsightsReleaseGuardrailItem.Status == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseGuardrailItem.Status(childComplexity), true
+
+	case "InsightsReleaseLatency.baselineUs":
+		if e.complexity.InsightsReleaseLatency.BaselineUs == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseLatency.BaselineUs(childComplexity), true
+
+	case "InsightsReleaseLatency.observedUs":
+		if e.complexity.InsightsReleaseLatency.ObservedUs == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleaseLatency.ObservedUs(childComplexity), true
+
+	case "InsightsReleasePayload.baselineBytes":
+		if e.complexity.InsightsReleasePayload.BaselineBytes == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleasePayload.BaselineBytes(childComplexity), true
+
+	case "InsightsReleasePayload.direction":
+		if e.complexity.InsightsReleasePayload.Direction == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleasePayload.Direction(childComplexity), true
+
+	case "InsightsReleasePayload.observedBytes":
+		if e.complexity.InsightsReleasePayload.ObservedBytes == nil {
+			break
+		}
+
+		return e.complexity.InsightsReleasePayload.ObservedBytes(childComplexity), true
 
 	case "InsightsRiskAssessment.categories":
 		if e.complexity.InsightsRiskAssessment.Categories == nil {
@@ -9566,6 +9942,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsTransactionStat.LastSeen(childComplexity), true
 
+	case "InsightsTransactionStat.learnedFrom":
+		if e.complexity.InsightsTransactionStat.LearnedFrom == nil {
+			break
+		}
+
+		return e.complexity.InsightsTransactionStat.LearnedFrom(childComplexity), true
+
 	case "InsightsTransactionStat.namespace":
 		if e.complexity.InsightsTransactionStat.Namespace == nil {
 			break
@@ -9614,6 +9997,146 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsTransactionStat.Volume(childComplexity), true
+
+	case "InsightsUpgrade.changes":
+		if e.complexity.InsightsUpgrade.Changes == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Changes(childComplexity), true
+
+	case "InsightsUpgrade.containerName":
+		if e.complexity.InsightsUpgrade.ContainerName == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.ContainerName(childComplexity), true
+
+	case "InsightsUpgrade.firstSeen":
+		if e.complexity.InsightsUpgrade.FirstSeen == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.FirstSeen(childComplexity), true
+
+	case "InsightsUpgrade.held":
+		if e.complexity.InsightsUpgrade.Held == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Held(childComplexity), true
+
+	case "InsightsUpgrade.lastChangeAt":
+		if e.complexity.InsightsUpgrade.LastChangeAt == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.LastChangeAt(childComplexity), true
+
+	case "InsightsUpgrade.lastSeen":
+		if e.complexity.InsightsUpgrade.LastSeen == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.LastSeen(childComplexity), true
+
+	case "InsightsUpgrade.learningEndsAt":
+		if e.complexity.InsightsUpgrade.LearningEndsAt == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.LearningEndsAt(childComplexity), true
+
+	case "InsightsUpgrade.namespace":
+		if e.complexity.InsightsUpgrade.Namespace == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Namespace(childComplexity), true
+
+	case "InsightsUpgrade.previousVersion":
+		if e.complexity.InsightsUpgrade.PreviousVersion == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.PreviousVersion(childComplexity), true
+
+	case "InsightsUpgrade.reviewDecision":
+		if e.complexity.InsightsUpgrade.ReviewDecision == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.ReviewDecision(childComplexity), true
+
+	case "InsightsUpgrade.reviewedAt":
+		if e.complexity.InsightsUpgrade.ReviewedAt == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.ReviewedAt(childComplexity), true
+
+	case "InsightsUpgrade.score":
+		if e.complexity.InsightsUpgrade.Score == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Score(childComplexity), true
+
+	case "InsightsUpgrade.service":
+		if e.complexity.InsightsUpgrade.Service == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Service(childComplexity), true
+
+	case "InsightsUpgrade.severity":
+		if e.complexity.InsightsUpgrade.Severity == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Severity(childComplexity), true
+
+	case "InsightsUpgrade.version":
+		if e.complexity.InsightsUpgrade.Version == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Version(childComplexity), true
+
+	case "InsightsUpgradeDetail.changes":
+		if e.complexity.InsightsUpgradeDetail.Changes == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgradeDetail.Changes(childComplexity), true
+
+	case "InsightsUpgradeDetail.releaseChanges":
+		if e.complexity.InsightsUpgradeDetail.ReleaseChanges == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgradeDetail.ReleaseChanges(childComplexity), true
+
+	case "InsightsUpgradeDetail.upgrade":
+		if e.complexity.InsightsUpgradeDetail.Upgrade == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgradeDetail.Upgrade(childComplexity), true
+
+	case "InsightsUpgradeReviewResult.decision":
+		if e.complexity.InsightsUpgradeReviewResult.Decision == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgradeReviewResult.Decision(childComplexity), true
+
+	case "InsightsUpgradeReviewResult.findings":
+		if e.complexity.InsightsUpgradeReviewResult.Findings == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgradeReviewResult.Findings(childComplexity), true
 
 	case "InstrumentationAgent.description":
 		if e.complexity.InstrumentationAgent.Description == nil {
@@ -11914,6 +12437,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Mutation.AcceptInsightsGuardrailViolation(childComplexity, args["action"].(model.InsightsViolationActionInput)), true
 
+	case "Mutation.acceptInsightsUpgrade":
+		if e.complexity.Mutation.AcceptInsightsUpgrade == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_acceptInsightsUpgrade_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.AcceptInsightsUpgrade(childComplexity, args["namespace"].(string), args["service"].(string), args["version"].(string)), true
+
 	case "Mutation.applyInsightsRecommendations":
 		if e.complexity.Mutation.ApplyInsightsRecommendations == nil {
 			break
@@ -12412,6 +12947,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.Mutation.RecoverFromRollbackForWorkload(childComplexity, args["sourceId"].(model.K8sSourceID)), true
+
+	case "Mutation.rejectInsightsUpgrade":
+		if e.complexity.Mutation.RejectInsightsUpgrade == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_rejectInsightsUpgrade_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.RejectInsightsUpgrade(childComplexity, args["namespace"].(string), args["service"].(string), args["version"].(string)), true
 
 	case "Mutation.reopenInsightsGuardrailViolation":
 		if e.complexity.Mutation.ReopenInsightsGuardrailViolation == nil {
@@ -16321,6 +16868,131 @@ func (ec *executionContext) field_Insights_transactions_argsWindowHours(
 	return zeroVal, nil
 }
 
+func (ec *executionContext) field_Insights_upgrade_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Insights_upgrade_argsNamespace(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["namespace"] = arg0
+	arg1, err := ec.field_Insights_upgrade_argsService(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["service"] = arg1
+	arg2, err := ec.field_Insights_upgrade_argsVersion(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["version"] = arg2
+	return args, nil
+}
+func (ec *executionContext) field_Insights_upgrade_argsNamespace(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["namespace"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("namespace"))
+	if tmp, ok := rawArgs["namespace"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Insights_upgrade_argsService(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["service"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("service"))
+	if tmp, ok := rawArgs["service"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Insights_upgrade_argsVersion(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["version"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+	if tmp, ok := rawArgs["version"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Insights_upgrades_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Insights_upgrades_argsNamespace(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["namespace"] = arg0
+	arg1, err := ec.field_Insights_upgrades_argsService(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["service"] = arg1
+	return args, nil
+}
+func (ec *executionContext) field_Insights_upgrades_argsNamespace(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*string, error) {
+	if _, ok := rawArgs["namespace"]; !ok {
+		var zeroVal *string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("namespace"))
+	if tmp, ok := rawArgs["namespace"]; ok {
+		return ec.unmarshalOString2ᚖstring(ctx, tmp)
+	}
+
+	var zeroVal *string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Insights_upgrades_argsService(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*string, error) {
+	if _, ok := rawArgs["service"]; !ok {
+		var zeroVal *string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("service"))
+	if tmp, ok := rawArgs["service"]; ok {
+		return ec.unmarshalOString2ᚖstring(ctx, tmp)
+	}
+
+	var zeroVal *string
+	return zeroVal, nil
+}
+
 func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -16443,6 +17115,80 @@ func (ec *executionContext) field_Mutation_acceptInsightsGuardrailViolation_args
 	}
 
 	var zeroVal model.InsightsViolationActionInput
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_acceptInsightsUpgrade_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_acceptInsightsUpgrade_argsNamespace(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["namespace"] = arg0
+	arg1, err := ec.field_Mutation_acceptInsightsUpgrade_argsService(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["service"] = arg1
+	arg2, err := ec.field_Mutation_acceptInsightsUpgrade_argsVersion(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["version"] = arg2
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_acceptInsightsUpgrade_argsNamespace(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["namespace"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("namespace"))
+	if tmp, ok := rawArgs["namespace"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_acceptInsightsUpgrade_argsService(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["service"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("service"))
+	if tmp, ok := rawArgs["service"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_acceptInsightsUpgrade_argsVersion(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["version"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+	if tmp, ok := rawArgs["version"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
 	return zeroVal, nil
 }
 
@@ -18281,6 +19027,80 @@ func (ec *executionContext) field_Mutation_recoverFromRollbackForWorkload_argsSo
 	}
 
 	var zeroVal model.K8sSourceID
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_rejectInsightsUpgrade_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_rejectInsightsUpgrade_argsNamespace(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["namespace"] = arg0
+	arg1, err := ec.field_Mutation_rejectInsightsUpgrade_argsService(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["service"] = arg1
+	arg2, err := ec.field_Mutation_rejectInsightsUpgrade_argsVersion(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["version"] = arg2
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_rejectInsightsUpgrade_argsNamespace(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["namespace"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("namespace"))
+	if tmp, ok := rawArgs["namespace"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_rejectInsightsUpgrade_argsService(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["service"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("service"))
+	if tmp, ok := rawArgs["service"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_rejectInsightsUpgrade_argsVersion(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["version"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("version"))
+	if tmp, ok := rawArgs["version"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
 	return zeroVal, nil
 }
 
@@ -39514,6 +40334,8 @@ func (ec *executionContext) fieldContext_Insights_transactions(ctx context.Conte
 				return ec.fieldContext_InsightsTransactionStat_promoted(ctx, field)
 			case "saturatedClasses":
 				return ec.fieldContext_InsightsTransactionStat_saturatedClasses(ctx, field)
+			case "learnedFrom":
+				return ec.fieldContext_InsightsTransactionStat_learnedFrom(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsTransactionStat", field.Name)
 		},
@@ -39897,6 +40719,14 @@ func (ec *executionContext) fieldContext_Insights_findings(ctx context.Context, 
 				return ec.fieldContext_InsightsFinding_scopeKey(ctx, field)
 			case "ruleKey":
 				return ec.fieldContext_InsightsFinding_ruleKey(ctx, field)
+			case "version":
+				return ec.fieldContext_InsightsFinding_version(ctx, field)
+			case "previousVersion":
+				return ec.fieldContext_InsightsFinding_previousVersion(ctx, field)
+			case "causedByVersion":
+				return ec.fieldContext_InsightsFinding_causedByVersion(ctx, field)
+			case "changes":
+				return ec.fieldContext_InsightsFinding_changes(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsFinding", field.Name)
 		},
@@ -39909,6 +40739,153 @@ func (ec *executionContext) fieldContext_Insights_findings(ctx context.Context, 
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Insights_findings_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Insights_upgrades(ctx context.Context, field graphql.CollectedField, obj *model.Insights) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Insights_upgrades(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Insights().Upgrades(rctx, obj, fc.Args["namespace"].(*string), fc.Args["service"].(*string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsUpgrade)
+	fc.Result = res
+	return ec.marshalNInsightsUpgrade2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Insights_upgrades(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Insights",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "namespace":
+				return ec.fieldContext_InsightsUpgrade_namespace(ctx, field)
+			case "service":
+				return ec.fieldContext_InsightsUpgrade_service(ctx, field)
+			case "containerName":
+				return ec.fieldContext_InsightsUpgrade_containerName(ctx, field)
+			case "version":
+				return ec.fieldContext_InsightsUpgrade_version(ctx, field)
+			case "previousVersion":
+				return ec.fieldContext_InsightsUpgrade_previousVersion(ctx, field)
+			case "firstSeen":
+				return ec.fieldContext_InsightsUpgrade_firstSeen(ctx, field)
+			case "lastSeen":
+				return ec.fieldContext_InsightsUpgrade_lastSeen(ctx, field)
+			case "changes":
+				return ec.fieldContext_InsightsUpgrade_changes(ctx, field)
+			case "score":
+				return ec.fieldContext_InsightsUpgrade_score(ctx, field)
+			case "severity":
+				return ec.fieldContext_InsightsUpgrade_severity(ctx, field)
+			case "lastChangeAt":
+				return ec.fieldContext_InsightsUpgrade_lastChangeAt(ctx, field)
+			case "held":
+				return ec.fieldContext_InsightsUpgrade_held(ctx, field)
+			case "learningEndsAt":
+				return ec.fieldContext_InsightsUpgrade_learningEndsAt(ctx, field)
+			case "reviewDecision":
+				return ec.fieldContext_InsightsUpgrade_reviewDecision(ctx, field)
+			case "reviewedAt":
+				return ec.fieldContext_InsightsUpgrade_reviewedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsUpgrade", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Insights_upgrades_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Insights_upgrade(ctx context.Context, field graphql.CollectedField, obj *model.Insights) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Insights_upgrade(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Insights().Upgrade(rctx, obj, fc.Args["namespace"].(string), fc.Args["service"].(string), fc.Args["version"].(string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsUpgradeDetail)
+	fc.Result = res
+	return ec.marshalOInsightsUpgradeDetail2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeDetail(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Insights_upgrade(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Insights",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "upgrade":
+				return ec.fieldContext_InsightsUpgradeDetail_upgrade(ctx, field)
+			case "changes":
+				return ec.fieldContext_InsightsUpgradeDetail_changes(ctx, field)
+			case "releaseChanges":
+				return ec.fieldContext_InsightsUpgradeDetail_releaseChanges(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsUpgradeDetail", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Insights_upgrade_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -40048,6 +41025,8 @@ func (ec *executionContext) fieldContext_Insights_anomaly(ctx context.Context, f
 				return ec.fieldContext_InsightsAnomalyIssue_transactionId(ctx, field)
 			case "signature":
 				return ec.fieldContext_InsightsAnomalyIssue_signature(ctx, field)
+			case "causedByVersion":
+				return ec.fieldContext_InsightsAnomalyIssue_causedByVersion(ctx, field)
 			case "service":
 				return ec.fieldContext_InsightsAnomalyIssue_service(ctx, field)
 			case "namespace":
@@ -40165,6 +41144,8 @@ func (ec *executionContext) fieldContext_Insights_policies(_ context.Context, fi
 				return ec.fieldContext_InsightsPolicy_scope(ctx, field)
 			case "scopeKey":
 				return ec.fieldContext_InsightsPolicy_scopeKey(ctx, field)
+			case "upgradeMode":
+				return ec.fieldContext_InsightsPolicy_upgradeMode(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsPolicy", field.Name)
 		},
@@ -41422,6 +42403,47 @@ func (ec *executionContext) _InsightsAnomalyIssue_signature(ctx context.Context,
 }
 
 func (ec *executionContext) fieldContext_InsightsAnomalyIssue_signature(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsAnomalyIssue",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsAnomalyIssue_causedByVersion(ctx context.Context, field graphql.CollectedField, obj *model.InsightsAnomalyIssue) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsAnomalyIssue_causedByVersion(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CausedByVersion, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsAnomalyIssue_causedByVersion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InsightsAnomalyIssue",
 		Field:      field,
@@ -50065,6 +51087,170 @@ func (ec *executionContext) fieldContext_InsightsFinding_ruleKey(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _InsightsFinding_version(ctx context.Context, field graphql.CollectedField, obj *model.InsightsFinding) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsFinding_version(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Version, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsFinding_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsFinding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsFinding_previousVersion(ctx context.Context, field graphql.CollectedField, obj *model.InsightsFinding) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsFinding_previousVersion(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PreviousVersion, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsFinding_previousVersion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsFinding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsFinding_causedByVersion(ctx context.Context, field graphql.CollectedField, obj *model.InsightsFinding) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsFinding_causedByVersion(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CausedByVersion, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsFinding_causedByVersion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsFinding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsFinding_changes(ctx context.Context, field graphql.CollectedField, obj *model.InsightsFinding) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsFinding_changes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Changes, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsFinding_changes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsFinding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _InsightsGuardrail_delivery(ctx context.Context, field graphql.CollectedField, obj *model.InsightsGuardrail) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InsightsGuardrail_delivery(ctx, field)
 	if err != nil {
@@ -50247,12 +51433,102 @@ func (ec *executionContext) fieldContext_InsightsGuardrail_rules(_ context.Conte
 				return ec.fieldContext_InsightsGuardrailRule_mode(ctx, field)
 			case "allowlist":
 				return ec.fieldContext_InsightsGuardrailRule_allowlist(ctx, field)
+			case "learnedFrom":
+				return ec.fieldContext_InsightsGuardrailRule_learnedFrom(ctx, field)
 			case "correlations":
 				return ec.fieldContext_InsightsGuardrailRule_correlations(ctx, field)
 			case "origin":
 				return ec.fieldContext_InsightsGuardrailRule_origin(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsGuardrailRule", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsGuardrailLearnedItem_item(ctx context.Context, field graphql.CollectedField, obj *model.InsightsGuardrailLearnedItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsGuardrailLearnedItem_item(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Item, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsGuardrailLearnedItem_item(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsGuardrailLearnedItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsGuardrailLearnedItem_release(ctx context.Context, field graphql.CollectedField, obj *model.InsightsGuardrailLearnedItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsGuardrailLearnedItem_release(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Release, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsGuardrailLearnedItem_release(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsGuardrailLearnedItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -50426,6 +51702,53 @@ func (ec *executionContext) fieldContext_InsightsGuardrailRule_allowlist(_ conte
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsGuardrailRule_learnedFrom(ctx context.Context, field graphql.CollectedField, obj *model.InsightsGuardrailRule) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsGuardrailRule_learnedFrom(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LearnedFrom, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsGuardrailLearnedItem)
+	fc.Result = res
+	return ec.marshalOInsightsGuardrailLearnedItem2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsGuardrailLearnedItemᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsGuardrailRule_learnedFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsGuardrailRule",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "item":
+				return ec.fieldContext_InsightsGuardrailLearnedItem_item(ctx, field)
+			case "release":
+				return ec.fieldContext_InsightsGuardrailLearnedItem_release(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsGuardrailLearnedItem", field.Name)
 		},
 	}
 	return fc, nil
@@ -54666,6 +55989,47 @@ func (ec *executionContext) fieldContext_InsightsPolicy_scopeKey(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _InsightsPolicy_upgradeMode(ctx context.Context, field graphql.CollectedField, obj *model.InsightsPolicy) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsPolicy_upgradeMode(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UpgradeMode, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsUpgradeMode)
+	fc.Result = res
+	return ec.marshalOInsightsUpgradeMode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeMode(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsPolicy_upgradeMode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsPolicy",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type InsightsUpgradeMode does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _InsightsPromoteResult_transactionId(ctx context.Context, field graphql.CollectedField, obj *model.InsightsPromoteResult) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InsightsPromoteResult_transactionId(ctx, field)
 	if err != nil {
@@ -57467,6 +58831,1257 @@ func (ec *executionContext) fieldContext_InsightsRecommendationRule_liveLast(_ c
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_kind(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_kind(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Kind, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_title(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_title(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Title, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_title(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_targetService(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_targetService(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TargetService, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_targetService(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_targetOperation(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_targetOperation(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TargetOperation, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_targetOperation(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_count(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_count(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Count, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_score(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_score(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Score, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_score(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_severity(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_severity(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Severity, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_severity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_status(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_status(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Status, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_libraries(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_libraries(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Libraries, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_libraries(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_latency(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_latency(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Latency, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsReleaseLatency)
+	fc.Result = res
+	return ec.marshalOInsightsReleaseLatency2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseLatency(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_latency(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "observedUs":
+				return ec.fieldContext_InsightsReleaseLatency_observedUs(ctx, field)
+			case "baselineUs":
+				return ec.fieldContext_InsightsReleaseLatency_baselineUs(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsReleaseLatency", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_payload(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_payload(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Payload, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsReleasePayload)
+	fc.Result = res
+	return ec.marshalOInsightsReleasePayload2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleasePayload(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_payload(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "direction":
+				return ec.fieldContext_InsightsReleasePayload_direction(ctx, field)
+			case "observedBytes":
+				return ec.fieldContext_InsightsReleasePayload_observedBytes(ctx, field)
+			case "baselineBytes":
+				return ec.fieldContext_InsightsReleasePayload_baselineBytes(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsReleasePayload", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_downstream(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_downstream(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Downstream, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsReleaseDownstreamItem)
+	fc.Result = res
+	return ec.marshalNInsightsReleaseDownstreamItem2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseDownstreamItemᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_downstream(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "item":
+				return ec.fieldContext_InsightsReleaseDownstreamItem_item(ctx, field)
+			case "known":
+				return ec.fieldContext_InsightsReleaseDownstreamItem_known(ctx, field)
+			case "response":
+				return ec.fieldContext_InsightsReleaseDownstreamItem_response(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsReleaseDownstreamItem", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_guardrails(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_guardrails(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Guardrails, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsReleaseGuardrailItem)
+	fc.Result = res
+	return ec.marshalNInsightsReleaseGuardrailItem2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseGuardrailItemᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_guardrails(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "service":
+				return ec.fieldContext_InsightsReleaseGuardrailItem_service(ctx, field)
+			case "ruleKey":
+				return ec.fieldContext_InsightsReleaseGuardrailItem_ruleKey(ctx, field)
+			case "ruleLabel":
+				return ec.fieldContext_InsightsReleaseGuardrailItem_ruleLabel(ctx, field)
+			case "item":
+				return ec.fieldContext_InsightsReleaseGuardrailItem_item(ctx, field)
+			case "status":
+				return ec.fieldContext_InsightsReleaseGuardrailItem_status(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsReleaseGuardrailItem", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_details(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_details(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Details, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_details(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseChange_files(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseChange_files(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Files, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseChange_files(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseDownstreamItem_item(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseDownstreamItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseDownstreamItem_item(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Item, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseDownstreamItem_item(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseDownstreamItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseDownstreamItem_known(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseDownstreamItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseDownstreamItem_known(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Known, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseDownstreamItem_known(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseDownstreamItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseDownstreamItem_response(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseDownstreamItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseDownstreamItem_response(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Response, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseDownstreamItem_response(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseDownstreamItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseGuardrailItem_service(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseGuardrailItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseGuardrailItem_service(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Service, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseGuardrailItem_service(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseGuardrailItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseGuardrailItem_ruleKey(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseGuardrailItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseGuardrailItem_ruleKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.RuleKey, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseGuardrailItem_ruleKey(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseGuardrailItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseGuardrailItem_ruleLabel(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseGuardrailItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseGuardrailItem_ruleLabel(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.RuleLabel, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseGuardrailItem_ruleLabel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseGuardrailItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseGuardrailItem_item(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseGuardrailItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseGuardrailItem_item(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Item, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseGuardrailItem_item(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseGuardrailItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseGuardrailItem_status(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseGuardrailItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseGuardrailItem_status(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Status, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseGuardrailItem_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseGuardrailItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseLatency_observedUs(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseLatency) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseLatency_observedUs(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ObservedUs, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseLatency_observedUs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseLatency",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleaseLatency_baselineUs(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleaseLatency) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleaseLatency_baselineUs(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BaselineUs, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleaseLatency_baselineUs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleaseLatency",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleasePayload_direction(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleasePayload) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleasePayload_direction(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Direction, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleasePayload_direction(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleasePayload",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleasePayload_observedBytes(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleasePayload) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleasePayload_observedBytes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ObservedBytes, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleasePayload_observedBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleasePayload",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsReleasePayload_baselineBytes(ctx context.Context, field graphql.CollectedField, obj *model.InsightsReleasePayload) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsReleasePayload_baselineBytes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BaselineBytes, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsReleasePayload_baselineBytes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsReleasePayload",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
@@ -63982,6 +66597,1035 @@ func (ec *executionContext) fieldContext_InsightsTransactionStat_saturatedClasse
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type InsightsDeviationClass does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsTransactionStat_learnedFrom(ctx context.Context, field graphql.CollectedField, obj *model.InsightsTransactionStat) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsTransactionStat_learnedFrom(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LearnedFrom, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsTransactionStat_learnedFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsTransactionStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_namespace(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_namespace(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Namespace, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_namespace(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_service(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_service(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Service, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_service(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_containerName(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_containerName(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ContainerName, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_containerName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_version(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_version(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Version, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_version(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_previousVersion(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_previousVersion(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PreviousVersion, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_previousVersion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_firstSeen(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_firstSeen(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FirstSeen, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_firstSeen(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_lastSeen(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_lastSeen(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LastSeen, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_lastSeen(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_changes(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_changes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Changes, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_changes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_score(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_score(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Score, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_score(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_severity(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_severity(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Severity, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(model.InsightsSeverity)
+	fc.Result = res
+	return ec.marshalNInsightsSeverity2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsSeverity(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_severity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type InsightsSeverity does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_lastChangeAt(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_lastChangeAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LastChangeAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_lastChangeAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_held(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_held(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Held, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_held(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_learningEndsAt(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_learningEndsAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LearningEndsAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_learningEndsAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_reviewDecision(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_reviewDecision(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewDecision, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_reviewDecision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgrade_reviewedAt(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_reviewedAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewedAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_reviewedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgradeDetail_upgrade(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgradeDetail) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgradeDetail_upgrade(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Upgrade, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsUpgrade)
+	fc.Result = res
+	return ec.marshalNInsightsUpgrade2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgrade(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgradeDetail_upgrade(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgradeDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "namespace":
+				return ec.fieldContext_InsightsUpgrade_namespace(ctx, field)
+			case "service":
+				return ec.fieldContext_InsightsUpgrade_service(ctx, field)
+			case "containerName":
+				return ec.fieldContext_InsightsUpgrade_containerName(ctx, field)
+			case "version":
+				return ec.fieldContext_InsightsUpgrade_version(ctx, field)
+			case "previousVersion":
+				return ec.fieldContext_InsightsUpgrade_previousVersion(ctx, field)
+			case "firstSeen":
+				return ec.fieldContext_InsightsUpgrade_firstSeen(ctx, field)
+			case "lastSeen":
+				return ec.fieldContext_InsightsUpgrade_lastSeen(ctx, field)
+			case "changes":
+				return ec.fieldContext_InsightsUpgrade_changes(ctx, field)
+			case "score":
+				return ec.fieldContext_InsightsUpgrade_score(ctx, field)
+			case "severity":
+				return ec.fieldContext_InsightsUpgrade_severity(ctx, field)
+			case "lastChangeAt":
+				return ec.fieldContext_InsightsUpgrade_lastChangeAt(ctx, field)
+			case "held":
+				return ec.fieldContext_InsightsUpgrade_held(ctx, field)
+			case "learningEndsAt":
+				return ec.fieldContext_InsightsUpgrade_learningEndsAt(ctx, field)
+			case "reviewDecision":
+				return ec.fieldContext_InsightsUpgrade_reviewDecision(ctx, field)
+			case "reviewedAt":
+				return ec.fieldContext_InsightsUpgrade_reviewedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsUpgrade", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgradeDetail_changes(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgradeDetail) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgradeDetail_changes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Changes, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsFinding)
+	fc.Result = res
+	return ec.marshalNInsightsFinding2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsFindingᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgradeDetail_changes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgradeDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "kind":
+				return ec.fieldContext_InsightsFinding_kind(ctx, field)
+			case "service":
+				return ec.fieldContext_InsightsFinding_service(ctx, field)
+			case "namespace":
+				return ec.fieldContext_InsightsFinding_namespace(ctx, field)
+			case "title":
+				return ec.fieldContext_InsightsFinding_title(ctx, field)
+			case "summary":
+				return ec.fieldContext_InsightsFinding_summary(ctx, field)
+			case "operation":
+				return ec.fieldContext_InsightsFinding_operation(ctx, field)
+			case "operationName":
+				return ec.fieldContext_InsightsFinding_operationName(ctx, field)
+			case "identityDimensions":
+				return ec.fieldContext_InsightsFinding_identityDimensions(ctx, field)
+			case "offending":
+				return ec.fieldContext_InsightsFinding_offending(ctx, field)
+			case "score":
+				return ec.fieldContext_InsightsFinding_score(ctx, field)
+			case "severity":
+				return ec.fieldContext_InsightsFinding_severity(ctx, field)
+			case "occurrences":
+				return ec.fieldContext_InsightsFinding_occurrences(ctx, field)
+			case "firstSeen":
+				return ec.fieldContext_InsightsFinding_firstSeen(ctx, field)
+			case "lastSeen":
+				return ec.fieldContext_InsightsFinding_lastSeen(ctx, field)
+			case "status":
+				return ec.fieldContext_InsightsFinding_status(ctx, field)
+			case "transactionId":
+				return ec.fieldContext_InsightsFinding_transactionId(ctx, field)
+			case "signature":
+				return ec.fieldContext_InsightsFinding_signature(ctx, field)
+			case "triggeredClasses":
+				return ec.fieldContext_InsightsFinding_triggeredClasses(ctx, field)
+			case "scopeKey":
+				return ec.fieldContext_InsightsFinding_scopeKey(ctx, field)
+			case "ruleKey":
+				return ec.fieldContext_InsightsFinding_ruleKey(ctx, field)
+			case "version":
+				return ec.fieldContext_InsightsFinding_version(ctx, field)
+			case "previousVersion":
+				return ec.fieldContext_InsightsFinding_previousVersion(ctx, field)
+			case "causedByVersion":
+				return ec.fieldContext_InsightsFinding_causedByVersion(ctx, field)
+			case "changes":
+				return ec.fieldContext_InsightsFinding_changes(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsFinding", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgradeDetail_releaseChanges(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgradeDetail) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgradeDetail_releaseChanges(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReleaseChanges, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsReleaseChange)
+	fc.Result = res
+	return ec.marshalNInsightsReleaseChange2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseChangeᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgradeDetail_releaseChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgradeDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "kind":
+				return ec.fieldContext_InsightsReleaseChange_kind(ctx, field)
+			case "title":
+				return ec.fieldContext_InsightsReleaseChange_title(ctx, field)
+			case "targetService":
+				return ec.fieldContext_InsightsReleaseChange_targetService(ctx, field)
+			case "targetOperation":
+				return ec.fieldContext_InsightsReleaseChange_targetOperation(ctx, field)
+			case "count":
+				return ec.fieldContext_InsightsReleaseChange_count(ctx, field)
+			case "score":
+				return ec.fieldContext_InsightsReleaseChange_score(ctx, field)
+			case "severity":
+				return ec.fieldContext_InsightsReleaseChange_severity(ctx, field)
+			case "status":
+				return ec.fieldContext_InsightsReleaseChange_status(ctx, field)
+			case "libraries":
+				return ec.fieldContext_InsightsReleaseChange_libraries(ctx, field)
+			case "latency":
+				return ec.fieldContext_InsightsReleaseChange_latency(ctx, field)
+			case "payload":
+				return ec.fieldContext_InsightsReleaseChange_payload(ctx, field)
+			case "downstream":
+				return ec.fieldContext_InsightsReleaseChange_downstream(ctx, field)
+			case "guardrails":
+				return ec.fieldContext_InsightsReleaseChange_guardrails(ctx, field)
+			case "details":
+				return ec.fieldContext_InsightsReleaseChange_details(ctx, field)
+			case "files":
+				return ec.fieldContext_InsightsReleaseChange_files(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsReleaseChange", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgradeReviewResult_decision(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgradeReviewResult) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgradeReviewResult_decision(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Decision, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgradeReviewResult_decision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgradeReviewResult",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgradeReviewResult_findings(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgradeReviewResult) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgradeReviewResult_findings(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Findings, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgradeReviewResult_findings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgradeReviewResult",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
@@ -80638,6 +84282,8 @@ func (ec *executionContext) fieldContext_Mutation_upsertInsightsPolicy(ctx conte
 				return ec.fieldContext_InsightsPolicy_scope(ctx, field)
 			case "scopeKey":
 				return ec.fieldContext_InsightsPolicy_scopeKey(ctx, field)
+			case "upgradeMode":
+				return ec.fieldContext_InsightsPolicy_upgradeMode(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsPolicy", field.Name)
 		},
@@ -81175,6 +84821,128 @@ func (ec *executionContext) fieldContext_Mutation_acceptInsightsGuardrailViolati
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Mutation_acceptInsightsGuardrailViolation_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_acceptInsightsUpgrade(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_acceptInsightsUpgrade(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().AcceptInsightsUpgrade(rctx, fc.Args["namespace"].(string), fc.Args["service"].(string), fc.Args["version"].(string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsUpgradeReviewResult)
+	fc.Result = res
+	return ec.marshalNInsightsUpgradeReviewResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeReviewResult(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_acceptInsightsUpgrade(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "decision":
+				return ec.fieldContext_InsightsUpgradeReviewResult_decision(ctx, field)
+			case "findings":
+				return ec.fieldContext_InsightsUpgradeReviewResult_findings(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsUpgradeReviewResult", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_acceptInsightsUpgrade_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_rejectInsightsUpgrade(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_rejectInsightsUpgrade(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().RejectInsightsUpgrade(rctx, fc.Args["namespace"].(string), fc.Args["service"].(string), fc.Args["version"].(string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.InsightsUpgradeReviewResult)
+	fc.Result = res
+	return ec.marshalNInsightsUpgradeReviewResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeReviewResult(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_rejectInsightsUpgrade(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "decision":
+				return ec.fieldContext_InsightsUpgradeReviewResult_decision(ctx, field)
+			case "findings":
+				return ec.fieldContext_InsightsUpgradeReviewResult_findings(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsUpgradeReviewResult", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_rejectInsightsUpgrade_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -89800,6 +93568,10 @@ func (ec *executionContext) fieldContext_Query_insights(_ context.Context, field
 				return ec.fieldContext_Insights_observation(ctx, field)
 			case "findings":
 				return ec.fieldContext_Insights_findings(ctx, field)
+			case "upgrades":
+				return ec.fieldContext_Insights_upgrades(ctx, field)
+			case "upgrade":
+				return ec.fieldContext_Insights_upgrade(ctx, field)
 			case "anomalies":
 				return ec.fieldContext_Insights_anomalies(ctx, field)
 			case "anomaly":
@@ -101176,7 +104948,7 @@ func (ec *executionContext) unmarshalInputInsightsPolicyInput(ctx context.Contex
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"delivery", "id", "name", "enabled", "fireAtScore", "signalWeights", "enricherLists", "scope", "scopeKey"}
+	fieldsInOrder := [...]string{"delivery", "id", "name", "enabled", "fireAtScore", "signalWeights", "enricherLists", "scope", "scopeKey", "upgradeMode"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -101246,6 +105018,13 @@ func (ec *executionContext) unmarshalInputInsightsPolicyInput(ctx context.Contex
 				return it, err
 			}
 			it.ScopeKey = data
+		case "upgradeMode":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("upgradeMode"))
+			data, err := ec.unmarshalOInsightsUpgradeMode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeMode(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.UpgradeMode = data
 		}
 	}
 
@@ -108831,6 +112610,75 @@ func (ec *executionContext) _Insights(ctx context.Context, sel ast.SelectionSet,
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "upgrades":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Insights_upgrades(ctx, field, obj)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			if field.Deferrable != nil {
+				dfs, ok := deferred[field.Deferrable.Label]
+				di := 0
+				if ok {
+					dfs.AddField(field)
+					di = len(dfs.Values) - 1
+				} else {
+					dfs = graphql.NewFieldSet([]graphql.CollectedField{field})
+					deferred[field.Deferrable.Label] = dfs
+				}
+				dfs.Concurrently(di, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, dfs)
+				})
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+		case "upgrade":
+			field := field
+
+			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Insights_upgrade(ctx, field, obj)
+				return res
+			}
+
+			if field.Deferrable != nil {
+				dfs, ok := deferred[field.Deferrable.Label]
+				di := 0
+				if ok {
+					dfs.AddField(field)
+					di = len(dfs.Values) - 1
+				} else {
+					dfs = graphql.NewFieldSet([]graphql.CollectedField{field})
+					deferred[field.Deferrable.Label] = dfs
+				}
+				dfs.Concurrently(di, func(ctx context.Context) graphql.Marshaler {
+					return innerFunc(ctx, dfs)
+				})
+
+				// don't run the out.Concurrently() call below
+				out.Values[i] = graphql.Null
+				continue
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
 		case "anomalies":
 			field := field
 
@@ -109409,6 +113257,8 @@ func (ec *executionContext) _InsightsAnomalyIssue(ctx context.Context, sel ast.S
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "causedByVersion":
+			out.Values[i] = ec._InsightsAnomalyIssue_causedByVersion(ctx, field, obj)
 		case "service":
 			out.Values[i] = ec._InsightsAnomalyIssue_service(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -111185,6 +115035,14 @@ func (ec *executionContext) _InsightsFinding(ctx context.Context, sel ast.Select
 			out.Values[i] = ec._InsightsFinding_scopeKey(ctx, field, obj)
 		case "ruleKey":
 			out.Values[i] = ec._InsightsFinding_ruleKey(ctx, field, obj)
+		case "version":
+			out.Values[i] = ec._InsightsFinding_version(ctx, field, obj)
+		case "previousVersion":
+			out.Values[i] = ec._InsightsFinding_previousVersion(ctx, field, obj)
+		case "causedByVersion":
+			out.Values[i] = ec._InsightsFinding_causedByVersion(ctx, field, obj)
+		case "changes":
+			out.Values[i] = ec._InsightsFinding_changes(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -111259,6 +115117,50 @@ func (ec *executionContext) _InsightsGuardrail(ctx context.Context, sel ast.Sele
 	return out
 }
 
+var insightsGuardrailLearnedItemImplementors = []string{"InsightsGuardrailLearnedItem"}
+
+func (ec *executionContext) _InsightsGuardrailLearnedItem(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsGuardrailLearnedItem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsGuardrailLearnedItemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsGuardrailLearnedItem")
+		case "item":
+			out.Values[i] = ec._InsightsGuardrailLearnedItem_item(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "release":
+			out.Values[i] = ec._InsightsGuardrailLearnedItem_release(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var insightsGuardrailRuleImplementors = []string{"InsightsGuardrailRule"}
 
 func (ec *executionContext) _InsightsGuardrailRule(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsGuardrailRule) graphql.Marshaler {
@@ -111287,6 +115189,8 @@ func (ec *executionContext) _InsightsGuardrailRule(ctx context.Context, sel ast.
 			}
 		case "allowlist":
 			out.Values[i] = ec._InsightsGuardrailRule_allowlist(ctx, field, obj)
+		case "learnedFrom":
+			out.Values[i] = ec._InsightsGuardrailRule_learnedFrom(ctx, field, obj)
 		case "correlations":
 			out.Values[i] = ec._InsightsGuardrailRule_correlations(ctx, field, obj)
 		case "origin":
@@ -112153,6 +116057,8 @@ func (ec *executionContext) _InsightsPolicy(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "upgradeMode":
+			out.Values[i] = ec._InsightsPolicy_upgradeMode(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -112686,6 +116592,301 @@ func (ec *executionContext) _InsightsRecommendationRule(ctx context.Context, sel
 			out.Values[i] = ec._InsightsRecommendationRule_liveSince(ctx, field, obj)
 		case "liveLast":
 			out.Values[i] = ec._InsightsRecommendationRule_liveLast(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsReleaseChangeImplementors = []string{"InsightsReleaseChange"}
+
+func (ec *executionContext) _InsightsReleaseChange(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsReleaseChange) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsReleaseChangeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsReleaseChange")
+		case "kind":
+			out.Values[i] = ec._InsightsReleaseChange_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "title":
+			out.Values[i] = ec._InsightsReleaseChange_title(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "targetService":
+			out.Values[i] = ec._InsightsReleaseChange_targetService(ctx, field, obj)
+		case "targetOperation":
+			out.Values[i] = ec._InsightsReleaseChange_targetOperation(ctx, field, obj)
+		case "count":
+			out.Values[i] = ec._InsightsReleaseChange_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "score":
+			out.Values[i] = ec._InsightsReleaseChange_score(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "severity":
+			out.Values[i] = ec._InsightsReleaseChange_severity(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._InsightsReleaseChange_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "libraries":
+			out.Values[i] = ec._InsightsReleaseChange_libraries(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "latency":
+			out.Values[i] = ec._InsightsReleaseChange_latency(ctx, field, obj)
+		case "payload":
+			out.Values[i] = ec._InsightsReleaseChange_payload(ctx, field, obj)
+		case "downstream":
+			out.Values[i] = ec._InsightsReleaseChange_downstream(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "guardrails":
+			out.Values[i] = ec._InsightsReleaseChange_guardrails(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "details":
+			out.Values[i] = ec._InsightsReleaseChange_details(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "files":
+			out.Values[i] = ec._InsightsReleaseChange_files(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsReleaseDownstreamItemImplementors = []string{"InsightsReleaseDownstreamItem"}
+
+func (ec *executionContext) _InsightsReleaseDownstreamItem(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsReleaseDownstreamItem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsReleaseDownstreamItemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsReleaseDownstreamItem")
+		case "item":
+			out.Values[i] = ec._InsightsReleaseDownstreamItem_item(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "known":
+			out.Values[i] = ec._InsightsReleaseDownstreamItem_known(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "response":
+			out.Values[i] = ec._InsightsReleaseDownstreamItem_response(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsReleaseGuardrailItemImplementors = []string{"InsightsReleaseGuardrailItem"}
+
+func (ec *executionContext) _InsightsReleaseGuardrailItem(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsReleaseGuardrailItem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsReleaseGuardrailItemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsReleaseGuardrailItem")
+		case "service":
+			out.Values[i] = ec._InsightsReleaseGuardrailItem_service(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ruleKey":
+			out.Values[i] = ec._InsightsReleaseGuardrailItem_ruleKey(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ruleLabel":
+			out.Values[i] = ec._InsightsReleaseGuardrailItem_ruleLabel(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "item":
+			out.Values[i] = ec._InsightsReleaseGuardrailItem_item(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "status":
+			out.Values[i] = ec._InsightsReleaseGuardrailItem_status(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsReleaseLatencyImplementors = []string{"InsightsReleaseLatency"}
+
+func (ec *executionContext) _InsightsReleaseLatency(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsReleaseLatency) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsReleaseLatencyImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsReleaseLatency")
+		case "observedUs":
+			out.Values[i] = ec._InsightsReleaseLatency_observedUs(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "baselineUs":
+			out.Values[i] = ec._InsightsReleaseLatency_baselineUs(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsReleasePayloadImplementors = []string{"InsightsReleasePayload"}
+
+func (ec *executionContext) _InsightsReleasePayload(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsReleasePayload) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsReleasePayloadImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsReleasePayload")
+		case "direction":
+			out.Values[i] = ec._InsightsReleasePayload_direction(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "observedBytes":
+			out.Values[i] = ec._InsightsReleasePayload_observedBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "baselineBytes":
+			out.Values[i] = ec._InsightsReleasePayload_baselineBytes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -114316,6 +118517,204 @@ func (ec *executionContext) _InsightsTransactionStat(ctx context.Context, sel as
 			out.Values[i] = ec._InsightsTransactionStat_promoted(ctx, field, obj)
 		case "saturatedClasses":
 			out.Values[i] = ec._InsightsTransactionStat_saturatedClasses(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "learnedFrom":
+			out.Values[i] = ec._InsightsTransactionStat_learnedFrom(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsUpgradeImplementors = []string{"InsightsUpgrade"}
+
+func (ec *executionContext) _InsightsUpgrade(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsUpgrade) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsUpgradeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsUpgrade")
+		case "namespace":
+			out.Values[i] = ec._InsightsUpgrade_namespace(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "service":
+			out.Values[i] = ec._InsightsUpgrade_service(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "containerName":
+			out.Values[i] = ec._InsightsUpgrade_containerName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "version":
+			out.Values[i] = ec._InsightsUpgrade_version(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "previousVersion":
+			out.Values[i] = ec._InsightsUpgrade_previousVersion(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "firstSeen":
+			out.Values[i] = ec._InsightsUpgrade_firstSeen(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastSeen":
+			out.Values[i] = ec._InsightsUpgrade_lastSeen(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "changes":
+			out.Values[i] = ec._InsightsUpgrade_changes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "score":
+			out.Values[i] = ec._InsightsUpgrade_score(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "severity":
+			out.Values[i] = ec._InsightsUpgrade_severity(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastChangeAt":
+			out.Values[i] = ec._InsightsUpgrade_lastChangeAt(ctx, field, obj)
+		case "held":
+			out.Values[i] = ec._InsightsUpgrade_held(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "learningEndsAt":
+			out.Values[i] = ec._InsightsUpgrade_learningEndsAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reviewDecision":
+			out.Values[i] = ec._InsightsUpgrade_reviewDecision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reviewedAt":
+			out.Values[i] = ec._InsightsUpgrade_reviewedAt(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsUpgradeDetailImplementors = []string{"InsightsUpgradeDetail"}
+
+func (ec *executionContext) _InsightsUpgradeDetail(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsUpgradeDetail) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsUpgradeDetailImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsUpgradeDetail")
+		case "upgrade":
+			out.Values[i] = ec._InsightsUpgradeDetail_upgrade(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "changes":
+			out.Values[i] = ec._InsightsUpgradeDetail_changes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "releaseChanges":
+			out.Values[i] = ec._InsightsUpgradeDetail_releaseChanges(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var insightsUpgradeReviewResultImplementors = []string{"InsightsUpgradeReviewResult"}
+
+func (ec *executionContext) _InsightsUpgradeReviewResult(ctx context.Context, sel ast.SelectionSet, obj *model.InsightsUpgradeReviewResult) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, insightsUpgradeReviewResultImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InsightsUpgradeReviewResult")
+		case "decision":
+			out.Values[i] = ec._InsightsUpgradeReviewResult_decision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "findings":
+			out.Values[i] = ec._InsightsUpgradeReviewResult_findings(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -119175,6 +123574,20 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "acceptInsightsGuardrailViolation":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_acceptInsightsGuardrailViolation(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "acceptInsightsUpgrade":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_acceptInsightsUpgrade(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rejectInsightsUpgrade":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_rejectInsightsUpgrade(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -127227,6 +131640,16 @@ func (ec *executionContext) unmarshalNInsightsGuardrailInput2githubᚗcomᚋodig
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNInsightsGuardrailLearnedItem2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsGuardrailLearnedItem(ctx context.Context, sel ast.SelectionSet, v *model.InsightsGuardrailLearnedItem) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InsightsGuardrailLearnedItem(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNInsightsGuardrailRule2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsGuardrailRuleᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsGuardrailRule) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -128065,6 +132488,168 @@ func (ec *executionContext) marshalNInsightsRecommendationState2githubᚗcomᚋo
 	return v
 }
 
+func (ec *executionContext) marshalNInsightsReleaseChange2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseChangeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsReleaseChange) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInsightsReleaseChange2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseChange(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInsightsReleaseChange2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseChange(ctx context.Context, sel ast.SelectionSet, v *model.InsightsReleaseChange) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InsightsReleaseChange(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNInsightsReleaseDownstreamItem2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseDownstreamItemᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsReleaseDownstreamItem) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInsightsReleaseDownstreamItem2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseDownstreamItem(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInsightsReleaseDownstreamItem2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseDownstreamItem(ctx context.Context, sel ast.SelectionSet, v *model.InsightsReleaseDownstreamItem) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InsightsReleaseDownstreamItem(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNInsightsReleaseGuardrailItem2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseGuardrailItemᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsReleaseGuardrailItem) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInsightsReleaseGuardrailItem2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseGuardrailItem(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInsightsReleaseGuardrailItem2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseGuardrailItem(ctx context.Context, sel ast.SelectionSet, v *model.InsightsReleaseGuardrailItem) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InsightsReleaseGuardrailItem(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNInsightsRiskSignal2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRiskSignalᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsRiskSignal) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -128846,6 +133431,74 @@ func (ec *executionContext) marshalNInsightsTransactionStat2ᚖgithubᚗcomᚋod
 		return graphql.Null
 	}
 	return ec._InsightsTransactionStat(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNInsightsUpgrade2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsUpgrade) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInsightsUpgrade2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgrade(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInsightsUpgrade2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgrade(ctx context.Context, sel ast.SelectionSet, v *model.InsightsUpgrade) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InsightsUpgrade(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNInsightsUpgradeReviewResult2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeReviewResult(ctx context.Context, sel ast.SelectionSet, v model.InsightsUpgradeReviewResult) graphql.Marshaler {
+	return ec._InsightsUpgradeReviewResult(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNInsightsUpgradeReviewResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeReviewResult(ctx context.Context, sel ast.SelectionSet, v *model.InsightsUpgradeReviewResult) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InsightsUpgradeReviewResult(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNInsightsViolationActionInput2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsViolationActionInput(ctx context.Context, v any) (model.InsightsViolationActionInput, error) {
@@ -133189,6 +137842,53 @@ func (ec *executionContext) marshalOInsightsFindingKind2ᚖgithubᚗcomᚋodigos
 	return v
 }
 
+func (ec *executionContext) marshalOInsightsGuardrailLearnedItem2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsGuardrailLearnedItemᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InsightsGuardrailLearnedItem) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInsightsGuardrailLearnedItem2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsGuardrailLearnedItem(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) marshalOInsightsGuardrailViolationDetail2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsGuardrailViolationDetail(ctx context.Context, sel ast.SelectionSet, v *model.InsightsGuardrailViolationDetail) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -133424,6 +138124,20 @@ func (ec *executionContext) marshalOInsightsRecommendationState2ᚖgithubᚗcom�
 	return v
 }
 
+func (ec *executionContext) marshalOInsightsReleaseLatency2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleaseLatency(ctx context.Context, sel ast.SelectionSet, v *model.InsightsReleaseLatency) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._InsightsReleaseLatency(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalOInsightsReleasePayload2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsReleasePayload(ctx context.Context, sel ast.SelectionSet, v *model.InsightsReleasePayload) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._InsightsReleasePayload(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalOInsightsRiskAssessment2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsRiskAssessment(ctx context.Context, sel ast.SelectionSet, v *model.InsightsRiskAssessment) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -133543,6 +138257,29 @@ func (ec *executionContext) unmarshalOInsightsTransactionKind2ᚖgithubᚗcomᚋ
 }
 
 func (ec *executionContext) marshalOInsightsTransactionKind2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsTransactionKind(ctx context.Context, sel ast.SelectionSet, v *model.InsightsTransactionKind) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) marshalOInsightsUpgradeDetail2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeDetail(ctx context.Context, sel ast.SelectionSet, v *model.InsightsUpgradeDetail) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._InsightsUpgradeDetail(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOInsightsUpgradeMode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeMode(ctx context.Context, v any) (*model.InsightsUpgradeMode, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.InsightsUpgradeMode)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOInsightsUpgradeMode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsUpgradeMode(ctx context.Context, sel ast.SelectionSet, v *model.InsightsUpgradeMode) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}

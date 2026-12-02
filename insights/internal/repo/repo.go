@@ -93,8 +93,7 @@ type Repository interface {
 	// each caused. An empty namespace or service matches all.
 	ListUpgrades(ctx context.Context, namespace, service string) ([]Upgrade, error)
 
-	// ListUpgradeChanges returns the anomalies the upgrade caused, without
-	// evidence.
+	// ListUpgradeChanges returns the anomalies the upgrade caused.
 	ListUpgradeChanges(ctx context.Context, namespace, service, tag string) ([]AnomalyIssue, error)
 
 	// ListUpgradeViolations includes the violations the upgrade caused in other
@@ -332,6 +331,10 @@ type Repository interface {
 	// The decision is sticky: the group moves to the matching
 	// status tab and stays there while its count keeps rising.
 	ResolveGuardrailViolation(ctx context.Context, scope PolicyScope, scopeKey string, rule RuleKey, offending string, resolution GuardrailResolution) error
+
+	// LearnGuardrailItem adds a violation's offending item to its rule's
+	// allowlist, tagged with the release that caused the violation.
+	LearnGuardrailItem(ctx context.Context, scope PolicyScope, scopeKey string, rule RuleKey, offending string) error
 
 	// DeleteGuardrailViolationsForRule removes every violation row for one rule
 	// type. Cold path - used when transaction inventory is wiped so stale

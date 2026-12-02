@@ -3,6 +3,8 @@ package postgres_test
 import (
 	"context"
 	"maps"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -294,6 +296,32 @@ func TestLearnedChangesAreAcceptedOnArrival(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("record anomalies: %v", err)
 	}
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
+		Scope: repo.ScopeService, ScopeKey: "ns/" + svc, RuleKey: "allowed_callees", Offending: "ns/fraud",
+		Occurrences: 1, MaxScore: 50, FirstSeen: t0, LastSeen: t0, CausedBySourceID: sourceID, CausedByTag: "2.4.1", Learned: true,
+	}}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
+
+	filter := repo.FindingListSince(t0.Add(-time.Hour), 100)
+	issues, err := r.ListAnomalyIssues(ctx, filter)
+	if err != nil {
+		t.Fatalf("list anomalies: %v", err)
+	}
+	if slices.ContainsFunc(issues, func(i repo.AnomalyIssue) bool { return i.TransactionID == tx.ID }) {
+		t.Errorf("feed lists the release's learned or held anomalies: %+v", issues)
+	}
+	groups, err := r.ListGuardrailViolations(ctx, filter)
+	if err != nil {
+		t.Fatalf("list violations: %v", err)
+	}
+	if slices.ContainsFunc(groups, func(g repo.GuardrailViolationGroup) bool { return g.ScopeKey == "ns/"+svc && g.CausedByTag == "2.4.1" }) {
+		t.Errorf("feed lists the release's learned violation: %+v", groups)
+	}
+	changes, err := r.ListUpgradeChanges(ctx, "ns", svc, "2.4.1")
+	if err != nil || len(changes) != 2 {
+		t.Fatalf("release changes = %+v (err=%v), want both anomalies", changes, err)
+	}
 
 	issue, ok, err := r.GetAnomalyIssue(ctx, tx.ID, "learned")
 	if err != nil || !ok || issue.Status != repo.AnomalyIssueAccepted {
@@ -303,7 +331,129 @@ func TestLearnedChangesAreAcceptedOnArrival(t *testing.T) {
 	if err != nil {
 		t.Fatalf("list upgrades: %v", err)
 	}
-	if upgrades[0].Tag != "2.4.1" || upgrades[0].Changes != 2 || upgrades[0].Held != 1 {
-		t.Errorf("upgrade = %+v, want 2.4.1 with 2 changes, 1 held", upgrades[0])
+	if upgrades[0].Tag != "2.4.1" || upgrades[0].Changes != 3 || upgrades[0].Held != 1 {
+		t.Errorf("upgrade = %+v, want 2.4.1 with 3 changes, 1 held", upgrades[0])
+	}
+}
+
+// An item a release learned joins the rule's allowlist once, tagged with the
+// release, however many replicas flush it; an item it did not learn never does.
+func TestLearnedViolationsJoinTheAllowlist(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc, sourceID := versionedService(t, r, "learn")
+	if _, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, map[string]string{
+		"k8s.namespace.name": "ns", "k8s.container.name": "app", "odigos.workload.kind": "Deployment", "odigos.workload.name": svc,
+	}); err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	scopeKey := "ns/" + svc
+	if err := r.UpsertServiceGuardrail(ctx, repo.ServiceGuardrail{
+		Scope: repo.ScopeService, ScopeKey: scopeKey,
+		RuleLists: map[repo.RuleKey][]string{"allowed_callees": {"ns/sanctions"}},
+		RuleModes: map[repo.RuleKey]repo.RuleMode{"allowed_callees": repo.RuleModeEnforce},
+	}); err != nil {
+		t.Fatalf("upsert guardrail: %v", err)
+	}
+	hit := func(offending string, learned bool) repo.GuardrailViolationHit {
+		return repo.GuardrailViolationHit{Scope: repo.ScopeService, ScopeKey: scopeKey, RuleKey: "allowed_callees", Offending: offending,
+			Occurrences: 1, MaxScore: 50, CausedBySourceID: sourceID, CausedByTag: "2.4.1", Learned: learned}
+	}
+	for range 2 {
+		if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{hit("ns/fraud", true), hit("ns/attacker", false), hit("ns/sanctions", true)}); err != nil {
+			t.Fatalf("record violations: %v", err)
+		}
+	}
+	guardrails, err := r.ListServiceGuardrails(ctx)
+	if err != nil {
+		t.Fatalf("list guardrails: %v", err)
+	}
+	g := guardrails[slices.IndexFunc(guardrails, func(g repo.ServiceGuardrail) bool { return g.ScopeKey == scopeKey })]
+	if got := g.RuleLists["allowed_callees"]; !slices.Equal(got, []string{"ns/sanctions", "ns/fraud"}) {
+		t.Errorf("allowed_callees = %v, want the learned item added once", got)
+	}
+	if got := g.RuleLearned["allowed_callees"]; len(got) != 1 || got["ns/fraud"] != svc+" 2.4.1" {
+		t.Errorf("learned = %v, want only ns/fraud tagged %q", got, svc+" 2.4.1")
+	}
+}
+
+func TestAcceptedReleaseItemIsTaggedOnTheAllowlist(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc, sourceID := versionedService(t, r, "review")
+	if _, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, map[string]string{
+		"k8s.namespace.name": "ns", "k8s.container.name": "app", "odigos.workload.kind": "Deployment", "odigos.workload.name": svc,
+	}); err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	scopeKey := "ns/" + svc
+	if err := r.UpsertServiceGuardrail(ctx, repo.ServiceGuardrail{
+		Scope: repo.ScopeService, ScopeKey: scopeKey,
+		RuleLists: map[repo.RuleKey][]string{"allowed_callees": {"ns/sanctions"}},
+		RuleModes: map[repo.RuleKey]repo.RuleMode{"allowed_callees": repo.RuleModeEnforce},
+	}); err != nil {
+		t.Fatalf("upsert guardrail: %v", err)
+	}
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
+		Scope: repo.ScopeService, ScopeKey: scopeKey, RuleKey: "allowed_callees", Offending: "ns/fraud",
+		Occurrences: 1, MaxScore: 50, CausedBySourceID: sourceID, CausedByTag: "2.4.1", HeldForReview: true,
+	}}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
+	learned := func() (list []string, tags map[string]string) {
+		t.Helper()
+		guardrails, err := r.ListServiceGuardrails(ctx)
+		if err != nil {
+			t.Fatalf("list guardrails: %v", err)
+		}
+		g := guardrails[slices.IndexFunc(guardrails, func(g repo.ServiceGuardrail) bool { return g.ScopeKey == scopeKey })]
+		return g.RuleLists["allowed_callees"], g.RuleLearned["allowed_callees"]
+	}
+	if list, tags := learned(); len(list) != 1 || len(tags) != 0 {
+		t.Fatalf("held violation changed the allowlist: %v %v", list, tags)
+	}
+	for range 2 {
+		if err := r.LearnGuardrailItem(ctx, repo.ScopeService, scopeKey, "allowed_callees", "ns/fraud"); err != nil {
+			t.Fatalf("learn item: %v", err)
+		}
+	}
+	list, tags := learned()
+	if !slices.Equal(list, []string{"ns/sanctions", "ns/fraud"}) {
+		t.Errorf("allowed_callees = %v, want the accepted item added once", list)
+	}
+	if len(tags) != 1 || tags["ns/fraud"] != svc+" 2.4.1" {
+		t.Errorf("learned = %v, want ns/fraud tagged %q", tags, svc+" 2.4.1")
+	}
+}
+
+// An attack a release caused is left out of the feed, but integrations are
+// still told about it.
+func TestReleaseAttacksAreNotifiedButNotInTheFeed(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	scopeKey := "ns/attack-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	t0 := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
+		Scope: repo.ScopeService, ScopeKey: scopeKey, RuleKey: "allowed_egress", Offending: "169.254.169.254:80",
+		Occurrences: 1, MaxScore: 90, FirstSeen: t0, LastSeen: t0, CausedByTag: "1.1.0", InRelease: true,
+	}}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
+	listed := func(f repo.FindingListFilter) bool {
+		t.Helper()
+		groups, err := r.ListGuardrailViolations(ctx, f)
+		if err != nil {
+			t.Fatalf("list violations: %v", err)
+		}
+		return slices.ContainsFunc(groups, func(g repo.GuardrailViolationGroup) bool { return g.ScopeKey == scopeKey })
+	}
+	feed := repo.FindingListSince(t0.Add(-time.Hour), 500)
+	notifications := feed
+	notifications.ForNotifications = true
+	if listed(feed) {
+		t.Error("the feed lists an attack shown inside its release")
+	}
+	if !listed(notifications) {
+		t.Error("notifications miss an attack shown inside its release")
 	}
 }

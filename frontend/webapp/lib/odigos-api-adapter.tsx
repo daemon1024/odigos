@@ -57,6 +57,9 @@ import type {
   InsightsBulkResolveResult,
   InsightsCatalog,
   InsightsFinding,
+  InsightsUpgrade,
+  InsightsUpgradeDetail,
+  InsightsUpgradeReviewResult,
   InsightsGuardrail,
   InsightsGuardrailViolation,
   InsightsGuardrailViolationDetail,
@@ -147,6 +150,8 @@ import {
   GET_INSIGHTS_OBSERVATIONS,
   GET_INSIGHTS_OBSERVATION,
   GET_INSIGHTS_FINDINGS,
+  GET_INSIGHTS_UPGRADES,
+  GET_INSIGHTS_UPGRADE,
   GET_INSIGHTS_ANOMALIES,
   GET_INSIGHTS_ANOMALY,
   GET_INSIGHTS_POLICIES,
@@ -220,6 +225,8 @@ import {
   DELETE_INSIGHTS_GUARDRAIL,
   SEED_INSIGHTS_GUARDRAIL,
   ACCEPT_INSIGHTS_GUARDRAIL_VIOLATION,
+  ACCEPT_INSIGHTS_UPGRADE,
+  REJECT_INSIGHTS_UPGRADE,
   DISMISS_INSIGHTS_GUARDRAIL_VIOLATION,
   REOPEN_INSIGHTS_GUARDRAIL_VIOLATION,
   UPDATE_INSIGHTS_SYSTEM_SETTINGS,
@@ -629,6 +636,14 @@ const operations: OdigosApiOperations & { PERSIST_SOURCES_AND_NAMESPACES: { docu
     document: GET_INSIGHTS_FINDINGS,
     transformResult: (raw: unknown) => (raw as { insights?: { findings?: InsightsFinding[] } } | null | undefined)?.insights?.findings ?? [],
   },
+  GET_INSIGHTS_UPGRADES: {
+    document: GET_INSIGHTS_UPGRADES,
+    transformResult: (raw: unknown) => (raw as { insights?: { upgrades?: InsightsUpgrade[] } } | null | undefined)?.insights?.upgrades ?? [],
+  },
+  GET_INSIGHTS_UPGRADE: {
+    document: GET_INSIGHTS_UPGRADE,
+    transformResult: (raw: unknown) => (raw as { insights?: { upgrade?: InsightsUpgradeDetail } } | null | undefined)?.insights?.upgrade ?? undefined,
+  },
   GET_INSIGHTS_ANOMALIES: {
     document: GET_INSIGHTS_ANOMALIES,
     transformResult: (raw: unknown) => (raw as { insights?: { anomalies?: InsightsAnomalySummary[] } } | null | undefined)?.insights?.anomalies ?? [],
@@ -749,6 +764,14 @@ const operations: OdigosApiOperations & { PERSIST_SOURCES_AND_NAMESPACES: { docu
   ACCEPT_INSIGHTS_GUARDRAIL_VIOLATION: {
     document: ACCEPT_INSIGHTS_GUARDRAIL_VIOLATION,
     transformResult: (raw: unknown) => (raw as { acceptInsightsGuardrailViolation?: boolean } | null | undefined)?.acceptInsightsGuardrailViolation ?? false,
+  },
+  ACCEPT_INSIGHTS_UPGRADE: {
+    document: ACCEPT_INSIGHTS_UPGRADE,
+    transformResult: (raw: unknown) => (raw as { acceptInsightsUpgrade: InsightsUpgradeReviewResult }).acceptInsightsUpgrade,
+  },
+  REJECT_INSIGHTS_UPGRADE: {
+    document: REJECT_INSIGHTS_UPGRADE,
+    transformResult: (raw: unknown) => (raw as { rejectInsightsUpgrade: InsightsUpgradeReviewResult }).rejectInsightsUpgrade,
   },
   DISMISS_INSIGHTS_GUARDRAIL_VIOLATION: {
     document: DISMISS_INSIGHTS_GUARDRAIL_VIOLATION,

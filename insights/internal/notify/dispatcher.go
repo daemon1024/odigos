@@ -172,7 +172,7 @@ func (d *Dispatcher) runIntegration(ctx context.Context, in repo.Integration, ro
 // to this integration and pass its filters.
 func (d *Dispatcher) collectCandidates(ctx context.Context, in repo.Integration, router *Router, since time.Time) (map[string]*candidate, error) {
 	out := make(map[string]*candidate)
-	filter := repo.FindingListFilter{Since: since, Limit: listLimit}
+	filter := repo.FindingListFilter{Since: since, Limit: listLimit, ForNotifications: true}
 	anomalies, err := d.repo.ListAnomalyIssues(ctx, filter)
 	if err != nil {
 		return nil, fmt.Errorf("list anomalies: %w", err)

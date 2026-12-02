@@ -358,6 +358,57 @@ func (c *Client) GetGuardrailViolation(ctx context.Context, scopeKey, ruleKey, o
 	return &result, nil
 }
 
+// UpgradeFilter is an optional list filter, empty for all.
+func UpgradeFilter(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func (c *Client) ListUpgrades(ctx context.Context, namespace, service string) ([]Upgrade, error) {
+	endpoint := c.apiEndpoint("upgrades")
+	query := endpoint.Query()
+	if strings.TrimSpace(namespace) != "" {
+		query.Set("namespace", namespace)
+	}
+	if strings.TrimSpace(service) != "" {
+		query.Set("service", service)
+	}
+	endpoint.RawQuery = query.Encode()
+	return doList[Upgrade](ctx, c, http.MethodGet, endpoint, nil)
+}
+
+func (c *Client) GetUpgrade(ctx context.Context, ref UpgradeRef) (*UpgradeDetail, error) {
+	endpoint := c.apiEndpoint("upgrades", "detail")
+	query := endpoint.Query()
+	query.Set("namespace", ref.Namespace)
+	query.Set("service", ref.Service)
+	query.Set("version", ref.Version)
+	endpoint.RawQuery = query.Encode()
+	var result UpgradeDetail
+	if err := c.do(ctx, http.MethodGet, endpoint, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *Client) AcceptUpgrade(ctx context.Context, ref UpgradeRef) (*UpgradeReviewResult, error) {
+	var result UpgradeReviewResult
+	if err := c.do(ctx, http.MethodPost, c.apiEndpoint("upgrades", "accept"), ref, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+func (c *Client) RejectUpgrade(ctx context.Context, ref UpgradeRef) (*UpgradeReviewResult, error) {
+	var result UpgradeReviewResult
+	if err := c.do(ctx, http.MethodPost, c.apiEndpoint("upgrades", "reject"), ref, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 func (c *Client) AcceptGuardrailViolation(ctx context.Context, request ViolationActionRequest) error {
 	return c.do(ctx, http.MethodPost, c.apiEndpoint("guardrails", "violations", "accept"), request, nil)
 }

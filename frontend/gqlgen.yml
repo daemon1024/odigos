@@ -238,6 +238,10 @@ models:
         resolver: true
       findings:
         resolver: true
+      upgrades:
+        resolver: true
+      upgrade:
+        resolver: true
       anomalies:
         resolver: true
       anomaly:

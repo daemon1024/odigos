@@ -2150,6 +2150,10 @@ func (f *fakeRepo) ResolveGuardrailViolation(_ context.Context, _ repo.PolicySco
 	return nil
 }
 
+func (f *fakeRepo) LearnGuardrailItem(_ context.Context, _ repo.PolicyScope, _ string, _ repo.RuleKey, _ string) error {
+	return nil
+}
+
 func (f *fakeRepo) DeleteGuardrailViolationsForRule(_ context.Context, _ repo.RuleKey) error {
 	return nil
 }

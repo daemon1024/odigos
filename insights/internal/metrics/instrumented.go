@@ -575,6 +575,12 @@ func (m *instrumentedRepo) ResolveGuardrailViolation(ctx context.Context, scope 
 	})
 }
 
+func (m *instrumentedRepo) LearnGuardrailItem(ctx context.Context, scope repo.PolicyScope, scopeKey string, rule repo.RuleKey, offending string) error {
+	return observe("LearnGuardrailItem", func() error {
+		return m.inner.LearnGuardrailItem(ctx, scope, scopeKey, rule, offending)
+	})
+}
+
 func (m *instrumentedRepo) DeleteGuardrailViolationsForRule(ctx context.Context, rule repo.RuleKey) error {
 	return observe("DeleteGuardrailViolationsForRule", func() error {
 		return m.inner.DeleteGuardrailViolationsForRule(ctx, rule)
