@@ -71,25 +71,22 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOARCH=$TARGETARCH \
     go build -ldflags="${LD_FLAGS}" -a -o /workspace/build/$SERVICE_NAME ./cmd
 
-############################################################
-# RHEL variant (Red Hat certified image; mirrors shared Dockerfile)
-############################################################
+######### RHEL-certified image (rhel target) #########
+# Wraps the published odigos-enterprise-ui image of the same tag instead of recompiling it. Build with
+# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-ui:<tag>
 FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
-ARG SERVICE_NAME=ui
 ARG VERSION
 ARG RELEASE
-ARG SUMMARY
-ARG DESCRIPTION
-LABEL "name"=$SERVICE_NAME
+LABEL "name"="ui"
 LABEL "vendor"="Odigos"
 LABEL "maintainer"="Odigos"
 LABEL "version"=$VERSION
 LABEL "release"=$RELEASE
-LABEL "summary"=$SUMMARY
-LABEL "description"=$DESCRIPTION
+LABEL "summary"="UI for Odigos"
+LABEL "description"="UI provides the frontend webapp for managing an Odigos installation."
 WORKDIR /
-COPY --from=builder /workspace/build/$SERVICE_NAME ./app
-COPY --from=builder /workspace/ui/LICENSE ./licenses/.
+COPY --from=source /app /app
+COPY ui/LICENSE /licenses/LICENSE
 USER 65532:65532
 ENTRYPOINT ["/app"]
 

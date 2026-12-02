@@ -98,8 +98,9 @@ To authenticate with your DockerHub account on OpenShift, follow [this OpenShift
 For an existing Odigos release, run the [Publish Modules for RHEL action](https://github.com/odigos-io/odigos/actions/workflows/publish-modules-rhel.yml)
 with the image tag you want to release on RHEL (eg, `v1.24.2`). It can be run from `main`, since it uses the provided tag for build.
 
-If this completes successfully, it should trigger the [Release Enterprise Components to Artifact Registry (RHEL) action](https://github.com/odigos-io/odigos-enterprise/actions/workflows/release-images-rhel.yml)
-in odigos-enterprise.
+The images are not recompiled: each component's `Dockerfile` has a `rhel` target that copies the
+component out of the image already published for that tag into a Red Hat base image, with the required labels and licenses.
+A tag from before these targets wrapped the published image has to be published by running the action from that tag instead of `main`.
 
 When the RHEL release finishes, there should be images for all components with a `-rhel-certified` suffix in [Artifact Registry](https://console.cloud.google.com/artifacts/docker/odigos-cloud/us-central1/components?project=odigos-cloud).
 
@@ -109,8 +110,8 @@ Verify that all components pass OpenShift certification by running the [OpenShif
 with the dry-run flag checked (`Run preflight checks only; do not submit results to Red Hat`). If that succeeds, run the job again without dry run
 to actually submit to Red Hat.
 
-If it fails for any images, fix the failures and manually re-push the affected images to Artifact Registry using the provided
-Makefile `push-image` targets with `RHEL` and `PUSH_IMAGE` flags.
+If it fails for any images, fix the failures and manually re-push the affected images to Artifact Registry using the
+Makefile `push-image-rhel/<component>` target with the component's `Dockerfile` and the `PUSH_IMAGE` flag.
 
 You can then re-run certification for a specific component using the check boxes in the OpenShift certification action.
 

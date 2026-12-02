@@ -443,7 +443,6 @@ jobs:
             SERVICE_NAME=${{ matrix.service }}
             ODIGOS_VERSION=${{ env.ODIGOS_TAG }}
             LD_FLAGS=-s -w
-            RHEL=false
             EXTENDED=${{ matrix.extended && 'true' || 'false' }}
           platforms: linux/amd64,linux/arm64
           context: ${{ matrix.context || '{{defaultContext}}' }}

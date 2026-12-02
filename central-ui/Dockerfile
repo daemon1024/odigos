@@ -25,43 +25,29 @@ COPY . .
 
 # Build the Next.js app
 RUN yarn build
-ARG RHEL=false
-RUN if [ "$RHEL" = "true" ] ; then \
-        mkdir -p /app/licenses && \
-        npx license-checker --json > ./licenses/licenses.json && \
-        echo "=== License file preview ===" && \
-        head -n 20 ./licenses/licenses.json && \
-        echo "=== End of license preview ==="; \
-    fi
 
-######## RHEL Image ########
-FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
+######### RHEL-certified image (rhel target) #########
+# Wraps the published odigos-enterprise-central-ui image of the same tag instead of recompiling it. Build with
+# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-central-ui:<tag>
+FROM --platform=$BUILDPLATFORM node:24.22.2-alpine AS rhel-licenses
+WORKDIR /app
+COPY --from=source /app/package.json ./
+COPY --from=source /app/node_modules ./node_modules
+RUN mkdir /licenses && npx license-checker --json > /licenses/licenses.json
 
+# The app needs the node runtime of the published image, which ubi-micro does not have.
+FROM source AS rhel
 ARG VERSION
 ARG RELEASE
-ARG SUMMARY
-ARG DESCRIPTION
-
 LABEL name="Central UI"
 LABEL vendor="Odigos"
 LABEL maintainer="Odigos"
 LABEL version=$VERSION
 LABEL release=$RELEASE
-LABEL summary=$SUMMARY
-LABEL description=$DESCRIPTION
-
-WORKDIR /app
-
-COPY --from=builder /app/package.json /app/yarn.lock ./
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/licenses /licenses
-
-EXPOSE 3000
+LABEL summary="Central UI for Odigos"
+LABEL description="Central UI provides the web application for managing Odigos Central."
+COPY --from=rhel-licenses /licenses /licenses
 USER 65532:65532
-
-CMD ["yarn", "start"]
 
 # 2️⃣ Runtime Stage: Serve with Next.js Built-in Server
 FROM node:24.22.2-alpine

@@ -130,8 +130,8 @@ licenses: go-licenses
 	@if [ -d "$(OPAMP_SUPERVISOR_DIR)/licenses" ]; then \
 		rm -rf $(OPAMP_SUPERVISOR_DIR)/licenses; \
 	fi
-	cd odigosotelcol && $(TOOLS_BIN_DIR)/go-licenses save . --save_path=licenses --ignore=github.com/segmentio/asm --ignore=odigos.io/opentelemetry-collector --ignore=github.com/odigos-io/odigos-enterprise
-	cd $(OPAMP_SUPERVISOR_DIR) && $(TOOLS_BIN_DIR)/go-licenses save . --save_path=licenses --ignore=github.com/odigos-io/odigos-enterprise
+	cd odigosotelcol && $(TOOLS_BIN_DIR)/go-licenses save . --save_path=licenses --ignore=github.com/segmentio/asm --ignore=odigos.io/opentelemetry-collector --ignore=github.com/odigos-io/odigos/collector
+	cd $(OPAMP_SUPERVISOR_DIR) && $(TOOLS_BIN_DIR)/go-licenses save . --save_path=licenses --ignore=github.com/odigos-io/odigos/collector
 	cp -R $(OPAMP_SUPERVISOR_DIR)/licenses/. $(SRC_ROOT)/odigosotelcol/licenses/
 	rm -rf $(OPAMP_SUPERVISOR_DIR)/licenses
 

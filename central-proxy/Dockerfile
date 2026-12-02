@@ -22,7 +22,6 @@ COPY $SERVICE_NAME/ .
 # Build for target architecture
 ARG TARGETARCH
 ARG LD_FLAGS
-ARG RHEL=false
 RUN --mount=type=secret,id=github_token \
     --mount=type=cache,target=/go/pkg \
     git config --global url."https://$(cat /run/secrets/github_token)@github.com/".insteadOf "https://github.com/" && \
@@ -34,27 +33,23 @@ RUN --mount=type=secret,id=github_token \
     CGO_ENABLED=0 GOARCH=$TARGETARCH \
     go build -ldflags="${LD_FLAGS}" -a -o /workspace/build/$SERVICE_NAME cmd/main.go
 
-######## RHEL Image ########
+######### RHEL-certified image (rhel target) #########
+# Wraps the published odigos-enterprise-central-proxy image of the same tag instead of recompiling it. Build with
+# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-central-proxy:<tag>
 FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
-ARG SERVICE_NAME=central-proxy
 ARG VERSION
 ARG RELEASE
-ARG SUMMARY
-ARG DESCRIPTION
-LABEL "name"=$SERVICE_NAME
+LABEL "name"="central-proxy"
 LABEL "vendor"="Odigos"
 LABEL "maintainer"="Odigos"
 LABEL "version"=$VERSION
 LABEL "release"=$RELEASE
-LABEL "summary"=$SUMMARY
-LABEL "description"=$DESCRIPTION
-
+LABEL "summary"="Central Proxy for Odigos"
+LABEL "description"="Central Proxy connects Odigos in workload clusters to Odigos Central."
 WORKDIR /
-COPY --from=builder /workspace/build/$SERVICE_NAME ./app
-COPY --from=builder /workspace/$SERVICE_NAME/LICENSE ./licenses/.
+COPY --from=source /app /app
+COPY central-proxy/LICENSE /licenses/LICENSE
 USER 65532:65532
-# TODO: calling the binary by SERVICE_NAME should be better for us in debugging
-# but it does not work in distroless image
 ENTRYPOINT ["/app"]
 
 ######### Final Image #########

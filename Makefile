@@ -135,7 +135,6 @@ build-image/%:
 	--build-arg SUMMARY="$(SUMMARY)" \
 	--build-arg DESCRIPTION="$(DESCRIPTION)" \
 	--build-arg LD_FLAGS="$(LD_FLAGS)" \
-	--build-arg RHEL="$(RHEL)" \
 	--build-arg EXTENDED="$(EXTENDED)"
 
 .PHONY: build-operator-index
@@ -153,7 +152,7 @@ build-odiglet:
 .PHONY: build-agents
 build-agents:
 	$(MAKE) build-image/agents \
-		DOCKERFILE=odiglet/$(DOCKERFILE) TARGET=$(if $(filter true,$(RHEL)),agents-rhel,agents) \
+		DOCKERFILE=odiglet/$(DOCKERFILE) TARGET=agents \
 		SUMMARY="Init container for Odigos" \
 		DESCRIPTION="Init container for Odigos managing auto-instrumentation. This container requires a root user to run and manage eBPF programs." \
 		TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
@@ -195,10 +194,6 @@ build-images:
 	# prefer to build timeconsuimg images first to make better use of parallelism
 	make -j $(nproc) build-ui build-collector build-odiglet build-autoscaler build-instrumentor build-agents build-insights TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX) DOCKERFILE=$(DOCKERFILE)
 
-.PHONY: build-images-rhel
-build-images-rhel:
-	$(MAKE) build-images RHEL=true TAG=$(TAG) ORG=$(ORG)
-
 push-image/%:
 	docker buildx build $(DOCKER_BUILD_OPTS) $(TARGET_FLAG) $(if $(filter ui central-ui,$*),$(NPMRC_SECRET)) $(GITHUB_TOKEN_SECRET) \
 	--platform linux/amd64,linux/arm64/v8 -t $(ORG)/$(call image_name,$*)$(IMG_SUFFIX):$(TAG)$(TAG_SUFFIX) $(BUILD_DIR) -f $(DOCKERFILE) \
@@ -211,7 +206,6 @@ push-image/%:
 	--build-arg SUMMARY="$(SUMMARY)" \
 	--build-arg DESCRIPTION="$(DESCRIPTION)" \
 	--build-arg LD_FLAGS="$(LD_FLAGS)" \
-	--build-arg RHEL="$(RHEL)" \
 	--build-arg EXTENDED="$(EXTENDED)"
 
 .PHONY: push-operator
@@ -244,7 +238,7 @@ push-ui:
 
 .PHONY: push-agents
 push-agents:
-	$(MAKE) push-image/agents DOCKERFILE=odiglet/$(DOCKERFILE) TARGET=$(if $(filter true,$(RHEL)),agents-rhel,agents) SUMMARY="Init container for Odigos" DESCRIPTION="Init container for Odigos managing auto-instrumentation. This container requires a root user to run and manage eBPF programs." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
+	$(MAKE) push-image/agents DOCKERFILE=odiglet/$(DOCKERFILE) TARGET=agents SUMMARY="Init container for Odigos" DESCRIPTION="Init container for Odigos managing auto-instrumentation. This container requires a root user to run and manage eBPF programs." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
 
 .PHONY: push-insights
 push-insights:
@@ -254,9 +248,19 @@ push-insights:
 push-images:
 	make push-autoscaler push-odiglet push-instrumentor push-collector push-ui push-scheduler push-agents push-insights TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX) DOCKERFILE=$(DOCKERFILE)
 
-.PHONY: push-images-rhel
-push-images-rhel:
-	$(MAKE) push-images RHEL=true TAG=$(TAG) ORG=$(ORG)
+# RHEL-certified images wrap the published image of the same tag (the rhel target of each component's
+# Dockerfile) instead of recompiling it:
+#   make push-image-rhel/odiglet DOCKERFILE=odiglet/Dockerfile TAG=v1.2.3 PUSH_IMAGE=true
+#   make push-image-rhel/agents DOCKERFILE=odiglet/Dockerfile RHEL_TARGET=agents-rhel TAG=v1.2.3 PUSH_IMAGE=true
+RHEL_SOURCE_ORG ?= us-central1-docker.pkg.dev/odigos-cloud/components-private
+RHEL_TARGET ?= rhel
+push-image-rhel/%:
+	docker buildx build $(DOCKER_BUILD_OPTS) --target $(RHEL_TARGET) \
+	--platform linux/amd64,linux/arm64 -t $(ORG)/$(call image_name,$*)-rhel-certified:$(TAG) $(BUILD_DIR) -f $(DOCKERFILE) \
+	--build-context source=docker-image://$(RHEL_SOURCE_ORG)/$(call image_name,$*):$(TAG) \
+	$(if $(filter true,$(PUSH_IMAGE)),--push,) \
+	--build-arg VERSION=$(TAG) \
+	--build-arg RELEASE=$(TAG)
 
 # IMAGE= is set by deploy-% to match an existing install. Otherwise load the
 # tag build-image produced (enterprise names + $(TAG)).

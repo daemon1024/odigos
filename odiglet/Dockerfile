@@ -197,7 +197,6 @@ WORKDIR /go/src/github.com/odigos-io/odigos/odiglet
 
 ARG TARGETARCH
 ARG LD_FLAGS
-ARG RHEL=false
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=true \
     --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg \
@@ -279,52 +278,47 @@ COPY --from=agents-builder /instrumentations/ .
 # this is required when this container is added to a pod that has runAsNonRoot: true
 USER 1000:1000
 
-######### RHEL agents final image #########
+######### RHEL-certified image (agents-rhel target) #########
+# Wraps the published odigos-enterprise-agents image of the same tag instead of recompiling it. Build with
+# --target agents-rhel --build-context source=docker-image://<registry>/odigos-enterprise-agents:<tag>
 FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS agents-rhel
 ARG VERSION
 ARG RELEASE
-ARG SUMMARY
-ARG DESCRIPTION
 LABEL "name"="Odiglet"
 LABEL "vendor"="Odigos"
 LABEL "maintainer"="Odigos"
 LABEL "version"=$VERSION
 LABEL "release"=$RELEASE
-LABEL "summary"=$SUMMARY
-LABEL "description"=$DESCRIPTION
+LABEL "summary"="Odigos Agents"
+LABEL "description"="The Odigos Agents used to copy Odigos agent relevant files into the user workloads."
 WORKDIR /instrumentations/
-COPY --from=agents-builder /instrumentations/ .
+COPY --from=source /instrumentations/ .
 COPY odiglet/licenses /licenses
-
 # make sure we run as non root user
 # this is required when this container is added to a pod that has runAsNonRoot: true
 USER 1000:1000
 
-######### RHEL Odiglet #########
+######### RHEL-certified image (rhel target) #########
+# Wraps the published odigos-enterprise-odiglet image of the same tag instead of recompiling it. Build with
+# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-odiglet:<tag>
 FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
 ARG VERSION
 ARG RELEASE
-ARG SUMMARY
-ARG DESCRIPTION
 LABEL "name"="Odiglet"
 LABEL "vendor"="Odigos"
 LABEL "maintainer"="Odigos"
 LABEL "version"=$VERSION
 LABEL "release"=$RELEASE
-LABEL "summary"=$SUMMARY
-LABEL "description"=$DESCRIPTION
-# Ordered from least to most likely to change, so a change rebuilds as few layers as possible.
-# Copy statically compiled rsync (no shared libraries needed)
-COPY --from=rsync-base /usr/bin/rsync /usr/bin/rsync
-COPY --from=grpc-health-probe /tmp/grpc_health_probe /root/grpc_health_probe
-COPY --from=builder /go/src/github.com/odigos-io/odigos/odiglet/licenses /licenses
-COPY --from=deviceplugin-builder /go/src/github.com/odigos-io/odigos/odiglet/deviceplugin /root/deviceplugin
-COPY --from=csi-driver-builder /go/src/github.com/odigos-io/odigos/odiglet/odigos-csi-driver /root/odigos-csi-driver
-COPY --from=agents-builder /instrumentations/ /instrumentations/
-COPY --from=builder /go/src/github.com/odigos-io/odigos/odiglet/odiglet /root/odiglet
-
+LABEL "summary"="Odiglet for Odigos"
+LABEL "description"="Odiglet is the core component of Odigos managing auto-instrumentation. This image requires a root user to load and manage eBPF programs."
+COPY --from=source /usr/bin/rsync /usr/bin/rsync
+COPY --from=source /root/grpc_health_probe /root/grpc_health_probe
+COPY odiglet/licenses /licenses
+COPY --from=source /root/deviceplugin /root/deviceplugin
+COPY --from=source /root/odigos-csi-driver /root/odigos-csi-driver
+COPY --from=source /instrumentations/ /instrumentations/
+COPY --from=source /root/odiglet /root/odiglet
 USER 65532:65532
-
 CMD ["/root/odiglet"]
 
 ######### Default Odiglet #########
