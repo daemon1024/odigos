@@ -151,7 +151,7 @@ jobs:
         continue-on-error: true
 
       - name: Save ${{ matrix.service }} scan JSON
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           RESULTS_FILE: ${{ steps.scan.outputs.results-file }}
           IMAGE_NAME: odigos-${{ matrix.service }}
@@ -172,7 +172,7 @@ jobs:
           jq --arg img "$IMAGE_NAME" --arg tag "$IMAGE_TAG" '. + {imageName: $img, imageTag: $tag}' "$RESULTS_FILE" > "/tmp/scan-results/$IMAGE_NAME.json"
 
       - name: Upload ${{ matrix.service }} scan results
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: vuln-scan-result-${{ matrix.service }}-${{ github.sha }}.json
@@ -183,7 +183,7 @@ jobs:
     name: Generate Vulnerability Report
     needs: [changes, build-central-images]
     runs-on: depot-ubuntu-latest
-    if: always() && needs.changes.outputs.central == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.central == 'true' }}
     steps:
       - name: Download all scan JSON results
         uses: actions/download-artifact@v4
@@ -493,12 +493,12 @@ jobs:
             central-ui/cypress/videos
         continue-on-error: true
 
-  # The single required check for this workflow. It always runs, and passes when nothing
+  # The single required check for this workflow. It runs unless the run was cancelled, and passes when nothing
   # Central-related changed or when every Central job succeeded.
   central-ci:
     name: Central CI
     needs: [changes, build-central-images, vulnerability-report, package-helm, test-central-modules, central-ui-lint, e2e]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: depot-ubuntu-latest
     steps:
       - name: Check Central job results

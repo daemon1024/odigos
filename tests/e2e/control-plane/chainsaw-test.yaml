@@ -3,7 +3,9 @@ kind: Test
 metadata:
   name: control-plane
 spec:
-  description: This e2e test verifies instrumentation of Kubernetes control plane components
+  description: |
+    This e2e test verifies instrumentation of Kubernetes control plane components, on a cluster with a
+    control-plane node and a worker.
   skipDelete: true
   bindings:
     - name: traceDbNamespace
@@ -43,6 +45,20 @@ spec:
             timeout: 4m
             file: ../../common/assert/odigos-installed.yaml
 
+    # odigos-installed.yaml passes when any one odiglet pod is ready. This cluster has a control-plane node and a worker.
+    - name: Assert odiglet is ready on both nodes
+      try:
+        - assert:
+            timeout: 2m
+            resource:
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: odiglet
+                namespace: odigos-test
+              status:
+                desiredNumberScheduled: 2
+                numberReady: 2
 
     - name: Verify Node Odiglet label has been added
       try:

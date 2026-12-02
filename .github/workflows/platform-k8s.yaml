@@ -134,7 +134,7 @@ jobs:
           severity-cutoff: ""
 
       - name: Save scan JSONs
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           RESULTS_DIR: ${{ steps.scan.outputs.results-dir }}
         run: |
@@ -146,7 +146,7 @@ jobs:
           done
 
       - name: Upload scan results
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: vuln-scan-result-platform-k8s-${{ github.sha }}
@@ -182,7 +182,7 @@ jobs:
           severity-cutoff: "CRITICAL"
         continue-on-error: true
       - name: Save frontend webapp scan JSON
-        if: always()
+        if: ${{ !cancelled() }}
         env:
           RESULTS_FILE: ${{ steps.scan-frontend-webapp.outputs.results-file }}
         run: |
@@ -193,7 +193,7 @@ jobs:
           fi
           jq --arg img "odigos-ui-webapp" --arg tag "pr-${{ github.event.number || github.run_number }}" '. + {imageName: $img, imageTag: $tag}' "$RESULTS_FILE" > /tmp/scan-results/odigos-ui-webapp.json
       - name: Upload frontend webapp scan results
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: vuln-scan-result-frontend-webapp-${{ github.sha }}.json
@@ -209,7 +209,7 @@ jobs:
       - scan-depot-images
       - build-frontend
     runs-on: depot-ubuntu-latest
-    if: always()
+    if: ${{ !cancelled() }}
     steps:
       - name: Download all scan JSON results
         uses: actions/download-artifact@v4
@@ -685,7 +685,7 @@ jobs:
         working-directory: ./collector
         run: make -k test
 
-  # The single required check for this workflow. It always runs, and passes when every job succeeded.
+  # The single required check for this workflow. It runs unless the run was cancelled, and passes when every job succeeded.
   platform-k8s-ci:
     name: Platform K8s CI
     needs:
@@ -699,7 +699,7 @@ jobs:
       - build-cli-goreleaser
       - test-platform-k8s-modules
       - test-collector-modules
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: depot-ubuntu-latest
     steps:
       - name: Check platform job results
