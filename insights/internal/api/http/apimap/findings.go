@@ -294,10 +294,22 @@ func FindingFromUpgrade(u repo.Upgrade) apitypes.Finding {
 		Severity:        apitypes.SeverityInfo,
 		FirstSeen:       u.FirstSeen,
 		LastSeen:        u.LastChangeAt,
-		Status:          string(repo.AnomalyIssueOpen),
+		Status:          UpgradeStatus(u.ReviewDecision),
 		Version:         u.Tag,
 		PreviousVersion: u.PreviousTag,
 		Changes:         u.Changes,
+	}
+}
+
+// UpgradeStatus is an upgrade finding's status: open until it is reviewed.
+func UpgradeStatus(decision repo.UpgradeReviewDecision) string {
+	switch decision {
+	case repo.UpgradeAccepted:
+		return string(repo.AnomalyIssueAccepted)
+	case repo.UpgradeRejected:
+		return string(repo.AnomalyIssueDismissed)
+	default:
+		return string(repo.AnomalyIssueOpen)
 	}
 }
 
@@ -323,6 +335,10 @@ func FromUpgrade(u repo.Upgrade) apitypes.Upgrade {
 	}
 	if u.Changes > 0 {
 		out.LastChangeAt = u.LastChangeAt
+	}
+	if u.ReviewDecision != "" {
+		out.ReviewDecision = apitypes.UpgradeReviewDecision(u.ReviewDecision)
+		out.ReviewedAt = u.ReviewedAt
 	}
 	return out
 }

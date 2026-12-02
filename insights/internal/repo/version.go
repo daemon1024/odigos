@@ -20,11 +20,21 @@ type Upgrade struct {
 	Service       string
 	ContainerName string
 	// Empty for the oldest kept version.
-	PreviousTag  string
-	Changes      int
-	MaxScore     int
-	LastChangeAt time.Time
+	PreviousTag    string
+	Changes        int
+	MaxScore       int
+	LastChangeAt   time.Time
+	ReviewDecision UpgradeReviewDecision
+	ReviewedAt     time.Time
 }
+
+// UpgradeReviewDecision is empty while the upgrade is undecided.
+type UpgradeReviewDecision string
+
+const (
+	UpgradeAccepted UpgradeReviewDecision = "accepted"
+	UpgradeRejected UpgradeReviewDecision = "rejected"
+)
 
 type ServiceVersion struct {
 	SourceVersion

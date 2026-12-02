@@ -26,6 +26,9 @@ CREATE TABLE IF NOT EXISTS source_versions (
     tag        text NOT NULL,
     first_seen timestamptz NOT NULL,
     last_seen  timestamptz NOT NULL,
+    -- '', accepted or rejected.
+    review_decision text NOT NULL DEFAULT '',
+    reviewed_at     timestamptz NOT NULL DEFAULT 'epoch',
     PRIMARY KEY (source_id, tag)
 );
 
@@ -116,6 +119,8 @@ CREATE TABLE IF NOT EXISTS alert_policies (
     -- policy's anomalies nowhere, excluded_integration_ids skips only those.
     notify_muted             boolean NOT NULL DEFAULT false,
     excluded_integration_ids text[] NOT NULL DEFAULT '{}',
+    -- auto_learn, review or always_anomaly.
+    upgrade_mode   text NOT NULL DEFAULT 'auto_learn',
     updated_at     timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (scope_type, scope_key)
 );
@@ -150,6 +155,9 @@ CREATE TABLE IF NOT EXISTS anomaly_issues (
     -- The tag of the transaction's source upgrade (a source_versions row) the first
     -- occurrence came from; empty when it did not come from a recent upgrade.
     caused_by_tag     text NOT NULL DEFAULT '',
+    -- Hidden from the feed and notifications until the upgrade that caused it
+    -- is accepted or rejected.
+    held_for_review   boolean NOT NULL DEFAULT false,
     PRIMARY KEY (transaction_id, signature)
 );
 CREATE INDEX IF NOT EXISTS anomaly_issues_last_seen_idx ON anomaly_issues (last_seen DESC);
@@ -191,6 +199,8 @@ CREATE TABLE IF NOT EXISTS guardrail_violations (
     -- allowed_callers, the service's own otherwise.
     caused_by_source_id bigint NOT NULL DEFAULT 0,
     caused_by_tag       text NOT NULL DEFAULT '',
+    -- As in anomaly_issues.
+    held_for_review     boolean NOT NULL DEFAULT false,
     PRIMARY KEY (scope_type, scope_key, rule_key, offending)
 );
 CREATE INDEX IF NOT EXISTS guardrail_violations_last_seen_idx ON guardrail_violations (last_seen DESC);

@@ -172,3 +172,37 @@ func TestEngine_CreditsAnomalyToTheUpgradeThatCausedIt(t *testing.T) {
 		})
 	}
 }
+
+func TestEngine_FindingCauseHoldsForReview(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	attrs := k8sResourceAttrs("shop")
+	attrs[semconv.ContainerImageTag] = "2.4.1"
+	for _, tc := range []struct {
+		name     string
+		mode     repo.UpgradeMode
+		score    int
+		wantHeld bool
+	}{
+		{name: "review holds", mode: repo.UpgradeModeReview, score: 45, wantHeld: true},
+		{name: "review never holds critical", mode: repo.UpgradeModeReview, score: 90, wantHeld: false},
+		{name: "auto-learn does not hold", mode: repo.UpgradeModeAutoLearn, score: 45, wantHeld: false},
+		{name: "always anomaly does not hold", mode: repo.UpgradeModeAlwaysAnomaly, score: 45, wantHeld: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			eng := New(newFakeRepo(), nil, nil, alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1, UpgradeMode: tc.mode}))
+			eng.clock = func() time.Time { return t0 }
+			span := &Span{ResourceAttrs: attrs, SourceIdentity: eng.sourceIdentity(attrs)}
+			sourceID := repo.HashSourceID(span.SourceIdentity)
+			eng.versions.replace([]repo.SourceVersion{
+				{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour)},
+				{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0.Add(-time.Hour)},
+			})
+			tx := repo.NewTransaction("checkout", "shop", "POST /refunds", repo.KindHTTP, span.SourceIdentity)
+
+			cause := eng.findingCause(span, tx, tc.score)
+			if cause.tag != "2.4.1" || cause.heldForReview != tc.wantHeld {
+				t.Errorf("cause = %+v, want 2.4.1 held=%v", cause, tc.wantHeld)
+			}
+		})
+	}
+}

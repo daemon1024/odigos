@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -619,9 +620,7 @@ func (a *API) ListFindings(ctx context.Context, params apitypes.ListFindingsPara
 			findings = append(findings, apimap.FindingFromAnomaly(issue))
 		}
 	}
-	// Upgrades have no decision yet, so they are always open.
-	upgradeStatus := filter.Status != string(repo.AnomalyIssueAccepted) && filter.Status != string(repo.AnomalyIssueDismissed)
-	if (kind == "" || kind == apitypes.UpgradeKind) && upgradeStatus {
+	if kind == "" || kind == apitypes.UpgradeKind {
 		upgrades, err := a.Repo.ListUpgrades(ctx, filter.Namespace, filter.Service)
 		if err != nil {
 			return apitypes.FindingList{}, err
@@ -629,7 +628,7 @@ func (a *API) ListFindings(ctx context.Context, params apitypes.ListFindingsPara
 		for _, u := range upgrades {
 			// An upgrade is a finding only while something it changed is in the window.
 			inWindow := !u.LastChangeAt.Before(filter.Since) && (filter.Until.IsZero() || !u.LastChangeAt.After(filter.Until))
-			if u.Changes > 0 && inWindow {
+			if u.Changes > 0 && inWindow && upgradeMatchesStatus(u, filter.Status) {
 				findings = append(findings, apimap.FindingFromUpgrade(u))
 			}
 		}
@@ -642,6 +641,82 @@ func (a *API) ListFindings(ctx context.Context, params apitypes.ListFindingsPara
 		return findings[i].LastSeen.After(findings[j].LastSeen)
 	})
 	return apimap.FindingList(findings), nil
+}
+
+// An unknown status matches all, as in the anomaly and violation queries.
+func upgradeMatchesStatus(u repo.Upgrade, status string) bool {
+	switch status {
+	case string(repo.AnomalyIssueOpen), string(repo.AnomalyIssueAccepted), string(repo.AnomalyIssueDismissed):
+		return apimap.UpgradeStatus(u.ReviewDecision) == status
+	default:
+		return true
+	}
+}
+
+// Rejecting reopens the held findings, which also brings them to the notifier
+// as fresh activity.
+func (a *API) ReviewUpgrade(ctx context.Context, namespace, service, tag string, decision repo.UpgradeReviewDecision) (int, error) {
+	admin, err := a.adminOrErr()
+	if err != nil {
+		return 0, err
+	}
+	anomalies, err := a.Repo.ListUpgradeChanges(ctx, namespace, service, tag)
+	if err != nil {
+		return 0, err
+	}
+	violations, err := a.Repo.ListUpgradeViolations(ctx, namespace, service, tag)
+	if err != nil {
+		return 0, err
+	}
+	// Auto-learn has no undo: only an upgrade holding findings for review can be
+	// rejected. Accepting any upgrade closes its finding.
+	if decision == repo.UpgradeRejected &&
+		!slices.ContainsFunc(anomalies, func(i repo.AnomalyIssue) bool { return i.HeldForReview }) &&
+		!slices.ContainsFunc(violations, func(v repo.GuardrailViolationGroup) bool { return v.HeldForReview }) {
+		return 0, fmt.Errorf("%w: only an upgrade waiting for review can be rejected", errBadRequest)
+	}
+	// Released findings must be visible before they are reopened; accepted ones
+	// stay hidden until every accept succeeded, so a failure can be retried.
+	if decision == repo.UpgradeRejected {
+		if err := a.Repo.SetUpgradeReviewDecision(ctx, namespace, service, tag, decision); err != nil {
+			return 0, err
+		}
+	}
+	held := 0
+	for _, issue := range anomalies {
+		if !issue.HeldForReview {
+			continue
+		}
+		if decision == repo.UpgradeAccepted {
+			err = admin.AcceptAnomalyIssue(ctx, issue.TransactionID, issue.Signature)
+		} else {
+			err = admin.ReopenAnomalyIssue(ctx, issue.TransactionID, issue.Signature)
+		}
+		if err != nil {
+			return held, err
+		}
+		held++
+	}
+	for _, v := range violations {
+		if !v.HeldForReview {
+			continue
+		}
+		if decision == repo.UpgradeAccepted {
+			err = a.AcceptGuardrailViolation(ctx, v.ScopeKey, v.RuleKey, v.Offending)
+		} else {
+			err = a.Repo.ResolveGuardrailViolation(ctx, repo.ScopeService, v.ScopeKey, v.RuleKey, v.Offending, repo.GuardrailResolveReopen)
+		}
+		if err != nil {
+			return held, err
+		}
+		held++
+	}
+	if decision == repo.UpgradeAccepted {
+		if err := a.Repo.SetUpgradeReviewDecision(ctx, namespace, service, tag, decision); err != nil {
+			return held, err
+		}
+	}
+	return held, nil
 }
 
 // ListAnomalies is the product API for GET /api/v1/anomalies.

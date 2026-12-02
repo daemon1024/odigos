@@ -144,6 +144,12 @@ func (m *instrumentedRepo) ListUpgradeViolations(ctx context.Context, namespace,
 	return out, err
 }
 
+func (m *instrumentedRepo) SetUpgradeReviewDecision(ctx context.Context, namespace, service, tag string, decision repo.UpgradeReviewDecision) error {
+	return observe("SetUpgradeReviewDecision", func() error {
+		return m.inner.SetUpgradeReviewDecision(ctx, namespace, service, tag, decision)
+	})
+}
+
 func (m *instrumentedRepo) ListServiceVersions(ctx context.Context, namespace, service string) ([]repo.ServiceVersion, error) {
 	var out []repo.ServiceVersion
 	err := observe("ListServiceVersions", func() error {

@@ -12,7 +12,7 @@ replicas never overwrite each other.
 | `k8s_source_identity` | `source_id` | Insert-if-missing. Typed fields of a `k8s` source (namespace, workload kind/name, container). A new platform gets its own `<platform>_source_identity` table. |
 | `transactions` | `transaction_id` | Overwrite. The id is a hash of `(service, namespace, operation, entry_kind, source identity)`; `source_id` points at its source. `operation` is the entry span's name with the identity dimensions appended (`POST /buy [http.response.status_code=200]`); `operation_name` and `attributes` hold the two parts. The namespace is not stored here - it belongs to the source. |
 | `transaction_activity` | `transaction_id` | `volume` summed, `last_seen` max. Powers "most active" ordering. |
-| `source_versions` | `(source_id, tag)` | `first_seen` min, `last_seen` max. The image tags (`container.image.tag`) a source has run. Retention keeps the 3 newest per source. |
+| `source_versions` | `(source_id, tag)` | `first_seen` min, `last_seen` max. The image tags (`container.image.tag`) a source has run, with the review of the upgrade to each (`review_decision`, set by the API). Retention keeps the 3 newest per source. |
 
 Queries that need a transaction's namespace join the source's platform table
 through the `namespaceJoin` / `transactionNamespace` constants in
@@ -46,7 +46,7 @@ A flush writes all three tables in one transaction.
 | Table | Key | Merge on write |
 |---|---|---|
 | `learning_policies` | `(class, scope_type, scope_key)` | Overwrite. When a class graduates from learning to scored. |
-| `alert_policies` | `(scope_type, scope_key)` | Overwrite. Risk-score threshold, signal weights, enricher lists, delivery. |
+| `alert_policies` | `(scope_type, scope_key)` | Overwrite. Risk-score threshold, signal weights, enricher lists, delivery, upgrade mode. |
 | `service_guardrails` | `(scope_type, scope_key)` | Overwrite. User-declared allowlists per rule, each in enforce / suggest / off. |
 | `system_settings` | `id` (single row) | Overwrite. Engine-wide operational settings. |
 
@@ -54,7 +54,7 @@ A flush writes all three tables in one transaction.
 
 | Table | Key | Merge on write |
 |---|---|---|
-| `anomaly_issues` | `(transaction_id, signature)` | `occurrences` summed, `max_score`/`last_seen`/decision timestamps max, `first_seen` min, descriptive columns follow the newest occurrence. `caused_by_tag` (the upgrade that introduced the issue) follows the earliest occurrence. |
+| `anomaly_issues` | `(transaction_id, signature)` | `occurrences` summed, `max_score`/`last_seen`/decision timestamps max, `first_seen` min, descriptive columns follow the newest occurrence. `caused_by_tag` (the upgrade that introduced the issue) and `held_for_review` follow the earliest occurrence. |
 | `guardrail_violations` | `(scope_type, scope_key, rule_key, offending)` | Same as `anomaly_issues`. The causing upgrade (`caused_by_source_id`, `caused_by_tag`) can be another source's: a new caller is the caller's change. |
 | `guardrail_recommendations` | `(scope_type, scope_key, recommendation_id)` | Overwrite per mining run; state set by the operator. |
 | `recommendation_live_counts` | `(scope_type, scope_key, recommendation_id, rule_key)` | `held`/`broken` summed, `first_at` min, `last_at` max. |

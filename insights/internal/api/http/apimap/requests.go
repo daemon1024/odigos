@@ -37,6 +37,7 @@ func ToPolicy(p apitypes.Policy) repo.Policy {
 		Scope:          repo.NormalizePolicyScope(repo.PolicyScope(p.Scope)),
 		ScopeKey:       p.ScopeKey,
 		Delivery:       ToDeliverySettings(p.Delivery),
+		UpgradeMode:    repo.NormalizeUpgradeMode(repo.UpgradeMode(p.UpgradeMode)),
 	}
 }
 

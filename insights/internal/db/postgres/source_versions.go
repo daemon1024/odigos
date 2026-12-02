@@ -87,18 +87,18 @@ const upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max
 func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]repo.Upgrade, error) {
 	upgrades, err := queryRows(ctx, r.pool, "list upgrades",
 		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, k.namespace, s.service, k.container_name,
-			count(c.tag), COALESCE(max(c.max_score), 0), COALESCE(max(c.last_seen), 'epoch')
+			count(c.tag), COALESCE(max(c.max_score), 0), COALESCE(max(c.last_seen), 'epoch'), v.review_decision, v.reviewed_at
 		 FROM source_versions AS v
 		 JOIN k8s_source_identity AS k ON k.source_id = v.source_id
 		 JOIN LATERAL (SELECT min(service) AS service FROM transactions WHERE source_id = v.source_id) AS s ON TRUE
 		 LEFT JOIN (`+upgradeCausedFindings+`) AS c ON c.source_id = v.source_id AND c.tag = v.tag
 		 WHERE ($1 = '' OR k.namespace = $1) AND ($2 = '' OR s.service = $2)
-		 GROUP BY v.source_id, v.tag, k.namespace, s.service, k.container_name
+		 GROUP BY v.source_id, v.tag, k.namespace, s.service, k.container_name, v.review_decision, v.reviewed_at
 		 ORDER BY v.source_id, v.first_seen`,
 		func(s rowScanner) (repo.Upgrade, error) {
 			var u repo.Upgrade
 			err := s.Scan(&u.SourceID, &u.Tag, &u.FirstSeen, &u.LastSeen, &u.Namespace, &u.Service, &u.ContainerName,
-				&u.Changes, &u.MaxScore, &u.LastChangeAt)
+				&u.Changes, &u.MaxScore, &u.LastChangeAt, &u.ReviewDecision, &u.ReviewedAt)
 			return u, err
 		},
 		namespace, service)
@@ -135,6 +135,17 @@ func (r *Repo) ListUpgradeViolations(ctx context.Context, namespace, service, ta
 			SELECT t.source_id FROM `+transactionsWithNamespace+` WHERE k.namespace = $1 AND t.service = $2)
 		 ORDER BY g.max_score DESC, g.last_seen DESC`,
 		scanGuardrailViolationGroup, namespace, service, tag)
+}
+
+func (r *Repo) SetUpgradeReviewDecision(ctx context.Context, namespace, service, tag string, decision repo.UpgradeReviewDecision) error {
+	if _, err := r.pool.Exec(ctx,
+		`UPDATE source_versions SET review_decision = $4, reviewed_at = now()
+		 WHERE tag = $3 AND source_id IN (
+			SELECT t.source_id FROM `+transactionsWithNamespace+` WHERE k.namespace = $1 AND t.service = $2)`,
+		namespace, service, tag, string(decision)); err != nil {
+		return fmt.Errorf("set upgrade review decision %s/%s %s: %w", namespace, service, tag, err)
+	}
+	return nil
 }
 
 func (r *Repo) pruneSourceVersions(ctx context.Context) (int64, error) {

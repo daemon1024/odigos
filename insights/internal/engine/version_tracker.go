@@ -9,6 +9,7 @@ import (
 
 	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
 	"github.com/odigos-io/odigos/insights/internal/repo"
+	"github.com/odigos-io/odigos/insights/internal/risk"
 )
 
 // UpgradeWindow is how long after a source starts running a new version the
@@ -103,8 +104,9 @@ func keepNewestVersions(versions []repo.SourceVersion) []repo.SourceVersion {
 // upgradeCause is the recent upgrade that caused a finding. The zero value is
 // none.
 type upgradeCause struct {
-	sourceID int64
-	tag      string
+	sourceID      int64
+	tag           string
+	heldForReview bool
 }
 
 func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
@@ -120,6 +122,19 @@ func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
 		return upgradeCause{}
 	}
 	return upgradeCause{sourceID: sourceID, tag: tag}
+}
+
+// A finding waits for the review of the upgrade that caused it when tx's
+// policy reviews upgrades, unless it is critical: those always alert.
+func (e *Engine) findingCause(span *Span, tx repo.Transaction, score int) upgradeCause {
+	cause := e.upgradeCauseOf(span)
+	if cause.tag == "" {
+		return cause
+	}
+	policy, ok := e.resolveAlertPolicy(tx)
+	cause.heldForReview = ok && policy.UpgradeMode == repo.UpgradeModeReview &&
+		risk.SeverityForScore(score) != risk.SeverityCritical
+	return cause
 }
 
 // ReloadVersions is never called on the trace path.

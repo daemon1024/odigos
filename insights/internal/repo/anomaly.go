@@ -28,7 +28,8 @@ type AnomalyIssue struct {
 	LastTraceID      string
 	Status           AnomalyIssueStatus
 	// The tag of the upgrade that introduced the issue, if any.
-	CausedByTag string
+	CausedByTag   string
+	HeldForReview bool
 }
 
 // AnomalyOccurrence is a flush batch's worth of one signature's firings. The
@@ -49,7 +50,8 @@ type AnomalyOccurrence struct {
 	LastSeen         time.Time
 	LastTraceID      string
 	// The upgrade tag of the earliest firing in the batch, if any.
-	CausedByTag string
+	CausedByTag   string
+	HeldForReview bool
 }
 
 // AnomalyIssueStatus is where an issue sits in its lifecycle, derived from its

@@ -184,6 +184,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/upgrades/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an upgrade
+         * @description Accepts every finding the upgrade holds for review (anomalies into baselines, violations into guardrail lists) and marks it accepted.
+         */
+        post: operations["acceptUpgrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upgrades/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject an upgrade
+         * @description Marks the upgrade rejected and reopens every finding it held, so they show and notify as normal findings. Only an upgrade waiting for review (review mode) can be rejected; auto-learn has no undo.
+         */
+        post: operations["rejectUpgrade"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions": {
         parameters: {
             query?: never;
@@ -1242,6 +1282,26 @@ export interface components {
             count: number;
             items: components["schemas"]["ServiceVersion"][];
         };
+        /**
+         * @description What findings caused by a recent service upgrade do. `auto_learn` is the default. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
+         * @enum {string}
+         */
+        UpgradeMode: "auto_learn" | "review" | "always_anomaly";
+        /**
+         * @description The review of an upgrade. Empty while undecided.
+         * @enum {string}
+         */
+        UpgradeReviewDecision: "" | "accepted" | "rejected";
+        UpgradeRef: {
+            namespace: string;
+            service: string;
+            version: string;
+        };
+        UpgradeReviewResult: {
+            decision: components["schemas"]["UpgradeReviewDecision"];
+            /** @description How many held findings the decision accepted or released. */
+            findings: number;
+        };
         /** @description A version a source moved to, with the findings credited to it. */
         Upgrade: {
             namespace: string;
@@ -1265,6 +1325,12 @@ export interface components {
              * @description When a credited finding was last active; omitted when there are none.
              */
             last_change_at?: string;
+            review_decision: components["schemas"]["UpgradeReviewDecision"];
+            /**
+             * Format: date-time
+             * @description When the upgrade was reviewed; omitted while undecided.
+             */
+            reviewed_at?: string;
         };
         UpgradeList: {
             count: number;
@@ -1805,6 +1871,7 @@ export interface components {
             scope: components["schemas"]["PolicyScope"];
             scope_key: string;
             delivery?: components["schemas"]["DeliverySettings"];
+            upgrade_mode?: components["schemas"]["UpgradeMode"];
         };
         PolicyList: {
             count: number;
@@ -3364,6 +3431,59 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    acceptUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpgradeRef"];
+            };
+        };
+        responses: {
+            /** @description The upgrade was accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeReviewResult"];
+                };
+            };
+            400: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rejectUpgrade: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpgradeRef"];
+            };
+        };
+        responses: {
+            /** @description The upgrade was rejected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeReviewResult"];
+                };
+            };
+            400: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };

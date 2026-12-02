@@ -185,6 +185,7 @@ type GuardrailViolationHit struct {
 	// caller, the service's own otherwise.
 	CausedBySourceID int64
 	CausedByTag      string
+	HeldForReview    bool
 }
 
 // GuardrailViolationStatus is where a violation group sits in its lifecycle,
@@ -236,7 +237,8 @@ type GuardrailViolationGroup struct {
 	LastTraceID string
 	Status      GuardrailViolationStatus
 	// Possibly another service's upgrade (the caller's).
-	CausedByTag string
+	CausedByTag   string
+	HeldForReview bool
 }
 
 // GuardrailEvidenceReason builds the sample_reason tag

@@ -66,6 +66,13 @@ func appendDecisionStatusFilter(where *strings.Builder, alias, status, open, acc
 	}
 }
 
+// sourceID is the SQL for the source of the upgrade that caused the finding.
+func appendHeldForReviewFilter(where *strings.Builder, alias, sourceID string) {
+	where.WriteString(fmt.Sprintf(` AND NOT (%[1]s.held_for_review AND EXISTS (
+		SELECT 1 FROM source_versions AS sv
+		WHERE sv.source_id = %[2]s AND sv.tag = %[1]s.caused_by_tag AND sv.review_decision = ''))`, alias, sourceID))
+}
+
 func appendAnomalyStatusFilter(where *strings.Builder, status string) {
 	appendDecisionStatusFilter(where, "a", status,
 		string(repo.AnomalyIssueOpen), string(repo.AnomalyIssueAccepted), string(repo.AnomalyIssueDismissed))

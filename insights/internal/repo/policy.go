@@ -52,6 +52,32 @@ type Policy struct {
 	// Delivery controls which integrations receive anomalies fired under this
 	// policy.
 	Delivery Delivery
+
+	UpgradeMode UpgradeMode
+}
+
+// UpgradeMode is what the findings a recent service upgrade causes do.
+type UpgradeMode string
+
+const (
+	// UpgradeModeAutoLearn is the default.
+	UpgradeModeAutoLearn UpgradeMode = "auto_learn"
+	// UpgradeModeReview holds the findings, except critical ones, until the
+	// upgrade is accepted or rejected.
+	UpgradeModeReview UpgradeMode = "review"
+	// UpgradeModeAlwaysAnomaly alerts on the findings like on any other;
+	// nothing is held or learned.
+	UpgradeModeAlwaysAnomaly UpgradeMode = "always_anomaly"
+)
+
+// NormalizeUpgradeMode maps an unknown mode to UpgradeModeAutoLearn.
+func NormalizeUpgradeMode(m UpgradeMode) UpgradeMode {
+	switch m {
+	case UpgradeModeReview, UpgradeModeAlwaysAnomaly:
+		return m
+	default:
+		return UpgradeModeAutoLearn
+	}
 }
 
 // Delivery controls where a policy's or guardrail's findings are sent. The

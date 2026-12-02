@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apimap"
+	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
@@ -117,6 +118,31 @@ func (a *API) getUpgrade(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, apimap.FromUpgradeDetail(upgrades[i], anomalies, violations))
+}
+
+func (a *API) acceptUpgrade(c *gin.Context) { a.reviewUpgrade(c, repo.UpgradeAccepted) }
+
+func (a *API) rejectUpgrade(c *gin.Context) { a.reviewUpgrade(c, repo.UpgradeRejected) }
+
+func (a *API) reviewUpgrade(c *gin.Context, decision repo.UpgradeReviewDecision) {
+	if _, ok := a.requireAdmin(c); !ok {
+		return
+	}
+	var ref apitypes.UpgradeRef
+	if err := c.ShouldBindJSON(&ref); err != nil {
+		writeError(c, http.StatusBadRequest, err)
+		return
+	}
+	if ref.Namespace == "" || ref.Service == "" || ref.Version == "" {
+		writeError(c, http.StatusBadRequest, errors.New("missing namespace, service or version"))
+		return
+	}
+	held, err := a.ReviewUpgrade(c.Request.Context(), ref.Namespace, ref.Service, ref.Version, decision)
+	if err != nil {
+		writeAPIError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, apitypes.UpgradeReviewResult{Decision: apitypes.UpgradeReviewDecision(decision), Findings: held})
 }
 
 // getServiceBlastRadius is the GET /api/v1/services/blast-radius handler; it

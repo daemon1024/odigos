@@ -276,6 +276,7 @@ func FromPolicy(p repo.Policy) apitypes.Policy {
 		Scope:          apitypes.PolicyScope(repo.NormalizePolicyScope(p.Scope)),
 		ScopeKey:       p.ScopeKey,
 		Delivery:       FromDeliverySettings(p.Delivery),
+		UpgradeMode:    apitypes.UpgradeMode(repo.NormalizeUpgradeMode(p.UpgradeMode)),
 	}
 }
 

@@ -114,7 +114,7 @@ func New(r repo.Repository, logger *commonlogger.OdigosLogger, learning *Learnin
 	// The runtimes read the clock through a closure (not e.clock's current value)
 	// so a test that overrides e.clock after New still drives their timing.
 	e.samples.afterInsert = e.sampleCounts.refresh
-	e.guardrails = newGuardrailRuntime(r, func() time.Time { return e.clock() }, e.warn, e.keepSample, e.upgradeCauseOf)
+	e.guardrails = newGuardrailRuntime(r, func() time.Time { return e.clock() }, e.warn, e.keepSample, e.findingCause)
 	e.anomalies = newAnomalyRuntime(r, func() time.Time { return e.clock() }, e.warn, e.keepSample)
 	e.recommendations = newRecommendationMiner(e)
 	return e
@@ -312,7 +312,7 @@ func (e *Engine) processOne(ctx context.Context, t *Trace, full *Trace, claims *
 				confirmed, confEv := e.confirmAnomaly(ctx, t, entry, deviated, evidence)
 				if len(confirmed) > 0 {
 					if assessment := e.assessRisk(confirmed, confEv, policy); assessment.Score >= threshold {
-						e.anomalies.record(ctx, t, tx, &policy, confirmed, confEv, assessment, e.upgradeCauseOf(t.Root).tag, system.settings.TransactionInventoryEpoch)
+						e.anomalies.record(ctx, t, tx, &policy, confirmed, confEv, assessment, e.findingCause(t.Root, tx, assessment.Score), system.settings.TransactionInventoryEpoch)
 						claims.take(t.Root, confirmed, confEv)
 						anomalyFired = true
 					}

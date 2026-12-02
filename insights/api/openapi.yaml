@@ -294,6 +294,52 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
+  /api/v1/upgrades/accept:
+    post:
+      tags: [upgrades]
+      summary: Accept an upgrade
+      description: >
+        Accepts every finding the upgrade holds for review (anomalies into
+        baselines, violations into guardrail lists) and marks it accepted.
+      operationId: acceptUpgrade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpgradeRef" }
+      responses:
+        "200":
+          description: The upgrade was accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpgradeReviewResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /api/v1/upgrades/reject:
+    post:
+      tags: [upgrades]
+      summary: Reject an upgrade
+      description: >
+        Marks the upgrade rejected and reopens every finding it held, so they
+        show and notify as normal findings. Only an upgrade waiting for review
+        (review mode) can be rejected; auto-learn has no undo.
+      operationId: rejectUpgrade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpgradeRef" }
+      responses:
+        "200":
+          description: The upgrade was rejected.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpgradeReviewResult" }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
   /api/v1/transactions:
     get:
       tags: [transactions]
@@ -1886,6 +1932,38 @@ components:
           items: { $ref: "#/components/schemas/ServiceVersion" }
       required: [count, items]
 
+    UpgradeMode:
+      type: string
+      description: >
+        What findings caused by a recent service upgrade do. `auto_learn` is the
+        default. `review` holds them, except critical ones, until someone
+        accepts or rejects the upgrade. `always_anomaly` alerts on them like on
+        any other finding, for services too sensitive to trust an upgrade.
+      enum: [auto_learn, review, always_anomaly]
+
+    UpgradeReviewDecision:
+      type: string
+      description: The review of an upgrade. Empty while undecided.
+      enum: ["", accepted, rejected]
+      x-enum-varnames: [UpgradeUndecided, UpgradeAccepted, UpgradeRejected]
+
+    UpgradeRef:
+      type: object
+      properties:
+        namespace: { type: string }
+        service: { type: string }
+        version: { type: string }
+      required: [namespace, service, version]
+
+    UpgradeReviewResult:
+      type: object
+      properties:
+        decision: { $ref: "#/components/schemas/UpgradeReviewDecision" }
+        findings:
+          type: integer
+          description: How many held findings the decision accepted or released.
+      required: [decision, findings]
+
     Upgrade:
       type: object
       description: A version a source moved to, with the findings credited to it.
@@ -1912,7 +1990,12 @@ components:
           type: string
           format: date-time
           description: When a credited finding was last active; omitted when there are none.
-      required: [namespace, service, container_name, version, previous_version,
+        review_decision: { $ref: "#/components/schemas/UpgradeReviewDecision" }
+        reviewed_at:
+          type: string
+          format: date-time
+          description: When the upgrade was reviewed; omitted while undecided.
+      required: [namespace, service, container_name, version, previous_version, review_decision,
                  first_seen, last_seen, changes, score, severity]
 
     UpgradeList:
@@ -2559,6 +2642,7 @@ components:
         scope: { $ref: "#/components/schemas/PolicyScope" }
         scope_key: { type: string }
         delivery: { $ref: "#/components/schemas/DeliverySettings" }
+        upgrade_mode: { $ref: "#/components/schemas/UpgradeMode" }
       required: [id, name, enabled, fire_at_score, scope, scope_key]
       examples:
         - id: 1

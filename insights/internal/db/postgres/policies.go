@@ -21,7 +21,7 @@ func (r *Repo) ListAlertPolicies(ctx context.Context) ([]repo.Policy, error) {
 }
 
 func (r *Repo) queryPolicies(ctx context.Context, enabledOnly bool) ([]repo.Policy, error) {
-	query := `SELECT scope_type, scope_key, policy_id, name, fire_at_score, signal_weights, enricher_lists, enabled, notify_muted, excluded_integration_ids
+	query := `SELECT scope_type, scope_key, policy_id, name, fire_at_score, signal_weights, enricher_lists, enabled, notify_muted, excluded_integration_ids, upgrade_mode
 	      FROM alert_policies`
 	if enabledOnly {
 		query += " WHERE enabled"
@@ -39,13 +39,15 @@ func scanPolicy(s rowScanner) (repo.Policy, error) {
 		enricherLists map[string][]string
 		muted         bool
 		excluded      []string
+		upgradeMode   string
 	)
-	if err := s.Scan(&scopeType, &policy.ScopeKey, &policy.ID, &policy.Name, &fireAtScore, &signalWeights, &enricherLists, &policy.Enabled, &muted, &excluded); err != nil {
+	if err := s.Scan(&scopeType, &policy.ScopeKey, &policy.ID, &policy.Name, &fireAtScore, &signalWeights, &enricherLists, &policy.Enabled, &muted, &excluded, &upgradeMode); err != nil {
 		return repo.Policy{}, err
 	}
 	policy.Scope = repo.NormalizePolicyScope(repo.PolicyScope(scopeType))
 	policy.FireAtScore = int(fireAtScore)
 	policy.Delivery = scanDelivery(muted, excluded)
+	policy.UpgradeMode = repo.NormalizeUpgradeMode(repo.UpgradeMode(upgradeMode))
 	// Retype the column's keys to the domain types; leave the maps nil (not
 	// empty) when unset so a policy without overrides stays sparse.
 	if len(signalWeights) > 0 {
@@ -82,16 +84,17 @@ func (r *Repo) UpsertAlertPolicy(ctx context.Context, policy repo.Policy) error 
 		policyID = scopedPolicyID(scope, policy.ScopeKey)
 	}
 	if _, err := r.pool.Exec(ctx,
-		`INSERT INTO alert_policies (scope_type, scope_key, policy_id, name, fire_at_score, signal_weights, enricher_lists, enabled, notify_muted, excluded_integration_ids, updated_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		`INSERT INTO alert_policies (scope_type, scope_key, policy_id, name, fire_at_score, signal_weights, enricher_lists, enabled, notify_muted, excluded_integration_ids, upgrade_mode, updated_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		 ON CONFLICT (scope_type, scope_key) DO UPDATE SET
 			policy_id = EXCLUDED.policy_id, name = EXCLUDED.name, fire_at_score = EXCLUDED.fire_at_score,
 			signal_weights = EXCLUDED.signal_weights, enricher_lists = EXCLUDED.enricher_lists, enabled = EXCLUDED.enabled,
 			notify_muted = EXCLUDED.notify_muted, excluded_integration_ids = EXCLUDED.excluded_integration_ids,
-			updated_at = EXCLUDED.updated_at`,
+			upgrade_mode = EXCLUDED.upgrade_mode, updated_at = EXCLUDED.updated_at`,
 		string(scope), policy.ScopeKey, policyID, policy.Name, int32(policy.FireAtScore),
 		signalWeights, enricherLists, policy.Enabled,
-		policy.Delivery.Muted, nonNilStrings(policy.Delivery.ExcludedIntegrationIDs), time.Now()); err != nil {
+		policy.Delivery.Muted, nonNilStrings(policy.Delivery.ExcludedIntegrationIDs),
+		string(repo.NormalizeUpgradeMode(policy.UpgradeMode)), time.Now()); err != nil {
 		return fmt.Errorf("upsert alert policy: %w", err)
 	}
 	return nil

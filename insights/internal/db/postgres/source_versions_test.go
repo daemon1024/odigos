@@ -196,3 +196,77 @@ func TestRetentionKeepsNewestVersionsPerSource(t *testing.T) {
 		t.Fatalf("kept versions = %v, want %v", tags, want)
 	}
 }
+
+// A finding held for review stays out of the feed and the notifier until its
+// upgrade is accepted or rejected.
+func TestHeldFindingsHiddenUntilTheUpgradeIsReviewed(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc := uniqueService("review")
+	identity := maps.Clone(testSourceIdentity)
+	identity["odigos.workload.name"] = svc
+	sourceID := repo.HashSourceID(identity)
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0},
+		{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0, LastSeen: t0},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{
+		{TransactionID: tx.ID, Signature: "held", Occurrences: 1, MaxScore: 45, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", HeldForReview: true},
+		{TransactionID: tx.ID, Signature: "critical", Occurrences: 1, MaxScore: 90, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1"},
+	}); err != nil {
+		t.Fatalf("record anomalies: %v", err)
+	}
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
+		Scope: repo.ScopeService, ScopeKey: "ns/" + svc + "-inventory", RuleKey: "allowed_callers", Offending: "ns/" + svc,
+		Occurrences: 1, MaxScore: 50, FirstSeen: t0, LastSeen: t0, CausedBySourceID: sourceID, CausedByTag: "2.4.1", HeldForReview: true,
+	}}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
+	visible := func() (anomalies []string, violations int) {
+		t.Helper()
+		filter := repo.FindingListSince(t0.Add(-time.Hour), 100)
+		issues, err := r.ListAnomalyIssues(ctx, filter)
+		if err != nil {
+			t.Fatalf("list anomalies: %v", err)
+		}
+		for _, i := range issues {
+			if i.TransactionID == tx.ID {
+				anomalies = append(anomalies, i.Signature)
+			}
+		}
+		groups, err := r.ListGuardrailViolations(ctx, filter)
+		if err != nil {
+			t.Fatalf("list violations: %v", err)
+		}
+		for _, g := range groups {
+			if g.Offending == "ns/"+svc {
+				violations++
+			}
+		}
+		return anomalies, violations
+	}
+
+	if anomalies, violations := visible(); len(anomalies) != 1 || anomalies[0] != "critical" || violations != 0 {
+		t.Fatalf("undecided: visible anomalies %v and %d violations, want only the critical anomaly", anomalies, violations)
+	}
+	if err := r.SetUpgradeReviewDecision(ctx, "ns", svc, "2.4.1", repo.UpgradeRejected); err != nil {
+		t.Fatalf("reject: %v", err)
+	}
+	if anomalies, violations := visible(); len(anomalies) != 2 || violations != 1 {
+		t.Fatalf("rejected: visible anomalies %v and %d violations, want both anomalies and the violation", anomalies, violations)
+	}
+	upgrades, err := r.ListUpgrades(ctx, "ns", svc)
+	if err != nil {
+		t.Fatalf("list upgrades: %v", err)
+	}
+	if upgrades[0].Tag != "2.4.1" || upgrades[0].ReviewDecision != repo.UpgradeRejected || upgrades[0].ReviewedAt.IsZero() {
+		t.Errorf("upgrade = %+v, want 2.4.1 rejected", upgrades[0])
+	}
+}

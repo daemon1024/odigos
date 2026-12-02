@@ -101,6 +101,9 @@ type Repository interface {
 	// services (a new caller).
 	ListUpgradeViolations(ctx context.Context, namespace, service, tag string) ([]GuardrailViolationGroup, error)
 
+	// Held findings stay hidden while the decision is empty.
+	SetUpgradeReviewDecision(ctx context.Context, namespace, service, tag string, decision UpgradeReviewDecision) error
+
 	// ---------- baselines ----------
 
 	// GetBaselineForTransaction returns every class row for the transaction in

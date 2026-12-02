@@ -569,6 +569,48 @@ func (e TransactionSortBy) Valid() bool {
 	}
 }
 
+// Defines values for UpgradeMode.
+const (
+	AlwaysAnomaly UpgradeMode = "always_anomaly"
+	AutoLearn     UpgradeMode = "auto_learn"
+	Review        UpgradeMode = "review"
+)
+
+// Valid indicates whether the value is a known member of the UpgradeMode enum.
+func (e UpgradeMode) Valid() bool {
+	switch e {
+	case AlwaysAnomaly:
+		return true
+	case AutoLearn:
+		return true
+	case Review:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpgradeReviewDecision.
+const (
+	UpgradeAccepted  UpgradeReviewDecision = "accepted"
+	UpgradeRejected  UpgradeReviewDecision = "rejected"
+	UpgradeUndecided UpgradeReviewDecision = ""
+)
+
+// Valid indicates whether the value is a known member of the UpgradeReviewDecision enum.
+func (e UpgradeReviewDecision) Valid() bool {
+	switch e {
+	case UpgradeAccepted:
+		return true
+	case UpgradeRejected:
+		return true
+	case UpgradeUndecided:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ViolationStatus.
 const (
 	ViolationStatusAccepted  ViolationStatus = "accepted"
@@ -1558,6 +1600,9 @@ type Policy struct {
 
 	// SignalWeights Per-signal weight overrides (deviation class or enricher id).
 	SignalWeights map[string]int `json:"signal_weights,omitempty"`
+
+	// UpgradeMode What findings caused by a recent service upgrade do. `auto_learn` is the default. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
+	UpgradeMode UpgradeMode `json:"upgrade_mode,omitempty"`
 }
 
 // PolicyList defines model for PolicyList.
@@ -2234,6 +2279,12 @@ type Upgrade struct {
 	// PreviousVersion The kept version the source ran before; empty for the oldest kept version.
 	PreviousVersion string `json:"previous_version"`
 
+	// ReviewDecision The review of an upgrade. Empty while undecided.
+	ReviewDecision UpgradeReviewDecision `json:"review_decision"`
+
+	// ReviewedAt When the upgrade was reviewed; omitted while undecided.
+	ReviewedAt time.Time `json:"reviewed_at,omitempty"`
+
 	// Score The highest score among the credited findings.
 	Score    int      `json:"score"`
 	Service  string   `json:"service"`
@@ -2256,6 +2307,28 @@ type UpgradeDetail struct {
 type UpgradeList struct {
 	Count int       `json:"count"`
 	Items []Upgrade `json:"items"`
+}
+
+// UpgradeMode What findings caused by a recent service upgrade do. `auto_learn` is the default. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
+type UpgradeMode string
+
+// UpgradeRef defines model for UpgradeRef.
+type UpgradeRef struct {
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	Version   string `json:"version"`
+}
+
+// UpgradeReviewDecision The review of an upgrade. Empty while undecided.
+type UpgradeReviewDecision string
+
+// UpgradeReviewResult defines model for UpgradeReviewResult.
+type UpgradeReviewResult struct {
+	// Decision The review of an upgrade. Empty while undecided.
+	Decision UpgradeReviewDecision `json:"decision"`
+
+	// Findings How many held findings the decision accepted or released.
+	Findings int `json:"findings"`
 }
 
 // ViolationActionRequest defines model for ViolationActionRequest.
@@ -2623,3 +2696,9 @@ type BulkDeleteTransactionsJSONRequestBody = BulkDeleteTransactionsRequest
 
 // BulkPromoteTransactionsJSONRequestBody defines body for BulkPromoteTransactions for application/json ContentType.
 type BulkPromoteTransactionsJSONRequestBody = BulkPromoteTransactionsRequest
+
+// AcceptUpgradeJSONRequestBody defines body for AcceptUpgrade for application/json ContentType.
+type AcceptUpgradeJSONRequestBody = UpgradeRef
+
+// RejectUpgradeJSONRequestBody defines body for RejectUpgrade for application/json ContentType.
+type RejectUpgradeJSONRequestBody = UpgradeRef
