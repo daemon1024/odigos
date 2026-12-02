@@ -1601,7 +1601,7 @@ type Policy struct {
 	// SignalWeights Per-signal weight overrides (deviation class or enricher id).
 	SignalWeights map[string]int `json:"signal_weights,omitempty"`
 
-	// UpgradeMode What findings caused by a recent service upgrade do. `auto_learn` is the default. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
+	// UpgradeMode What findings caused by a recent service upgrade do. `auto_learn` (the default) learns them into baselines during the upgrade's window. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
 	UpgradeMode UpgradeMode `json:"upgrade_mode,omitempty"`
 }
 
@@ -2271,10 +2271,16 @@ type Upgrade struct {
 	ContainerName string    `json:"container_name"`
 	FirstSeen     time.Time `json:"first_seen"`
 
+	// Held How many of the changes are held for review. More than 0 means it waits for a decision.
+	Held int `json:"held"`
+
 	// LastChangeAt When a credited finding was last active; omitted when there are none.
 	LastChangeAt time.Time `json:"last_change_at,omitempty"`
 	LastSeen     time.Time `json:"last_seen"`
-	Namespace    string    `json:"namespace"`
+
+	// LearningEndsAt When the upgrade's window ends. Until then its changes are learned or held.
+	LearningEndsAt time.Time `json:"learning_ends_at"`
+	Namespace      string    `json:"namespace"`
 
 	// PreviousVersion The kept version the source ran before; empty for the oldest kept version.
 	PreviousVersion string `json:"previous_version"`
@@ -2309,7 +2315,7 @@ type UpgradeList struct {
 	Items []Upgrade `json:"items"`
 }
 
-// UpgradeMode What findings caused by a recent service upgrade do. `auto_learn` is the default. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
+// UpgradeMode What findings caused by a recent service upgrade do. `auto_learn` (the default) learns them into baselines during the upgrade's window. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
 type UpgradeMode string
 
 // UpgradeRef defines model for UpgradeRef.

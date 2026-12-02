@@ -190,12 +190,16 @@ func (r *Repo) RecordGuardrailViolations(ctx context.Context, hits []repo.Guardr
 		if occ <= 0 {
 			occ = 1
 		}
+		acceptedAt := epoch
+		if h.Learned {
+			acceptedAt = firstSeen
+		}
 		scope := string(repo.NormalizePolicyScope(h.Scope))
 		rows = append(rows, keyed{
 			key: scope + "\x00" + h.ScopeKey + "\x00" + string(h.RuleKey) + "\x00" + h.Offending,
 			args: []any{
 				scope, h.ScopeKey, string(h.RuleKey), h.Offending,
-				int64(occ), int32(h.MaxScore), firstSeen, lastSeen, epoch, epoch, epoch, h.LastTraceID,
+				int64(occ), int32(h.MaxScore), firstSeen, lastSeen, acceptedAt, epoch, epoch, h.LastTraceID,
 				h.CausedBySourceID, h.CausedByTag, h.HeldForReview,
 			},
 		})

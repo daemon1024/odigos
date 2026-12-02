@@ -1935,8 +1935,8 @@ components:
     UpgradeMode:
       type: string
       description: >
-        What findings caused by a recent service upgrade do. `auto_learn` is the
-        default. `review` holds them, except critical ones, until someone
+        What findings caused by a recent service upgrade do. `auto_learn` (the
+        default) learns them into baselines during the upgrade's window. `review` holds them, except critical ones, until someone
         accepts or rejects the upgrade. `always_anomaly` alerts on them like on
         any other finding, for services too sensitive to trust an upgrade.
       enum: [auto_learn, review, always_anomaly]
@@ -1990,12 +1990,19 @@ components:
           type: string
           format: date-time
           description: When a credited finding was last active; omitted when there are none.
+        held:
+          type: integer
+          description: How many of the changes are held for review. More than 0 means it waits for a decision.
+        learning_ends_at:
+          type: string
+          format: date-time
+          description: When the upgrade's window ends. Until then its changes are learned or held.
         review_decision: { $ref: "#/components/schemas/UpgradeReviewDecision" }
         reviewed_at:
           type: string
           format: date-time
           description: When the upgrade was reviewed; omitted while undecided.
-      required: [namespace, service, container_name, version, previous_version, review_decision,
+      required: [namespace, service, container_name, version, previous_version, held, learning_ends_at, review_decision,
                  first_seen, last_seen, changes, score, severity]
 
     UpgradeList:

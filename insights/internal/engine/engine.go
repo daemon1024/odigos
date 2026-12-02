@@ -312,7 +312,11 @@ func (e *Engine) processOne(ctx context.Context, t *Trace, full *Trace, claims *
 				confirmed, confEv := e.confirmAnomaly(ctx, t, entry, deviated, evidence)
 				if len(confirmed) > 0 {
 					if assessment := e.assessRisk(confirmed, confEv, policy); assessment.Score >= threshold {
-						e.anomalies.record(ctx, t, tx, &policy, confirmed, confEv, assessment, e.findingCause(t.Root, tx, assessment.Score), system.settings.TransactionInventoryEpoch)
+						cause := e.findingCause(t.Root, tx, assessment.Score)
+						if cause.learned {
+							e.widenBaselines(entry, t, confirmed)
+						}
+						e.anomalies.record(ctx, t, tx, &policy, confirmed, confEv, assessment, cause, system.settings.TransactionInventoryEpoch)
 						claims.take(t.Root, confirmed, confEv)
 						anomalyFired = true
 					}

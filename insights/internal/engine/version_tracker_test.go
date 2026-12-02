@@ -22,10 +22,10 @@ func TestVersionTracker_UpgradeVersion(t *testing.T) {
 	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour)); got != "2.4.1" {
 		t.Errorf("new tag = %q, want 2.4.1", got)
 	}
-	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+UpgradeWindow-time.Second)); got != "2.4.1" {
+	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+repo.UpgradeWindow-time.Second)); got != "2.4.1" {
 		t.Errorf("new tag inside its window = %q, want 2.4.1", got)
 	}
-	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+UpgradeWindow)); got != "" {
+	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+repo.UpgradeWindow)); got != "" {
 		t.Errorf("new tag after its window = %q, want not an upgrade", got)
 	}
 	if got := v.upgradeVersion(1, "2.4.0", t0.Add(2*time.Hour)); got != "" {
@@ -60,7 +60,7 @@ func TestVersionTracker_ReplaceTakesStoredFirstSeen(t *testing.T) {
 	v.upgradeVersion(1, "2.5.0", t0)
 	v.replace([]repo.SourceVersion{
 		{SourceID: 1, Tag: "2.4.0", FirstSeen: t0.Add(-48 * time.Hour)},
-		{SourceID: 1, Tag: "2.4.1", FirstSeen: t0.Add(-UpgradeWindow)},
+		{SourceID: 1, Tag: "2.4.1", FirstSeen: t0.Add(-repo.UpgradeWindow)},
 	})
 
 	if got := v.upgradeVersion(1, "2.4.1", t0); got != "" {
@@ -173,20 +173,22 @@ func TestEngine_CreditsAnomalyToTheUpgradeThatCausedIt(t *testing.T) {
 	}
 }
 
-func TestEngine_FindingCauseHoldsForReview(t *testing.T) {
+func TestEngine_FindingCauseFollowsTheUpgradeMode(t *testing.T) {
 	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
 	attrs := k8sResourceAttrs("shop")
 	attrs[semconv.ContainerImageTag] = "2.4.1"
 	for _, tc := range []struct {
-		name     string
-		mode     repo.UpgradeMode
-		score    int
-		wantHeld bool
+		name        string
+		mode        repo.UpgradeMode
+		score       int
+		wantHeld    bool
+		wantLearned bool
 	}{
 		{name: "review holds", mode: repo.UpgradeModeReview, score: 45, wantHeld: true},
-		{name: "review never holds critical", mode: repo.UpgradeModeReview, score: 90, wantHeld: false},
-		{name: "auto-learn does not hold", mode: repo.UpgradeModeAutoLearn, score: 45, wantHeld: false},
-		{name: "always anomaly does not hold", mode: repo.UpgradeModeAlwaysAnomaly, score: 45, wantHeld: false},
+		{name: "review never holds critical", mode: repo.UpgradeModeReview, score: 90},
+		{name: "auto-learn learns", mode: repo.UpgradeModeAutoLearn, score: 45, wantLearned: true},
+		{name: "auto-learn never learns critical", mode: repo.UpgradeModeAutoLearn, score: 90},
+		{name: "always anomaly neither holds nor learns", mode: repo.UpgradeModeAlwaysAnomaly, score: 45},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			eng := New(newFakeRepo(), nil, nil, alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1, UpgradeMode: tc.mode}))
@@ -200,9 +202,56 @@ func TestEngine_FindingCauseHoldsForReview(t *testing.T) {
 			tx := repo.NewTransaction("checkout", "shop", "POST /refunds", repo.KindHTTP, span.SourceIdentity)
 
 			cause := eng.findingCause(span, tx, tc.score)
-			if cause.tag != "2.4.1" || cause.heldForReview != tc.wantHeld {
-				t.Errorf("cause = %+v, want 2.4.1 held=%v", cause, tc.wantHeld)
+			if cause.tag != "2.4.1" || cause.heldForReview != tc.wantHeld || cause.learned != tc.wantLearned {
+				t.Errorf("cause = %+v, want 2.4.1 held=%v learned=%v", cause, tc.wantHeld, tc.wantLearned)
 			}
 		})
+	}
+}
+
+// In auto-learn, the upgrade's new behaviour is recorded once as learned and
+// then stops firing.
+func TestEngine_AutoLearnWidensTheBaseline(t *testing.T) {
+	r := newFakeRepo()
+	eng := New(r, nil, countOnlyConfig(DefaultMinObservations),
+		alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1, UpgradeMode: repo.UpgradeModeAutoLearn}))
+	eng.clock = func() time.Time { return time.Unix(0, 0).UTC() }
+	trace := func(tag, call string) *Trace {
+		tr := mkTrace(withRoot("POST /checkout", "checkout", tracepb.Span_SPAN_KIND_SERVER, nil),
+			withChild("root", call, tracepb.Span_SPAN_KIND_CLIENT, nil, "okhttp3"))
+		tr.Root.ResourceAttrs = maps.Clone(k8sResourceAttrs("shop"))
+		tr.Root.ResourceAttrs[semconv.ContainerImageTag] = tag
+		tr.Root.SourceIdentity = eng.sourceIdentity(tr.Root.ResourceAttrs)
+		return tr
+	}
+	for i := int64(0); i < DefaultMinObservations; i++ {
+		eng.Process(context.Background(), trace("2.4.0", "inventory.reserve"))
+	}
+	if err := eng.Flush(context.Background()); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	if err := eng.ReloadVersions(context.Background()); err != nil {
+		t.Fatalf("reload versions: %v", err)
+	}
+
+	eng.Process(context.Background(), trace("2.4.1", "fraud.score"))
+	eng.Process(context.Background(), trace("2.4.1", "fraud.score"))
+	if err := eng.Flush(context.Background()); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+
+	if len(r.anomalies) != 1 {
+		t.Fatalf("got %d anomaly occurrences, want the first one only", len(r.anomalies))
+	}
+	if a := r.anomalies[0]; !a.Learned || a.CausedByTag != "2.4.1" || a.Occurrences != 1 {
+		t.Errorf("occurrence = %+v, want one learned change caused by 2.4.1", a)
+	}
+	// The same call from the old version is now learned as well.
+	eng.Process(context.Background(), trace("2.4.0", "fraud.score"))
+	if err := eng.Flush(context.Background()); err != nil {
+		t.Fatalf("flush: %v", err)
+	}
+	if len(r.anomalies) != 1 {
+		t.Errorf("the widened baseline fired again: %+v", r.anomalies)
 	}
 }

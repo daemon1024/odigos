@@ -186,6 +186,8 @@ type GuardrailViolationHit struct {
 	CausedBySourceID int64
 	CausedByTag      string
 	HeldForReview    bool
+	// Learned is accepted on arrival: an auto-learned upgrade change.
+	Learned bool
 }
 
 // GuardrailViolationStatus is where a violation group sits in its lifecycle,

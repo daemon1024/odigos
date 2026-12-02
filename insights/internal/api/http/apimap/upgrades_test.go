@@ -15,7 +15,7 @@ func TestFindingFromUpgrade(t *testing.T) {
 		Namespace:     "shop", Service: "checkout", PreviousTag: "2.4.0",
 		Changes: 6, MaxScore: 70, LastChangeAt: t0.Add(time.Hour),
 	}
-	got := FindingFromUpgrade(u)
+	got := FindingFromUpgrade(u, t0)
 	want := apitypes.Finding{
 		Kind: apitypes.UpgradeKind, Service: "checkout", Namespace: "shop",
 		Title: "checkout upgraded", Summary: "6 changes since the upgrade",
@@ -26,6 +26,31 @@ func TestFindingFromUpgrade(t *testing.T) {
 		got.Score != 0 || got.Version != want.Version || got.PreviousVersion != want.PreviousVersion ||
 		got.Changes != want.Changes || !got.LastSeen.Equal(want.LastSeen) || got.Status != want.Status {
 		t.Errorf("FindingFromUpgrade = %+v, want %+v", got, want)
+	}
+}
+
+func TestUpgradeStatus(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	closesAt := t0.Add(repo.UpgradeWindow + repo.UpgradeFindingOpenFor)
+	learned := repo.Upgrade{SourceVersion: repo.SourceVersion{FirstSeen: t0}, Changes: 3}
+	held := learned
+	held.Held = 2
+	rejected := held
+	rejected.ReviewDecision = repo.UpgradeRejected
+	for _, tc := range []struct {
+		name string
+		u    repo.Upgrade
+		now  time.Time
+		want string
+	}{
+		{name: "learned, still open", u: learned, now: closesAt, want: "open"},
+		{name: "learned, closes on its own", u: learned, now: closesAt.Add(time.Second), want: "accepted"},
+		{name: "held never closes on its own", u: held, now: closesAt.Add(365 * 24 * time.Hour), want: "open"},
+		{name: "rejected", u: rejected, now: t0, want: "dismissed"},
+	} {
+		if got := UpgradeStatus(tc.u, tc.now); got != tc.want {
+			t.Errorf("%s: status = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

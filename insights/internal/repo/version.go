@@ -5,6 +5,14 @@ import "time"
 // MaxVersionsPerSource is how many of a source's newest versions are kept.
 const MaxVersionsPerSource = 3
 
+// UpgradeWindow is how long after a source starts running a new version the
+// changes it causes are credited to that version.
+const UpgradeWindow = 24 * time.Hour
+
+// UpgradeFindingOpenFor is how long an upgrade finding stays open after its
+// window ends, unless it holds findings for review.
+const UpgradeFindingOpenFor = 7 * 24 * time.Hour
+
 // SourceVersion is a container.image.tag a source has run.
 type SourceVersion struct {
 	SourceID  int64
@@ -20,10 +28,12 @@ type Upgrade struct {
 	Service       string
 	ContainerName string
 	// Empty for the oldest kept version.
-	PreviousTag    string
-	Changes        int
-	MaxScore       int
-	LastChangeAt   time.Time
+	PreviousTag  string
+	Changes      int
+	MaxScore     int
+	LastChangeAt time.Time
+	// How many of the changes are held for review.
+	Held           int
 	ReviewDecision UpgradeReviewDecision
 	ReviewedAt     time.Time
 }

@@ -625,11 +625,12 @@ func (a *API) ListFindings(ctx context.Context, params apitypes.ListFindingsPara
 		if err != nil {
 			return apitypes.FindingList{}, err
 		}
+		now := time.Now()
 		for _, u := range upgrades {
 			// An upgrade is a finding only while something it changed is in the window.
 			inWindow := !u.LastChangeAt.Before(filter.Since) && (filter.Until.IsZero() || !u.LastChangeAt.After(filter.Until))
-			if u.Changes > 0 && inWindow && upgradeMatchesStatus(u, filter.Status) {
-				findings = append(findings, apimap.FindingFromUpgrade(u))
+			if u.Changes > 0 && inWindow && upgradeMatchesStatus(u, filter.Status, now) {
+				findings = append(findings, apimap.FindingFromUpgrade(u, now))
 			}
 		}
 	}
@@ -644,10 +645,10 @@ func (a *API) ListFindings(ctx context.Context, params apitypes.ListFindingsPara
 }
 
 // An unknown status matches all, as in the anomaly and violation queries.
-func upgradeMatchesStatus(u repo.Upgrade, status string) bool {
+func upgradeMatchesStatus(u repo.Upgrade, status string, now time.Time) bool {
 	switch status {
 	case string(repo.AnomalyIssueOpen), string(repo.AnomalyIssueAccepted), string(repo.AnomalyIssueDismissed):
-		return apimap.UpgradeStatus(u.ReviewDecision) == status
+		return apimap.UpgradeStatus(u, now) == status
 	default:
 		return true
 	}

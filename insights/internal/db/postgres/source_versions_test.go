@@ -270,3 +270,40 @@ func TestHeldFindingsHiddenUntilTheUpgradeIsReviewed(t *testing.T) {
 		t.Errorf("upgrade = %+v, want 2.4.1 rejected", upgrades[0])
 	}
 }
+
+func TestLearnedChangesAreAcceptedOnArrival(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc, sourceID := versionedService(t, r, "learned")
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, map[string]string{
+		"k8s.namespace.name": "ns", "k8s.container.name": "app", "odigos.workload.kind": "Deployment", "odigos.workload.name": svc,
+	})
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0},
+		{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0, LastSeen: t0},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{
+		{TransactionID: tx.ID, Signature: "learned", Occurrences: 1, MaxScore: 45, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", Learned: true},
+		{TransactionID: tx.ID, Signature: "held", Occurrences: 1, MaxScore: 45, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", HeldForReview: true},
+	}); err != nil {
+		t.Fatalf("record anomalies: %v", err)
+	}
+
+	issue, ok, err := r.GetAnomalyIssue(ctx, tx.ID, "learned")
+	if err != nil || !ok || issue.Status != repo.AnomalyIssueAccepted {
+		t.Fatalf("learned issue = %+v (ok=%v err=%v), want accepted", issue, ok, err)
+	}
+	upgrades, err := r.ListUpgrades(ctx, "ns", svc)
+	if err != nil {
+		t.Fatalf("list upgrades: %v", err)
+	}
+	if upgrades[0].Tag != "2.4.1" || upgrades[0].Changes != 2 || upgrades[0].Held != 1 {
+		t.Errorf("upgrade = %+v, want 2.4.1 with 2 changes, 1 held", upgrades[0])
+	}
+}

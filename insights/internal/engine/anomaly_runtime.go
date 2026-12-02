@@ -67,6 +67,7 @@ func (a *anomalyRuntime) record(
 		LastTraceID:      t.TraceID,
 		CausedByTag:      cause.tag,
 		HeldForReview:    cause.heldForReview,
+		Learned:          cause.learned,
 	}, inventoryEpoch)
 	a.keep(ctx, t, tx, repo.AnomalySampleReason(signature), repo.AnomalyEvidenceSamplesPerIssue, nil)
 }

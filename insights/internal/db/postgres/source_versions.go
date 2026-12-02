@@ -74,11 +74,11 @@ func (r *Repo) ListServiceVersions(ctx context.Context, namespace, service strin
 
 // An anomaly is always its own source's change; a violation can be another
 // source's (a new caller).
-const upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max_score, a.last_seen
+const upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max_score, a.last_seen, a.held_for_review
 	FROM anomaly_issues AS a JOIN transactions AS t ON t.transaction_id = a.transaction_id
 	WHERE a.caused_by_tag <> ''
 	UNION ALL
-	SELECT caused_by_source_id, caused_by_tag, max_score, last_seen
+	SELECT caused_by_source_id, caused_by_tag, max_score, last_seen, held_for_review
 	FROM guardrail_violations
 	WHERE caused_by_tag <> ''`
 
@@ -87,7 +87,8 @@ const upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max
 func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]repo.Upgrade, error) {
 	upgrades, err := queryRows(ctx, r.pool, "list upgrades",
 		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, k.namespace, s.service, k.container_name,
-			count(c.tag), COALESCE(max(c.max_score), 0), COALESCE(max(c.last_seen), 'epoch'), v.review_decision, v.reviewed_at
+			count(c.tag), COALESCE(max(c.max_score), 0), COALESCE(max(c.last_seen), 'epoch'),
+			count(c.tag) FILTER (WHERE c.held_for_review), v.review_decision, v.reviewed_at
 		 FROM source_versions AS v
 		 JOIN k8s_source_identity AS k ON k.source_id = v.source_id
 		 JOIN LATERAL (SELECT min(service) AS service FROM transactions WHERE source_id = v.source_id) AS s ON TRUE
@@ -98,7 +99,7 @@ func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]r
 		func(s rowScanner) (repo.Upgrade, error) {
 			var u repo.Upgrade
 			err := s.Scan(&u.SourceID, &u.Tag, &u.FirstSeen, &u.LastSeen, &u.Namespace, &u.Service, &u.ContainerName,
-				&u.Changes, &u.MaxScore, &u.LastChangeAt, &u.ReviewDecision, &u.ReviewedAt)
+				&u.Changes, &u.MaxScore, &u.LastChangeAt, &u.Held, &u.ReviewDecision, &u.ReviewedAt)
 			return u, err
 		},
 		namespace, service)

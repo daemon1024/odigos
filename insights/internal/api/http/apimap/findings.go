@@ -3,6 +3,7 @@ package apimap
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
 	"github.com/odigos-io/odigos/insights/internal/repo"
@@ -284,7 +285,7 @@ func FindingFromAnomaly(a repo.AnomalyIssue) apitypes.Finding {
 
 // An upgrade finding is informational: the findings it caused carry the
 // severity.
-func FindingFromUpgrade(u repo.Upgrade) apitypes.Finding {
+func FindingFromUpgrade(u repo.Upgrade, now time.Time) apitypes.Finding {
 	return apitypes.Finding{
 		Kind:            apitypes.UpgradeKind,
 		Service:         u.Service,
@@ -294,20 +295,24 @@ func FindingFromUpgrade(u repo.Upgrade) apitypes.Finding {
 		Severity:        apitypes.SeverityInfo,
 		FirstSeen:       u.FirstSeen,
 		LastSeen:        u.LastChangeAt,
-		Status:          UpgradeStatus(u.ReviewDecision),
+		Status:          UpgradeStatus(u, now),
 		Version:         u.Tag,
 		PreviousVersion: u.PreviousTag,
 		Changes:         u.Changes,
 	}
 }
 
-// UpgradeStatus is an upgrade finding's status: open until it is reviewed.
-func UpgradeStatus(decision repo.UpgradeReviewDecision) string {
-	switch decision {
-	case repo.UpgradeAccepted:
+// UpgradeStatus is open until the upgrade is reviewed. An upgrade that holds
+// nothing for review closes on its own repo.UpgradeFindingOpenFor after its
+// window.
+func UpgradeStatus(u repo.Upgrade, now time.Time) string {
+	switch {
+	case u.ReviewDecision == repo.UpgradeAccepted:
 		return string(repo.AnomalyIssueAccepted)
-	case repo.UpgradeRejected:
+	case u.ReviewDecision == repo.UpgradeRejected:
 		return string(repo.AnomalyIssueDismissed)
+	case u.Held == 0 && now.After(u.FirstSeen.Add(repo.UpgradeWindow+repo.UpgradeFindingOpenFor)):
+		return string(repo.AnomalyIssueAccepted)
 	default:
 		return string(repo.AnomalyIssueOpen)
 	}
@@ -332,6 +337,8 @@ func FromUpgrade(u repo.Upgrade) apitypes.Upgrade {
 		Changes:         u.Changes,
 		Score:           u.MaxScore,
 		Severity:        severityFor(u.MaxScore),
+		Held:            u.Held,
+		LearningEndsAt:  u.FirstSeen.Add(repo.UpgradeWindow),
 	}
 	if u.Changes > 0 {
 		out.LastChangeAt = u.LastChangeAt

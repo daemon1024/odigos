@@ -1283,7 +1283,7 @@ export interface components {
             items: components["schemas"]["ServiceVersion"][];
         };
         /**
-         * @description What findings caused by a recent service upgrade do. `auto_learn` is the default. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
+         * @description What findings caused by a recent service upgrade do. `auto_learn` (the default) learns them into baselines during the upgrade's window. `review` holds them, except critical ones, until someone accepts or rejects the upgrade. `always_anomaly` alerts on them like on any other finding, for services too sensitive to trust an upgrade.
          * @enum {string}
          */
         UpgradeMode: "auto_learn" | "review" | "always_anomaly";
@@ -1325,6 +1325,13 @@ export interface components {
              * @description When a credited finding was last active; omitted when there are none.
              */
             last_change_at?: string;
+            /** @description How many of the changes are held for review. More than 0 means it waits for a decision. */
+            held: number;
+            /**
+             * Format: date-time
+             * @description When the upgrade's window ends. Until then its changes are learned or held.
+             */
+            learning_ends_at: string;
             review_decision: components["schemas"]["UpgradeReviewDecision"];
             /**
              * Format: date-time

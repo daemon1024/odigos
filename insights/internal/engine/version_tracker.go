@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -12,12 +13,8 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/risk"
 )
 
-// UpgradeWindow is how long after a source starts running a new version the
-// changes it causes are credited to that version.
-const UpgradeWindow = 24 * time.Hour
-
-// versionTracker holds each source's newest versions: the stored ones, plus
-// tags this replica met that are not flushed yet.
+// versionTracker knows the last versions each service ran, so Insights can tell
+// which findings an upgrade caused.
 type versionTracker struct {
 	mu sync.RWMutex
 	// Oldest first.
@@ -28,10 +25,8 @@ func newVersionTracker() *versionTracker {
 	return &versionTracker{bySource: map[int64][]repo.SourceVersion{}}
 }
 
-// upgradeVersion returns tag when a trace running it at now belongs to a recent
-// upgrade of the source, or "" when it does not: the source's first version,
-// a version older than UpgradeWindow, or a rollback to one of the kept
-// versions.
+// upgradeVersion returns tag while it is a recent upgrade of the source, and ""
+// for the source's first version, an older version or a rollback.
 func (v *versionTracker) upgradeVersion(sourceID int64, tag string, now time.Time) string {
 	v.mu.RLock()
 	known, upgrade := v.lookup(sourceID, tag, now)
@@ -53,20 +48,18 @@ func (v *versionTracker) upgradeVersion(sourceID int64, tag string, now time.Tim
 	return tag
 }
 
-// The oldest kept version is where the source's history starts, not an
-// upgrade. Caller holds v.mu.
+// Caller holds v.mu.
 func (v *versionTracker) lookup(sourceID int64, tag string, now time.Time) (known, upgrade bool) {
 	versions := v.bySource[sourceID]
 	i := slices.IndexFunc(versions, func(sv repo.SourceVersion) bool { return sv.Tag == tag })
 	if i < 0 {
 		return false, false
 	}
-	return true, i > 0 && now.Sub(versions[i].FirstSeen) < UpgradeWindow
+	return true, i > 0 && now.Sub(versions[i].FirstSeen) < repo.UpgradeWindow
 }
 
-// replace installs the stored versions, keeping the ones this replica learned
-// that are not flushed yet. Stored first_seen wins: it is the earliest across
-// replicas.
+// replace loads the versions every replica stored, so all replicas agree when
+// an upgrade's window started.
 func (v *versionTracker) replace(stored []repo.SourceVersion) {
 	bySource := map[int64][]repo.SourceVersion{}
 	for _, sv := range stored {
@@ -87,7 +80,8 @@ func (v *versionTracker) replace(stored []repo.SourceVersion) {
 	v.bySource = bySource
 }
 
-// keepNewestVersions keeps the versions retention keeps, oldest first.
+// keepNewestVersions keeps the last repo.MaxVersionsPerSource versions, like
+// retention.
 func keepNewestVersions(versions []repo.SourceVersion) []repo.SourceVersion {
 	slices.SortFunc(versions, func(a, b repo.SourceVersion) int {
 		if c := a.FirstSeen.Compare(b.FirstSeen); c != 0 {
@@ -101,14 +95,16 @@ func keepNewestVersions(versions []repo.SourceVersion) []repo.SourceVersion {
 	return versions
 }
 
-// upgradeCause is the recent upgrade that caused a finding. The zero value is
-// none.
+// upgradeCause is the upgrade that caused a finding, and whether the policy
+// holds the finding for review or learns it.
 type upgradeCause struct {
 	sourceID      int64
 	tag           string
 	heldForReview bool
+	learned       bool
 }
 
+// upgradeCauseOf returns the upgrade the span's code runs, if it is recent.
 func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
 	if span == nil {
 		return upgradeCause{}
@@ -124,20 +120,49 @@ func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
 	return upgradeCause{sourceID: sourceID, tag: tag}
 }
 
-// A finding waits for the review of the upgrade that caused it when tx's
-// policy reviews upgrades, unless it is critical: those always alert.
+// findingCause applies the policy's upgrade mode to a finding: review holds it,
+// auto-learn learns it. Critical findings always alert.
 func (e *Engine) findingCause(span *Span, tx repo.Transaction, score int) upgradeCause {
 	cause := e.upgradeCauseOf(span)
 	if cause.tag == "" {
 		return cause
 	}
 	policy, ok := e.resolveAlertPolicy(tx)
-	cause.heldForReview = ok && policy.UpgradeMode == repo.UpgradeModeReview &&
-		risk.SeverityForScore(score) != risk.SeverityCritical
+	if !ok || risk.SeverityForScore(score) == risk.SeverityCritical {
+		return cause
+	}
+	switch repo.NormalizeUpgradeMode(policy.UpgradeMode) {
+	case repo.UpgradeModeReview:
+		cause.heldForReview = true
+	case repo.UpgradeModeAutoLearn:
+		cause.learned = true
+	}
 	return cause
 }
 
-// ReloadVersions is never called on the trace path.
+// widenBaselines learns an upgrade's new behaviour into the baselines, so it
+// stops alerting. Caller holds entry.mu.
+func (e *Engine) widenBaselines(entry *transactionEntry, t *Trace, classes []repo.DeviationClass) {
+	for _, class := range classes {
+		cs, sc := entry.classes[class], e.scorerForClass(class)
+		if cs == nil || sc == nil {
+			continue
+		}
+		widened, err := sc.Merge(t, cs.value.Data)
+		if err != nil {
+			e.warn(fmt.Sprintf("widen %s", class), err)
+			continue
+		}
+		cs.setData(widened)
+		if cs.additive {
+			e.mergeDelta(cs, sc, t)
+		}
+		cs.dirty = true
+	}
+	e.store.markDirty(entry.transactionID)
+}
+
+// ReloadVersions refreshes the known versions. Not on the trace path.
 func (e *Engine) ReloadVersions(ctx context.Context) error {
 	stored, err := e.repo.ListSourceVersions(ctx)
 	if err != nil {

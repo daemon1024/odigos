@@ -66,9 +66,13 @@ func (r *Repo) RecordAnomalyOccurrences(ctx context.Context, occs []repo.Anomaly
 		if count <= 0 {
 			count = 1
 		}
+		acceptedAt := epoch
+		if o.Learned {
+			acceptedAt = firstSeen
+		}
 		rows = append(rows, []any{
 			o.TransactionID, o.Signature, string(triggered), o.Offending, o.Summary, string(evidence), o.PolicyID,
-			int64(count), int32(o.MaxScore), firstSeen, lastSeen, epoch, epoch, epoch, o.LastTraceID, o.CausedByTag, o.HeldForReview,
+			int64(count), int32(o.MaxScore), firstSeen, lastSeen, acceptedAt, epoch, epoch, o.LastTraceID, o.CausedByTag, o.HeldForReview,
 		})
 	}
 	if err := execBatch(ctx, r.pool, upsertAnomalyIssueSQL, rows); err != nil {

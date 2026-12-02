@@ -52,6 +52,8 @@ type AnomalyOccurrence struct {
 	// The upgrade tag of the earliest firing in the batch, if any.
 	CausedByTag   string
 	HeldForReview bool
+	// Learned is accepted on arrival: an auto-learned upgrade change.
+	Learned bool
 }
 
 // AnomalyIssueStatus is where an issue sits in its lifecycle, derived from its
