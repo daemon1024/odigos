@@ -181,6 +181,10 @@ type GuardrailViolationHit struct {
 	FirstSeen   time.Time
 	LastSeen    time.Time
 	LastTraceID string
+	// The upgrade of the earliest occurrence, if any: the caller's for a new
+	// caller, the service's own otherwise.
+	CausedBySourceID int64
+	CausedByTag      string
 }
 
 // GuardrailViolationStatus is where a violation group sits in its lifecycle,
@@ -231,6 +235,8 @@ type GuardrailViolationGroup struct {
 	LastSeen    time.Time
 	LastTraceID string
 	Status      GuardrailViolationStatus
+	// Possibly another service's upgrade (the caller's).
+	CausedByTag string
 }
 
 // GuardrailEvidenceReason builds the sample_reason tag

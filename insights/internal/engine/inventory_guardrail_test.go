@@ -188,8 +188,8 @@ func TestFlushViolationsDropsCountsFromWipedInventory(t *testing.T) {
 	buf := eng.guardrails.buf
 	// This replica counted these while it still believed in the pre-reset
 	// inventory, which is the state a not-yet-reloaded replica is in.
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "HTTP\tGET /old", 40, "t1", now, epochBeforeReset)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallees, "pricing", 40, "t1", now, epochBeforeReset)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "HTTP\tGET /old", 40, "t1", now, upgradeCause{}, epochBeforeReset)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallees, "pricing", 40, "t1", now, upgradeCause{}, epochBeforeReset)
 
 	eng.guardrails.flushViolations(context.Background())
 	if len(r.guardrailHits) != 1 {
@@ -200,7 +200,7 @@ func TestFlushViolationsDropsCountsFromWipedInventory(t *testing.T) {
 	}
 
 	// Counts gathered after the reset are written normally.
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "HTTP\tGET /new", 40, "t2", now, epochAfterReset)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "HTTP\tGET /new", 40, "t2", now, upgradeCause{}, epochAfterReset)
 	eng.guardrails.flushViolations(context.Background())
 	if len(r.guardrailHits) != 2 {
 		t.Fatalf("hits written = %d, want 2: %+v", len(r.guardrailHits), r.guardrailHits)

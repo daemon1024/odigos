@@ -97,6 +97,10 @@ type Repository interface {
 	// evidence.
 	ListUpgradeChanges(ctx context.Context, namespace, service, tag string) ([]AnomalyIssue, error)
 
+	// ListUpgradeViolations includes the violations the upgrade caused in other
+	// services (a new caller).
+	ListUpgradeViolations(ctx context.Context, namespace, service, tag string) ([]GuardrailViolationGroup, error)
+
 	// ---------- baselines ----------
 
 	// GetBaselineForTransaction returns every class row for the transaction in

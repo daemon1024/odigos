@@ -98,6 +98,9 @@ type Trace struct {
 	// subTraces. Service-guardrail evaluation uses it to police "who may call me"
 	// without a separate edges table.
 	CallerService string
+	// Caller is that caller's span, so a violation it causes is attributed to
+	// the caller's upgrade.
+	Caller *Span
 }
 
 // RawOTLP returns the spans behind the trace a user opens from a finding - the

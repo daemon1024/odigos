@@ -106,12 +106,17 @@ func (a *API) getUpgrade(c *gin.Context) {
 		writeError(c, http.StatusNotFound, errors.New("upgrade not found"))
 		return
 	}
-	changes, err := a.Repo.ListUpgradeChanges(ctx, namespace, service, version)
+	anomalies, err := a.Repo.ListUpgradeChanges(ctx, namespace, service, version)
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, err)
 		return
 	}
-	c.JSON(http.StatusOK, apimap.FromUpgradeDetail(upgrades[i], changes))
+	violations, err := a.Repo.ListUpgradeViolations(ctx, namespace, service, version)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, apimap.FromUpgradeDetail(upgrades[i], anomalies, violations))
 }
 
 // getServiceBlastRadius is the GET /api/v1/services/blast-radius handler; it

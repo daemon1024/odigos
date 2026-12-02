@@ -37,6 +37,8 @@ type guardrailAgg struct {
 	firstSeen      time.Time
 	lastSeen       time.Time
 	lastTrace      string
+	// cause is the upgrade the earliest occurrence came from.
+	cause upgradeCause
 }
 
 func newGuardrailBuffer() *guardrailBuffer {
@@ -46,7 +48,7 @@ func newGuardrailBuffer() *guardrailBuffer {
 // add records one occurrence of a (scope, scopeKey, rule, offending) violation
 // counted while this replica was on inventoryEpoch. Safe for concurrent callers
 // (the per-trace path).
-func (b *guardrailBuffer) add(scope repo.PolicyScope, scopeKey string, rule repo.RuleKey, offending string, score int, traceID string, at time.Time, inventoryEpoch int) {
+func (b *guardrailBuffer) add(scope repo.PolicyScope, scopeKey string, rule repo.RuleKey, offending string, score int, traceID string, at time.Time, cause upgradeCause, inventoryEpoch int) {
 	key := string(scope) + "\x00" + scopeKey + "\x00" + string(rule) + "\x00" + offending + "\x00" + strconv.Itoa(inventoryEpoch)
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -67,6 +69,7 @@ func (b *guardrailBuffer) add(scope repo.PolicyScope, scopeKey string, rule repo
 	}
 	if group.firstSeen.IsZero() || at.Before(group.firstSeen) {
 		group.firstSeen = at
+		group.cause = cause
 	}
 	if at.After(group.lastSeen) {
 		group.lastSeen = at
@@ -96,15 +99,17 @@ func (b *guardrailBuffer) drain(currentInventoryEpoch int) []repo.GuardrailViola
 			continue
 		}
 		hits = append(hits, repo.GuardrailViolationHit{
-			Scope:       group.scope,
-			ScopeKey:    group.scopeKey,
-			RuleKey:     group.rule,
-			Offending:   group.offending,
-			Occurrences: group.count,
-			MaxScore:    group.maxScore,
-			FirstSeen:   group.firstSeen,
-			LastSeen:    group.lastSeen,
-			LastTraceID: group.lastTrace,
+			Scope:            group.scope,
+			ScopeKey:         group.scopeKey,
+			RuleKey:          group.rule,
+			Offending:        group.offending,
+			Occurrences:      group.count,
+			MaxScore:         group.maxScore,
+			FirstSeen:        group.firstSeen,
+			LastSeen:         group.lastSeen,
+			LastTraceID:      group.lastTrace,
+			CausedBySourceID: group.cause.sourceID,
+			CausedByTag:      group.cause.tag,
 		})
 	}
 	return hits

@@ -24,8 +24,8 @@ func TestSupersededByReset(t *testing.T) {
 func TestGuardrailBuffer_DropsAllowedTransactionsAfterReset(t *testing.T) {
 	buf := newGuardrailBuffer()
 	at := time.Date(2026, 9, 3, 10, 0, 0, 0, time.UTC)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 60, "tid-old", at, 1)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "evil", 55, "tid-edge", at, 1)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 60, "tid-old", at, upgradeCause{}, 1)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "evil", 55, "tid-edge", at, upgradeCause{}, 1)
 
 	hits := buf.drain(2)
 	if len(hits) != 1 {
@@ -42,7 +42,7 @@ func TestGuardrailBuffer_DropsAllowedTransactionsAfterReset(t *testing.T) {
 func TestGuardrailBuffer_KeepsAllowedTransactionsOnMatchingEpoch(t *testing.T) {
 	buf := newGuardrailBuffer()
 	at := time.Date(2026, 9, 3, 10, 0, 0, 0, time.UTC)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 60, "tid-1", at, 7)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 60, "tid-1", at, upgradeCause{}, 7)
 
 	hits := buf.drain(7)
 	if len(hits) != 1 {
@@ -56,8 +56,8 @@ func TestGuardrailBuffer_KeepsAllowedTransactionsOnMatchingEpoch(t *testing.T) {
 func TestGuardrailBuffer_EpochIsPartOfGroupKey(t *testing.T) {
 	buf := newGuardrailBuffer()
 	at := time.Date(2026, 9, 3, 10, 0, 0, 0, time.UTC)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 10, "tid-old", at, 1)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 40, "tid-new", at.Add(time.Minute), 2)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 10, "tid-old", at, upgradeCause{}, 1)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedTransactions, "http\tGET /x", 40, "tid-new", at.Add(time.Minute), upgradeCause{}, 2)
 
 	hits := buf.drain(2)
 	if len(hits) != 1 {
@@ -73,9 +73,9 @@ func TestGuardrailBuffer_AggregatesSameGroup(t *testing.T) {
 	t1 := time.Date(2026, 9, 3, 10, 0, 0, 0, time.UTC)
 	t0 := t1.Add(-time.Minute)
 	t2 := t1.Add(time.Minute)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "frontend", 20, "tid-mid", t1, 1)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "frontend", 50, "tid-late", t2, 1)
-	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "frontend", 10, "tid-early", t0, 1)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "frontend", 20, "tid-mid", t1, upgradeCause{}, 1)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "frontend", 50, "tid-late", t2, upgradeCause{}, 1)
+	buf.add(repo.ScopeService, "ns/shop", risk.RuleAllowedCallers, "frontend", 10, "tid-early", t0, upgradeCause{}, 1)
 
 	if buf.empty() {
 		t.Fatal("expected accumulated groups")

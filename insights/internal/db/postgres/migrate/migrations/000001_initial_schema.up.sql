@@ -187,6 +187,10 @@ CREATE TABLE IF NOT EXISTS guardrail_violations (
     dismissed_at  timestamptz NOT NULL DEFAULT 'epoch',
     reopened_at   timestamptz NOT NULL DEFAULT 'epoch',
     last_trace_id text NOT NULL DEFAULT '',
+    -- The upgrade of the earliest occurrence, if any: the caller's for
+    -- allowed_callers, the service's own otherwise.
+    caused_by_source_id bigint NOT NULL DEFAULT 0,
+    caused_by_tag       text NOT NULL DEFAULT '',
     PRIMARY KEY (scope_type, scope_key, rule_key, offending)
 );
 CREATE INDEX IF NOT EXISTS guardrail_violations_last_seen_idx ON guardrail_violations (last_seen DESC);

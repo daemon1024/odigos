@@ -2,6 +2,7 @@ package apimap
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
 	"github.com/odigos-io/odigos/insights/internal/repo"
@@ -334,31 +335,36 @@ func UpgradeList(in []repo.Upgrade) apitypes.UpgradeList {
 	return apitypes.UpgradeList{Count: len(items), Items: items}
 }
 
-func FromUpgradeDetail(u repo.Upgrade, changes []repo.AnomalyIssue) apitypes.UpgradeDetail {
-	rows := make([]apitypes.Finding, 0, len(changes))
-	for _, c := range changes {
-		rows = append(rows, FindingFromAnomaly(c))
+func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup) apitypes.UpgradeDetail {
+	rows := make([]apitypes.Finding, 0, len(anomalies)+len(violations))
+	for _, a := range anomalies {
+		rows = append(rows, FindingFromAnomaly(a))
 	}
+	for _, v := range violations {
+		rows = append(rows, FindingFromViolation(v))
+	}
+	slices.SortStableFunc(rows, func(a, b apitypes.Finding) int { return b.Score - a.Score })
 	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows}
 }
 
 // FindingFromViolation flattens a guardrail violation into a unified Finding row.
 func FindingFromViolation(g repo.GuardrailViolationGroup) apitypes.Finding {
 	return apitypes.Finding{
-		Kind:        apitypes.Violation,
-		Service:     g.Service,
-		Namespace:   g.Namespace,
-		Title:       risk.ViolationTitle(g.RuleKey),
-		Summary:     ViolationSummary(g.RuleKey, g.Offending),
-		Offending:   g.Offending,
-		Score:       g.MaxScore,
-		Severity:    severityFor(g.MaxScore),
-		Occurrences: g.Occurrences,
-		FirstSeen:   g.FirstSeen,
-		LastSeen:    g.LastSeen,
-		Status:      string(g.Status),
-		ScopeKey:    g.ScopeKey,
-		RuleKey:     string(g.RuleKey),
+		Kind:            apitypes.Violation,
+		Service:         g.Service,
+		Namespace:       g.Namespace,
+		Title:           risk.ViolationTitle(g.RuleKey),
+		Summary:         ViolationSummary(g.RuleKey, g.Offending),
+		Offending:       g.Offending,
+		Score:           g.MaxScore,
+		Severity:        severityFor(g.MaxScore),
+		Occurrences:     g.Occurrences,
+		FirstSeen:       g.FirstSeen,
+		LastSeen:        g.LastSeen,
+		Status:          string(g.Status),
+		ScopeKey:        g.ScopeKey,
+		RuleKey:         string(g.RuleKey),
+		CausedByVersion: g.CausedByTag,
 	}
 }
 

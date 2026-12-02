@@ -100,14 +100,26 @@ func keepNewestVersions(versions []repo.SourceVersion) []repo.SourceVersion {
 	return versions
 }
 
-// upgradeCauseOf returns the tag of the recent upgrade that caused a trace's
-// anomaly, or "" when the trace runs no such version.
-func (e *Engine) upgradeCauseOf(t *Trace, tx repo.Transaction) string {
-	tag := t.Root.ResourceAttrs[semconv.ContainerImageTag]
-	if tag == "" {
-		return ""
+// upgradeCause is the recent upgrade that caused a finding. The zero value is
+// none.
+type upgradeCause struct {
+	sourceID int64
+	tag      string
+}
+
+func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
+	if span == nil {
+		return upgradeCause{}
 	}
-	return e.versions.upgradeVersion(repo.HashSourceID(tx.SourceIdentity), tag, e.clock())
+	tag := span.ResourceAttrs[semconv.ContainerImageTag]
+	if tag == "" {
+		return upgradeCause{}
+	}
+	sourceID := repo.HashSourceID(span.SourceIdentity)
+	if e.versions.upgradeVersion(sourceID, tag, e.clock()) == "" {
+		return upgradeCause{}
+	}
+	return upgradeCause{sourceID: sourceID, tag: tag}
 }
 
 // ReloadVersions is never called on the trace path.

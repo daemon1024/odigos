@@ -158,30 +158,33 @@ func subTraces(t *Trace) []*Trace {
 		}
 		spans := subtreeSpans(e)
 		entryID, ids := e.SpanID, spanIDSet(spans)
-		out = append(out, &Trace{
+		sub := &Trace{
 			TraceID:                t.TraceID,
 			Root:                   e,
 			Spans:                  spans,
 			ServiceInvocationSpans: entry.ServiceInvocationSpans,
 			DurationUs:             spanDurationUs(e),
 			otlpSpansFn:            func() *tracepb.TracesData { return reRootedOTLP(t.otlpSpans, entryID, ids) },
-			CallerService:          callerService(e, byID),
-		})
+		}
+		if caller := callerSpan(e, byID); caller != nil {
+			sub.CallerService, sub.Caller = caller.Service, caller
+		}
+		out = append(out, sub)
 	}
 	return out
 }
 
-// callerService returns the service that called entry: the nearest ancestor (up
+// callerSpan returns the span that called entry: the nearest ancestor (up
 // the parent-id chain) whose service differs from the entry's. Normally one hop
 // (the caller's CLIENT span), but the loop tolerates in-process spans between.
 // Empty when no different-service ancestor exists.
-func callerService(entry *Span, byID map[string]*Span) string {
+func callerSpan(entry *Span, byID map[string]*Span) *Span {
 	for cur := byID[entry.ParentSpanID]; cur != nil; cur = byID[cur.ParentSpanID] {
 		if cur.Service != "" && cur.Service != entry.Service {
-			return cur.Service
+			return cur
 		}
 	}
-	return ""
+	return nil
 }
 
 // spanDurationUs guards against unsigned underflow on a clock-skewed

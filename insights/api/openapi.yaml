@@ -2837,8 +2837,10 @@ components:
         caused_by_version:
           type: string
           description: >
-            Anomalies only. The upgrade (container.image.tag) that caused the
-            anomaly, omitted when it did not come from a recent upgrade.
+            Anomalies and violations. The upgrade (container.image.tag) that
+            caused the finding, omitted when it did not come from a recent
+            upgrade. A caller violation is caused by the caller's upgrade (its
+            `offending` service).
         changes:
           type: integer
           description: Upgrades only. How many findings are credited to the upgrade.

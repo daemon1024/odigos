@@ -1200,7 +1200,7 @@ type ErrorResponse struct {
 //
 // Examples: {"first_seen":"2026-07-20T09:15:01Z","identity_dimensions":[{"key":"http.response.status_code","value":"403"}],"kind":"anomaly","last_seen":"2026-07-20T14:03:22Z","namespace":"default","occurrences":342,"offending":"new egress to 45.83.12.7:8443","operation":"POST /buy [http.response.status_code=403]","operation_name":"POST /buy","score":70,"service":"frontend","severity":"high","signature":"7f3c2a9e5b1d4c8a","status":"open","summary":"Transaction deviated from its baseline: New egress destination.","title":"POST /buy","transaction_id":4211,"triggered_classes":["D2_egress"]}, {"first_seen":"2026-07-20T09:15:01Z","kind":"violation","last_seen":"2026-07-20T13:58:10Z","namespace":"default","occurrences":27,"offending":"postgres:5432","rule_key":"allowed_egress","scope_key":"default/frontend","score":60,"service":"frontend","severity":"high","status":"open","summary":"Allowed egress destinations broken by postgres:5432.","title":"Allowed egress destinations"}
 type Finding struct {
-	// CausedByVersion Anomalies only. The upgrade (container.image.tag) that caused the anomaly, omitted when it did not come from a recent upgrade.
+	// CausedByVersion Anomalies and violations. The upgrade (container.image.tag) that caused the finding, omitted when it did not come from a recent upgrade. A caller violation is caused by the caller's upgrade (its `offending` service).
 	CausedByVersion string `json:"caused_by_version,omitempty"`
 
 	// Changes Upgrades only. How many findings are credited to the upgrade.

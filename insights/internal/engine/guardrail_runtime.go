@@ -12,10 +12,11 @@ import (
 )
 
 type guardrailRuntime struct {
-	repo  repo.Repository
-	clock func() time.Time
-	warn  func(msg string, err error)
-	keep  keepSampleFunc
+	repo           repo.Repository
+	clock          func() time.Time
+	warn           func(msg string, err error)
+	keep           keepSampleFunc
+	upgradeCauseOf func(span *Span) upgradeCause
 
 	config   atomic.Pointer[GuardrailConfig]
 	buf      *guardrailBuffer
@@ -24,8 +25,14 @@ type guardrailRuntime struct {
 	evidence sync.Map // groupKey string -> struct{}, write-once evidence gate
 }
 
-func newGuardrailRuntime(r repo.Repository, clock func() time.Time, warn func(string, error), keep keepSampleFunc) *guardrailRuntime {
-	return &guardrailRuntime{repo: r, clock: clock, warn: warn, keep: keep, buf: newGuardrailBuffer(), shadow: newShadowBuffer()}
+func newGuardrailRuntime(
+	r repo.Repository,
+	clock func() time.Time,
+	warn func(string, error),
+	keep keepSampleFunc,
+	upgradeCauseOf func(*Span) upgradeCause,
+) *guardrailRuntime {
+	return &guardrailRuntime{repo: r, clock: clock, warn: warn, keep: keep, upgradeCauseOf: upgradeCauseOf, buf: newGuardrailBuffer(), shadow: newShadowBuffer()}
 }
 
 // setConfig installs (or replaces) the guardrail snapshot; a nil snapshot
@@ -58,14 +65,20 @@ func (g *guardrailRuntime) evaluate(ctx context.Context, t *Trace, tx repo.Trans
 	cfg := g.config.Load()
 	if guardrail, ok := cfg.Resolve(tx.ID, serviceKey); ok {
 		for _, violation := range guardrailViolations(t, tx, guardrail, g.inMeshServices(tx.Namespace), system.identityFingerprint) {
-			g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, t.TraceID, now, inventoryEpoch)
+			// A new caller is the caller's change; every other rule is about this
+			// service's own code.
+			code := t.Root
+			if violation.rule == risk.RuleAllowedCallers {
+				code = t.Caller
+			}
+			g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, t.TraceID, now, g.upgradeCauseOf(code), inventoryEpoch)
 			g.captureEvidence(ctx, full, tx, serviceKey, violation.rule, violation.item)
 		}
 	}
 	g.shadowEvaluateService(ctx, cfg, t, tx, full, serviceKey, system.identityFingerprint, now)
 	// Transaction-scoped guardrails are additive and independent of any service
 	// allowlist, so they run even when this transaction has no service guardrail.
-	g.evaluateTransactionGuardrail(ctx, tx, full, serviceKey, now, inventoryEpoch)
+	g.evaluateTransactionGuardrail(ctx, t, tx, full, serviceKey, now, inventoryEpoch)
 }
 
 // shadowEvaluateService checks the service's open guardrail card - the
@@ -117,7 +130,7 @@ func (g *guardrailRuntime) shadowEvaluateService(ctx context.Context, cfg *Guard
 // rules can reference spans in other services' sub-traces. Violations are
 // recorded under the entry service's scope key so they flow through the same
 // Findings/evidence pipeline as the allowlist rules.
-func (g *guardrailRuntime) evaluateTransactionGuardrail(ctx context.Context, tx repo.Transaction, full *Trace, serviceKey string, now time.Time, inventoryEpoch int) {
+func (g *guardrailRuntime) evaluateTransactionGuardrail(ctx context.Context, t *Trace, tx repo.Transaction, full *Trace, serviceKey string, now time.Time, inventoryEpoch int) {
 	if full == nil {
 		return
 	}
@@ -128,7 +141,7 @@ func (g *guardrailRuntime) evaluateTransactionGuardrail(ctx context.Context, tx 
 		return
 	}
 	for _, violation := range correlationViolations(full, txnGuardrail) {
-		g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, full.TraceID, now, inventoryEpoch)
+		g.buf.add(repo.ScopeService, serviceKey, violation.rule, violation.item, violation.score, full.TraceID, now, g.upgradeCauseOf(t.Root), inventoryEpoch)
 		g.captureEvidence(ctx, full, tx, serviceKey, violation.rule, violation.item)
 	}
 }

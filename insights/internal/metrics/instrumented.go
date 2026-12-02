@@ -134,6 +134,16 @@ func (m *instrumentedRepo) ListUpgradeChanges(ctx context.Context, namespace, se
 	return out, err
 }
 
+func (m *instrumentedRepo) ListUpgradeViolations(ctx context.Context, namespace, service, tag string) ([]repo.GuardrailViolationGroup, error) {
+	var out []repo.GuardrailViolationGroup
+	err := observe("ListUpgradeViolations", func() error {
+		var e error
+		out, e = m.inner.ListUpgradeViolations(ctx, namespace, service, tag)
+		return e
+	})
+	return out, err
+}
+
 func (m *instrumentedRepo) ListServiceVersions(ctx context.Context, namespace, service string) ([]repo.ServiceVersion, error) {
 	var out []repo.ServiceVersion
 	err := observe("ListServiceVersions", func() error {

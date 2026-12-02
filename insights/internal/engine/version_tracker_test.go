@@ -71,6 +71,55 @@ func TestVersionTracker_ReplaceTakesStoredFirstSeen(t *testing.T) {
 	}
 }
 
+// A service's new caller is the caller's change: the violation is caused by
+// the caller's upgrade, not by the called service.
+func TestEngine_NewCallerViolationIsCausedByTheCallersUpgrade(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name, callerTag, wantVersion string
+	}{
+		{name: "upgraded caller", callerTag: "2.4.1", wantVersion: "2.4.1"},
+		{name: "caller on its old version", callerTag: "2.4.0", wantVersion: ""},
+		{name: "caller without a tag", callerTag: "", wantVersion: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newFakeRepo()
+			eng := New(r, nil, nil, nil)
+			eng.clock = func() time.Time { return t0 }
+			eng.SetGuardrailConfig(guardrailConfigFrom(enforceCallersGuardrail("ns/inventory", "frontend")))
+
+			callerAttrs := k8sResourceAttrs("ns")
+			callerAttrs["odigos.workload.name"] = "checkout"
+			checkoutID := repo.HashSourceID(eng.sourceIdentity(callerAttrs))
+			eng.versions.replace([]repo.SourceVersion{
+				{SourceID: checkoutID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour)},
+				{SourceID: checkoutID, Tag: "2.4.1", FirstSeen: t0.Add(-time.Hour)},
+			})
+			if tc.callerTag != "" {
+				callerAttrs[semconv.ContainerImageTag] = tc.callerTag
+			}
+
+			tr := mkCallTrace("checkout", "inventory")
+			tr.Root.ResourceAttrs, tr.Root.SourceIdentity = callerAttrs, eng.sourceIdentity(callerAttrs)
+			eng.Process(context.Background(), tr)
+			if err := eng.Flush(context.Background()); err != nil {
+				t.Fatalf("flush: %v", err)
+			}
+
+			if len(r.guardrailHits) != 1 {
+				t.Fatalf("violations = %+v, want one new-caller violation", r.guardrailHits)
+			}
+			hit := r.guardrailHits[0]
+			if hit.ScopeKey != "ns/inventory" || hit.CausedByTag != tc.wantVersion {
+				t.Errorf("violation on %s caused by %q, want ns/inventory caused by %q", hit.ScopeKey, hit.CausedByTag, tc.wantVersion)
+			}
+			if tc.wantVersion != "" && hit.CausedBySourceID != checkoutID {
+				t.Errorf("causing source = %d, want checkout's %d", hit.CausedBySourceID, checkoutID)
+			}
+		})
+	}
+}
+
 func TestEngine_CreditsAnomalyToTheUpgradeThatCausedIt(t *testing.T) {
 	for _, tc := range []struct {
 		name, attackTag, wantVersion string

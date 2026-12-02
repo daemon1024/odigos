@@ -2027,7 +2027,7 @@ export interface components {
             version?: string;
             /** @description Upgrades only. The version the service ran before. */
             previous_version?: string;
-            /** @description Anomalies only. The upgrade (container.image.tag) that caused the anomaly, omitted when it did not come from a recent upgrade. */
+            /** @description Anomalies and violations. The upgrade (container.image.tag) that caused the finding, omitted when it did not come from a recent upgrade. A caller violation is caused by the caller's upgrade (its `offending` service). */
             caused_by_version?: string;
             /** @description Upgrades only. How many findings are credited to the upgrade. */
             changes?: number;

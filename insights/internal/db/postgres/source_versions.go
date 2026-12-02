@@ -72,18 +72,28 @@ func (r *Repo) ListServiceVersions(ctx context.Context, namespace, service strin
 		service, namespace)
 }
 
+// An anomaly is always its own source's change; a violation can be another
+// source's (a new caller).
+const upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max_score, a.last_seen
+	FROM anomaly_issues AS a JOIN transactions AS t ON t.transaction_id = a.transaction_id
+	WHERE a.caused_by_tag <> ''
+	UNION ALL
+	SELECT caused_by_source_id, caused_by_tag, max_score, last_seen
+	FROM guardrail_violations
+	WHERE caused_by_tag <> ''`
+
 // ListUpgrades matches every namespace or service when that argument is empty.
 // Only k8s sources carry an image tag.
 func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]repo.Upgrade, error) {
 	upgrades, err := queryRows(ctx, r.pool, "list upgrades",
-		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, k.namespace, min(t.service), k.container_name,
-			count(a.signature), COALESCE(max(a.max_score), 0), COALESCE(max(a.last_seen), 'epoch')
+		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, k.namespace, s.service, k.container_name,
+			count(c.tag), COALESCE(max(c.max_score), 0), COALESCE(max(c.last_seen), 'epoch')
 		 FROM source_versions AS v
 		 JOIN k8s_source_identity AS k ON k.source_id = v.source_id
-		 JOIN transactions AS t ON t.source_id = v.source_id
-		 LEFT JOIN anomaly_issues AS a ON a.transaction_id = t.transaction_id AND a.caused_by_tag = v.tag
-		 WHERE ($1 = '' OR k.namespace = $1) AND ($2 = '' OR t.service = $2)
-		 GROUP BY v.source_id, v.tag, k.namespace, k.container_name
+		 JOIN LATERAL (SELECT min(service) AS service FROM transactions WHERE source_id = v.source_id) AS s ON TRUE
+		 LEFT JOIN (`+upgradeCausedFindings+`) AS c ON c.source_id = v.source_id AND c.tag = v.tag
+		 WHERE ($1 = '' OR k.namespace = $1) AND ($2 = '' OR s.service = $2)
+		 GROUP BY v.source_id, v.tag, k.namespace, s.service, k.container_name
 		 ORDER BY v.source_id, v.first_seen`,
 		func(s rowScanner) (repo.Upgrade, error) {
 			var u repo.Upgrade
@@ -113,6 +123,18 @@ func (r *Repo) ListUpgradeChanges(ctx context.Context, namespace, service, tag s
 		 WHERE k.namespace = $1 AND t.service = $2 AND a.caused_by_tag = $3
 		 ORDER BY a.max_score DESC, a.last_seen DESC`,
 		scanAnomalyIssueLean, namespace, service, tag)
+}
+
+// ListUpgradeViolations includes the violations the upgrade caused in other
+// services.
+func (r *Repo) ListUpgradeViolations(ctx context.Context, namespace, service, tag string) ([]repo.GuardrailViolationGroup, error) {
+	return queryRows(ctx, r.pool, "list upgrade violations",
+		`SELECT `+guardrailViolationCols+`
+		 FROM guardrail_violations AS g
+		 WHERE g.caused_by_tag = $3 AND g.caused_by_source_id IN (
+			SELECT t.source_id FROM `+transactionsWithNamespace+` WHERE k.namespace = $1 AND t.service = $2)
+		 ORDER BY g.max_score DESC, g.last_seen DESC`,
+		scanGuardrailViolationGroup, namespace, service, tag)
 }
 
 func (r *Repo) pruneSourceVersions(ctx context.Context) (int64, error) {

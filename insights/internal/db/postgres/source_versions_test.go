@@ -122,6 +122,13 @@ func TestListUpgradesCountsCreditedFindings(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("record anomalies: %v", err)
 	}
+	// The upgrade made it a new caller of another service.
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
+		Scope: repo.ScopeService, ScopeKey: "ns/" + svc + "-inventory", RuleKey: "allowed_callers", Offending: "ns/" + svc,
+		Occurrences: 1, MaxScore: 60, FirstSeen: t0, LastSeen: t0.Add(3 * time.Minute), CausedBySourceID: sourceID, CausedByTag: "2.4.1",
+	}}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
 
 	all, err := r.ListUpgrades(ctx, "ns", svc)
 	if err != nil {
@@ -131,9 +138,9 @@ func TestListUpgradesCountsCreditedFindings(t *testing.T) {
 		t.Fatalf("upgrades = %+v, want 2.4.1 and 2.4.0", all)
 	}
 	u := all[0]
-	if u.Tag != "2.4.1" || u.PreviousTag != "2.4.0" || u.Changes != 2 || u.MaxScore != 45 ||
-		u.ContainerName != "app" || u.Service != svc || u.Namespace != "ns" || !u.LastChangeAt.Equal(t0.Add(2*time.Minute)) {
-		t.Errorf("newest upgrade = %+v, want 2.4.0 -> 2.4.1 with 2 changes, worst 45", u)
+	if u.Tag != "2.4.1" || u.PreviousTag != "2.4.0" || u.Changes != 3 || u.MaxScore != 60 ||
+		u.ContainerName != "app" || u.Service != svc || u.Namespace != "ns" || !u.LastChangeAt.Equal(t0.Add(3*time.Minute)) {
+		t.Errorf("newest upgrade = %+v, want 2.4.0 -> 2.4.1 with 3 changes, worst 60", u)
 	}
 	if all[1].Tag != "2.4.0" || all[1].PreviousTag != "" || all[1].Changes != 0 {
 		t.Errorf("first version = %+v, want 2.4.0 with no previous version and no changes", all[1])
@@ -149,6 +156,13 @@ func TestListUpgradesCountsCreditedFindings(t *testing.T) {
 	}
 	if len(changes) != 2 || changes[0].Signature != "new-call" || changes[1].Signature != "latency" || changes[0].Service != svc {
 		t.Errorf("changes = %+v, want new-call then latency", changes)
+	}
+	violations, err := r.ListUpgradeViolations(ctx, "ns", svc, "2.4.1")
+	if err != nil {
+		t.Fatalf("list violations: %v", err)
+	}
+	if len(violations) != 1 || violations[0].Service != svc+"-inventory" || violations[0].CausedByTag != "2.4.1" {
+		t.Errorf("violations = %+v, want the new caller on %s-inventory", violations, svc)
 	}
 }
 

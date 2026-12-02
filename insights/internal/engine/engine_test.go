@@ -1391,6 +1391,10 @@ func (f *fakeRepo) ListUpgradeChanges(_ context.Context, _, _, _ string) ([]repo
 	return nil, nil
 }
 
+func (f *fakeRepo) ListUpgradeViolations(_ context.Context, _, _, _ string) ([]repo.GuardrailViolationGroup, error) {
+	return nil, nil
+}
+
 func (f *fakeRepo) ListServiceVersions(_ context.Context, _, _ string) ([]repo.ServiceVersion, error) {
 	return nil, nil
 }
