@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/jackc/pgx/v5"
@@ -69,6 +70,49 @@ func (r *Repo) ListServiceVersions(ctx context.Context, namespace, service strin
 			return v, err
 		},
 		service, namespace)
+}
+
+// ListUpgrades matches every namespace or service when that argument is empty.
+// Only k8s sources carry an image tag.
+func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]repo.Upgrade, error) {
+	upgrades, err := queryRows(ctx, r.pool, "list upgrades",
+		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, k.namespace, min(t.service), k.container_name,
+			count(a.signature), COALESCE(max(a.max_score), 0), COALESCE(max(a.last_seen), 'epoch')
+		 FROM source_versions AS v
+		 JOIN k8s_source_identity AS k ON k.source_id = v.source_id
+		 JOIN transactions AS t ON t.source_id = v.source_id
+		 LEFT JOIN anomaly_issues AS a ON a.transaction_id = t.transaction_id AND a.caused_by_tag = v.tag
+		 WHERE ($1 = '' OR k.namespace = $1) AND ($2 = '' OR t.service = $2)
+		 GROUP BY v.source_id, v.tag, k.namespace, k.container_name
+		 ORDER BY v.source_id, v.first_seen`,
+		func(s rowScanner) (repo.Upgrade, error) {
+			var u repo.Upgrade
+			err := s.Scan(&u.SourceID, &u.Tag, &u.FirstSeen, &u.LastSeen, &u.Namespace, &u.Service, &u.ContainerName,
+				&u.Changes, &u.MaxScore, &u.LastChangeAt)
+			return u, err
+		},
+		namespace, service)
+	if err != nil {
+		return nil, err
+	}
+	for i := 1; i < len(upgrades); i++ {
+		if upgrades[i].SourceID == upgrades[i-1].SourceID {
+			upgrades[i].PreviousTag = upgrades[i-1].Tag
+		}
+	}
+	slices.SortStableFunc(upgrades, func(a, b repo.Upgrade) int { return b.FirstSeen.Compare(a.FirstSeen) })
+	return upgrades, nil
+}
+
+func (r *Repo) ListUpgradeChanges(ctx context.Context, namespace, service, tag string) ([]repo.AnomalyIssue, error) {
+	return queryRows(ctx, r.pool, "list upgrade changes",
+		`SELECT `+anomalyIssueLeanCols+`
+		 FROM anomaly_issues AS a
+		 JOIN transactions AS t ON t.transaction_id = a.transaction_id
+		 `+namespaceJoin+`
+		 WHERE k.namespace = $1 AND t.service = $2 AND a.caused_by_tag = $3
+		 ORDER BY a.max_score DESC, a.last_seen DESC`,
+		scanAnomalyIssueLean, namespace, service, tag)
 }
 
 func (r *Repo) pruneSourceVersions(ctx context.Context) (int64, error) {

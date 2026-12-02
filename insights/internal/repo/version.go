@@ -13,6 +13,19 @@ type SourceVersion struct {
 	LastSeen  time.Time
 }
 
+// Upgrade is a version a source moved to, with the findings it caused.
+type Upgrade struct {
+	SourceVersion
+	Namespace     string
+	Service       string
+	ContainerName string
+	// Empty for the oldest kept version.
+	PreviousTag  string
+	Changes      int
+	MaxScore     int
+	LastChangeAt time.Time
+}
+
 type ServiceVersion struct {
 	SourceVersion
 	// Tells apart the versions of a service that runs in several containers.

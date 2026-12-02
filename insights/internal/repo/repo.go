@@ -89,6 +89,14 @@ type Repository interface {
 	// ListServiceVersions returns the service's versions, newest first.
 	ListServiceVersions(ctx context.Context, namespace, service string) ([]ServiceVersion, error)
 
+	// ListUpgrades returns the kept versions, newest first, with the findings
+	// each caused. An empty namespace or service matches all.
+	ListUpgrades(ctx context.Context, namespace, service string) ([]Upgrade, error)
+
+	// ListUpgradeChanges returns the anomalies the upgrade caused, without
+	// evidence.
+	ListUpgradeChanges(ctx context.Context, namespace, service, tag string) ([]AnomalyIssue, error)
+
 	// ---------- baselines ----------
 
 	// GetBaselineForTransaction returns every class row for the transaction in

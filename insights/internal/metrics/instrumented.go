@@ -114,6 +114,26 @@ func (m *instrumentedRepo) ListSourceVersions(ctx context.Context) ([]repo.Sourc
 	return out, err
 }
 
+func (m *instrumentedRepo) ListUpgrades(ctx context.Context, namespace, service string) ([]repo.Upgrade, error) {
+	var out []repo.Upgrade
+	err := observe("ListUpgrades", func() error {
+		var e error
+		out, e = m.inner.ListUpgrades(ctx, namespace, service)
+		return e
+	})
+	return out, err
+}
+
+func (m *instrumentedRepo) ListUpgradeChanges(ctx context.Context, namespace, service, tag string) ([]repo.AnomalyIssue, error) {
+	var out []repo.AnomalyIssue
+	err := observe("ListUpgradeChanges", func() error {
+		var e error
+		out, e = m.inner.ListUpgradeChanges(ctx, namespace, service, tag)
+		return e
+	})
+	return out, err
+}
+
 func (m *instrumentedRepo) ListServiceVersions(ctx context.Context, namespace, service string) ([]repo.ServiceVersion, error) {
 	var out []repo.ServiceVersion
 	err := observe("ListServiceVersions", func() error {

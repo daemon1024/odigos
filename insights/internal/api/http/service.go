@@ -619,6 +619,21 @@ func (a *API) ListFindings(ctx context.Context, params apitypes.ListFindingsPara
 			findings = append(findings, apimap.FindingFromAnomaly(issue))
 		}
 	}
+	// Upgrades have no decision yet, so they are always open.
+	upgradeStatus := filter.Status != string(repo.AnomalyIssueAccepted) && filter.Status != string(repo.AnomalyIssueDismissed)
+	if (kind == "" || kind == apitypes.UpgradeKind) && upgradeStatus {
+		upgrades, err := a.Repo.ListUpgrades(ctx, filter.Namespace, filter.Service)
+		if err != nil {
+			return apitypes.FindingList{}, err
+		}
+		for _, u := range upgrades {
+			// An upgrade is a finding only while something it changed is in the window.
+			inWindow := !u.LastChangeAt.Before(filter.Since) && (filter.Until.IsZero() || !u.LastChangeAt.After(filter.Until))
+			if u.Changes > 0 && inWindow {
+				findings = append(findings, apimap.FindingFromUpgrade(u))
+			}
+		}
+	}
 
 	sort.Slice(findings, func(i, j int) bool {
 		if findings[i].Score != findings[j].Score {

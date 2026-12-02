@@ -144,6 +144,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/upgrades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List upgrades
+         * @description **Use for:** the Upgrades page - each service's kept versions (the 3 newest per source), newest first, with how many findings each upgrade caused. Includes upgrades that changed nothing.
+         */
+        get: operations["listUpgrades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/upgrades/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an upgrade
+         * @description **Use for:** the upgrade drawer - the upgrade and the findings credited to it, worst first.
+         */
+        get: operations["getUpgrade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transactions": {
         parameters: {
             query?: never;
@@ -421,9 +461,9 @@ export interface paths {
         };
         /**
          * List findings
-         * @description **Use for:** the main Findings page - one ranked feed mixing anomalies and guardrail violations. Supports `?kind=anomaly|violation` to show one kind only.
-         *     **Not for:** investigate view (no evidence / no trace blobs). On row click: anomalies → `GET /anomalies/{transaction_id}/{signature}`; violations → `GET /guardrails/violations/evidence?scope_key=&rule_key=&offending=`.
-         *     Drill-down keys on each row: anomalies use `transaction_id` + `signature`; violations use `scope_key` + `rule_key` + `offending`.
+         * @description **Use for:** the main Findings page - one ranked feed mixing anomalies, guardrail violations and upgrades. Supports `?kind=anomaly|violation|upgrade` to show one kind only.
+         *     **Not for:** investigate view (no evidence / no trace blobs). On row click: anomalies → `GET /anomalies/{transaction_id}/{signature}`; violations → `GET /guardrails/violations/evidence?scope_key=&rule_key=&offending=`; upgrades → `GET /upgrades/detail?namespace=&service=&version=`.
+         *     Drill-down keys on each row: anomalies use `transaction_id` + `signature`; violations use `scope_key` + `rule_key` + `offending`; upgrades use `namespace` + `service` + `version`. An upgrade is listed only while open and only when findings are credited to it.
          */
         get: operations["listFindings"];
         put?: never;
@@ -1202,6 +1242,39 @@ export interface components {
             count: number;
             items: components["schemas"]["ServiceVersion"][];
         };
+        /** @description A version a source moved to, with the findings credited to it. */
+        Upgrade: {
+            namespace: string;
+            service: string;
+            container_name: string;
+            /** @description The container.image.tag the source moved to. */
+            version: string;
+            /** @description The kept version the source ran before; empty for the oldest kept version. */
+            previous_version: string;
+            /** Format: date-time */
+            first_seen: string;
+            /** Format: date-time */
+            last_seen: string;
+            /** @description How many findings are credited to the upgrade. 0 means it changed nothing. */
+            changes: number;
+            /** @description The highest score among the credited findings. */
+            score: number;
+            severity: components["schemas"]["Severity"];
+            /**
+             * Format: date-time
+             * @description When a credited finding was last active; omitted when there are none.
+             */
+            last_change_at?: string;
+        };
+        UpgradeList: {
+            count: number;
+            items: components["schemas"]["Upgrade"][];
+        };
+        UpgradeDetail: {
+            upgrade: components["schemas"]["Upgrade"];
+            /** @description The findings credited to the upgrade, worst first. */
+            changes: components["schemas"]["Finding"][];
+        };
         /**
          * @example {
          *       "count": 5,
@@ -1739,8 +1812,11 @@ export interface components {
         };
         /** @enum {string} */
         Severity: "info" | "low" | "medium" | "high" | "critical";
-        /** @enum {string} */
-        FindingKind: "anomaly" | "violation";
+        /**
+         * @description `upgrade` is a service version that changed behaviour. Upgrades are not delivered to integrations.
+         * @enum {string}
+         */
+        FindingKind: "anomaly" | "violation" | "upgrade";
         /**
          * @description Lifecycle bucket. `accepted` means the operator confirmed the behaviour is legitimate and folded it into the baseline (it stops re-alerting) - the shared affirmative term with ViolationStatus.
          * @enum {string}
@@ -1947,6 +2023,14 @@ export interface components {
             scope_key?: string;
             /** @description Violation drill-down key (with scope_key). */
             rule_key?: string;
+            /** @description Upgrades only. The version (container.image.tag) the service moved to. */
+            version?: string;
+            /** @description Upgrades only. The version the service ran before. */
+            previous_version?: string;
+            /** @description Anomalies only. The upgrade (container.image.tag) that caused the anomaly, omitted when it did not come from a recent upgrade. */
+            caused_by_version?: string;
+            /** @description Upgrades only. How many findings are credited to the upgrade. */
+            changes?: number;
         };
         FindingList: {
             count: number;
@@ -2103,6 +2187,8 @@ export interface components {
             /** Format: int64 */
             transaction_id: number;
             signature: string;
+            /** @description The upgrade (container.image.tag) that caused the anomaly, omitted when it did not come from a recent upgrade. */
+            caused_by_version?: string;
             service: string;
             namespace: string;
             /** @description Full canonical identity string. */
@@ -3224,6 +3310,60 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            500: components["responses"]["Error"];
+        };
+    };
+    listUpgrades: {
+        parameters: {
+            query?: {
+                /** @description Filter to one service name. */
+                service?: components["parameters"]["ServiceFilter"];
+                /** @description Filter to one namespace. */
+                namespace?: components["parameters"]["NamespaceFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upgrades. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeList"];
+                };
+            };
+            500: components["responses"]["Error"];
+        };
+    };
+    getUpgrade: {
+        parameters: {
+            query: {
+                namespace: string;
+                service: string;
+                /** @description The container.image.tag the service moved to. */
+                version: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upgrade and its changes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeDetail"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             500: components["responses"]["Error"];
         };
     };

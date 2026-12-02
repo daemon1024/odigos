@@ -49,6 +49,8 @@ func NewRouter(r repo.Repository, log *commonlogger.OdigosLogger) (*gin.Engine, 
 		// service - backs the per-anomaly blast-radius map.
 		v1.GET("/services/blast-radius", api.getServiceBlastRadius)
 		v1.GET("/services/versions", api.listServiceVersions)
+		v1.GET("/upgrades", api.listUpgrades)
+		v1.GET("/upgrades/detail", api.getUpgrade)
 
 		// A workload container's transactions with their autopilot call trees -
 		// backs the Profiling page's "By transaction" view.

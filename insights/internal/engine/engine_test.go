@@ -1383,6 +1383,14 @@ func (f *fakeRepo) ListSourceVersions(_ context.Context) ([]repo.SourceVersion, 
 	return append([]repo.SourceVersion(nil), f.versions...), nil
 }
 
+func (f *fakeRepo) ListUpgrades(_ context.Context, _, _ string) ([]repo.Upgrade, error) {
+	return nil, nil
+}
+
+func (f *fakeRepo) ListUpgradeChanges(_ context.Context, _, _, _ string) ([]repo.AnomalyIssue, error) {
+	return nil, nil
+}
+
 func (f *fakeRepo) ListServiceVersions(_ context.Context, _, _ string) ([]repo.ServiceVersion, error) {
 	return nil, nil
 }

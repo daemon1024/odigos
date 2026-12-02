@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Odigos Insights Service API
-  version: 12.0.0
+  version: 13.0.0
   description: >
     HTTP API for the Odigos Insights (security) service. This spec is the source
     of truth for the contract: the Go server wire types (internal/api/http/apitypes)
@@ -240,6 +240,58 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ServiceVersionList" }
         "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /api/v1/upgrades:
+    get:
+      tags: [upgrades]
+      summary: List upgrades
+      description: >
+        **Use for:** the Upgrades page - each service's kept versions (the 3
+        newest per source), newest first, with how many findings each upgrade
+        caused. Includes upgrades that changed nothing.
+      operationId: listUpgrades
+      parameters:
+        - $ref: "#/components/parameters/ServiceFilter"
+        - $ref: "#/components/parameters/NamespaceFilter"
+      responses:
+        "200":
+          description: Upgrades.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpgradeList" }
+        "500": { $ref: "#/components/responses/Error" }
+
+  /api/v1/upgrades/detail:
+    get:
+      tags: [upgrades]
+      summary: Get an upgrade
+      description: >
+        **Use for:** the upgrade drawer - the upgrade and the findings credited
+        to it, worst first.
+      operationId: getUpgrade
+      parameters:
+        - name: namespace
+          in: query
+          required: true
+          schema: { type: string }
+        - name: service
+          in: query
+          required: true
+          schema: { type: string }
+        - name: version
+          in: query
+          required: true
+          description: The container.image.tag the service moved to.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The upgrade and its changes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UpgradeDetail" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
   /api/v1/transactions:
@@ -637,16 +689,19 @@ paths:
       tags: [findings]
       summary: List findings
       description: >
-        **Use for:** the main Findings page - one ranked feed mixing anomalies
-        and guardrail violations. Supports `?kind=anomaly|violation` to show one
-        kind only.
+        **Use for:** the main Findings page - one ranked feed mixing anomalies,
+        guardrail violations and upgrades. Supports
+        `?kind=anomaly|violation|upgrade` to show one kind only.
 
         **Not for:** investigate view (no evidence / no trace blobs). On row
         click: anomalies → `GET /anomalies/{transaction_id}/{signature}`;
-        violations → `GET /guardrails/violations/evidence?scope_key=&rule_key=&offending=`.
+        violations → `GET /guardrails/violations/evidence?scope_key=&rule_key=&offending=`;
+        upgrades → `GET /upgrades/detail?namespace=&service=&version=`.
 
         Drill-down keys on each row: anomalies use `transaction_id` + `signature`;
-        violations use `scope_key` + `rule_key` + `offending`.
+        violations use `scope_key` + `rule_key` + `offending`; upgrades use
+        `namespace` + `service` + `version`. An upgrade is listed only while
+        open and only when findings are credited to it.
       operationId: listFindings
       parameters:
         - $ref: "#/components/parameters/WindowHours"
@@ -1831,6 +1886,54 @@ components:
           items: { $ref: "#/components/schemas/ServiceVersion" }
       required: [count, items]
 
+    Upgrade:
+      type: object
+      description: A version a source moved to, with the findings credited to it.
+      properties:
+        namespace: { type: string }
+        service: { type: string }
+        container_name: { type: string }
+        version:
+          type: string
+          description: The container.image.tag the source moved to.
+        previous_version:
+          type: string
+          description: The kept version the source ran before; empty for the oldest kept version.
+        first_seen: { type: string, format: date-time }
+        last_seen: { type: string, format: date-time }
+        changes:
+          type: integer
+          description: How many findings are credited to the upgrade. 0 means it changed nothing.
+        score:
+          type: integer
+          description: The highest score among the credited findings.
+        severity: { $ref: "#/components/schemas/Severity" }
+        last_change_at:
+          type: string
+          format: date-time
+          description: When a credited finding was last active; omitted when there are none.
+      required: [namespace, service, container_name, version, previous_version,
+                 first_seen, last_seen, changes, score, severity]
+
+    UpgradeList:
+      type: object
+      properties:
+        count: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Upgrade" }
+      required: [count, items]
+
+    UpgradeDetail:
+      type: object
+      properties:
+        upgrade: { $ref: "#/components/schemas/Upgrade" }
+        changes:
+          type: array
+          description: The findings credited to the upgrade, worst first.
+          items: { $ref: "#/components/schemas/Finding" }
+      required: [upgrade, changes]
+
     ServiceNameList:
       type: object
       properties:
@@ -2485,7 +2588,12 @@ components:
 
     FindingKind:
       type: string
-      enum: [anomaly, violation]
+      description: >
+        `upgrade` is a service version that changed behaviour. Upgrades are not
+        delivered to integrations.
+      enum: [anomaly, violation, upgrade]
+      # Names the Go constants; "Upgrade" would clash with the Upgrade schema.
+      x-enum-varnames: [Anomaly, Violation, UpgradeKind]
 
     AnomalyStatus:
       type: string
@@ -2720,6 +2828,20 @@ components:
         rule_key:
           type: string
           description: Violation drill-down key (with scope_key).
+        version:
+          type: string
+          description: Upgrades only. The version (container.image.tag) the service moved to.
+        previous_version:
+          type: string
+          description: Upgrades only. The version the service ran before.
+        caused_by_version:
+          type: string
+          description: >
+            Anomalies only. The upgrade (container.image.tag) that caused the
+            anomaly, omitted when it did not come from a recent upgrade.
+        changes:
+          type: integer
+          description: Upgrades only. How many findings are credited to the upgrade.
       required: [kind, service, namespace, title, score, severity, occurrences, last_seen, status]
       examples:
         - kind: anomaly
@@ -2905,6 +3027,11 @@ components:
       properties:
         transaction_id: { type: integer, format: int64 }
         signature: { type: string }
+        caused_by_version:
+          type: string
+          description: >
+            The upgrade (container.image.tag) that caused the anomaly, omitted
+            when it did not come from a recent upgrade.
         service: { type: string }
         namespace: { type: string }
         operation:

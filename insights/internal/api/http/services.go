@@ -3,12 +3,14 @@ package http
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apimap"
+	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
 // blastRadiusDefaultDepth is how many hops out the subgraph expands in each
@@ -74,6 +76,42 @@ func (a *API) listServiceVersions(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, apimap.ServiceVersionList(versions))
+}
+
+func (a *API) listUpgrades(c *gin.Context) {
+	upgrades, err := a.Repo.ListUpgrades(c.Request.Context(), strings.TrimSpace(c.Query("namespace")), strings.TrimSpace(c.Query("service")))
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, apimap.UpgradeList(upgrades))
+}
+
+func (a *API) getUpgrade(c *gin.Context) {
+	namespace := strings.TrimSpace(c.Query("namespace"))
+	service := strings.TrimSpace(c.Query("service"))
+	version := strings.TrimSpace(c.Query("version"))
+	if namespace == "" || service == "" || version == "" {
+		writeError(c, http.StatusBadRequest, errors.New("missing namespace, service or version"))
+		return
+	}
+	ctx := c.Request.Context()
+	upgrades, err := a.Repo.ListUpgrades(ctx, namespace, service)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	i := slices.IndexFunc(upgrades, func(u repo.Upgrade) bool { return u.Tag == version })
+	if i < 0 {
+		writeError(c, http.StatusNotFound, errors.New("upgrade not found"))
+		return
+	}
+	changes, err := a.Repo.ListUpgradeChanges(ctx, namespace, service, version)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, err)
+		return
+	}
+	c.JSON(http.StatusOK, apimap.FromUpgradeDetail(upgrades[i], changes))
 }
 
 // getServiceBlastRadius is the GET /api/v1/services/blast-radius handler; it

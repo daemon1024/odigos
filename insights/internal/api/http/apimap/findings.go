@@ -1,6 +1,8 @@
 package apimap
 
 import (
+	"fmt"
+
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 	"github.com/odigos-io/odigos/insights/internal/risk"
@@ -61,6 +63,7 @@ func FromAnomalyIssue(anomaly repo.AnomalyIssue) apitypes.AnomalyIssue {
 	return apitypes.AnomalyIssue{
 		TransactionId:      anomaly.TransactionID,
 		Signature:          anomaly.Signature,
+		CausedByVersion:    anomaly.CausedByTag,
 		Service:            anomaly.Service,
 		Namespace:          anomaly.Namespace,
 		Operation:          anomaly.Operation,
@@ -274,7 +277,69 @@ func FindingFromAnomaly(a repo.AnomalyIssue) apitypes.Finding {
 		TransactionId:      a.TransactionID,
 		Signature:          a.Signature,
 		TriggeredClasses:   classes,
+		CausedByVersion:    a.CausedByTag,
 	}
+}
+
+// An upgrade finding is informational: the findings it caused carry the
+// severity.
+func FindingFromUpgrade(u repo.Upgrade) apitypes.Finding {
+	return apitypes.Finding{
+		Kind:            apitypes.UpgradeKind,
+		Service:         u.Service,
+		Namespace:       u.Namespace,
+		Title:           u.Service + " upgraded",
+		Summary:         UpgradeSummary(u.Changes),
+		Severity:        apitypes.SeverityInfo,
+		FirstSeen:       u.FirstSeen,
+		LastSeen:        u.LastChangeAt,
+		Status:          string(repo.AnomalyIssueOpen),
+		Version:         u.Tag,
+		PreviousVersion: u.PreviousTag,
+		Changes:         u.Changes,
+	}
+}
+
+func UpgradeSummary(changes int) string {
+	if changes == 1 {
+		return "1 change since the upgrade"
+	}
+	return fmt.Sprintf("%d changes since the upgrade", changes)
+}
+
+func FromUpgrade(u repo.Upgrade) apitypes.Upgrade {
+	out := apitypes.Upgrade{
+		Namespace:       u.Namespace,
+		Service:         u.Service,
+		ContainerName:   u.ContainerName,
+		Version:         u.Tag,
+		PreviousVersion: u.PreviousTag,
+		FirstSeen:       u.FirstSeen,
+		LastSeen:        u.LastSeen,
+		Changes:         u.Changes,
+		Score:           u.MaxScore,
+		Severity:        severityFor(u.MaxScore),
+	}
+	if u.Changes > 0 {
+		out.LastChangeAt = u.LastChangeAt
+	}
+	return out
+}
+
+func UpgradeList(in []repo.Upgrade) apitypes.UpgradeList {
+	items := make([]apitypes.Upgrade, 0, len(in))
+	for _, u := range in {
+		items = append(items, FromUpgrade(u))
+	}
+	return apitypes.UpgradeList{Count: len(items), Items: items}
+}
+
+func FromUpgradeDetail(u repo.Upgrade, changes []repo.AnomalyIssue) apitypes.UpgradeDetail {
+	rows := make([]apitypes.Finding, 0, len(changes))
+	for _, c := range changes {
+		rows = append(rows, FindingFromAnomaly(c))
+	}
+	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows}
 }
 
 // FindingFromViolation flattens a guardrail violation into a unified Finding row.

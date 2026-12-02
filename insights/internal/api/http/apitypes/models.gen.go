@@ -250,14 +250,17 @@ func (e ErrorBodyCode) Valid() bool {
 
 // Defines values for FindingKind.
 const (
-	Anomaly   FindingKind = "anomaly"
-	Violation FindingKind = "violation"
+	Anomaly     FindingKind = "anomaly"
+	UpgradeKind FindingKind = "upgrade"
+	Violation   FindingKind = "violation"
 )
 
 // Valid indicates whether the value is a known member of the FindingKind enum.
 func (e FindingKind) Valid() bool {
 	switch e {
 	case Anomaly:
+		return true
+	case UpgradeKind:
 		return true
 	case Violation:
 		return true
@@ -663,6 +666,9 @@ type AnomalyIssue struct {
 
 	// BaselineTrace One learning-phase `example` sample for the same transaction, including `raw_otlp`, for baseline compare. Omitted when none exist.
 	BaselineTrace *Observation `json:"baseline_trace,omitempty"`
+
+	// CausedByVersion The upgrade (container.image.tag) that caused the anomaly, omitted when it did not come from a recent upgrade.
+	CausedByVersion string `json:"caused_by_version,omitempty"`
 
 	// ClassFindings One render-ready finding per triggered class (title, summary, highlights). Always present on detail; empty only if the issue has no triggered classes.
 	ClassFindings []AnomalyClassFinding `json:"class_findings"`
@@ -1194,22 +1200,33 @@ type ErrorResponse struct {
 //
 // Examples: {"first_seen":"2026-07-20T09:15:01Z","identity_dimensions":[{"key":"http.response.status_code","value":"403"}],"kind":"anomaly","last_seen":"2026-07-20T14:03:22Z","namespace":"default","occurrences":342,"offending":"new egress to 45.83.12.7:8443","operation":"POST /buy [http.response.status_code=403]","operation_name":"POST /buy","score":70,"service":"frontend","severity":"high","signature":"7f3c2a9e5b1d4c8a","status":"open","summary":"Transaction deviated from its baseline: New egress destination.","title":"POST /buy","transaction_id":4211,"triggered_classes":["D2_egress"]}, {"first_seen":"2026-07-20T09:15:01Z","kind":"violation","last_seen":"2026-07-20T13:58:10Z","namespace":"default","occurrences":27,"offending":"postgres:5432","rule_key":"allowed_egress","scope_key":"default/frontend","score":60,"service":"frontend","severity":"high","status":"open","summary":"Allowed egress destinations broken by postgres:5432.","title":"Allowed egress destinations"}
 type Finding struct {
+	// CausedByVersion Anomalies only. The upgrade (container.image.tag) that caused the anomaly, omitted when it did not come from a recent upgrade.
+	CausedByVersion string `json:"caused_by_version,omitempty"`
+
+	// Changes Upgrades only. How many findings are credited to the upgrade.
+	Changes int `json:"changes,omitempty"`
+
 	// FirstSeen Earliest occurrence of this finding (anomaly or guardrail violation).
 	FirstSeen time.Time `json:"first_seen,omitempty"`
 
 	// IdentityDimensions Parsed identity dimensions (anomalies only).
 	IdentityDimensions []TransactionIdentityValue `json:"identity_dimensions,omitempty"`
-	Kind               FindingKind                `json:"kind"`
-	LastSeen           time.Time                  `json:"last_seen"`
-	Namespace          string                     `json:"namespace"`
-	Occurrences        int64                      `json:"occurrences"`
-	Offending          string                     `json:"offending,omitempty"`
+
+	// Kind `upgrade` is a service version that changed behaviour. Upgrades are not delivered to integrations.
+	Kind        FindingKind `json:"kind"`
+	LastSeen    time.Time   `json:"last_seen"`
+	Namespace   string      `json:"namespace"`
+	Occurrences int64       `json:"occurrences"`
+	Offending   string      `json:"offending,omitempty"`
 
 	// Operation Full canonical transaction operation (anomalies only). Omitted for violations.
 	Operation string `json:"operation,omitempty"`
 
 	// OperationName Entry-span operation without dimension suffixes (anomalies).
 	OperationName string `json:"operation_name,omitempty"`
+
+	// PreviousVersion Upgrades only. The version the service ran before.
+	PreviousVersion string `json:"previous_version,omitempty"`
 
 	// RuleKey Violation drill-down key (with scope_key).
 	RuleKey string `json:"rule_key,omitempty"`
@@ -1235,9 +1252,12 @@ type Finding struct {
 
 	// TriggeredClasses Anomaly signal classes (empty for violations).
 	TriggeredClasses []DeviationClass `json:"triggered_classes,omitempty"`
+
+	// Version Upgrades only. The version (container.image.tag) the service moved to.
+	Version string `json:"version,omitempty"`
 }
 
-// FindingKind defines model for FindingKind.
+// FindingKind `upgrade` is a service version that changed behaviour. Upgrades are not delivered to integrations.
 type FindingKind string
 
 // FindingList defines model for FindingList.
@@ -2199,6 +2219,45 @@ type TransactionStatList struct {
 	Items []TransactionStat `json:"items"`
 }
 
+// Upgrade A version a source moved to, with the findings credited to it.
+type Upgrade struct {
+	// Changes How many findings are credited to the upgrade. 0 means it changed nothing.
+	Changes       int       `json:"changes"`
+	ContainerName string    `json:"container_name"`
+	FirstSeen     time.Time `json:"first_seen"`
+
+	// LastChangeAt When a credited finding was last active; omitted when there are none.
+	LastChangeAt time.Time `json:"last_change_at,omitempty"`
+	LastSeen     time.Time `json:"last_seen"`
+	Namespace    string    `json:"namespace"`
+
+	// PreviousVersion The kept version the source ran before; empty for the oldest kept version.
+	PreviousVersion string `json:"previous_version"`
+
+	// Score The highest score among the credited findings.
+	Score    int      `json:"score"`
+	Service  string   `json:"service"`
+	Severity Severity `json:"severity"`
+
+	// Version The container.image.tag the source moved to.
+	Version string `json:"version"`
+}
+
+// UpgradeDetail defines model for UpgradeDetail.
+type UpgradeDetail struct {
+	// Changes The findings credited to the upgrade, worst first.
+	Changes []Finding `json:"changes"`
+
+	// Upgrade A version a source moved to, with the findings credited to it.
+	Upgrade Upgrade `json:"upgrade"`
+}
+
+// UpgradeList defines model for UpgradeList.
+type UpgradeList struct {
+	Count int       `json:"count"`
+	Items []Upgrade `json:"items"`
+}
+
 // ViolationActionRequest defines model for ViolationActionRequest.
 type ViolationActionRequest struct {
 	Offending string `json:"offending"`
@@ -2483,6 +2542,24 @@ type ListObservationsParams struct {
 
 // ListObservationsParamsSampleReason defines parameters for ListObservations.
 type ListObservationsParamsSampleReason string
+
+// ListUpgradesParams defines parameters for ListUpgrades.
+type ListUpgradesParams struct {
+	// Service Filter to one service name.
+	Service ServiceFilter `form:"service,omitempty" json:"service,omitempty"`
+
+	// Namespace Filter to one namespace.
+	Namespace NamespaceFilter `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
+// GetUpgradeParams defines parameters for GetUpgrade.
+type GetUpgradeParams struct {
+	Namespace string `form:"namespace" json:"namespace"`
+	Service   string `form:"service" json:"service"`
+
+	// Version The container.image.tag the service moved to.
+	Version string `form:"version" json:"version"`
+}
 
 // BulkResolveAnomaliesJSONRequestBody defines body for BulkResolveAnomalies for application/json ContentType.
 type BulkResolveAnomaliesJSONRequestBody = BulkAnomalyRequest

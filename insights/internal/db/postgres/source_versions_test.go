@@ -92,6 +92,66 @@ func TestAnomalyIssueKeepsTheCauseOfItsFirstOccurrence(t *testing.T) {
 	}
 }
 
+func TestListUpgradesCountsCreditedFindings(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc := uniqueService("upgrades")
+	identity := maps.Clone(testSourceIdentity)
+	identity["odigos.workload.name"] = svc
+	sourceID := repo.HashSourceID(identity)
+	refunds, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	checkout, err := r.UpsertTransaction(ctx, svc, "ns", "POST /checkout", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0},
+		{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0, LastSeen: t0.Add(time.Hour)},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{
+		{TransactionID: refunds.ID, Signature: "new-call", Occurrences: 3, MaxScore: 45, FirstSeen: t0, LastSeen: t0.Add(time.Minute), CausedByTag: "2.4.1"},
+		{TransactionID: checkout.ID, Signature: "latency", Occurrences: 1, MaxScore: 30, FirstSeen: t0, LastSeen: t0.Add(2 * time.Minute), CausedByTag: "2.4.1"},
+		// Not from the upgrade: not one of its changes.
+		{TransactionID: checkout.ID, Signature: "old", Occurrences: 1, MaxScore: 90, FirstSeen: t0, LastSeen: t0},
+	}); err != nil {
+		t.Fatalf("record anomalies: %v", err)
+	}
+
+	all, err := r.ListUpgrades(ctx, "ns", svc)
+	if err != nil {
+		t.Fatalf("list upgrades: %v", err)
+	}
+	if len(all) != 2 {
+		t.Fatalf("upgrades = %+v, want 2.4.1 and 2.4.0", all)
+	}
+	u := all[0]
+	if u.Tag != "2.4.1" || u.PreviousTag != "2.4.0" || u.Changes != 2 || u.MaxScore != 45 ||
+		u.ContainerName != "app" || u.Service != svc || u.Namespace != "ns" || !u.LastChangeAt.Equal(t0.Add(2*time.Minute)) {
+		t.Errorf("newest upgrade = %+v, want 2.4.0 -> 2.4.1 with 2 changes, worst 45", u)
+	}
+	if all[1].Tag != "2.4.0" || all[1].PreviousTag != "" || all[1].Changes != 0 {
+		t.Errorf("first version = %+v, want 2.4.0 with no previous version and no changes", all[1])
+	}
+
+	if other, err := r.ListUpgrades(ctx, "other-ns", svc); err != nil || len(other) != 0 {
+		t.Errorf("upgrades in another namespace = %+v (err %v), want none", other, err)
+	}
+
+	changes, err := r.ListUpgradeChanges(ctx, "ns", svc, "2.4.1")
+	if err != nil {
+		t.Fatalf("list changes: %v", err)
+	}
+	if len(changes) != 2 || changes[0].Signature != "new-call" || changes[1].Signature != "latency" || changes[0].Service != svc {
+		t.Errorf("changes = %+v, want new-call then latency", changes)
+	}
+}
+
 func TestRetentionKeepsNewestVersionsPerSource(t *testing.T) {
 	r := testRepo(t)
 	ctx := context.Background()
