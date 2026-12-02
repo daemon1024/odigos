@@ -2,10 +2,12 @@ package apimap
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"testing"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
+	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 	"github.com/odigos-io/odigos/insights/internal/risk"
 )
@@ -83,17 +85,17 @@ func TestBuildReleaseChanges_GroupsANewCall(t *testing.T) {
 		return ServiceBehavior{}
 	}
 
-	got := BuildReleaseChanges(repo.Upgrade{Service: "payments-api"}, anomalies, violations, known)
+	got := BuildReleaseChanges(repo.Upgrade{Service: "payments-api"}, anomalies, violations, known, nil)
 	if len(got) != 3 {
 		t.Fatalf("got %d changes, want a call, an endpoint and other: %+v", len(got), got)
 	}
 
 	c := got[0]
-	if c.Kind != apitypes.Call || c.Title != "payments-api POST /wires → account-service GET /accounts/{id}" || c.Status != apitypes.Learned {
+	if c.Kind != apitypes.Call || c.Title != "payments-api POST /wires → account-service GET /accounts/{id}" || c.Status != apitypes.ReleaseChangeStatusLearned {
 		t.Errorf("call = %+v", c)
 	}
-	if c.Count != 150 || c.Score != 100 {
-		t.Errorf("call count %d score %d, want 150 (the most spans of its violations) and 100", c.Count, c.Score)
+	if c.Count != 118 || c.Score != 100 {
+		t.Errorf("call count %d score %d, want 118 (the traces that made the call) and 100", c.Count, c.Score)
 	}
 	wantDownstream := map[string]bool{
 		"GET /accounts/{id} → getAccount":              true,
@@ -143,24 +145,26 @@ func TestBuildReleaseChanges_Status(t *testing.T) {
 		finding  repo.GuardrailViolationGroup
 		want     apitypes.ReleaseChangeStatus
 	}{
-		{name: "learned", finding: newCallee(false, true, repo.GuardrailViolationOpen), want: apitypes.Learned},
-		{name: "held for review", finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.Held},
-		{name: "rejected alerts", decision: repo.UpgradeRejected, finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.Alerted},
-		{name: "attack alerts", finding: newCallee(false, false, repo.GuardrailViolationOpen), want: apitypes.Alerted},
-		{name: "accepted with the release", decision: repo.UpgradeAccepted, finding: newCallee(true, false, repo.GuardrailViolationAccepted), want: apitypes.Learned},
-		{name: "arrived after the release was accepted", decision: repo.UpgradeAccepted, finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.Held},
+		{name: "learned", finding: newCallee(false, true, repo.GuardrailViolationOpen), want: apitypes.ReleaseChangeStatusLearned},
+		{name: "held for review", finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.ReleaseChangeStatusHeld},
+		{name: "rejected alerts", decision: repo.UpgradeRejected, finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.ReleaseChangeStatusAlerted},
+		{name: "attack alerts", finding: newCallee(false, false, repo.GuardrailViolationOpen), want: apitypes.ReleaseChangeStatusAlerted},
+		{name: "accepted with the release", decision: repo.UpgradeAccepted, finding: newCallee(true, false, repo.GuardrailViolationAccepted), want: apitypes.ReleaseChangeStatusAccepted},
+		{name: "accepted attack", decision: repo.UpgradeAccepted, finding: newCallee(false, false, repo.GuardrailViolationAccepted), want: apitypes.ReleaseChangeStatusAccepted},
+		{name: "arrived after the release was accepted", decision: repo.UpgradeAccepted, finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.ReleaseChangeStatusHeld},
 	} {
 		got := BuildReleaseChanges(repo.Upgrade{Service: "checkout", ReviewDecision: tc.decision}, nil, []repo.GuardrailViolationGroup{tc.finding},
-			func(string) ServiceBehavior { return ServiceBehavior{} })
+			func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 		if len(got) != 1 || got[0].Status != tc.want {
 			t.Errorf("%s: changes = %+v, want status %s", tc.name, got, tc.want)
 		}
 	}
 }
 
-// A release's drawer shows its own changes and lists the possibly related
-// later findings apart. A finding that only mentions the release is in neither.
-func TestFromUpgradeDetail_SplitsLaterFindings(t *testing.T) {
+// A release's drawer shows its own changes, each naming the findings it was
+// built from, and lists the possibly related later findings apart. A finding
+// that only mentions the release is in neither.
+func TestFromUpgradeDetail_SplitsLaterFindingsAndLinksEvidence(t *testing.T) {
 	own := repo.AnomalyIssue{TransactionID: 7, Signature: "own", Operation: "POST /refunds", Occurrences: 3, MaxScore: 60, Status: repo.AnomalyIssueOpen, HeldForReview: true,
 		TriggeredClasses: []repo.DeviationClass{repo.D7PayloadSize}}
 	later := repo.AnomalyIssue{TransactionID: 7, Signature: "later", MaxScore: 90, Status: repo.AnomalyIssueOpen, CausedByTag: "2.4.1", Relation: repo.ReleasePossiblyRelated}
@@ -168,21 +172,44 @@ func TestFromUpgradeDetail_SplitsLaterFindings(t *testing.T) {
 	callee := repo.GuardrailViolationGroup{Service: "checkout", ScopeKey: "shop/checkout", RuleKey: risk.RuleAllowedCallees, Offending: "fraud", Occurrences: 1, MaxScore: 50,
 		HeldForReview: true, Status: repo.GuardrailViolationOpen}
 	laterCallee := callee
-	laterCallee.Offending, laterCallee.CausedByTag, laterCallee.Relation = "ledger", "2.4.1", repo.ReleasePossiblyRelated
+	laterCallee.Offending, laterCallee.Relation = "ledger", repo.ReleasePossiblyRelated
 
 	got := FromUpgradeDetail(repo.Upgrade{Service: "checkout"}, []repo.AnomalyIssue{own, later, context},
-		[]repo.GuardrailViolationGroup{callee, laterCallee}, func(string) ServiceBehavior { return ServiceBehavior{} })
+		[]repo.GuardrailViolationGroup{callee, laterCallee}, func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 
-	if len(got.Changes) != 2 || len(got.ReleaseChanges) != 2 {
-		t.Errorf("changes = %+v, release changes = %+v, want the release's own two", got.Changes, got.ReleaseChanges)
-	}
-	if len(got.Later) != 2 {
-		t.Fatalf("later = %+v, want the two possibly related", got.Later)
-	}
-	for _, f := range got.Later {
-		if f.ReleaseRelation != apitypes.Possible {
-			t.Errorf("later %s relation = %q, want possible", f.Title, f.ReleaseRelation)
+	keys := func(findings []apitypes.Finding) []string {
+		out := make([]string, 0, len(findings))
+		for _, f := range findings {
+			out = append(out, f.FindingKey)
 		}
+		slices.Sort(out)
+		return out
+	}
+	ownKey, calleeKey := repo.AnomalyFindingKey(7, "own"), repo.ViolationFindingKey("shop/checkout", risk.RuleAllowedCallees, "fraud")
+	if want := []string{ownKey, calleeKey}; !slices.Equal(keys(got.Changes), want) {
+		t.Errorf("changes = %v, want %v", keys(got.Changes), want)
+	}
+	if want := []string{repo.AnomalyFindingKey(7, "later"), repo.ViolationFindingKey("shop/checkout", risk.RuleAllowedCallees, "ledger")}; !slices.Equal(keys(got.Later), want) {
+		t.Errorf("later = %v, want %v", keys(got.Later), want)
+	}
+	if got.Later[0].ReleaseRelation != apitypes.Possible {
+		t.Errorf("later relation = %q, want possible", got.Later[0].ReleaseRelation)
+	}
+	for _, f := range got.Changes {
+		if f.ReleaseStatus != apitypes.ReleaseChangeStatusHeld {
+			t.Errorf("change %s release status = %q, want held", f.FindingKey, f.ReleaseStatus)
+		}
+	}
+	var linked []string
+	for _, c := range got.ReleaseChanges {
+		if len(c.FindingKeys) != 1 {
+			t.Errorf("change %q finding keys = %v, want one", c.Title, c.FindingKeys)
+		}
+		linked = append(linked, c.FindingKeys...)
+	}
+	slices.Sort(linked)
+	if want := []string{ownKey, calleeKey}; !slices.Equal(linked, want) {
+		t.Errorf("linked findings = %v, want %v", linked, want)
 	}
 }
 
@@ -212,7 +239,7 @@ func TestBuildReleaseChanges_GroupsANewHost(t *testing.T) {
 		{Service: "sanctions-svc", RuleKey: risk.RuleAllowedTransactions, Offending: "INTERNAL\tsyscall openat", Occurrences: 4, MaxScore: 40, Learned: true, Status: repo.GuardrailViolationOpen},
 		{Service: "sanctions-svc", RuleKey: risk.RuleAllowedTransactions, Offending: "HTTP\tGET /stats [http.response.status_code=200]", Occurrences: 4, MaxScore: 40, Learned: true, Status: repo.GuardrailViolationOpen},
 	}
-	got := BuildReleaseChanges(repo.Upgrade{Service: "sanctions-svc"}, []repo.AnomalyIssue{anomaly}, violations, func(string) ServiceBehavior { return ServiceBehavior{} })
+	got := BuildReleaseChanges(repo.Upgrade{Service: "sanctions-svc"}, []repo.AnomalyIssue{anomaly}, violations, func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 	titles := make([]string, 0, len(got))
 	for _, c := range got {
 		titles = append(titles, c.Title)
@@ -252,7 +279,7 @@ func TestBuildReleaseChanges_UnlinkedCallsAreCalls(t *testing.T) {
 		}
 		return ServiceBehavior{}
 	}
-	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, violations, known)
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, violations, known, nil)
 	if len(got) != 1 {
 		t.Fatalf("changes = %+v, want one call", got)
 	}
@@ -260,6 +287,54 @@ func TestBuildReleaseChanges_UnlinkedCallsAreCalls(t *testing.T) {
 	if c.Kind != apitypes.Call || c.Title != "settlement-worker settle → account-service GET /accounts/{id}" || len(c.Guardrails) != 2 ||
 		!slices.Equal(c.Libraries, []string{"org/springframework/web/client"}) || len(c.Downstream) != 2 {
 		t.Errorf("call = %+v", c)
+	}
+}
+
+// A function the called service already runs shows up in the caller's trace only
+// because of the call, so it is the call's usual handling, not a change in how
+// the caller's own transaction behaves. A function no called service knows is.
+func TestBuildReleaseChanges_CalleeFunctionsBelongToTheCall(t *testing.T) {
+	const getAccount = "com.rowan.account.web.AccountController.getAccount"
+	build := func(sites ...evidenceSite) []apitypes.ReleaseChange {
+		t.Helper()
+		anomaly := releaseAnomaly(t, 7, 100, true, nil,
+			[]evidencePeer{{Host: "account-service.rowan.svc.cluster.local", Port: 8080, Owner: "settlement-worker"}}, nil)
+		anomaly.Operation = "settle"
+		anomaly.TriggeredClasses = []repo.DeviationClass{repo.D2Egress, repo.D4ArgsReturns}
+		raw, err := json.Marshal(map[string]any{
+			string(repo.D2Egress):      map[string]any{"new_peers": []evidencePeer{{Host: "account-service.rowan.svc.cluster.local", Port: 8080, Owner: "settlement-worker"}}},
+			string(repo.D4ArgsReturns): map[string]any{"new_deviations": sites},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		anomaly.Evidence = raw
+		// The caller violation is counted on account-service, twice per trace.
+		violations := []repo.GuardrailViolationGroup{{Service: "account-service", RuleKey: risk.RuleAllowedCallers, Offending: "settlement-worker",
+			Occurrences: 14, MaxScore: 60, HeldForReview: true, Status: repo.GuardrailViolationOpen}}
+		return BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, violations, func(service string) ServiceBehavior {
+			if service == "account-service" {
+				return ServiceBehavior{Operations: map[string]bool{"GET /accounts/{id}": true}, Sites: map[string]bool{getAccount: true}}
+			}
+			return ServiceBehavior{}
+		}, nil)
+	}
+
+	got := build(evidenceSite{Site: getAccount, Kind: evidenceNewSite})
+	if len(got) != 1 || got[0].Kind != apitypes.Call {
+		t.Fatalf("changes = %+v, want only the call", got)
+	}
+	want := []apitypes.ReleaseDownstreamItem{{Item: "function AccountController.getAccount", Known: true}}
+	if !slices.Equal(got[0].Downstream, want) {
+		t.Errorf("downstream = %+v, want %+v", got[0].Downstream, want)
+	}
+	if got[0].Count != 7 {
+		t.Errorf("count = %d, want the release's 7 traces, not account-service's 14 spans", got[0].Count)
+	}
+
+	got = build(evidenceSite{Site: getAccount, Kind: evidenceNewSite}, evidenceSite{Site: "com.rowan.settle.SettlementConsumer.settle", Kind: "arg"})
+	if !slices.ContainsFunc(got, func(c apitypes.ReleaseChange) bool { return c.Kind == apitypes.ChangedBehavior }) {
+		t.Errorf("changes = %+v, want settle's own argument change kept as changed behavior", got)
 	}
 }
 
@@ -272,7 +347,7 @@ func TestBuildReleaseChanges_LibraryOfSeveralCallsStaysWithTheRelease(t *testing
 		edge("settlement-worker", "settle", "sanctions-svc", "POST /screen"),
 	}, nil, []string{"main.(Screener).Screen"})
 	anomaly.Operation = "settle"
-	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, nil, func(string) ServiceBehavior { return ServiceBehavior{} })
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 	for _, c := range got {
 		if c.Kind == apitypes.Call && len(c.Libraries) != 0 {
 			t.Errorf("call %q libraries = %v, want none", c.Title, c.Libraries)
@@ -283,6 +358,149 @@ func TestBuildReleaseChanges_LibraryOfSeveralCallsStaysWithTheRelease(t *testing
 	}
 	if len(got) != 3 {
 		t.Errorf("changes = %+v, want the two calls and the library", got)
+	}
+}
+
+// With the sample trace at hand, each client library of settle joins the calls
+// its spans make; one no span ties to a call still stays with the release.
+func TestBuildReleaseChanges_LibraryJoinsTheCallsItsSpansMake(t *testing.T) {
+	anomaly := releaseAnomaly(t, 5, 100, true, []evidenceEdge{
+		edge("settlement-worker", "settle", "account-service", "GET /accounts/{id}"),
+		edge("settlement-worker", "settle", "sanctions-svc", "POST /screen"),
+	}, []evidencePeer{{Host: "kafka.rowan.svc.cluster.local", Owner: "settlement-worker"}},
+		[]string{javaLib + "sun/net/www/protocol/http", javaLib + "org/apache/kafka/clients/producer", javaLib + "org/slf4j"})
+	anomaly.Operation = "settle"
+	libraryCalls := func(repo.AnomalyIssue) map[string][]string {
+		return map[string][]string{
+			javaLib + "sun/net/www/protocol/http":         {"account-service", "sanctions-svc"},
+			javaLib + "org/apache/kafka/clients/producer": {"kafka"},
+		}
+	}
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, libraryCalls)
+	libraries := map[string][]string{}
+	for _, c := range got {
+		libraries[c.Title] = append(c.Libraries, c.Details...)
+	}
+	want := map[string][]string{
+		"settlement-worker settle → account-service GET /accounts/{id}": {"sun/net/www/protocol/http"},
+		"settlement-worker settle → sanctions-svc POST /screen":         {"sun/net/www/protocol/http"},
+		"settlement-worker settle → kafka":                              {"org/apache/kafka/clients/producer"},
+		"Other changes":                                                 {"library org/slf4j"},
+	}
+	if len(libraries) != len(want) {
+		t.Fatalf("changes = %v, want %v", libraries, want)
+	}
+	for title, libs := range want {
+		if !slices.Equal(libraries[title], libs) {
+			t.Errorf("%s libraries = %v, want %v", title, libraries[title], libs)
+		}
+	}
+}
+
+// On EKS settle's calls to account-service and Kafka were not linked to the
+// called services, so both show only as egress. The published topic names
+// neither, and a library joins the call its spans make even in a trace where
+// that call is not new.
+func TestBuildReleaseChanges_UnlinkedCallsKeepTheirOwnTopicAndLibraries(t *testing.T) {
+	peers := []evidencePeer{
+		{Host: "account-service.rowan.svc.cluster.local", Port: 8080, Owner: "settlement-worker"},
+		{Host: "kafka.rowan.svc.cluster.local", Owner: "settlement-worker"},
+	}
+	both := releaseAnomaly(t, 5, 100, true, []evidenceEdge{edge("settlement-worker", "settle", "settlement-worker", "settlements.completed publish")},
+		peers, []string{javaLib + "sun/net/www/protocol/http"})
+	both.Operation = "settle"
+	screen := releaseAnomaly(t, 3, 100, true, []evidenceEdge{edge("settlement-worker", "settle", "sanctions-svc", "POST /screen")},
+		nil, []string{javaLib + "org/apache/kafka/clients/producer"})
+	screen.Operation = "settle"
+	libraryCalls := func(repo.AnomalyIssue) map[string][]string {
+		return map[string][]string{
+			javaLib + "sun/net/www/protocol/http":         {"account-service", "sanctions-svc"},
+			javaLib + "org/apache/kafka/clients/producer": {"kafka"},
+		}
+	}
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{screen, both}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, libraryCalls)
+	libraries := map[string][]string{}
+	for _, c := range got {
+		libraries[c.Title] = append(c.Libraries, c.Details...)
+	}
+	want := map[string][]string{
+		"settlement-worker settle → account-service":            {"sun/net/www/protocol/http"},
+		"settlement-worker settle → kafka":                      {"org/apache/kafka/clients/producer"},
+		"settlement-worker settle → sanctions-svc POST /screen": {"sun/net/www/protocol/http"},
+	}
+	if len(libraries) != len(want) {
+		t.Fatalf("changes = %v, want %v", libraries, want)
+	}
+	for title, libs := range want {
+		if !slices.Equal(libraries[title], libs) {
+			t.Errorf("%s libraries = %v, want %v", title, libraries[title], libs)
+		}
+	}
+}
+
+// A library whose spans lead to no call of the release, like an HTTP client
+// reaching an external host, stays with the finding's only new call.
+func TestBuildReleaseChanges_LibraryOfTheOnlyCallWhenItsSpansNameNone(t *testing.T) {
+	stripe := releaseAnomaly(t, 3, 100, true, nil,
+		[]evidencePeer{{Host: "api.stripe.com", Port: 443, Owner: "settlement-worker"}}, []string{javaLib + "java/net/http"})
+	stripe.Operation = "settle"
+	libraryCalls := func(repo.AnomalyIssue) map[string][]string {
+		return map[string][]string{javaLib + "java/net/http": {"api"}}
+	}
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{stripe}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, libraryCalls)
+	if len(got) != 1 || got[0].Title != "settlement-worker → api.stripe.com:443" || !slices.Equal(got[0].Libraries, []string{"java/net/http"}) {
+		t.Fatalf("changes = %+v, want the Stripe call with java/net/http", got)
+	}
+}
+
+func TestLibraryCalls(t *testing.T) {
+	spans := []engine.SpanView{
+		{SpanID: "root", Service: "settlement-worker", Kind: "CONSUMER", Scope: "kafka/consumer@v0.1.0"},
+		{SpanID: "rest", ParentSpanID: "root", Service: "settlement-worker", Kind: "INTERNAL", Scope: "spring/web/client@v0.1.0"},
+		{SpanID: "http", ParentSpanID: "rest", Service: "settlement-worker", Kind: "CLIENT", Scope: "sun/net/http@v0.1.0",
+			Attrs: []engine.KV{{Key: "server.address", Value: "account-service.rowan.svc.cluster.local"}}},
+		{SpanID: "server", ParentSpanID: "http", Service: "account-service", Kind: "SERVER", Scope: "spring/web/servlet@v0.1.0"},
+		{SpanID: "db", ParentSpanID: "server", Service: "account-service", Kind: "CLIENT", Scope: "java/sql@v0.1.0",
+			Attrs: []engine.KV{{Key: "server.address", Value: "postgres.rowan.svc.cluster.local"}}},
+		{SpanID: "screen", ParentSpanID: "root", Service: "settlement-worker", Kind: "CLIENT", Scope: "sun/net/http@v0.1.0",
+			Attrs: []engine.KV{{Key: "server.address", Value: "sanctions-svc.rowan.svc.cluster.local"}}},
+		{SpanID: "publish", ParentSpanID: "root", Service: "settlement-worker", Kind: "PRODUCER", Scope: "kafka/producer@v0.1.0",
+			Attrs: []engine.KV{{Key: "server.address", Value: "kafka.rowan.svc.cluster.local"}}},
+	}
+	got := LibraryCalls(spans, "settlement-worker")
+	want := map[string][]string{"spring/web/client": {"account-service"}, "sun/net/http": {"account-service", "sanctions-svc"}, "kafka/producer": {"kafka"}}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Errorf("library calls = %v, want %v (the consumer span reaches both, so says nothing)", got, want)
+	}
+}
+
+// settle's new database access names the table. When the newly called service
+// already runs it, it is that service's usual handling of the call instead.
+func TestBuildReleaseChanges_DatabaseQueries(t *testing.T) {
+	build := func(known ServiceBehavior) []apitypes.ReleaseChange {
+		t.Helper()
+		anomaly := releaseAnomaly(t, 4, 90, false, []evidenceEdge{edge("settlement-worker", "settle", "account-service", "GET /accounts/{id}")}, nil, nil)
+		anomaly.Operation = "settle"
+		anomaly.TriggeredClasses = []repo.DeviationClass{repo.D1CallEdges, repo.D6DBAccess}
+		anomaly.Evidence = json.RawMessage(`{"D1_call_edges":{"new_edges":[{"from":{"svc":"settlement-worker","op":"settle"},"to":{"svc":"account-service","op":"GET /accounts/{id}"}}]},
+			"D6_db_access":{"new_accesses":[{"system":"postgresql","table":"accounts","op":"SELECT"},{"system":"postgresql"}]}}`)
+		return BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, nil, func(service string) ServiceBehavior {
+			if service == "account-service" {
+				return known
+			}
+			return ServiceBehavior{}
+		}, nil)
+	}
+
+	got := build(ServiceBehavior{})
+	i := slices.IndexFunc(got, func(c apitypes.ReleaseChange) bool { return c.Kind == apitypes.ChangedBehavior })
+	if i < 0 || !slices.Equal(got[i].Details, []string{"New database query SELECT accounts"}) {
+		t.Errorf("changes = %+v, want settle's new query naming its table", got)
+	}
+
+	got = build(ServiceBehavior{Queries: map[string]bool{"SELECT accounts": true}})
+	if len(got) != 1 || got[0].Kind != apitypes.Call || !slices.Equal(got[0].Downstream, []apitypes.ReleaseDownstreamItem{{Item: "query SELECT accounts", Known: true}}) {
+		t.Errorf("changes = %+v, want only the call, with account-service's query as its usual handling", got)
 	}
 }
 
@@ -313,7 +531,7 @@ func TestBuildReleaseChanges_LaterTracesJoinTheLearnedCall(t *testing.T) {
 	slow.TriggeredClasses = []repo.DeviationClass{repo.D3Latency}
 	slow.Evidence = json.RawMessage(`{"D3_latency":{"latency_p99":16383,"latency_us":356676}}`)
 
-	got := BuildReleaseChanges(repo.Upgrade{Service: "payments-api"}, []repo.AnomalyIssue{later, plumbing, slow, first}, nil, func(string) ServiceBehavior { return ServiceBehavior{} })
+	got := BuildReleaseChanges(repo.Upgrade{Service: "payments-api"}, []repo.AnomalyIssue{later, plumbing, slow, first}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 	if len(got) != 2 || got[1].Kind != apitypes.ChangedBehavior || got[1].Count != 20 {
 		t.Fatalf("changes = %+v, want the call and the slower POST /wires", got)
 	}
@@ -336,7 +554,7 @@ func TestBuildReleaseChanges_ChangedBehavior(t *testing.T) {
 	args.Operation = "settle"
 	args.TriggeredClasses = []repo.DeviationClass{repo.D4ArgsReturns, repo.D7PayloadSize}
 	args.Evidence = json.RawMessage(`{}`)
-	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{latency, args}, nil, func(string) ServiceBehavior { return ServiceBehavior{} })
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{latency, args}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 	if len(got) != 1 {
 		t.Fatalf("changes = %+v, want one row for settle", got)
 	}
@@ -359,7 +577,7 @@ func TestBuildReleaseChanges_ChangedBehavior(t *testing.T) {
 func TestBuildReleaseChanges_KernelLibraryAloneIsNoFileAccess(t *testing.T) {
 	anomaly := releaseAnomaly(t, 1, 40, true, nil, nil, []string{"github.com/odigos-io/ebpf-core/pkg/instrumentors/kernel"})
 	anomaly.Operation = "settle"
-	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, nil, func(string) ServiceBehavior { return ServiceBehavior{} })
+	got := BuildReleaseChanges(repo.Upgrade{Service: "settlement-worker"}, []repo.AnomalyIssue{anomaly}, nil, func(string) ServiceBehavior { return ServiceBehavior{} }, nil)
 	for _, c := range got {
 		if c.Kind == apitypes.FileAccess {
 			t.Errorf("changes = %+v, want no file access from the kernel library alone", got)

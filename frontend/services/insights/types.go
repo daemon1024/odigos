@@ -312,6 +312,8 @@ type Finding struct {
 	PreviousVersion    *string                    `json:"previous_version,omitempty"`
 	CausedByVersion    *string                    `json:"caused_by_version,omitempty"`
 	ReleaseRelation    *string                    `json:"release_relation,omitempty"`
+	ReleaseStatus      *string                    `json:"release_status,omitempty"`
+	FindingKey         *string                    `json:"finding_key,omitempty"`
 	Changes            *int                       `json:"changes,omitempty"`
 }
 
@@ -347,6 +349,7 @@ type ReleaseChange struct {
 	Title           string                  `json:"title"`
 	TargetService   string                  `json:"target_service,omitempty"`
 	TargetOperation string                  `json:"target_operation,omitempty"`
+	FindingKeys     []string                `json:"finding_keys,omitempty"`
 	Count           int64                   `json:"count"`
 	Score           int                     `json:"score"`
 	Severity        string                  `json:"severity"`

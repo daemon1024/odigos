@@ -1365,10 +1365,10 @@ export interface components {
          */
         ReleaseChangeKind: "call" | "endpoint" | "operation" | "egress" | "behavior" | "file_access" | "other";
         /**
-         * @description learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+         * @description learned: auto-learned with the release. accepted: accepted by a person. held: waiting for the release's review. alerted: an open finding.
          * @enum {string}
          */
-        ReleaseChangeStatus: "learned" | "held" | "alerted";
+        ReleaseChangeStatus: "learned" | "accepted" | "held" | "alerted";
         ReleaseChange: {
             kind: components["schemas"]["ReleaseChangeKind"];
             /** @description For example "payments-api → account-service GET /accounts/{id}". */
@@ -1376,6 +1376,8 @@ export interface components {
             /** @description Calls and egress. The service or host the release now reaches. */
             target_service?: string;
             target_operation?: string;
+            /** @description The `finding_key` of each finding in `changes` this change was built from: its evidence. */
+            finding_keys?: string[];
             /**
              * Format: int64
              * @description How many times the change was seen.
@@ -2185,6 +2187,10 @@ export interface components {
             /** @description Anomalies and violations. The upgrade (container.image.tag) that caused the finding, omitted when it did not come from a recent upgrade. A caller violation is caused by the caller's upgrade (its `offending` service). */
             caused_by_version?: string;
             release_relation?: components["schemas"]["ReleaseRelation"];
+            /** @description A release's own changes only. Where the finding stands in its release. */
+            release_status?: components["schemas"]["ReleaseChangeStatus"];
+            /** @description Anomalies and violations. The finding's stable id: `anomaly:<transaction_id>:<signature>` or `violation:<scope_key>:<rule_key>:<offending>`. */
+            finding_key?: string;
             /** @description Upgrades only. How many findings are credited to the upgrade. */
             changes?: number;
         };

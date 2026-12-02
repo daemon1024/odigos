@@ -1292,6 +1292,10 @@ type InsightsFinding struct {
 	// first ran it was first seen: related (24h, the release's own change),
 	// possible (24h to 48h) or context (48h to 96h).
 	ReleaseRelation *string `json:"releaseRelation,omitempty"`
+	// A release's own changes only: learned, accepted, held or alerted.
+	ReleaseStatus *string `json:"releaseStatus,omitempty"`
+	// Anomalies and violations: the finding's stable id.
+	FindingKey *string `json:"findingKey,omitempty"`
 	// Upgrades: how many findings the upgrade caused.
 	Changes *int `json:"changes,omitempty"`
 }
@@ -1755,20 +1759,22 @@ type InsightsRecommendationRule struct {
 }
 
 type InsightsReleaseChange struct {
-	Kind            string                           `json:"kind"`
-	Title           string                           `json:"title"`
-	TargetService   *string                          `json:"targetService,omitempty"`
-	TargetOperation *string                          `json:"targetOperation,omitempty"`
-	Count           int                              `json:"count"`
-	Score           int                              `json:"score"`
-	Severity        string                           `json:"severity"`
-	Status          string                           `json:"status"`
-	Libraries       []string                         `json:"libraries"`
-	Latency         *InsightsReleaseLatency          `json:"latency,omitempty"`
-	Payload         *InsightsReleasePayload          `json:"payload,omitempty"`
-	Downstream      []*InsightsReleaseDownstreamItem `json:"downstream"`
-	Guardrails      []*InsightsReleaseGuardrailItem  `json:"guardrails"`
-	Details         []string                         `json:"details"`
+	Kind            string  `json:"kind"`
+	Title           string  `json:"title"`
+	TargetService   *string `json:"targetService,omitempty"`
+	TargetOperation *string `json:"targetOperation,omitempty"`
+	// The findingKey of each finding in changes this change was built from.
+	FindingKeys []string                         `json:"findingKeys"`
+	Count       int                              `json:"count"`
+	Score       int                              `json:"score"`
+	Severity    string                           `json:"severity"`
+	Status      string                           `json:"status"`
+	Libraries   []string                         `json:"libraries"`
+	Latency     *InsightsReleaseLatency          `json:"latency,omitempty"`
+	Payload     *InsightsReleasePayload          `json:"payload,omitempty"`
+	Downstream  []*InsightsReleaseDownstreamItem `json:"downstream"`
+	Guardrails  []*InsightsReleaseGuardrailItem  `json:"guardrails"`
+	Details     []string                         `json:"details"`
 	// file_access only: the paths the release's sample traces opened.
 	Files []string `json:"files"`
 }

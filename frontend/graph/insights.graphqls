@@ -552,6 +552,14 @@ type InsightsFinding {
   """
   releaseRelation: String
   """
+  A release's own changes only: learned, accepted, held or alerted.
+  """
+  releaseStatus: String
+  """
+  Anomalies and violations: the finding's stable id.
+  """
+  findingKey: String
+  """
   Upgrades: how many findings the upgrade caused.
   """
   changes: Int
@@ -2012,6 +2020,10 @@ type InsightsReleaseChange {
   title: String!
   targetService: String
   targetOperation: String
+  """
+  The findingKey of each finding in changes this change was built from.
+  """
+  findingKeys: [String!]!
   count: Int!
   score: Int!
   severity: String!

@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
+	"github.com/odigos-io/odigos/insights/internal/engine"
+	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 	"github.com/odigos-io/odigos/insights/internal/risk"
 )
@@ -22,6 +24,10 @@ type ServiceBehavior struct {
 	Edges     map[string]bool
 	Peers     map[string]bool
 	Libraries map[string]bool
+	// Sites are the functions whose arguments the service's baselines hold.
+	Sites map[string]bool
+	// Queries are the database accesses the service's baselines hold, by queryName.
+	Queries map[string]bool
 }
 
 type evidenceSpan struct {
@@ -44,6 +50,24 @@ type evidenceLibrary struct {
 	NS string `json:"ns"`
 }
 
+type evidenceSite struct {
+	Site string `json:"site"`
+	Kind string `json:"kind"`
+}
+
+type evidenceQuery struct {
+	Op    string `json:"op"`
+	Table string `json:"table"`
+}
+
+func queryName(op, table string) string {
+	return strings.TrimSpace(op + " " + table)
+}
+
+// evidenceNewSite is a function seen for the first time in the transaction, as
+// opposed to a known function called with new arguments.
+const evidenceNewSite = "new_site"
+
 type anomalyEvidence struct {
 	Edges struct {
 		New []evidenceEdge `json:"new_edges"`
@@ -53,6 +77,12 @@ type anomalyEvidence struct {
 	}
 	Libraries struct {
 		New []evidenceLibrary `json:"new_libs"`
+	}
+	Args struct {
+		New []evidenceSite `json:"new_deviations"`
+	}
+	DB struct {
+		New []evidenceQuery `json:"new_accesses"`
 	}
 	Latency struct {
 		P99      int64 `json:"latency_p99"`
@@ -88,6 +118,10 @@ func parseAnomalyEvidence(raw json.RawMessage) anomalyEvidence {
 	_ = json.Unmarshal(classes[string(repo.D1CallEdges)], &ev.Edges)
 	_ = json.Unmarshal(classes[string(repo.D2Egress)], &ev.Egress)
 	_ = json.Unmarshal(classes[string(repo.D5Libraries)], &ev.Libraries)
+	_ = json.Unmarshal(classes[string(repo.D4ArgsReturns)], &ev.Args)
+	_ = json.Unmarshal(classes[string(repo.D6DBAccess)], &ev.DB)
+	// An access with neither operation nor table names nothing to show.
+	ev.DB.New = slices.DeleteFunc(ev.DB.New, func(q evidenceQuery) bool { return queryName(q.Op, q.Table) == "" })
 	_ = json.Unmarshal(classes[string(repo.D3Latency)], &ev.Latency)
 	_ = json.Unmarshal(classes[string(repo.D7PayloadSize)], &ev.Payload)
 	return ev
@@ -97,8 +131,8 @@ type releaseChange struct {
 	change apitypes.ReleaseChange
 	// caller is the release's own operation that makes a call.
 	caller string
-	// Anomalies count traces and violations count spans, so the two are not
-	// added up.
+	// Anomalies count the release's traces and violations count spans, which can
+	// be several per trace and on another service, so the two are not added up.
 	traces     int64
 	spans      int64
 	downstream map[string]bool
@@ -108,9 +142,10 @@ type releaseChange struct {
 }
 
 type releaseChanges struct {
-	service string
-	known   func(service string) ServiceBehavior
-	byKey   map[string]*releaseChange
+	service      string
+	known        func(service string) ServiceBehavior
+	libraryCalls func(a repo.AnomalyIssue) map[string][]string
+	byKey        map[string]*releaseChange
 }
 
 func (r *releaseChanges) get(kind apitypes.ReleaseChangeKind, key, title, targetService, targetOperation string) *releaseChange {
@@ -121,7 +156,7 @@ func (r *releaseChanges) get(kind apitypes.ReleaseChangeKind, key, title, target
 	c := &releaseChange{
 		change: apitypes.ReleaseChange{
 			Kind: kind, Title: title, TargetService: targetService, TargetOperation: targetOperation,
-			Status: apitypes.Learned,
+			Status: apitypes.ReleaseChangeStatusLearned,
 		},
 		downstream: map[string]bool{}, libraries: map[string]bool{}, guardrails: map[string]bool{}, details: map[string]bool{},
 	}
@@ -147,7 +182,7 @@ func (r *releaseChanges) fileAccess() *releaseChange {
 func (c *releaseChange) count(traces, spans int64, score int, status apitypes.ReleaseChangeStatus) {
 	c.traces += traces
 	c.spans = max(c.spans, spans)
-	c.change.Count = max(c.traces, c.spans)
+	c.change.Count = cmp.Or(c.traces, c.spans)
 	c.change.Score = max(c.change.Score, score)
 	if statusRank(status) > statusRank(c.change.Status) {
 		c.change.Status = status
@@ -162,6 +197,12 @@ func (c *releaseChange) addDownstream(item string, known bool, response string) 
 	c.change.Downstream = append(c.change.Downstream, apitypes.ReleaseDownstreamItem{Item: item, Known: known, Response: response})
 }
 
+func (c *releaseChange) addFinding(key string) {
+	if !slices.Contains(c.change.FindingKeys, key) {
+		c.change.FindingKeys = append(c.change.FindingKeys, key)
+	}
+}
+
 func (c *releaseChange) addDetail(detail string) {
 	if !c.details[detail] {
 		c.details[detail] = true
@@ -172,9 +213,11 @@ func (c *releaseChange) addDetail(detail string) {
 // An alerted change outranks a held one, which outranks a learned one.
 func statusRank(s apitypes.ReleaseChangeStatus) int {
 	switch s {
-	case apitypes.Alerted:
+	case apitypes.ReleaseChangeStatusAlerted:
+		return 3
+	case apitypes.ReleaseChangeStatusHeld:
 		return 2
-	case apitypes.Held:
+	case apitypes.ReleaseChangeStatusAccepted:
 		return 1
 	default:
 		return 0
@@ -185,12 +228,16 @@ func statusRank(s apitypes.ReleaseChangeStatus) int {
 // ones; a rejected release holds nothing.
 func findingStatus(held, learned bool, status string, rejected bool) apitypes.ReleaseChangeStatus {
 	switch {
-	case learned || status != string(repo.AnomalyIssueOpen):
-		return apitypes.Learned
+	case learned:
+		return apitypes.ReleaseChangeStatusLearned
+	case status == string(repo.AnomalyIssueAccepted):
+		return apitypes.ReleaseChangeStatusAccepted
+	case status != string(repo.AnomalyIssueOpen):
+		return apitypes.ReleaseChangeStatusLearned
 	case held && !rejected:
-		return apitypes.Held
+		return apitypes.ReleaseChangeStatusHeld
 	default:
-		return apitypes.Alerted
+		return apitypes.ReleaseChangeStatusAlerted
 	}
 }
 
@@ -203,12 +250,69 @@ func libraryName(ns string) string {
 	return ns[strings.LastIndex(ns, "/")+1:]
 }
 
+// LibraryCalls maps each library of the service's own spans to the other
+// services its spans lead to, e.g. a Kafka producer to "kafka". An HTTP client
+// that makes two calls leads to both. A span that leads to several, like the
+// transaction's entry span, says nothing.
+func LibraryCalls(spans []engine.SpanView, service string) map[string][]string {
+	children := map[string][]engine.SpanView{}
+	for _, s := range spans {
+		children[s.ParentSpanID] = append(children[s.ParentSpanID], s)
+	}
+	calls := map[string][]string{}
+	for _, s := range spans {
+		if s.Service != service || s.Scope == "" {
+			continue
+		}
+		reached := spanReaches(s, service, children)
+		if len(reached) != 1 {
+			continue
+		}
+		// SpanView.Scope is "name@version"; library evidence has the name only.
+		library := s.Scope
+		if i := strings.LastIndex(library, "@"); i > 0 {
+			library = library[:i]
+		}
+		if !slices.Contains(calls[library], reached[0]) {
+			calls[library] = append(calls[library], reached[0])
+		}
+	}
+	return calls
+}
+
+// spanReaches lists the other services under a span: by their own spans, or by
+// the host a client or producer span of the service sends to.
+func spanReaches(span engine.SpanView, service string, children map[string][]engine.SpanView) []string {
+	var reached []string
+	add := func(svc string) {
+		if svc != "" && svc != service && !slices.Contains(reached, svc) {
+			reached = append(reached, svc)
+		}
+	}
+	queue := []engine.SpanView{span}
+	for len(queue) > 0 {
+		s := queue[0]
+		queue = queue[1:]
+		if s.Service != service {
+			add(s.Service)
+			continue
+		}
+		if s.Kind == "CLIENT" || s.Kind == "PRODUCER" {
+			attrs := s.AttrMap()
+			add(hostService(cmp.Or(attrs[semconv.ServerAddress], attrs[semconv.LegacyNetPeerName])))
+		}
+		queue = append(queue, children[s.SpanID]...)
+	}
+	return reached
+}
+
 // BuildReleaseChanges groups the findings a release caused by what changed in
 // its code: each service it now calls, endpoint it now serves or host it now
 // reaches is one change, with what happened because of it inside. known
-// returns what a called service's own baselines already hold.
-func BuildReleaseChanges(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior) []apitypes.ReleaseChange {
-	r := &releaseChanges{service: u.Service, known: known, byKey: map[string]*releaseChange{}}
+// returns what a called service's own baselines already hold. libraryCalls,
+// when set, returns LibraryCalls for an anomaly's sample trace.
+func BuildReleaseChanges(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior, libraryCalls func(a repo.AnomalyIssue) map[string][]string) []apitypes.ReleaseChange {
+	r := &releaseChanges{service: u.Service, known: known, libraryCalls: libraryCalls, byKey: map[string]*releaseChange{}}
 	rejected := u.ReviewDecision == repo.UpgradeRejected
 	evidence := make([]anomalyEvidence, len(anomalies))
 	for i, a := range anomalies {
@@ -216,6 +320,11 @@ func BuildReleaseChanges(u repo.Upgrade, anomalies []repo.AnomalyIssue, violatio
 		for _, e := range evidence[i].Edges.New {
 			if e.From.Svc == u.Service && e.To.Svc != u.Service {
 				r.callTo(entryOperation(a.Operation), e.To.Svc, e.To.Op)
+			}
+		}
+		for _, p := range evidence[i].Egress.New {
+			if p.Owner == u.Service && r.inCluster(p.Host) {
+				r.callTo(entryOperation(a.Operation), hostService(p.Host), "")
 			}
 		}
 	}
@@ -260,6 +369,7 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 			c.addDownstream(e.To.Svc+" "+e.To.Op, callee.Operations[e.To.Op], strings.Join(callee.Responses[e.To.Op], ", "))
 		}
 	}
+	topic := r.unlinkedTopic(ev, callBySvc)
 	for _, p := range ev.Egress.New {
 		if p.Owner != r.service {
 			continue
@@ -267,7 +377,7 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 		// A call whose trace was not linked to the called service shows only as
 		// egress to the service's in-cluster name.
 		if svc := hostService(p.Host); r.inCluster(p.Host) {
-			c := r.callTo(caller, svc, publishedTopic(ev.Edges.New, r.service))
+			c := r.callTo(caller, svc, topic)
 			if _, seen := callBySvc[svc]; !seen {
 				callBySvc[c.change.TargetService] = c
 				own = append(own, c)
@@ -337,6 +447,7 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 		touched[o] = true
 	}
 
+	var libraryCalls map[string][]string
 	for _, l := range ev.Libraries.New {
 		name := libraryName(l.NS)
 		placed := false
@@ -355,13 +466,32 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 		if strings.Contains(l.NS, "/kernel") {
 			continue
 		}
-		// Evidence does not say which service a library came from, so with
-		// several new calls in the trace it stays with the release, not a guess.
-		if len(own) == 1 {
-			if c := own[0]; !c.libraries[name] {
+		// Evidence does not say which call a library made; the sample trace's
+		// spans do, also when the call is not new in this trace. A library no
+		// span ties to a call stays with the release.
+		var calls []*releaseChange
+		if r.libraryCalls != nil && len(own) > 0 {
+			if libraryCalls == nil {
+				libraryCalls = r.libraryCalls(a)
+			}
+			for _, svc := range libraryCalls[l.NS] {
+				if c, ok := callBySvc[svc]; ok {
+					calls = append(calls, c)
+				} else if c, ok := r.byKey[callKey(caller, svc)]; ok {
+					calls = append(calls, c)
+				}
+			}
+		}
+		if len(calls) == 0 && len(own) == 1 {
+			calls = own
+		}
+		for _, c := range calls {
+			if !c.libraries[name] {
 				c.libraries[name] = true
 				c.change.Libraries = append(c.change.Libraries, name)
 			}
+		}
+		if len(calls) > 0 {
 			continue
 		}
 		o := r.other()
@@ -384,6 +514,9 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 		}
 	}
 
+	calleeArgs := r.addCalleeSites(ev.Args.New, callBySvc)
+	calleeQueries := r.addCalleeQueries(ev.DB.New, callBySvc)
+
 	// What the transaction itself does differently: its payload, arguments,
 	// database access, or anything else no change above explains.
 	for _, class := range a.TriggeredClasses {
@@ -391,9 +524,18 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 		case repo.D1CallEdges, repo.D2Egress, repo.D5Libraries, repo.D3Latency:
 			continue
 		}
+		if class == repo.D4ArgsReturns && calleeArgs || class == repo.D6DBAccess && calleeQueries {
+			continue
+		}
 		b := r.behavior(caller)
 		touched[b] = true
 		if class == repo.D7PayloadSize && b.setPayload(ev) {
+			continue
+		}
+		if class == repo.D6DBAccess && len(ev.DB.New) > 0 {
+			for _, q := range ev.DB.New {
+				b.addDetail(newQueryDetail + queryName(q.Op, q.Table))
+			}
 			continue
 		}
 		b.addDetail(behaviorLabel(class))
@@ -405,7 +547,60 @@ func (r *releaseChanges) addAnomaly(a repo.AnomalyIssue, ev anomalyEvidence, sta
 	}
 	for c := range touched {
 		c.count(a.Occurrences, 0, a.MaxScore, status)
+		c.addFinding(repo.AnomalyFindingKey(a.TransactionID, a.Signature))
 	}
+}
+
+// addCalleeSites puts each function a newly called service already runs under
+// the call that reaches it: the function is in the trace because of the call,
+// not because the release's own code changed shape. It reports whether that
+// explains every argument deviation of the trace.
+func (r *releaseChanges) addCalleeSites(sites []evidenceSite, callBySvc map[string]*releaseChange) bool {
+	explained := len(sites) > 0
+	for _, s := range sites {
+		placed := false
+		for _, svc := range slices.Sorted(maps.Keys(callBySvc)) {
+			if r.known(svc).Sites[s.Site] {
+				// A known function called with new arguments is new behaviour of the callee.
+				callBySvc[svc].addDownstream("function "+siteName(s.Site), s.Kind == evidenceNewSite, "")
+				placed = true
+				break
+			}
+		}
+		explained = explained && placed
+	}
+	return explained
+}
+
+// addCalleeQueries puts each database access a newly called service already
+// makes under the call that reaches it, as addCalleeSites does for functions.
+// It reports whether that explains every new access of the trace.
+func (r *releaseChanges) addCalleeQueries(queries []evidenceQuery, callBySvc map[string]*releaseChange) bool {
+	explained := len(queries) > 0
+	for _, q := range queries {
+		name := queryName(q.Op, q.Table)
+		placed := false
+		for _, svc := range slices.Sorted(maps.Keys(callBySvc)) {
+			if r.known(svc).Queries[name] {
+				callBySvc[svc].addDownstream("query "+name, true, "")
+				placed = true
+				break
+			}
+		}
+		explained = explained && placed
+	}
+	return explained
+}
+
+// newQueryDetail prefixes a database access the release's own code makes, e.g.
+// "New database query SELECT accounts".
+const newQueryDetail = "New database query "
+
+// siteName drops the package from a function, e.g.
+// "com.rowan.account.web.AccountController.getAccount" -> "AccountController.getAccount".
+func siteName(site string) string {
+	parts := strings.Split(site, ".")
+	return strings.Join(parts[max(0, len(parts)-2):], ".")
 }
 
 // inCluster reports whether a host names a service in the cluster: a cluster
@@ -492,6 +687,7 @@ func (r *releaseChanges) addViolation(g repo.GuardrailViolationGroup, status api
 		})
 	}
 	c.count(0, g.Occurrences, g.MaxScore, status)
+	c.addFinding(repo.ViolationFindingKey(g.ScopeKey, g.RuleKey, g.Offending))
 }
 
 // newTransaction names a new transaction by what serves it: an endpoint for
@@ -518,6 +714,22 @@ func publishedTopic(edges []evidenceEdge, service string) string {
 		}
 	}
 	return ""
+}
+
+// unlinkedTopic is the topic a call that shows only as in-cluster egress
+// publishes to. With several such calls in the trace the evidence does not say
+// which one reaches the broker, so it names none.
+func (r *releaseChanges) unlinkedTopic(ev anomalyEvidence, linked map[string]*releaseChange) string {
+	unlinked := map[string]bool{}
+	for _, p := range ev.Egress.New {
+		if svc := hostService(p.Host); p.Owner == r.service && r.inCluster(p.Host) && linked[svc] == nil {
+			unlinked[svc] = true
+		}
+	}
+	if len(unlinked) != 1 {
+		return ""
+	}
+	return publishedTopic(ev.Edges.New, r.service)
 }
 
 // callTo is the one change for a new call from one of the release's endpoints
@@ -609,6 +821,26 @@ func AddBaselineBehavior(b *ServiceBehavior, class repo.BaselineClass) {
 		if json.Unmarshal(class.Data, &data) == nil {
 			for _, p := range data.Peers {
 				b.Peers[PeerKey(p.Host, p.Port)] = true
+			}
+		}
+	case repo.D4ArgsReturns:
+		var data struct {
+			Sites map[string]json.RawMessage `json:"sites"`
+		}
+		if json.Unmarshal(class.Data, &data) == nil {
+			for site := range data.Sites {
+				b.Sites[site] = true
+			}
+		}
+	case repo.D6DBAccess:
+		var data struct {
+			Accesses []evidenceQuery `json:"accesses"`
+		}
+		if json.Unmarshal(class.Data, &data) == nil {
+			for _, q := range data.Accesses {
+				if name := queryName(q.Op, q.Table); name != "" {
+					b.Queries[name] = true
+				}
 			}
 		}
 	case repo.D5Libraries:

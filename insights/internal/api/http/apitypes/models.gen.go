@@ -439,19 +439,22 @@ func (e ReleaseChangeKind) Valid() bool {
 
 // Defines values for ReleaseChangeStatus.
 const (
-	Alerted ReleaseChangeStatus = "alerted"
-	Held    ReleaseChangeStatus = "held"
-	Learned ReleaseChangeStatus = "learned"
+	ReleaseChangeStatusAccepted ReleaseChangeStatus = "accepted"
+	ReleaseChangeStatusAlerted  ReleaseChangeStatus = "alerted"
+	ReleaseChangeStatusHeld     ReleaseChangeStatus = "held"
+	ReleaseChangeStatusLearned  ReleaseChangeStatus = "learned"
 )
 
 // Valid indicates whether the value is a known member of the ReleaseChangeStatus enum.
 func (e ReleaseChangeStatus) Valid() bool {
 	switch e {
-	case Alerted:
+	case ReleaseChangeStatusAccepted:
 		return true
-	case Held:
+	case ReleaseChangeStatusAlerted:
 		return true
-	case Learned:
+	case ReleaseChangeStatusHeld:
+		return true
+	case ReleaseChangeStatusLearned:
 		return true
 	default:
 		return false
@@ -1341,6 +1344,9 @@ type Finding struct {
 	// Changes Upgrades only. How many findings are credited to the upgrade.
 	Changes int `json:"changes,omitempty"`
 
+	// FindingKey Anomalies and violations. The finding's stable id: `anomaly:<transaction_id>:<signature>` or `violation:<scope_key>:<rule_key>:<offending>`.
+	FindingKey string `json:"finding_key,omitempty"`
+
 	// FirstSeen Earliest occurrence of this finding (anomaly or guardrail violation).
 	FirstSeen time.Time `json:"first_seen,omitempty"`
 
@@ -1365,6 +1371,9 @@ type Finding struct {
 
 	// ReleaseRelation How a finding relates to `caused_by_version`, by how long after that version first ran the finding was first seen. related: within 24h, the release's own change. possible: 24h to 48h, an ordinary finding that may come from the release. context: 48h to 96h, an ordinary finding that only mentions the release.
 	ReleaseRelation ReleaseRelation `json:"release_relation,omitempty"`
+
+	// ReleaseStatus A release's own changes only. Where the finding stands in its release.
+	ReleaseStatus ReleaseChangeStatus `json:"release_status,omitempty"`
 
 	// RuleKey Violation drill-down key (with scope_key).
 	RuleKey string `json:"rule_key,omitempty"`
@@ -1945,6 +1954,9 @@ type ReleaseChange struct {
 	// Files file_access only. The paths the release's sample traces opened.
 	Files []string `json:"files,omitempty"`
 
+	// FindingKeys The `finding_key` of each finding in `changes` this change was built from: its evidence.
+	FindingKeys []string `json:"finding_keys,omitempty"`
+
 	// Guardrails The guardrail entries the change added or broke.
 	Guardrails []ReleaseGuardrailItem `json:"guardrails,omitempty"`
 
@@ -1962,7 +1974,7 @@ type ReleaseChange struct {
 	Score    int             `json:"score"`
 	Severity Severity        `json:"severity"`
 
-	// Status learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+	// Status learned: auto-learned with the release. accepted: accepted by a person. held: waiting for the release's review. alerted: an open finding.
 	Status          ReleaseChangeStatus `json:"status"`
 	TargetOperation string              `json:"target_operation,omitempty"`
 
@@ -1976,7 +1988,7 @@ type ReleaseChange struct {
 // ReleaseChangeKind call: a service it now calls. endpoint: an HTTP or gRPC transaction it now serves. operation: any other new transaction (consumer, producer, internal). egress: a host outside the cluster it now reaches. behavior: an existing transaction that now behaves differently (latency, payload, arguments, database access). file_access: operations that now open files.
 type ReleaseChangeKind string
 
-// ReleaseChangeStatus learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+// ReleaseChangeStatus learned: auto-learned with the release. accepted: accepted by a person. held: waiting for the release's review. alerted: an open finding.
 type ReleaseChangeStatus string
 
 // ReleaseDownstreamItem defines model for ReleaseDownstreamItem.
@@ -1997,7 +2009,7 @@ type ReleaseGuardrailItem struct {
 	RuleLabel string `json:"rule_label"`
 	Service   string `json:"service"`
 
-	// Status learned: auto-learned with the release. held: waiting for the release's review. alerted: an open finding.
+	// Status learned: auto-learned with the release. accepted: accepted by a person. held: waiting for the release's review. alerted: an open finding.
 	Status ReleaseChangeStatus `json:"status"`
 }
 

@@ -128,6 +128,8 @@ const FINDING_FIELDS = `
   previousVersion
   causedByVersion
   releaseRelation
+  releaseStatus
+  findingKey
   changes
 `;
 
@@ -634,6 +636,7 @@ export const GET_INSIGHTS_UPGRADE = gql`
           title
           targetService
           targetOperation
+          findingKeys
           count
           score
           severity

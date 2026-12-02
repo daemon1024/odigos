@@ -297,6 +297,7 @@ func FindingFromAnomaly(a repo.AnomalyIssue) apitypes.Finding {
 		TriggeredClasses:   classes,
 		CausedByVersion:    a.CausedByTag,
 		ReleaseRelation:    releaseRelation(a.CausedByTag, a.Relation),
+		FindingKey:         repo.AnomalyFindingKey(a.TransactionID, a.Signature),
 	}
 }
 
@@ -380,17 +381,22 @@ func UpgradeList(in []repo.Upgrade) apitypes.UpgradeList {
 	return apitypes.UpgradeList{Count: len(items), Items: items}
 }
 
-func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior) apitypes.UpgradeDetail {
+func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior, libraryCalls func(a repo.AnomalyIssue) map[string][]string) apitypes.UpgradeDetail {
 	// Findings that only refer to the release are not its changes: the possibly
 	// related ones are listed apart, the rest belong to the feed alone.
 	anomalies, laterAnomalies := partitionByRelation(anomalies, func(a repo.AnomalyIssue) repo.ReleaseRelation { return a.Relation })
 	violations, laterViolations := partitionByRelation(violations, func(v repo.GuardrailViolationGroup) repo.ReleaseRelation { return v.Relation })
+	rejected := u.ReviewDecision == repo.UpgradeRejected
 	rows := make([]apitypes.Finding, 0, len(anomalies)+len(violations))
 	for _, a := range anomalies {
-		rows = append(rows, FindingFromAnomaly(a))
+		f := FindingFromAnomaly(a)
+		f.ReleaseStatus = findingStatus(a.HeldForReview, a.Learned, string(a.Status), rejected)
+		rows = append(rows, f)
 	}
 	for _, v := range violations {
-		rows = append(rows, FindingFromViolation(v))
+		f := FindingFromViolation(v)
+		f.ReleaseStatus = findingStatus(v.HeldForReview, v.Learned, string(v.Status), rejected)
+		rows = append(rows, f)
 	}
 	later := make([]apitypes.Finding, 0, len(laterAnomalies)+len(laterViolations))
 	for _, a := range laterAnomalies {
@@ -402,7 +408,7 @@ func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations
 	byScore := func(a, b apitypes.Finding) int { return b.Score - a.Score }
 	slices.SortStableFunc(rows, byScore)
 	slices.SortStableFunc(later, byScore)
-	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows, Later: later, ReleaseChanges: BuildReleaseChanges(u, anomalies, violations, known)}
+	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows, Later: later, ReleaseChanges: BuildReleaseChanges(u, anomalies, violations, known, libraryCalls)}
 }
 
 // partitionByRelation splits a release's findings into its own changes and the
@@ -438,6 +444,7 @@ func FindingFromViolation(g repo.GuardrailViolationGroup) apitypes.Finding {
 		RuleKey:         string(g.RuleKey),
 		CausedByVersion: g.CausedByTag,
 		ReleaseRelation: releaseRelation(g.CausedByTag, g.Relation),
+		FindingKey:      repo.ViolationFindingKey(g.ScopeKey, g.RuleKey, g.Offending),
 	}
 }
 

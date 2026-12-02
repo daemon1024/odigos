@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Odigos Insights Service API
-  version: 13.0.0
+  version: 14.0.0
   description: >
     HTTP API for the Odigos Insights (security) service. This spec is the source
     of truth for the contract: the Go server wire types (internal/api/http/apitypes)
@@ -2069,9 +2069,9 @@ components:
     ReleaseChangeStatus:
       type: string
       description: >
-        learned: auto-learned with the release. held: waiting for the release's
-        review. alerted: an open finding.
-      enum: [learned, held, alerted]
+        learned: auto-learned with the release. accepted: accepted by a person.
+        held: waiting for the release's review. alerted: an open finding.
+      enum: [learned, accepted, held, alerted]
 
     ReleaseChange:
       type: object
@@ -2084,6 +2084,12 @@ components:
           type: string
           description: Calls and egress. The service or host the release now reaches.
         target_operation: { type: string }
+        finding_keys:
+          type: array
+          description: >
+            The `finding_key` of each finding in `changes` this change was built
+            from: its evidence.
+          items: { type: string }
         count:
           type: integer
           format: int64
@@ -3072,6 +3078,15 @@ components:
             upgrade. A caller violation is caused by the caller's upgrade (its
             `offending` service).
         release_relation: { $ref: "#/components/schemas/ReleaseRelation" }
+        release_status:
+          allOf: [{ $ref: "#/components/schemas/ReleaseChangeStatus" }]
+          description: A release's own changes only. Where the finding stands in its release.
+        finding_key:
+          type: string
+          description: >
+            Anomalies and violations. The finding's stable id:
+            `anomaly:<transaction_id>:<signature>` or
+            `violation:<scope_key>:<rule_key>:<offending>`.
         changes:
           type: integer
           description: Upgrades only. How many findings are credited to the upgrade.

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -121,19 +122,24 @@ func (a *API) getUpgrade(c *gin.Context) {
 		return
 	}
 	behaviors := map[string]apimap.ServiceBehavior{}
-	var behaviorErr error
+	var lookupErr error
 	known := func(svc string) apimap.ServiceBehavior {
 		if b, ok := behaviors[svc]; ok {
 			return b
 		}
 		b, err := a.serviceBehavior(ctx, namespace, svc)
-		behaviorErr = cmp.Or(behaviorErr, err)
+		lookupErr = cmp.Or(lookupErr, err)
 		behaviors[svc] = b
 		return b
 	}
-	detail := apimap.FromUpgradeDetail(upgrades[i], anomalies, violations, known)
-	if behaviorErr != nil {
-		writeError(c, http.StatusInternalServerError, behaviorErr)
+	libraryCalls := func(issue repo.AnomalyIssue) map[string][]string {
+		calls, err := a.libraryCalls(ctx, issue, service)
+		lookupErr = cmp.Or(lookupErr, err)
+		return calls
+	}
+	detail := apimap.FromUpgradeDetail(upgrades[i], anomalies, violations, known, libraryCalls)
+	if lookupErr != nil {
+		writeError(c, http.StatusInternalServerError, lookupErr)
 		return
 	}
 	for j := range detail.ReleaseChanges {
@@ -191,6 +197,19 @@ func (a *API) openedFiles(ctx context.Context, anomalies []repo.AnomalyIssue, se
 	return files, nil
 }
 
+// libraryCalls reads one stored sample of the finding for apimap.LibraryCalls.
+func (a *API) libraryCalls(ctx context.Context, issue repo.AnomalyIssue, service string) (map[string][]string, error) {
+	calls := map[string][]string{}
+	samples, err := a.Repo.ListObservationsWithRaw(ctx, issue.TransactionID, repo.AnomalySampleReason(issue.Signature), 1)
+	if err != nil {
+		return calls, err
+	}
+	for _, sample := range samples {
+		maps.Copy(calls, apimap.LibraryCalls(engine.SpansFromOTLP(sample.RawOTLP), service))
+	}
+	return calls, nil
+}
+
 // releaseBehaviorLimit bounds how many of a called service's transactions a
 // release detail reads.
 const releaseBehaviorLimit = 200
@@ -198,7 +217,7 @@ const releaseBehaviorLimit = 200
 // serviceBehavior is everything a service's own baselines already hold, so a
 // release that starts calling it is not charged with it.
 func (a *API) serviceBehavior(ctx context.Context, namespace, service string) (apimap.ServiceBehavior, error) {
-	b := apimap.ServiceBehavior{Operations: map[string]bool{}, Responses: map[string][]string{}, Edges: map[string]bool{}, Peers: map[string]bool{}, Libraries: map[string]bool{}}
+	b := apimap.ServiceBehavior{Operations: map[string]bool{}, Responses: map[string][]string{}, Edges: map[string]bool{}, Peers: map[string]bool{}, Libraries: map[string]bool{}, Sites: map[string]bool{}, Queries: map[string]bool{}}
 	stats, err := a.Repo.ListTransactionStats(ctx, repo.TransactionListParams{Namespace: namespace, Service: service, Limit: releaseBehaviorLimit})
 	if err != nil {
 		return b, err

@@ -671,6 +671,8 @@ func FindingToModel(finding Finding) *model.InsightsFinding {
 		PreviousVersion:    finding.PreviousVersion,
 		CausedByVersion:    finding.CausedByVersion,
 		ReleaseRelation:    finding.ReleaseRelation,
+		ReleaseStatus:      finding.ReleaseStatus,
+		FindingKey:         finding.FindingKey,
 		Changes:            finding.Changes,
 	}
 }
@@ -730,8 +732,9 @@ func ReleaseChangeToModel(change ReleaseChange) *model.InsightsReleaseChange {
 				Service: item.Service, RuleKey: item.RuleKey, RuleLabel: item.RuleLabel, Item: item.Item, Status: item.Status,
 			}
 		}),
-		Details: change.Details,
-		Files:   change.Files,
+		Details:     change.Details,
+		Files:       change.Files,
+		FindingKeys: change.FindingKeys,
 	}
 	if change.TargetService != "" {
 		out.TargetService = &change.TargetService
