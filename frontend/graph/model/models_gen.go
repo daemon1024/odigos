@@ -1288,6 +1288,10 @@ type InsightsFinding struct {
 	// Anomalies and violations: the upgrade that caused the finding. A caller
 	// violation is caused by the caller's upgrade (its offending service).
 	CausedByVersion *string `json:"causedByVersion,omitempty"`
+	// How the finding relates to causedByVersion, by how long after that version
+	// first ran it was first seen: related (24h, the release's own change),
+	// possible (24h to 48h) or context (48h to 96h).
+	ReleaseRelation *string `json:"releaseRelation,omitempty"`
 	// Upgrades: how many findings the upgrade caused.
 	Changes *int `json:"changes,omitempty"`
 }
@@ -2120,7 +2124,10 @@ type InsightsUpgrade struct {
 	Severity        InsightsSeverity `json:"severity"`
 	LastChangeAt    *string          `json:"lastChangeAt,omitempty"`
 	// How many changes are held for review. More than 0 means it waits for a decision.
-	Held           int    `json:"held"`
+	Held int `json:"held"`
+	// How many changes still need a decision: open, and held for review or alerted.
+	// More than 0 keeps the release open, and reopens one already accepted.
+	Pending        int    `json:"pending"`
 	LearningEndsAt string `json:"learningEndsAt"`
 	// Empty while undecided, else accepted or rejected.
 	ReviewDecision string  `json:"reviewDecision"`
@@ -2131,6 +2138,9 @@ type InsightsUpgradeDetail struct {
 	Upgrade        *InsightsUpgrade         `json:"upgrade"`
 	Changes        []*InsightsFinding       `json:"changes"`
 	ReleaseChanges []*InsightsReleaseChange `json:"releaseChanges"`
+	// Findings first seen 24h to 48h after the release, possibly related to it.
+	// Ordinary findings in the feed, not changes of the release.
+	Later []*InsightsFinding `json:"later"`
 }
 
 type InsightsUpgradeReviewResult struct {

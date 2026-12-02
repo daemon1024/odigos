@@ -1992,7 +1992,13 @@ components:
           description: When a credited finding was last active; omitted when there are none.
         held:
           type: integer
-          description: How many of the changes are held for review. More than 0 means it waits for a decision.
+          description: How many of the changes are held for review and still undecided. More than 0 means it waits for a decision.
+        pending:
+          type: integer
+          description: >
+            How many of the changes still need a decision: open, and held for
+            review or alerted. More than 0 keeps the release open, and reopens
+            one that was already accepted.
         learning_ends_at:
           type: string
           format: date-time
@@ -2002,7 +2008,7 @@ components:
           type: string
           format: date-time
           description: When the upgrade was reviewed; omitted while undecided.
-      required: [namespace, service, container_name, version, previous_version, held, learning_ends_at, review_decision,
+      required: [namespace, service, container_name, version, previous_version, held, pending, learning_ends_at, review_decision,
                  first_seen, last_seen, changes, score, severity]
 
     UpgradeList:
@@ -2014,10 +2020,27 @@ components:
           items: { $ref: "#/components/schemas/Upgrade" }
       required: [count, items]
 
+    ReleaseRelation:
+      type: string
+      description: >
+        How a finding relates to `caused_by_version`, by how long after that
+        version first ran the finding was first seen. related: within 24h, the
+        release's own change. possible: 24h to 48h, an ordinary finding that may
+        come from the release. context: 48h to 96h, an ordinary finding that
+        only mentions the release.
+      enum: [related, possible, context]
+
     UpgradeDetail:
       type: object
       properties:
         upgrade: { $ref: "#/components/schemas/Upgrade" }
+        later:
+          type: array
+          description: >
+            Findings first seen 24h to 48h after the release, possibly related
+            to it. They are ordinary findings in the feed, not changes of the
+            release. Worst first.
+          items: { $ref: "#/components/schemas/Finding" }
         changes:
           type: array
           description: The findings credited to the upgrade, worst first.
@@ -2029,7 +2052,7 @@ components:
             endpoint or egress of the released service is one change, with what
             happened because of it nested inside. Worst first.
           items: { $ref: "#/components/schemas/ReleaseChange" }
-      required: [upgrade, changes, release_changes]
+      required: [upgrade, changes, release_changes, later]
 
     ReleaseChangeKind:
       type: string
@@ -3048,6 +3071,7 @@ components:
             caused the finding, omitted when it did not come from a recent
             upgrade. A caller violation is caused by the caller's upgrade (its
             `offending` service).
+        release_relation: { $ref: "#/components/schemas/ReleaseRelation" }
         changes:
           type: integer
           description: Upgrades only. How many findings are credited to the upgrade.

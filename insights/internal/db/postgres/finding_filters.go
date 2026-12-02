@@ -66,16 +66,19 @@ func appendDecisionStatusFilter(where *strings.Builder, alias, status, open, acc
 	}
 }
 
-// Findings a release auto-learned, holds for review while it is undecided, or
-// caused as an attack are shown inside the release instead of the feed. The
-// attacks are still notified. sourceID is the SQL for the source of the release.
+// Findings a release auto-learned, holds for review, or caused as an attack are
+// shown inside the release instead of the feed. The attacks are still notified,
+// and a rejected release gives what it held and its attacks back to the feed.
+// sourceID is the SQL for the source of the release.
 func appendInReleaseFilter(where *strings.Builder, f repo.FindingListFilter, alias, sourceID string) {
 	if !f.ForNotifications {
-		where.WriteString(fmt.Sprintf(` AND NOT %s.in_release`, alias))
+		where.WriteString(fmt.Sprintf(` AND NOT (%[1]s.in_release AND NOT EXISTS (
+		SELECT 1 FROM source_versions AS sv
+		WHERE sv.source_id = %[2]s AND sv.tag = %[1]s.caused_by_tag AND sv.review_decision = '%[3]s'))`, alias, sourceID, repo.UpgradeRejected))
 	}
 	where.WriteString(fmt.Sprintf(` AND NOT %[1]s.learned AND NOT (%[1]s.held_for_review AND EXISTS (
 		SELECT 1 FROM source_versions AS sv
-		WHERE sv.source_id = %[2]s AND sv.tag = %[1]s.caused_by_tag AND sv.review_decision = ''))`, alias, sourceID))
+		WHERE sv.source_id = %[2]s AND sv.tag = %[1]s.caused_by_tag AND sv.review_decision <> '%[3]s'))`, alias, sourceID, repo.UpgradeRejected))
 }
 
 func appendAnomalyStatusFilter(where *strings.Builder, status string) {

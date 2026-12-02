@@ -157,9 +157,10 @@ func (r *Repo) DeleteServiceGuardrail(ctx context.Context, scope repo.PolicyScop
 // the credited upgrade follows the earliest.
 const upsertGuardrailViolationSQL = `INSERT INTO guardrail_violations AS g
 	(scope_type, scope_key, rule_key, offending, occurrences, max_score, first_seen, last_seen, accepted_at, dismissed_at, reopened_at, last_trace_id,
-	 caused_by_source_id, caused_by_tag, held_for_review, learned, in_release)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+	 caused_by_source_id, caused_by_tag, held_for_review, learned, in_release, release_relation)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
 	ON CONFLICT (scope_type, scope_key, rule_key, offending) DO UPDATE SET
+		release_relation    = CASE WHEN EXCLUDED.first_seen < g.first_seen THEN EXCLUDED.release_relation ELSE g.release_relation END,
 		caused_by_source_id = CASE WHEN EXCLUDED.first_seen < g.first_seen THEN EXCLUDED.caused_by_source_id ELSE g.caused_by_source_id END,
 		caused_by_tag       = CASE WHEN EXCLUDED.first_seen < g.first_seen THEN EXCLUDED.caused_by_tag ELSE g.caused_by_tag END,
 		held_for_review     = CASE WHEN EXCLUDED.first_seen < g.first_seen THEN EXCLUDED.held_for_review ELSE g.held_for_review END,
@@ -209,7 +210,7 @@ func (r *Repo) RecordGuardrailViolations(ctx context.Context, hits []repo.Guardr
 			args: []any{
 				scope, h.ScopeKey, string(h.RuleKey), h.Offending,
 				int64(occ), int32(h.MaxScore), firstSeen, lastSeen, acceptedAt, epoch, epoch, h.LastTraceID,
-				h.CausedBySourceID, h.CausedByTag, h.HeldForReview, h.Learned, h.InRelease,
+				h.CausedBySourceID, h.CausedByTag, h.HeldForReview, h.Learned, h.InRelease, string(h.Relation),
 			},
 		})
 	}
@@ -285,7 +286,7 @@ func (r *Repo) ResolveGuardrailViolation(ctx context.Context, scope repo.PolicyS
 	}
 	if _, err := r.pool.Exec(ctx, upsertGuardrailViolationSQL,
 		string(repo.NormalizePolicyScope(scope)), scopeKey, string(rule), offending,
-		int64(0), int32(0), firstSeenFuture, epoch, acceptedAt, dismissedAt, reopenedAt, "", int64(0), "", false, false, false,
+		int64(0), int32(0), firstSeenFuture, epoch, acceptedAt, dismissedAt, reopenedAt, "", int64(0), "", false, false, false, "",
 	); err != nil {
 		return fmt.Errorf("resolve guardrail violation %s/%s/%s: %w", scopeKey, rule, offending, err)
 	}
@@ -293,7 +294,7 @@ func (r *Repo) ResolveGuardrailViolation(ctx context.Context, scope repo.PolicyS
 }
 
 const guardrailViolationCols = `g.scope_key, g.rule_key, g.offending, g.occurrences, g.max_score, g.first_seen, g.last_seen,
-	g.accepted_at, g.dismissed_at, g.reopened_at, g.last_trace_id, g.caused_by_tag, g.held_for_review, g.learned`
+	g.accepted_at, g.dismissed_at, g.reopened_at, g.last_trace_id, g.caused_by_tag, g.release_relation, g.held_for_review, g.learned`
 
 // ListGuardrailViolations returns findings over the window with their derived
 // status (open/dismissed/accepted), one row per group, worst/most-recent first.
@@ -333,12 +334,13 @@ func (r *Repo) GetGuardrailViolation(ctx context.Context, scopeKey string, rule 
 func scanGuardrailViolationGroup(s rowScanner) (repo.GuardrailViolationGroup, error) {
 	var (
 		scopeKey, ruleKey, offending, lastTraceID, causedByTag   string
+		relation                                                 repo.ReleaseRelation
 		heldForReview, learned                                   bool
 		occ                                                      int64
 		maxScore                                                 int32
 		firstSeen, lastSeen, acceptedAt, dismissedAt, reopenedAt time.Time
 	)
-	if err := s.Scan(&scopeKey, &ruleKey, &offending, &occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &lastTraceID, &causedByTag, &heldForReview, &learned); err != nil {
+	if err := s.Scan(&scopeKey, &ruleKey, &offending, &occ, &maxScore, &firstSeen, &lastSeen, &acceptedAt, &dismissedAt, &reopenedAt, &lastTraceID, &causedByTag, &relation, &heldForReview, &learned); err != nil {
 		return repo.GuardrailViolationGroup{}, err
 	}
 	namespace, service := splitServiceScopeKey(scopeKey)
@@ -355,6 +357,7 @@ func scanGuardrailViolationGroup(s rowScanner) (repo.GuardrailViolationGroup, er
 		LastTraceID:   lastTraceID,
 		Status:        guardrailStatus(acceptedAt, dismissedAt, reopenedAt),
 		CausedByTag:   causedByTag,
+		Relation:      relation,
 		HeldForReview: heldForReview,
 		Learned:       learned,
 	}, nil

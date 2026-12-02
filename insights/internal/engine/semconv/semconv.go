@@ -28,6 +28,9 @@ var (
 
 	// Set by Odigos agents as a single string, not semconv's container.image.tags array.
 	ContainerImageTag = consts.ContainerImageTagAttribute
+	// Set as an array by the collector's k8sattributes processor (the Odigos K8s
+	// Attributes action); decoding keeps its first element.
+	ContainerImageTags = "container.image.tags"
 
 	// Database attributes (D6). db.operation.name is only set when the
 	// gateway's odigossqldboperationprocessor ran; the D6 scorer derives it

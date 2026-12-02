@@ -476,6 +476,27 @@ func (e ReleasePayloadDirection) Valid() bool {
 	}
 }
 
+// Defines values for ReleaseRelation.
+const (
+	Context  ReleaseRelation = "context"
+	Possible ReleaseRelation = "possible"
+	Related  ReleaseRelation = "related"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseRelation enum.
+func (e ReleaseRelation) Valid() bool {
+	switch e {
+	case Context:
+		return true
+	case Possible:
+		return true
+	case Related:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RuleMode.
 const (
 	Enforce RuleMode = "enforce"
@@ -1342,6 +1363,9 @@ type Finding struct {
 	// PreviousVersion Upgrades only. The version the service ran before.
 	PreviousVersion string `json:"previous_version,omitempty"`
 
+	// ReleaseRelation How a finding relates to `caused_by_version`, by how long after that version first ran the finding was first seen. related: within 24h, the release's own change. possible: 24h to 48h, an ordinary finding that may come from the release. context: 48h to 96h, an ordinary finding that only mentions the release.
+	ReleaseRelation ReleaseRelation `json:"release_relation,omitempty"`
+
 	// RuleKey Violation drill-down key (with scope_key).
 	RuleKey string `json:"rule_key,omitempty"`
 
@@ -1993,6 +2017,9 @@ type ReleasePayload struct {
 // ReleasePayloadDirection defines model for ReleasePayload.Direction.
 type ReleasePayloadDirection string
 
+// ReleaseRelation How a finding relates to `caused_by_version`, by how long after that version first ran the finding was first seen. related: within 24h, the release's own change. possible: 24h to 48h, an ordinary finding that may come from the release. context: 48h to 96h, an ordinary finding that only mentions the release.
+type ReleaseRelation string
+
 // RiskAssessment Examples: {"categories":["exfiltration","lateral_movement"],"correlated":true,"correlation_bonus":15,"fire_at_score":60,"score":70,"severity":"high","signals":[{"category":"lateral_movement","confidence":1,"contribution":25,"mitre":"TA0008","owasp":"API10:2023","rationale":"new egress peer not in the learned baseline","source":"D2_egress","weight":25},{"category":"exfiltration","confidence":1,"contribution":30,"mitre":"TA0010","rationale":"egress to a sensitive port outside the mesh","source":"d2_dangerous_port","weight":30}]}
 type RiskAssessment struct {
 	Categories       []string     `json:"categories,omitempty"`
@@ -2435,7 +2462,7 @@ type Upgrade struct {
 	ContainerName string    `json:"container_name"`
 	FirstSeen     time.Time `json:"first_seen"`
 
-	// Held How many of the changes are held for review. More than 0 means it waits for a decision.
+	// Held How many of the changes are held for review and still undecided. More than 0 means it waits for a decision.
 	Held int `json:"held"`
 
 	// LastChangeAt When a credited finding was last active; omitted when there are none.
@@ -2445,6 +2472,9 @@ type Upgrade struct {
 	// LearningEndsAt When the upgrade's window ends. Until then its changes are learned or held.
 	LearningEndsAt time.Time `json:"learning_ends_at"`
 	Namespace      string    `json:"namespace"`
+
+	// Pending How many of the changes still need a decision: open, and held for review or alerted. More than 0 keeps the release open, and reopens one that was already accepted.
+	Pending int `json:"pending"`
 
 	// PreviousVersion The kept version the source ran before; empty for the oldest kept version.
 	PreviousVersion string `json:"previous_version"`
@@ -2468,6 +2498,9 @@ type Upgrade struct {
 type UpgradeDetail struct {
 	// Changes The findings credited to the upgrade, worst first.
 	Changes []Finding `json:"changes"`
+
+	// Later Findings first seen 24h to 48h after the release, possibly related to it. They are ordinary findings in the feed, not changes of the release. Worst first.
+	Later []Finding `json:"later"`
 
 	// ReleaseChanges The same findings grouped by what changed in the code: each new call, endpoint or egress of the released service is one change, with what happened because of it nested inside. Worst first.
 	ReleaseChanges []ReleaseChange `json:"release_changes"`

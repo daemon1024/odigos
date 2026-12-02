@@ -222,6 +222,7 @@ func TestHeldFindingsHiddenUntilTheUpgradeIsReviewed(t *testing.T) {
 	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{
 		{TransactionID: tx.ID, Signature: "held", Occurrences: 1, MaxScore: 45, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", HeldForReview: true},
 		{TransactionID: tx.ID, Signature: "critical", Occurrences: 1, MaxScore: 90, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1"},
+		{TransactionID: tx.ID, Signature: "attack", Occurrences: 1, MaxScore: 95, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", InRelease: true},
 	}); err != nil {
 		t.Fatalf("record anomalies: %v", err)
 	}
@@ -261,8 +262,8 @@ func TestHeldFindingsHiddenUntilTheUpgradeIsReviewed(t *testing.T) {
 	if err := r.SetUpgradeReviewDecision(ctx, "ns", svc, "2.4.1", repo.UpgradeRejected); err != nil {
 		t.Fatalf("reject: %v", err)
 	}
-	if anomalies, violations := visible(); len(anomalies) != 2 || violations != 1 {
-		t.Fatalf("rejected: visible anomalies %v and %d violations, want both anomalies and the violation", anomalies, violations)
+	if anomalies, violations := visible(); len(anomalies) != 3 || violations != 1 {
+		t.Fatalf("rejected: visible anomalies %v and %d violations, want the held, critical and attack anomalies and the violation", anomalies, violations)
 	}
 	upgrades, err := r.ListUpgrades(ctx, "ns", svc)
 	if err != nil {
@@ -270,6 +271,91 @@ func TestHeldFindingsHiddenUntilTheUpgradeIsReviewed(t *testing.T) {
 	}
 	if upgrades[0].Tag != "2.4.1" || upgrades[0].ReviewDecision != repo.UpgradeRejected || upgrades[0].ReviewedAt.IsZero() {
 		t.Errorf("upgrade = %+v, want 2.4.1 rejected", upgrades[0])
+	}
+	if upgrades[0].Held != 0 || upgrades[0].Pending != 0 {
+		t.Errorf("rejected upgrade held %d, pending %d, want nothing left to decide", upgrades[0].Held, upgrades[0].Pending)
+	}
+}
+
+// A change that arrives after its release was accepted stays inside the release
+// and makes it need a decision again. A finding that only refers to the release
+// is an ordinary one: in the feed, and not one of the release's changes.
+func TestAcceptedReleaseReopensOnALateChange(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc := uniqueService("reopen")
+	identity := maps.Clone(testSourceIdentity)
+	identity["odigos.workload.name"] = svc
+	sourceID := repo.HashSourceID(identity)
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0},
+		{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0, LastSeen: t0},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	record := func(signature string, held bool, relation repo.ReleaseRelation) {
+		t.Helper()
+		if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{{TransactionID: tx.ID, Signature: signature, Occurrences: 1, MaxScore: 45,
+			FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", HeldForReview: held, Relation: relation}}); err != nil {
+			t.Fatalf("record %s: %v", signature, err)
+		}
+	}
+	state := func() (pending, changes int, inFeed []string) {
+		t.Helper()
+		upgrades, err := r.ListUpgrades(ctx, "ns", svc)
+		if err != nil {
+			t.Fatalf("list upgrades: %v", err)
+		}
+		issues, err := r.ListAnomalyIssues(ctx, repo.FindingListSince(t0.Add(-time.Hour), 100))
+		if err != nil {
+			t.Fatalf("list anomalies: %v", err)
+		}
+		for _, i := range issues {
+			if i.TransactionID == tx.ID {
+				inFeed = append(inFeed, i.Signature)
+			}
+		}
+		return upgrades[0].Pending, upgrades[0].Changes, inFeed
+	}
+
+	record("first", true, "")
+	if pending, changes, inFeed := state(); pending != 1 || changes != 1 || len(inFeed) != 0 {
+		t.Fatalf("undecided: pending %d, changes %d, feed %v, want 1, 1 and nothing in the feed", pending, changes, inFeed)
+	}
+	if err := r.ResolveAnomalyIssue(ctx, tx.ID, "first", repo.AnomalyResolveAccept); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+	if err := r.SetUpgradeReviewDecision(ctx, "ns", svc, "2.4.1", repo.UpgradeAccepted); err != nil {
+		t.Fatalf("accept release: %v", err)
+	}
+	if pending, _, inFeed := state(); pending != 0 || len(inFeed) != 0 {
+		t.Fatalf("accepted: pending %d, feed %v, want nothing pending and nothing in the feed", pending, inFeed)
+	}
+
+	record("late", true, "")
+	if pending, changes, inFeed := state(); pending != 1 || changes != 2 || len(inFeed) != 0 {
+		t.Fatalf("late change: pending %d, changes %d, feed %v, want 1 pending inside the release", pending, changes, inFeed)
+	}
+	if upgrades, err := r.ListUpgrades(ctx, "ns", svc); err != nil || upgrades[0].Held != 1 {
+		t.Fatalf("late change: held = %+v (%v), want only the late change counted as waiting", upgrades, err)
+	}
+
+	record("possible", false, repo.ReleasePossiblyRelated)
+	pending, changes, inFeed := state()
+	if pending != 1 || changes != 2 || !slices.Equal(inFeed, []string{"possible"}) {
+		t.Fatalf("possibly related: pending %d, changes %d, feed %v, want it only in the feed", pending, changes, inFeed)
+	}
+	listed, err := r.ListUpgradeChanges(ctx, "ns", svc, "2.4.1")
+	if err != nil {
+		t.Fatalf("list changes: %v", err)
+	}
+	if i := slices.IndexFunc(listed, func(a repo.AnomalyIssue) bool { return a.Signature == "possible" }); i < 0 || listed[i].Relation != repo.ReleasePossiblyRelated {
+		t.Fatalf("release findings = %+v, want the possibly related one listed with its relation", listed)
 	}
 }
 

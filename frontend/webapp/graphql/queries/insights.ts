@@ -127,6 +127,7 @@ const FINDING_FIELDS = `
   version
   previousVersion
   causedByVersion
+  releaseRelation
   changes
 `;
 
@@ -143,6 +144,7 @@ const UPGRADE_FIELDS = `
   severity
   lastChangeAt
   held
+  pending
   learningEndsAt
   reviewDecision
   reviewedAt
@@ -644,6 +646,7 @@ export const GET_INSIGHTS_UPGRADE = gql`
           details
           files
         }
+        later { ${FINDING_FIELDS} }
       }
     }
   }

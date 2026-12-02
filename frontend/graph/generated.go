@@ -1013,6 +1013,7 @@ type ComplexityRoot struct {
 		Operation          func(childComplexity int) int
 		OperationName      func(childComplexity int) int
 		PreviousVersion    func(childComplexity int) int
+		ReleaseRelation    func(childComplexity int) int
 		RuleKey            func(childComplexity int) int
 		ScopeKey           func(childComplexity int) int
 		Score              func(childComplexity int) int
@@ -1550,6 +1551,7 @@ type ComplexityRoot struct {
 		LastSeen        func(childComplexity int) int
 		LearningEndsAt  func(childComplexity int) int
 		Namespace       func(childComplexity int) int
+		Pending         func(childComplexity int) int
 		PreviousVersion func(childComplexity int) int
 		ReviewDecision  func(childComplexity int) int
 		ReviewedAt      func(childComplexity int) int
@@ -1561,6 +1563,7 @@ type ComplexityRoot struct {
 
 	InsightsUpgradeDetail struct {
 		Changes        func(childComplexity int) int
+		Later          func(childComplexity int) int
 		ReleaseChanges func(childComplexity int) int
 		Upgrade        func(childComplexity int) int
 	}
@@ -7513,6 +7516,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsFinding.PreviousVersion(childComplexity), true
 
+	case "InsightsFinding.releaseRelation":
+		if e.complexity.InsightsFinding.ReleaseRelation == nil {
+			break
+		}
+
+		return e.complexity.InsightsFinding.ReleaseRelation(childComplexity), true
+
 	case "InsightsFinding.ruleKey":
 		if e.complexity.InsightsFinding.RuleKey == nil {
 			break
@@ -10054,6 +10064,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InsightsUpgrade.Namespace(childComplexity), true
 
+	case "InsightsUpgrade.pending":
+		if e.complexity.InsightsUpgrade.Pending == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgrade.Pending(childComplexity), true
+
 	case "InsightsUpgrade.previousVersion":
 		if e.complexity.InsightsUpgrade.PreviousVersion == nil {
 			break
@@ -10109,6 +10126,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InsightsUpgradeDetail.Changes(childComplexity), true
+
+	case "InsightsUpgradeDetail.later":
+		if e.complexity.InsightsUpgradeDetail.Later == nil {
+			break
+		}
+
+		return e.complexity.InsightsUpgradeDetail.Later(childComplexity), true
 
 	case "InsightsUpgradeDetail.releaseChanges":
 		if e.complexity.InsightsUpgradeDetail.ReleaseChanges == nil {
@@ -40725,6 +40749,8 @@ func (ec *executionContext) fieldContext_Insights_findings(ctx context.Context, 
 				return ec.fieldContext_InsightsFinding_previousVersion(ctx, field)
 			case "causedByVersion":
 				return ec.fieldContext_InsightsFinding_causedByVersion(ctx, field)
+			case "releaseRelation":
+				return ec.fieldContext_InsightsFinding_releaseRelation(ctx, field)
 			case "changes":
 				return ec.fieldContext_InsightsFinding_changes(ctx, field)
 			}
@@ -40808,6 +40834,8 @@ func (ec *executionContext) fieldContext_Insights_upgrades(ctx context.Context, 
 				return ec.fieldContext_InsightsUpgrade_lastChangeAt(ctx, field)
 			case "held":
 				return ec.fieldContext_InsightsUpgrade_held(ctx, field)
+			case "pending":
+				return ec.fieldContext_InsightsUpgrade_pending(ctx, field)
 			case "learningEndsAt":
 				return ec.fieldContext_InsightsUpgrade_learningEndsAt(ctx, field)
 			case "reviewDecision":
@@ -40874,6 +40902,8 @@ func (ec *executionContext) fieldContext_Insights_upgrade(ctx context.Context, f
 				return ec.fieldContext_InsightsUpgradeDetail_changes(ctx, field)
 			case "releaseChanges":
 				return ec.fieldContext_InsightsUpgradeDetail_releaseChanges(ctx, field)
+			case "later":
+				return ec.fieldContext_InsightsUpgradeDetail_later(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsUpgradeDetail", field.Name)
 		},
@@ -51198,6 +51228,47 @@ func (ec *executionContext) _InsightsFinding_causedByVersion(ctx context.Context
 }
 
 func (ec *executionContext) fieldContext_InsightsFinding_causedByVersion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsFinding",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsFinding_releaseRelation(ctx context.Context, field graphql.CollectedField, obj *model.InsightsFinding) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsFinding_releaseRelation(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReleaseRelation, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsFinding_releaseRelation(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InsightsFinding",
 		Field:      field,
@@ -67168,6 +67239,50 @@ func (ec *executionContext) fieldContext_InsightsUpgrade_held(_ context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _InsightsUpgrade_pending(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgrade_pending(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Pending, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgrade_pending(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgrade",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _InsightsUpgrade_learningEndsAt(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgrade) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InsightsUpgrade_learningEndsAt(ctx, field)
 	if err != nil {
@@ -67360,6 +67475,8 @@ func (ec *executionContext) fieldContext_InsightsUpgradeDetail_upgrade(_ context
 				return ec.fieldContext_InsightsUpgrade_lastChangeAt(ctx, field)
 			case "held":
 				return ec.fieldContext_InsightsUpgrade_held(ctx, field)
+			case "pending":
+				return ec.fieldContext_InsightsUpgrade_pending(ctx, field)
 			case "learningEndsAt":
 				return ec.fieldContext_InsightsUpgrade_learningEndsAt(ctx, field)
 			case "reviewDecision":
@@ -67458,6 +67575,8 @@ func (ec *executionContext) fieldContext_InsightsUpgradeDetail_changes(_ context
 				return ec.fieldContext_InsightsFinding_previousVersion(ctx, field)
 			case "causedByVersion":
 				return ec.fieldContext_InsightsFinding_causedByVersion(ctx, field)
+			case "releaseRelation":
+				return ec.fieldContext_InsightsFinding_releaseRelation(ctx, field)
 			case "changes":
 				return ec.fieldContext_InsightsFinding_changes(ctx, field)
 			}
@@ -67538,6 +67657,102 @@ func (ec *executionContext) fieldContext_InsightsUpgradeDetail_releaseChanges(_ 
 				return ec.fieldContext_InsightsReleaseChange_files(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InsightsReleaseChange", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InsightsUpgradeDetail_later(ctx context.Context, field graphql.CollectedField, obj *model.InsightsUpgradeDetail) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InsightsUpgradeDetail_later(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Later, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsFinding)
+	fc.Result = res
+	return ec.marshalNInsightsFinding2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsFindingᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InsightsUpgradeDetail_later(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InsightsUpgradeDetail",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "kind":
+				return ec.fieldContext_InsightsFinding_kind(ctx, field)
+			case "service":
+				return ec.fieldContext_InsightsFinding_service(ctx, field)
+			case "namespace":
+				return ec.fieldContext_InsightsFinding_namespace(ctx, field)
+			case "title":
+				return ec.fieldContext_InsightsFinding_title(ctx, field)
+			case "summary":
+				return ec.fieldContext_InsightsFinding_summary(ctx, field)
+			case "operation":
+				return ec.fieldContext_InsightsFinding_operation(ctx, field)
+			case "operationName":
+				return ec.fieldContext_InsightsFinding_operationName(ctx, field)
+			case "identityDimensions":
+				return ec.fieldContext_InsightsFinding_identityDimensions(ctx, field)
+			case "offending":
+				return ec.fieldContext_InsightsFinding_offending(ctx, field)
+			case "score":
+				return ec.fieldContext_InsightsFinding_score(ctx, field)
+			case "severity":
+				return ec.fieldContext_InsightsFinding_severity(ctx, field)
+			case "occurrences":
+				return ec.fieldContext_InsightsFinding_occurrences(ctx, field)
+			case "firstSeen":
+				return ec.fieldContext_InsightsFinding_firstSeen(ctx, field)
+			case "lastSeen":
+				return ec.fieldContext_InsightsFinding_lastSeen(ctx, field)
+			case "status":
+				return ec.fieldContext_InsightsFinding_status(ctx, field)
+			case "transactionId":
+				return ec.fieldContext_InsightsFinding_transactionId(ctx, field)
+			case "signature":
+				return ec.fieldContext_InsightsFinding_signature(ctx, field)
+			case "triggeredClasses":
+				return ec.fieldContext_InsightsFinding_triggeredClasses(ctx, field)
+			case "scopeKey":
+				return ec.fieldContext_InsightsFinding_scopeKey(ctx, field)
+			case "ruleKey":
+				return ec.fieldContext_InsightsFinding_ruleKey(ctx, field)
+			case "version":
+				return ec.fieldContext_InsightsFinding_version(ctx, field)
+			case "previousVersion":
+				return ec.fieldContext_InsightsFinding_previousVersion(ctx, field)
+			case "causedByVersion":
+				return ec.fieldContext_InsightsFinding_causedByVersion(ctx, field)
+			case "releaseRelation":
+				return ec.fieldContext_InsightsFinding_releaseRelation(ctx, field)
+			case "changes":
+				return ec.fieldContext_InsightsFinding_changes(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsFinding", field.Name)
 		},
 	}
 	return fc, nil
@@ -115041,6 +115256,8 @@ func (ec *executionContext) _InsightsFinding(ctx context.Context, sel ast.Select
 			out.Values[i] = ec._InsightsFinding_previousVersion(ctx, field, obj)
 		case "causedByVersion":
 			out.Values[i] = ec._InsightsFinding_causedByVersion(ctx, field, obj)
+		case "releaseRelation":
+			out.Values[i] = ec._InsightsFinding_releaseRelation(ctx, field, obj)
 		case "changes":
 			out.Values[i] = ec._InsightsFinding_changes(ctx, field, obj)
 		default:
@@ -118613,6 +118830,11 @@ func (ec *executionContext) _InsightsUpgrade(ctx context.Context, sel ast.Select
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "pending":
+			out.Values[i] = ec._InsightsUpgrade_pending(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "learningEndsAt":
 			out.Values[i] = ec._InsightsUpgrade_learningEndsAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -118671,6 +118893,11 @@ func (ec *executionContext) _InsightsUpgradeDetail(ctx context.Context, sel ast.
 			}
 		case "releaseChanges":
 			out.Values[i] = ec._InsightsUpgradeDetail_releaseChanges(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "later":
+			out.Values[i] = ec._InsightsUpgradeDetail_later(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

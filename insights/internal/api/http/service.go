@@ -685,7 +685,7 @@ func (a *API) ReviewUpgrade(ctx context.Context, namespace, service, tag string,
 	}
 	held := 0
 	for _, issue := range anomalies {
-		if !issue.HeldForReview {
+		if issue.Relation != "" || !decides(decision, issue.HeldForReview, issue.Status == repo.AnomalyIssueOpen) {
 			continue
 		}
 		if decision == repo.UpgradeAccepted {
@@ -699,7 +699,7 @@ func (a *API) ReviewUpgrade(ctx context.Context, namespace, service, tag string,
 		held++
 	}
 	for _, v := range violations {
-		if !v.HeldForReview {
+		if v.Relation != "" || !decides(decision, v.HeldForReview, v.Status == repo.GuardrailViolationOpen) {
 			continue
 		}
 		if decision == repo.UpgradeAccepted {
@@ -721,6 +721,17 @@ func (a *API) ReviewUpgrade(ctx context.Context, namespace, service, tag string,
 		}
 	}
 	return held, nil
+}
+
+// decides reports whether a release decision acts on one of its findings. Only
+// open findings are decided, so a release reopened by a late change keeps what
+// was already accepted. Accepting covers the attacks shown inside the release
+// too; rejecting reopens what is held, and the feed then shows the attacks.
+func decides(decision repo.UpgradeReviewDecision, held, open bool) bool {
+	if decision == repo.UpgradeAccepted {
+		return open
+	}
+	return held && open
 }
 
 // ListAnomalies is the product API for GET /api/v1/anomalies.

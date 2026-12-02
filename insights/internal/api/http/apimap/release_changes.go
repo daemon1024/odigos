@@ -181,12 +181,14 @@ func statusRank(s apitypes.ReleaseChangeStatus) int {
 	}
 }
 
-func findingStatus(held, learned bool, status string, decided bool) apitypes.ReleaseChangeStatus {
+// A change that arrives after the release was accepted is held like the first
+// ones; a rejected release holds nothing.
+func findingStatus(held, learned bool, status string, rejected bool) apitypes.ReleaseChangeStatus {
 	switch {
-	case held && !decided:
-		return apitypes.Held
 	case learned || status != string(repo.AnomalyIssueOpen):
 		return apitypes.Learned
+	case held && !rejected:
+		return apitypes.Held
 	default:
 		return apitypes.Alerted
 	}
@@ -207,7 +209,7 @@ func libraryName(ns string) string {
 // returns what a called service's own baselines already hold.
 func BuildReleaseChanges(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior) []apitypes.ReleaseChange {
 	r := &releaseChanges{service: u.Service, known: known, byKey: map[string]*releaseChange{}}
-	decided := u.ReviewDecision != ""
+	rejected := u.ReviewDecision == repo.UpgradeRejected
 	evidence := make([]anomalyEvidence, len(anomalies))
 	for i, a := range anomalies {
 		evidence[i] = parseAnomalyEvidence(a.Evidence)
@@ -218,10 +220,10 @@ func BuildReleaseChanges(u repo.Upgrade, anomalies []repo.AnomalyIssue, violatio
 		}
 	}
 	for i, a := range anomalies {
-		r.addAnomaly(a, evidence[i], findingStatus(a.HeldForReview, a.Learned, string(a.Status), decided))
+		r.addAnomaly(a, evidence[i], findingStatus(a.HeldForReview, a.Learned, string(a.Status), rejected))
 	}
 	for _, g := range violations {
-		r.addViolation(g, findingStatus(g.HeldForReview, g.Learned, string(g.Status), decided))
+		r.addViolation(g, findingStatus(g.HeldForReview, g.Learned, string(g.Status), rejected))
 	}
 
 	out := make([]apitypes.ReleaseChange, 0, len(r.byKey))

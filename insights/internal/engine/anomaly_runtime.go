@@ -66,6 +66,7 @@ func (a *anomalyRuntime) record(
 		LastSeen:         now,
 		LastTraceID:      t.TraceID,
 		CausedByTag:      cause.tag,
+		Relation:         cause.relation,
 		HeldForReview:    cause.heldForReview,
 		Learned:          cause.learned,
 		InRelease:        cause.inRelease,

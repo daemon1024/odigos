@@ -26,16 +26,17 @@ func newVersionTracker() *versionTracker {
 	return &versionTracker{bySource: map[int64][]repo.SourceVersion{}}
 }
 
-// upgradeVersion returns tag while it is a recent upgrade of the source, and ""
-// for the source's first version, an older version or a rollback.
-func (v *versionTracker) upgradeVersion(sourceID int64, tag string, now time.Time) string {
+// upgradeVersion returns tag while it is a recent upgrade of the source, with
+// how a finding seen now relates to it, and "" for the source's first version,
+// an older version or a rollback.
+func (v *versionTracker) upgradeVersion(sourceID int64, tag string, now time.Time) (string, repo.ReleaseRelation) {
 	v.mu.RLock()
-	known, upgrade := v.lookup(sourceID, tag, now)
+	known, upgrade, relation := v.lookup(sourceID, tag, now)
 	v.mu.RUnlock()
 	if !known {
 		v.mu.Lock()
 		// Another trace may have added it since the read.
-		if known, upgrade = v.lookup(sourceID, tag, now); !known {
+		if known, upgrade, relation = v.lookup(sourceID, tag, now); !known {
 			versions := v.bySource[sourceID]
 			v.bySource[sourceID] = keepNewestVersions(append(versions, repo.SourceVersion{SourceID: sourceID, Tag: tag, FirstSeen: now, LastSeen: now}))
 			// A source's first tag is where its history starts, not an upgrade.
@@ -44,19 +45,20 @@ func (v *versionTracker) upgradeVersion(sourceID int64, tag string, now time.Tim
 		v.mu.Unlock()
 	}
 	if !upgrade {
-		return ""
+		return "", ""
 	}
-	return tag
+	return tag, relation
 }
 
 // Caller holds v.mu.
-func (v *versionTracker) lookup(sourceID int64, tag string, now time.Time) (known, upgrade bool) {
+func (v *versionTracker) lookup(sourceID int64, tag string, now time.Time) (known, upgrade bool, relation repo.ReleaseRelation) {
 	versions := v.bySource[sourceID]
 	i := slices.IndexFunc(versions, func(sv repo.SourceVersion) bool { return sv.Tag == tag })
 	if i < 0 {
-		return false, false
+		return false, false, ""
 	}
-	return true, i > 0 && now.Sub(versions[i].FirstSeen) < repo.UpgradeWindow
+	relation, recent := repo.ReleaseRelationAt(now.Sub(versions[i].FirstSeen))
+	return true, i > 0 && recent, relation
 }
 
 // replace loads the versions every replica stored, so all replicas agree when
@@ -96,11 +98,24 @@ func keepNewestVersions(versions []repo.SourceVersion) []repo.SourceVersion {
 	return versions
 }
 
+// imageTag is the tag of the image a span's container runs. Odigos agents report
+// it as a string; the collector's k8sattributes processor only as a one-element
+// array under the plural key.
+func imageTag(resource map[string]string) string {
+	if tag := resource[semconv.ContainerImageTag]; tag != "" {
+		return tag
+	}
+	return resource[semconv.ContainerImageTags]
+}
+
 // upgradeCause is the upgrade that caused a finding, and whether the policy
 // holds the finding for review or learns it.
 type upgradeCause struct {
-	sourceID      int64
-	tag           string
+	sourceID int64
+	tag      string
+	// relation is set once the upgrade's window is over: the finding only refers
+	// to it and is never held, learned or shown inside it.
+	relation      repo.ReleaseRelation
 	heldForReview bool
 	learned       bool
 	inRelease     bool
@@ -111,15 +126,16 @@ func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
 	if span == nil {
 		return upgradeCause{}
 	}
-	tag := span.ResourceAttrs[semconv.ContainerImageTag]
+	tag := imageTag(span.ResourceAttrs)
 	if tag == "" {
 		return upgradeCause{}
 	}
 	sourceID := repo.HashSourceID(span.SourceIdentity)
-	if e.versions.upgradeVersion(sourceID, tag, e.clock()) == "" {
+	upgrade, relation := e.versions.upgradeVersion(sourceID, tag, e.clock())
+	if upgrade == "" {
 		return upgradeCause{}
 	}
-	return upgradeCause{sourceID: sourceID, tag: tag}
+	return upgradeCause{sourceID: sourceID, tag: tag, relation: relation}
 }
 
 // findingCause applies the policy's upgrade mode to a finding of a release:
@@ -127,7 +143,7 @@ func (e *Engine) upgradeCauseOf(span *Span) upgradeCause {
 // alerts from inside its release.
 func (e *Engine) findingCause(span *Span, tx repo.Transaction, attack bool) upgradeCause {
 	cause := e.upgradeCauseOf(span)
-	if cause.tag == "" {
+	if cause.tag == "" || cause.relation != "" {
 		return cause
 	}
 	policy, ok := e.resolveAlertPolicy(tx)

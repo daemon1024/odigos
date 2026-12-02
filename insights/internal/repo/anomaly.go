@@ -29,6 +29,7 @@ type AnomalyIssue struct {
 	Status           AnomalyIssueStatus
 	// The tag of the upgrade that introduced the issue, if any.
 	CausedByTag   string
+	Relation      ReleaseRelation
 	HeldForReview bool
 	Learned       bool
 }
@@ -52,6 +53,7 @@ type AnomalyOccurrence struct {
 	LastTraceID      string
 	// The upgrade tag of the earliest firing in the batch, if any.
 	CausedByTag   string
+	Relation      ReleaseRelation
 	HeldForReview bool
 	// Learned is accepted on arrival: an auto-learned upgrade change.
 	Learned bool

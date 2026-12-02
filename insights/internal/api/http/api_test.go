@@ -8,6 +8,29 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
+// Accepting a release must not leave an attack open inside it; rejecting only
+// reopens what the release held.
+func TestDecides(t *testing.T) {
+	cases := []struct {
+		name       string
+		decision   repo.UpgradeReviewDecision
+		held, open bool
+		want       bool
+	}{
+		{"accept a held change", repo.UpgradeAccepted, true, true, true},
+		{"accept an open attack", repo.UpgradeAccepted, false, true, true},
+		{"accept skips what is already learned or accepted", repo.UpgradeAccepted, false, false, false},
+		{"reject a held change", repo.UpgradeRejected, true, true, true},
+		{"reject leaves an attack as it is", repo.UpgradeRejected, false, true, false},
+		{"reject keeps what an earlier accept decided", repo.UpgradeRejected, true, false, false},
+	}
+	for _, c := range cases {
+		if got := decides(c.decision, c.held, c.open); got != c.want {
+			t.Errorf("%s: decides = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestTransactionActiveWindowFromParams(t *testing.T) {
 	t.Run("no params defaults to 7d", func(t *testing.T) {
 		since, until, err := transactionActiveWindowFromParams(0, "", "")

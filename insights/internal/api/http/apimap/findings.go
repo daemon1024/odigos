@@ -296,6 +296,7 @@ func FindingFromAnomaly(a repo.AnomalyIssue) apitypes.Finding {
 		Signature:          a.Signature,
 		TriggeredClasses:   classes,
 		CausedByVersion:    a.CausedByTag,
+		ReleaseRelation:    releaseRelation(a.CausedByTag, a.Relation),
 	}
 }
 
@@ -319,16 +320,19 @@ func FindingFromUpgrade(u repo.Upgrade, now time.Time) apitypes.Finding {
 	}
 }
 
-// UpgradeStatus is open until the upgrade is reviewed. An upgrade that holds
-// nothing for review closes on its own repo.UpgradeFindingOpenFor after its
-// window.
+// UpgradeStatus is open while the upgrade has a change that needs a decision,
+// so an accepted one reopens when a new change arrives in its window. With
+// nothing to decide it is open until reviewed, and closes on its own
+// repo.UpgradeFindingOpenFor after its window.
 func UpgradeStatus(u repo.Upgrade, now time.Time) string {
 	switch {
-	case u.ReviewDecision == repo.UpgradeAccepted:
-		return string(repo.AnomalyIssueAccepted)
 	case u.ReviewDecision == repo.UpgradeRejected:
 		return string(repo.AnomalyIssueDismissed)
-	case u.Held == 0 && now.After(u.FirstSeen.Add(repo.UpgradeWindow+repo.UpgradeFindingOpenFor)):
+	case u.Pending > 0:
+		return string(repo.AnomalyIssueOpen)
+	case u.ReviewDecision == repo.UpgradeAccepted:
+		return string(repo.AnomalyIssueAccepted)
+	case now.After(u.FirstSeen.Add(repo.UpgradeWindow + repo.UpgradeFindingOpenFor)):
 		return string(repo.AnomalyIssueAccepted)
 	default:
 		return string(repo.AnomalyIssueOpen)
@@ -355,6 +359,7 @@ func FromUpgrade(u repo.Upgrade) apitypes.Upgrade {
 		Score:           u.MaxScore,
 		Severity:        severityFor(u.MaxScore),
 		Held:            u.Held,
+		Pending:         u.Pending,
 		LearningEndsAt:  u.FirstSeen.Add(repo.UpgradeWindow),
 	}
 	if u.Changes > 0 {
@@ -376,6 +381,10 @@ func UpgradeList(in []repo.Upgrade) apitypes.UpgradeList {
 }
 
 func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations []repo.GuardrailViolationGroup, known func(service string) ServiceBehavior) apitypes.UpgradeDetail {
+	// Findings that only refer to the release are not its changes: the possibly
+	// related ones are listed apart, the rest belong to the feed alone.
+	anomalies, laterAnomalies := partitionByRelation(anomalies, func(a repo.AnomalyIssue) repo.ReleaseRelation { return a.Relation })
+	violations, laterViolations := partitionByRelation(violations, func(v repo.GuardrailViolationGroup) repo.ReleaseRelation { return v.Relation })
 	rows := make([]apitypes.Finding, 0, len(anomalies)+len(violations))
 	for _, a := range anomalies {
 		rows = append(rows, FindingFromAnomaly(a))
@@ -383,8 +392,31 @@ func FromUpgradeDetail(u repo.Upgrade, anomalies []repo.AnomalyIssue, violations
 	for _, v := range violations {
 		rows = append(rows, FindingFromViolation(v))
 	}
-	slices.SortStableFunc(rows, func(a, b apitypes.Finding) int { return b.Score - a.Score })
-	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows, ReleaseChanges: BuildReleaseChanges(u, anomalies, violations, known)}
+	later := make([]apitypes.Finding, 0, len(laterAnomalies)+len(laterViolations))
+	for _, a := range laterAnomalies {
+		later = append(later, FindingFromAnomaly(a))
+	}
+	for _, v := range laterViolations {
+		later = append(later, FindingFromViolation(v))
+	}
+	byScore := func(a, b apitypes.Finding) int { return b.Score - a.Score }
+	slices.SortStableFunc(rows, byScore)
+	slices.SortStableFunc(later, byScore)
+	return apitypes.UpgradeDetail{Upgrade: FromUpgrade(u), Changes: rows, Later: later, ReleaseChanges: BuildReleaseChanges(u, anomalies, violations, known)}
+}
+
+// partitionByRelation splits a release's findings into its own changes and the
+// possibly related ones.
+func partitionByRelation[T any](findings []T, relation func(T) repo.ReleaseRelation) (own, possible []T) {
+	for _, f := range findings {
+		switch relation(f) {
+		case "":
+			own = append(own, f)
+		case repo.ReleasePossiblyRelated:
+			possible = append(possible, f)
+		}
+	}
+	return own, possible
 }
 
 // FindingFromViolation flattens a guardrail violation into a unified Finding row.
@@ -405,6 +437,19 @@ func FindingFromViolation(g repo.GuardrailViolationGroup) apitypes.Finding {
 		ScopeKey:        g.ScopeKey,
 		RuleKey:         string(g.RuleKey),
 		CausedByVersion: g.CausedByTag,
+		ReleaseRelation: releaseRelation(g.CausedByTag, g.Relation),
+	}
+}
+
+// releaseRelation is empty for a finding no recent release is named on.
+func releaseRelation(tag string, relation repo.ReleaseRelation) apitypes.ReleaseRelation {
+	switch {
+	case tag == "":
+		return ""
+	case relation == "":
+		return apitypes.Related
+	default:
+		return apitypes.ReleaseRelation(relation)
 	}
 }
 

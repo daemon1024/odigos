@@ -546,6 +546,12 @@ type InsightsFinding {
   """
   causedByVersion: String
   """
+  How the finding relates to causedByVersion, by how long after that version
+  first ran it was first seen: related (24h, the release's own change),
+  possible (24h to 48h) or context (48h to 96h).
+  """
+  releaseRelation: String
+  """
   Upgrades: how many findings the upgrade caused.
   """
   changes: Int
@@ -1977,6 +1983,11 @@ type InsightsUpgrade {
   How many changes are held for review. More than 0 means it waits for a decision.
   """
   held: Int!
+  """
+  How many changes still need a decision: open, and held for review or alerted.
+  More than 0 keeps the release open, and reopens one already accepted.
+  """
+  pending: Int!
   learningEndsAt: String!
   """
   Empty while undecided, else accepted or rejected.
@@ -1989,6 +2000,11 @@ type InsightsUpgradeDetail {
   upgrade: InsightsUpgrade!
   changes: [InsightsFinding!]!
   releaseChanges: [InsightsReleaseChange!]!
+  """
+  Findings first seen 24h to 48h after the release, possibly related to it.
+  Ordinary findings in the feed, not changes of the release.
+  """
+  later: [InsightsFinding!]!
 }
 
 type InsightsReleaseChange {

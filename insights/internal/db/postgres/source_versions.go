@@ -74,13 +74,21 @@ func (r *Repo) ListServiceVersions(ctx context.Context, namespace, service strin
 
 // An anomaly is always its own source's change; a violation can be another
 // source's (a new caller).
-const upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max_score, a.last_seen, a.held_for_review
+// pending is a change that still needs a decision: open, and hidden inside the
+// release because it is held for review or an attack.
+var upgradeCausedFindings = `SELECT t.source_id, a.caused_by_tag AS tag, a.max_score, a.last_seen, a.held_for_review,
+		` + pendingExpr("a") + ` AS pending
 	FROM anomaly_issues AS a JOIN transactions AS t ON t.transaction_id = a.transaction_id
-	WHERE a.caused_by_tag <> ''
+	WHERE a.caused_by_tag <> '' AND a.release_relation = ''
 	UNION ALL
-	SELECT caused_by_source_id, caused_by_tag, max_score, last_seen, held_for_review
-	FROM guardrail_violations
-	WHERE caused_by_tag <> ''`
+	SELECT g.caused_by_source_id, g.caused_by_tag, g.max_score, g.last_seen, g.held_for_review,
+		` + pendingExpr("g") + `
+	FROM guardrail_violations AS g
+	WHERE g.caused_by_tag <> '' AND g.release_relation = ''`
+
+func pendingExpr(alias string) string {
+	return fmt.Sprintf(`(%[1]s.held_for_review OR %[1]s.in_release) AND NOT (%[2]s) AND NOT (%[3]s)`, alias, terminalExpr(alias), dismissedExpr(alias))
+}
 
 // ListUpgrades matches every namespace or service when that argument is empty.
 // Only k8s sources carry an image tag.
@@ -88,7 +96,8 @@ func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]r
 	upgrades, err := queryRows(ctx, r.pool, "list upgrades",
 		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, k.namespace, s.service, k.container_name,
 			count(c.tag), COALESCE(max(c.max_score), 0), COALESCE(max(c.last_seen), 'epoch'),
-			count(c.tag) FILTER (WHERE c.held_for_review), v.review_decision, v.reviewed_at
+			count(c.tag) FILTER (WHERE c.held_for_review AND c.pending AND v.review_decision <> '`+string(repo.UpgradeRejected)+`'),
+			count(c.tag) FILTER (WHERE c.pending AND v.review_decision <> '`+string(repo.UpgradeRejected)+`'), v.review_decision, v.reviewed_at
 		 FROM source_versions AS v
 		 JOIN k8s_source_identity AS k ON k.source_id = v.source_id
 		 JOIN LATERAL (SELECT min(service) AS service FROM transactions WHERE source_id = v.source_id) AS s ON TRUE
@@ -99,7 +108,7 @@ func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]r
 		func(s rowScanner) (repo.Upgrade, error) {
 			var u repo.Upgrade
 			err := s.Scan(&u.SourceID, &u.Tag, &u.FirstSeen, &u.LastSeen, &u.Namespace, &u.Service, &u.ContainerName,
-				&u.Changes, &u.MaxScore, &u.LastChangeAt, &u.Held, &u.ReviewDecision, &u.ReviewedAt)
+				&u.Changes, &u.MaxScore, &u.LastChangeAt, &u.Held, &u.Pending, &u.ReviewDecision, &u.ReviewedAt)
 			return u, err
 		},
 		namespace, service)

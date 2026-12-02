@@ -12,26 +12,53 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
+// Odigos agents report the tag as a string; the k8sattributes processor only as
+// the plural array, decoded to its first element. The string wins when both are set.
+func TestImageTag(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		resource map[string]string
+		want     string
+	}{
+		{"singular", map[string]string{semconv.ContainerImageTag: "2.4.1"}, "2.4.1"},
+		{"plural only", map[string]string{semconv.ContainerImageTags: "2.4.1"}, "2.4.1"},
+		{"both", map[string]string{semconv.ContainerImageTag: "2.4.1", semconv.ContainerImageTags: "2.4.0"}, "2.4.1"},
+		{"neither", map[string]string{}, ""},
+	} {
+		if got := imageTag(tc.resource); got != tc.want {
+			t.Errorf("%s: imageTag = %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestVersionTracker_UpgradeVersion(t *testing.T) {
 	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
 	v := newVersionTracker()
 
-	if got := v.upgradeVersion(1, "2.4.0", t0); got != "" {
+	if got, _ := v.upgradeVersion(1, "2.4.0", t0); got != "" {
 		t.Errorf("a source's first tag = %q, want not an upgrade", got)
 	}
-	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour)); got != "2.4.1" {
-		t.Errorf("new tag = %q, want 2.4.1", got)
+	released := t0.Add(time.Hour)
+	for _, tc := range []struct {
+		name     string
+		age      time.Duration
+		tag      string
+		relation repo.ReleaseRelation
+	}{
+		{"new tag", 0, "2.4.1", ""},
+		{"inside its window", repo.UpgradeWindow - time.Second, "2.4.1", ""},
+		{"after its window", repo.UpgradeWindow, "2.4.1", repo.ReleasePossiblyRelated},
+		{"a day after its window", repo.UpgradePossibleWindow, "2.4.1", repo.ReleaseContext},
+		{"too old to refer to", repo.UpgradeContextWindow, "", ""},
+	} {
+		if tag, relation := v.upgradeVersion(1, "2.4.1", released.Add(tc.age)); tag != tc.tag || relation != tc.relation {
+			t.Errorf("%s: upgrade = %q %q, want %q %q", tc.name, tag, relation, tc.tag, tc.relation)
+		}
 	}
-	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+repo.UpgradeWindow-time.Second)); got != "2.4.1" {
-		t.Errorf("new tag inside its window = %q, want 2.4.1", got)
-	}
-	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+repo.UpgradeWindow)); got != "" {
-		t.Errorf("new tag after its window = %q, want not an upgrade", got)
-	}
-	if got := v.upgradeVersion(1, "2.4.0", t0.Add(2*time.Hour)); got != "" {
+	if got, _ := v.upgradeVersion(1, "2.4.0", t0.Add(2*time.Hour)); got != "" {
 		t.Errorf("rollback to the first version = %q, want not an upgrade", got)
 	}
-	if got := v.upgradeVersion(2, "2.4.1", t0); got != "" {
+	if got, _ := v.upgradeVersion(2, "2.4.1", t0); got != "" {
 		t.Errorf("another source's first tag = %q, want not an upgrade", got)
 	}
 }
@@ -43,7 +70,7 @@ func TestVersionTracker_KeepsNewestVersions(t *testing.T) {
 		v.upgradeVersion(1, tag, t0.Add(time.Duration(i)*time.Minute))
 	}
 	// 1.0 was dropped, so 1.1 is now the oldest kept: where history starts.
-	if got := v.upgradeVersion(1, "1.1", t0.Add(10*time.Minute)); got != "" {
+	if got, _ := v.upgradeVersion(1, "1.1", t0.Add(10*time.Minute)); got != "" {
 		t.Errorf("oldest kept version = %q, want not an upgrade", got)
 	}
 	if got := len(v.bySource[1]); got != repo.MaxVersionsPerSource {
@@ -63,11 +90,11 @@ func TestVersionTracker_ReplaceTakesStoredFirstSeen(t *testing.T) {
 		{SourceID: 1, Tag: "2.4.1", FirstSeen: t0.Add(-repo.UpgradeWindow)},
 	})
 
-	if got := v.upgradeVersion(1, "2.4.1", t0); got != "" {
-		t.Errorf("2.4.1 after the stored window = %q, want not an upgrade", got)
+	if _, relation := v.upgradeVersion(1, "2.4.1", t0); relation != repo.ReleasePossiblyRelated {
+		t.Errorf("2.4.1 after the stored window = %q, want only possibly related", relation)
 	}
-	if got := v.upgradeVersion(1, "2.5.0", t0); got != "2.5.0" {
-		t.Errorf("unflushed local 2.5.0 = %q, want it kept as an upgrade", got)
+	if got, relation := v.upgradeVersion(1, "2.5.0", t0); got != "2.5.0" || relation != "" {
+		t.Errorf("unflushed local 2.5.0 = %q %q, want it kept as an upgrade", got, relation)
 	}
 }
 
@@ -178,8 +205,8 @@ func TestEngine_FindingCauseFollowsTheUpgradeMode(t *testing.T) {
 	attrs := k8sResourceAttrs("shop")
 	attrs[semconv.ContainerImageTag] = "2.4.1"
 	for _, tc := range []struct {
-		name        string
-		mode        repo.UpgradeMode
+		name          string
+		mode          repo.UpgradeMode
 		attack        bool
 		wantHeld      bool
 		wantLearned   bool
@@ -208,6 +235,43 @@ func TestEngine_FindingCauseFollowsTheUpgradeMode(t *testing.T) {
 				t.Errorf("cause = %+v, want 2.4.1 held=%v learned=%v inRelease=%v", cause, tc.wantHeld, tc.wantLearned, tc.wantInRelease)
 			}
 		})
+	}
+}
+
+// Once a release's window is over its new findings are ordinary ones that only
+// name it: never held, learned or shown inside it, whatever the mode.
+func TestEngine_FindingAfterTheWindowOnlyRefersToTheRelease(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	attrs := k8sResourceAttrs("shop")
+	attrs[semconv.ContainerImageTag] = "2.4.1"
+	for _, tc := range []struct {
+		name     string
+		age      time.Duration
+		tag      string
+		relation repo.ReleaseRelation
+	}{
+		{"30h after the release", 30 * time.Hour, "2.4.1", repo.ReleasePossiblyRelated},
+		{"60h after the release", 60 * time.Hour, "2.4.1", repo.ReleaseContext},
+		{"100h after the release", 100 * time.Hour, "", ""},
+	} {
+		for _, mode := range []repo.UpgradeMode{repo.UpgradeModeReview, repo.UpgradeModeAutoLearn} {
+			for _, attack := range []bool{false, true} {
+				eng := New(newFakeRepo(), nil, nil, alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1, UpgradeMode: mode}))
+				eng.clock = func() time.Time { return t0 }
+				span := &Span{ResourceAttrs: attrs, SourceIdentity: eng.sourceIdentity(attrs)}
+				sourceID := repo.HashSourceID(span.SourceIdentity)
+				eng.versions.replace([]repo.SourceVersion{
+					{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-30 * 24 * time.Hour)},
+					{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0.Add(-tc.age)},
+				})
+				tx := repo.NewTransaction("checkout", "shop", "POST /refunds", repo.KindHTTP, span.SourceIdentity)
+
+				cause := eng.findingCause(span, tx, attack)
+				if cause.tag != tc.tag || cause.relation != tc.relation || cause.heldForReview || cause.learned || cause.inRelease {
+					t.Errorf("%s, %s, attack=%v: cause = %+v, want %q %q and nothing held, learned or in the release", tc.name, mode, attack, cause, tc.tag, tc.relation)
+				}
+			}
+		}
 	}
 }
 

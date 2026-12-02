@@ -670,6 +670,7 @@ func FindingToModel(finding Finding) *model.InsightsFinding {
 		Version:            finding.Version,
 		PreviousVersion:    finding.PreviousVersion,
 		CausedByVersion:    finding.CausedByVersion,
+		ReleaseRelation:    finding.ReleaseRelation,
 		Changes:            finding.Changes,
 	}
 }
@@ -688,6 +689,7 @@ func UpgradeToModel(upgrade Upgrade) *model.InsightsUpgrade {
 		Severity:        SeverityToModel(upgrade.Severity),
 		LastChangeAt:    upgrade.LastChangeAt,
 		Held:            upgrade.Held,
+		Pending:         upgrade.Pending,
 		LearningEndsAt:  upgrade.LearningEndsAt,
 		ReviewDecision:  upgrade.ReviewDecision,
 		ReviewedAt:      upgrade.ReviewedAt,
@@ -703,6 +705,7 @@ func UpgradeDetailToModel(detail UpgradeDetail) *model.InsightsUpgradeDetail {
 		Upgrade:        UpgradeToModel(detail.Upgrade),
 		Changes:        FindingsToModel(detail.Changes),
 		ReleaseChanges: mapSlice(detail.ReleaseChanges, ReleaseChangeToModel),
+		Later:          FindingsToModel(detail.Later),
 	}
 }
 

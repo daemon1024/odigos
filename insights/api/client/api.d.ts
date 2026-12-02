@@ -1325,8 +1325,10 @@ export interface components {
              * @description When a credited finding was last active; omitted when there are none.
              */
             last_change_at?: string;
-            /** @description How many of the changes are held for review. More than 0 means it waits for a decision. */
+            /** @description How many of the changes are held for review and still undecided. More than 0 means it waits for a decision. */
             held: number;
+            /** @description How many of the changes still need a decision: open, and held for review or alerted. More than 0 keeps the release open, and reopens one that was already accepted. */
+            pending: number;
             /**
              * Format: date-time
              * @description When the upgrade's window ends. Until then its changes are learned or held.
@@ -1343,8 +1345,15 @@ export interface components {
             count: number;
             items: components["schemas"]["Upgrade"][];
         };
+        /**
+         * @description How a finding relates to `caused_by_version`, by how long after that version first ran the finding was first seen. related: within 24h, the release's own change. possible: 24h to 48h, an ordinary finding that may come from the release. context: 48h to 96h, an ordinary finding that only mentions the release.
+         * @enum {string}
+         */
+        ReleaseRelation: "related" | "possible" | "context";
         UpgradeDetail: {
             upgrade: components["schemas"]["Upgrade"];
+            /** @description Findings first seen 24h to 48h after the release, possibly related to it. They are ordinary findings in the feed, not changes of the release. Worst first. */
+            later: components["schemas"]["Finding"][];
             /** @description The findings credited to the upgrade, worst first. */
             changes: components["schemas"]["Finding"][];
             /** @description The same findings grouped by what changed in the code: each new call, endpoint or egress of the released service is one change, with what happened because of it nested inside. Worst first. */
@@ -2175,6 +2184,7 @@ export interface components {
             previous_version?: string;
             /** @description Anomalies and violations. The upgrade (container.image.tag) that caused the finding, omitted when it did not come from a recent upgrade. A caller violation is caused by the caller's upgrade (its `offending` service). */
             caused_by_version?: string;
+            release_relation?: components["schemas"]["ReleaseRelation"];
             /** @description Upgrades only. How many findings are credited to the upgrade. */
             changes?: number;
         };

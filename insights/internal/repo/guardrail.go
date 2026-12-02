@@ -188,6 +188,7 @@ type GuardrailViolationHit struct {
 	// caller, the service's own otherwise.
 	CausedBySourceID int64
 	CausedByTag      string
+	Relation         ReleaseRelation
 	HeldForReview    bool
 	// Learned is accepted on arrival: an auto-learned upgrade change.
 	Learned bool
@@ -245,6 +246,7 @@ type GuardrailViolationGroup struct {
 	Status      GuardrailViolationStatus
 	// Possibly another service's upgrade (the caller's).
 	CausedByTag   string
+	Relation      ReleaseRelation
 	HeldForReview bool
 	Learned       bool
 	// Operation is the service's transaction a sample of the violation was

@@ -155,6 +155,9 @@ CREATE TABLE IF NOT EXISTS anomaly_issues (
     -- The tag of the transaction's source upgrade (a source_versions row) the first
     -- occurrence came from; empty when it did not come from a recent upgrade.
     caused_by_tag     text NOT NULL DEFAULT '',
+    -- '' while the finding is that release's own change (its first 24h);
+    -- 'possible' or 'context' once it only refers to the release.
+    release_relation  text NOT NULL DEFAULT '',
     -- Hidden from the feed and notifications until the upgrade that caused it
     -- is accepted or rejected.
     held_for_review   boolean NOT NULL DEFAULT false,
@@ -206,6 +209,7 @@ CREATE TABLE IF NOT EXISTS guardrail_violations (
     -- allowed_callers, the service's own otherwise.
     caused_by_source_id bigint NOT NULL DEFAULT 0,
     caused_by_tag       text NOT NULL DEFAULT '',
+    release_relation    text NOT NULL DEFAULT '',
     -- As in anomaly_issues.
     held_for_review     boolean NOT NULL DEFAULT false,
     learned             boolean NOT NULL DEFAULT false,

@@ -9,6 +9,38 @@ const MaxVersionsPerSource = 3
 // changes it causes are credited to that version.
 const UpgradeWindow = 24 * time.Hour
 
+// After UpgradeWindow a version's new findings are ordinary ones that only
+// refer to it: as possibly related until UpgradePossibleWindow, then as context
+// until UpgradeContextWindow.
+const (
+	UpgradePossibleWindow = 48 * time.Hour
+	UpgradeContextWindow  = 96 * time.Hour
+)
+
+// ReleaseRelation is how a finding relates to the version it names. Empty for
+// the version's own change, found inside UpgradeWindow.
+type ReleaseRelation string
+
+const (
+	ReleasePossiblyRelated ReleaseRelation = "possible"
+	ReleaseContext         ReleaseRelation = "context"
+)
+
+// ReleaseRelationAt is the relation of a finding first seen age after its
+// version; ok is false once the version is too old to refer to.
+func ReleaseRelationAt(age time.Duration) (relation ReleaseRelation, ok bool) {
+	switch {
+	case age < UpgradeWindow:
+		return "", true
+	case age < UpgradePossibleWindow:
+		return ReleasePossiblyRelated, true
+	case age < UpgradeContextWindow:
+		return ReleaseContext, true
+	default:
+		return "", false
+	}
+}
+
 // UpgradeFindingOpenFor is how long an upgrade finding stays open after its
 // window ends, unless it holds findings for review.
 const UpgradeFindingOpenFor = 7 * 24 * time.Hour
@@ -32,8 +64,10 @@ type Upgrade struct {
 	Changes      int
 	MaxScore     int
 	LastChangeAt time.Time
-	// How many of the changes are held for review.
-	Held           int
+	// How many of the changes are held for review and still undecided.
+	Held int
+	// How many changes still need a decision: open, and held or alerted.
+	Pending        int
 	ReviewDecision UpgradeReviewDecision
 	ReviewedAt     time.Time
 }

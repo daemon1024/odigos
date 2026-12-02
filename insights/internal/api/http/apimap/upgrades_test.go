@@ -34,9 +34,13 @@ func TestUpgradeStatus(t *testing.T) {
 	closesAt := t0.Add(repo.UpgradeWindow + repo.UpgradeFindingOpenFor)
 	learned := repo.Upgrade{SourceVersion: repo.SourceVersion{FirstSeen: t0}, Changes: 3}
 	held := learned
-	held.Held = 2
+	held.Held, held.Pending = 2, 2
 	rejected := held
 	rejected.ReviewDecision = repo.UpgradeRejected
+	accepted := learned
+	accepted.Held, accepted.ReviewDecision = 2, repo.UpgradeAccepted
+	reopened := accepted
+	reopened.Pending = 1
 	for _, tc := range []struct {
 		name string
 		u    repo.Upgrade
@@ -47,6 +51,8 @@ func TestUpgradeStatus(t *testing.T) {
 		{name: "learned, closes on its own", u: learned, now: closesAt.Add(time.Second), want: "accepted"},
 		{name: "held never closes on its own", u: held, now: closesAt.Add(365 * 24 * time.Hour), want: "open"},
 		{name: "rejected", u: rejected, now: t0, want: "dismissed"},
+		{name: "accepted", u: accepted, now: t0, want: "accepted"},
+		{name: "accepted, reopened by a new change", u: reopened, now: t0, want: "open"},
 	} {
 		if got := UpgradeStatus(tc.u, tc.now); got != tc.want {
 			t.Errorf("%s: status = %q, want %q", tc.name, got, tc.want)

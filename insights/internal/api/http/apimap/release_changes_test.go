@@ -147,11 +147,41 @@ func TestBuildReleaseChanges_Status(t *testing.T) {
 		{name: "held for review", finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.Held},
 		{name: "rejected alerts", decision: repo.UpgradeRejected, finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.Alerted},
 		{name: "attack alerts", finding: newCallee(false, false, repo.GuardrailViolationOpen), want: apitypes.Alerted},
+		{name: "accepted with the release", decision: repo.UpgradeAccepted, finding: newCallee(true, false, repo.GuardrailViolationAccepted), want: apitypes.Learned},
+		{name: "arrived after the release was accepted", decision: repo.UpgradeAccepted, finding: newCallee(true, false, repo.GuardrailViolationOpen), want: apitypes.Held},
 	} {
 		got := BuildReleaseChanges(repo.Upgrade{Service: "checkout", ReviewDecision: tc.decision}, nil, []repo.GuardrailViolationGroup{tc.finding},
 			func(string) ServiceBehavior { return ServiceBehavior{} })
 		if len(got) != 1 || got[0].Status != tc.want {
 			t.Errorf("%s: changes = %+v, want status %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A release's drawer shows its own changes and lists the possibly related
+// later findings apart. A finding that only mentions the release is in neither.
+func TestFromUpgradeDetail_SplitsLaterFindings(t *testing.T) {
+	own := repo.AnomalyIssue{TransactionID: 7, Signature: "own", Operation: "POST /refunds", Occurrences: 3, MaxScore: 60, Status: repo.AnomalyIssueOpen, HeldForReview: true,
+		TriggeredClasses: []repo.DeviationClass{repo.D7PayloadSize}}
+	later := repo.AnomalyIssue{TransactionID: 7, Signature: "later", MaxScore: 90, Status: repo.AnomalyIssueOpen, CausedByTag: "2.4.1", Relation: repo.ReleasePossiblyRelated}
+	context := repo.AnomalyIssue{TransactionID: 7, Signature: "context", MaxScore: 90, Status: repo.AnomalyIssueOpen, CausedByTag: "2.4.1", Relation: repo.ReleaseContext}
+	callee := repo.GuardrailViolationGroup{Service: "checkout", ScopeKey: "shop/checkout", RuleKey: risk.RuleAllowedCallees, Offending: "fraud", Occurrences: 1, MaxScore: 50,
+		HeldForReview: true, Status: repo.GuardrailViolationOpen}
+	laterCallee := callee
+	laterCallee.Offending, laterCallee.CausedByTag, laterCallee.Relation = "ledger", "2.4.1", repo.ReleasePossiblyRelated
+
+	got := FromUpgradeDetail(repo.Upgrade{Service: "checkout"}, []repo.AnomalyIssue{own, later, context},
+		[]repo.GuardrailViolationGroup{callee, laterCallee}, func(string) ServiceBehavior { return ServiceBehavior{} })
+
+	if len(got.Changes) != 2 || len(got.ReleaseChanges) != 2 {
+		t.Errorf("changes = %+v, release changes = %+v, want the release's own two", got.Changes, got.ReleaseChanges)
+	}
+	if len(got.Later) != 2 {
+		t.Fatalf("later = %+v, want the two possibly related", got.Later)
+	}
+	for _, f := range got.Later {
+		if f.ReleaseRelation != apitypes.Possible {
+			t.Errorf("later %s relation = %q, want possible", f.Title, f.ReleaseRelation)
 		}
 	}
 }

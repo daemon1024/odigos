@@ -311,6 +311,7 @@ type Finding struct {
 	Version            *string                    `json:"version,omitempty"`
 	PreviousVersion    *string                    `json:"previous_version,omitempty"`
 	CausedByVersion    *string                    `json:"caused_by_version,omitempty"`
+	ReleaseRelation    *string                    `json:"release_relation,omitempty"`
 	Changes            *int                       `json:"changes,omitempty"`
 }
 
@@ -328,6 +329,7 @@ type Upgrade struct {
 	Severity        Severity `json:"severity"`
 	LastChangeAt    *string  `json:"last_change_at,omitempty"`
 	Held            int      `json:"held"`
+	Pending         int      `json:"pending"`
 	LearningEndsAt  string   `json:"learning_ends_at"`
 	ReviewDecision  string   `json:"review_decision"`
 	ReviewedAt      *string  `json:"reviewed_at,omitempty"`
@@ -337,6 +339,7 @@ type UpgradeDetail struct {
 	Upgrade        Upgrade         `json:"upgrade"`
 	Changes        []Finding       `json:"changes"`
 	ReleaseChanges []ReleaseChange `json:"release_changes"`
+	Later          []Finding       `json:"later"`
 }
 
 type ReleaseChange struct {
