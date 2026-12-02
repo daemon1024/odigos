@@ -71,7 +71,6 @@
                 "group": "CLI Reference",
                 "pages": [
                   "enterprise/cli/odigos",
-                  "enterprise/cli/odigos_describe",
                   "enterprise/cli/odigos_diagnose",
                   "enterprise/cli/odigos_install",
                   "enterprise/cli/odigos_pro",
@@ -387,12 +386,6 @@
             "hidden": true,
             "pages": [
               "enterprise/cli/odigos_cleanup",
-              "enterprise/cli/odigos_describe_source",
-              "enterprise/cli/odigos_describe_source_daemonset",
-              "enterprise/cli/odigos_describe_source_deployment",
-              "enterprise/cli/odigos_describe_source_deploymentconfig",
-              "enterprise/cli/odigos_describe_source_rollout",
-              "enterprise/cli/odigos_describe_source_statefulset",
               "enterprise/cli/odigos_pro_central",
               "enterprise/cli/odigos_pro_central_install",
               "enterprise/cli/odigos_pro_central_ui",

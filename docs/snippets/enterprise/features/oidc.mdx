@@ -92,7 +92,7 @@ Odigos on-prem license token is not a substitute. Unauthenticated API requests
 return HTTP `401`, while unauthenticated UI page requests redirect to the IdP.
 Health probes, `/auth/csrf-token`, and `/auth/oidc-callback` remain public.
 
-For `odigos describe --remote`, remote source operations, and remote token
+For remote source operations and remote token
 updates on OIDC-enabled installations, set `ODIGOS_UI_ID_TOKEN` to a valid ID
 token in the CLI's environment. Remote token updates forward it as a cookie
 through the Kubernetes service proxy so Kubernetes authentication remains intact.

@@ -33,7 +33,6 @@ func TestRemoteUIAuthentication(t *testing.T) {
 				run  func() error
 			}{
 				{"destination count", func() error { _, err := GetNumberOfDestinations(context.Background()); return err }},
-				{"describe", func() error { _, err := DescribeOdigos(context.Background()); return err }},
 				{"describe source", func() error {
 					_, err := DescribeSource(context.Background(), nil, "odigos-system", "Deployment", "default", "app")
 					return err
