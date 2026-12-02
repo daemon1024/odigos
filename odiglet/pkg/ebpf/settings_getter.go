@@ -70,7 +70,9 @@ func instrumentationContainerConfig(ctx context.Context, kubeClient client.Clien
 	}
 	for idx := range instrumentationConfig.Spec.Containers {
 		if instrumentationConfig.Spec.Containers[idx].ContainerName == containerName {
-			return &instrumentationConfig.Spec.Containers[idx], instrumentationConfig.Spec.ServiceName, nil
+			containerConfig := &instrumentationConfig.Spec.Containers[idx]
+			containerConfig.Generation = instrumentationConfig.Generation
+			return containerConfig, instrumentationConfig.Spec.ServiceName, nil
 		}
 	}
 	return nil, "", fmt.Errorf("no container config found for container %s", containerName)

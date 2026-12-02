@@ -43,6 +43,25 @@ type AgentSpanMetricsConfig struct {
 	HistogramBucketsMs []int `json:"histogramBucketsMs,omitempty"`
 }
 
+// SpanAttribute is an attribute an agent sets on every span it records.
+// Exactly one value field is set.
+// +kubebuilder:object:generate=true
+type SpanAttribute struct {
+	Key string `json:"key"`
+
+	StringValue *string `json:"stringValue,omitempty"`
+
+	IntValue *int64 `json:"intValue,omitempty"`
+
+	DoubleValue *float64 `json:"doubleValue,omitempty"`
+
+	BoolValue *bool `json:"boolValue,omitempty"`
+
+	StringArrayValue []string `json:"stringArrayValue,omitempty"`
+
+	IntArrayValue []int64 `json:"intArrayValue,omitempty"`
+}
+
 // all "traces" related configuration for an agent running on any process in a specific container.
 // The presence of this struct (as opposed to nil) means that trace collection is enabled for this container.
 // +kubebuilder:object:generate=true
@@ -79,6 +98,12 @@ type AgentTracesConfig struct {
 
 	// kernel areas to trace for this container, and their options.
 	KernelTraces *instrumentationrules.KernelTraces `json:"kernelTraces,omitempty"`
+
+	// attributes the agent adds to every span it records for this container while this config applies.
+	// Every span gets the same values; they change only when the config changes. For example, the
+	// odigos.interrogation.ids and odigos.interrogation.rounds attributes flag the
+	// spans recorded while an interrogation's instrumentation rules apply.
+	AdditionalSpanAttributes []SpanAttribute `json:"additionalSpanAttributes,omitempty"`
 }
 
 // all "metrics" related configuration for an agent running on any process in a specific container.

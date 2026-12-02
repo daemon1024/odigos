@@ -1479,6 +1479,18 @@ nil means that the signal is disabled and should not be instrumented/collected b
    <p>Configure the log level for the agent itselg</p>
 </td>
 </tr>
+<tr>
+<td>
+<code>-</code> <B>[Required]</B>
+</td>
+<td>
+<code>int64</code>
+</td>
+<td>
+   <p>Generation is the generation of the InstrumentationConfig this config was read from.
+Odiglet sets it when passing the config to eBPF agents; it is not stored.</p>
+</td>
+</tr>
 </tbody>
 </table>
 

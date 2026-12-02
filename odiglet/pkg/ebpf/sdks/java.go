@@ -17,10 +17,12 @@ import (
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	"github.com/odigos-io/odigos/common"
+	"github.com/odigos-io/odigos/common/api/agentsignalconfig"
 	commonapisampling "github.com/odigos-io/odigos/common/api/sampling"
 	"github.com/odigos-io/odigos/distros/distro"
 	"github.com/odigos-io/odigos/procdiscovery/pkg/process"
 	"go.opentelemetry.io/collector/consumer"
+	"go.opentelemetry.io/collector/pdata/pcommon"
 
 	auto "github.com/odigos-io/ebpf-java-instrumentation/v2"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
@@ -218,13 +220,24 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 	if !ok {
 		return fmt.Errorf("invalid config type, expected *odigosv1.ContainerAgentConfig, got %T", conf)
 	}
+	// The InstrumentationConfig generation is the agent config generation.
+	configGeneration := uint32(containerConfig.Generation)
+
+	// Applied first, so a span that already carries this generation finds its attributes.
+	var additionalSpanAttributes []agentsignalconfig.SpanAttribute
+	if containerConfig.Traces != nil {
+		additionalSpanAttributes = containerConfig.Traces.AdditionalSpanAttributes
+	}
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.SpanAttributes(spanAttributesMap(additionalSpanAttributes))); err != nil {
+		return err
+	}
 
 	var headers []string
 	if containerConfig.Traces != nil && containerConfig.Traces.HeadersCollection != nil {
 		headers = containerConfig.Traces.HeadersCollection.HeaderKeys
 	}
 
-	err := g.inst.ApplyDynamicConfig(dynamic.HTTPHeaders(headers))
+	err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.HTTPHeaders(headers))
 	if err != nil {
 		return err
 	}
@@ -235,15 +248,15 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 			probes = append(probes, dynamic.CustomProbe{ClassName: probe.ClassName, MethodName: probe.MethodName})
 		}
 	}
-	if err := g.inst.ApplyDynamicConfig(dynamic.CustomInstrumentation(probes)); err != nil {
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.CustomInstrumentation(probes)); err != nil {
 		return err
 	}
 
-	if err := g.inst.ApplyDynamicConfig(dynamic.JVMMetricsProbe(jvmMetricsConfig(containerConfig))); err != nil {
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.JVMMetricsProbe(jvmMetricsConfig(containerConfig))); err != nil {
 		return err
 	}
 
-	if err := g.inst.ApplyDynamicConfig(dynamic.Payload(javaPayloadConfig(containerConfig))); err != nil {
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.Payload(javaPayloadConfig(containerConfig))); err != nil {
 		return err
 	}
 
@@ -251,7 +264,7 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 	if containerConfig.Traces != nil && containerConfig.Traces.PayloadCollection != nil && containerConfig.Traces.PayloadCollection.Messaging != nil {
 		kafkaBodyEnabled = true
 	}
-	if err := g.inst.ApplyDynamicConfig(dynamic.KafkaMessageBody(dynamic.KafkaMessageBodyEvent(kafkaBodyEnabled))); err != nil {
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.KafkaMessageBody(dynamic.KafkaMessageBodyEvent(kafkaBodyEnabled))); err != nil {
 		return err
 	}
 
@@ -260,7 +273,7 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 		headSampling = convertJavaHeadSampling(containerConfig.Traces.HeadSampling)
 	}
 	// A nil config clears any previously applied head-sampling policy.
-	if err := g.inst.ApplyDynamicConfig(dynamic.HeadSampling(headSampling)); err != nil {
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.HeadSampling(headSampling)); err != nil {
 		return err
 	}
 
@@ -362,4 +375,34 @@ func javaPayloadConfig(c *odigosv1.ContainerAgentConfig) dynamic.PayloadConfig {
 		cfg.Messaging = &dynamic.MessagingSettings{Enabled: true}
 	}
 	return cfg
+}
+
+func spanAttributesMap(attrs []agentsignalconfig.SpanAttribute) pcommon.Map {
+	m := pcommon.NewMap()
+	m.EnsureCapacity(len(attrs))
+	for _, attr := range attrs {
+		switch {
+		case attr.StringValue != nil:
+			m.PutStr(attr.Key, *attr.StringValue)
+		case attr.IntValue != nil:
+			m.PutInt(attr.Key, *attr.IntValue)
+		case attr.DoubleValue != nil:
+			m.PutDouble(attr.Key, *attr.DoubleValue)
+		case attr.BoolValue != nil:
+			m.PutBool(attr.Key, *attr.BoolValue)
+		case attr.StringArrayValue != nil:
+			values := m.PutEmptySlice(attr.Key)
+			values.EnsureCapacity(len(attr.StringArrayValue))
+			for _, v := range attr.StringArrayValue {
+				values.AppendEmpty().SetStr(v)
+			}
+		case attr.IntArrayValue != nil:
+			values := m.PutEmptySlice(attr.Key)
+			values.EnsureCapacity(len(attr.IntArrayValue))
+			for _, v := range attr.IntArrayValue {
+				values.AppendEmpty().SetInt(v)
+			}
+		}
+	}
+	return m
 }

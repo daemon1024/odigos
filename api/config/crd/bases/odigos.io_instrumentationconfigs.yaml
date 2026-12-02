@@ -246,6 +246,41 @@ spec:
                         Each enabled signal must be set with a non-nil value (even if the config content is empty).
                         nil means that the signal is disabled and should not be instrumented/collected by the agent.
                       properties:
+                        additionalSpanAttributes:
+                          description: |-
+                            attributes the agent adds to every span it records for this container while this config applies.
+                            Every span gets the same values; they change only when the config changes. For example, the
+                            odigos.interrogation.ids and odigos.interrogation.rounds attributes flag the
+                            spans recorded while an interrogation's instrumentation rules apply.
+                          items:
+                            description: |-
+                              SpanAttribute is an attribute an agent sets on every span it records.
+                              Exactly one value field is set.
+                            properties:
+                              boolValue:
+                                type: boolean
+                              doubleValue:
+                                type: number
+                              intArrayValue:
+                                items:
+                                  format: int64
+                                  type: integer
+                                type: array
+                              intValue:
+                                format: int64
+                                type: integer
+                              key:
+                                type: string
+                              stringArrayValue:
+                                items:
+                                  type: string
+                                type: array
+                              stringValue:
+                                type: string
+                            required:
+                            - key
+                            type: object
+                          type: array
                         codeAttributes:
                           description: configuration for code attributes collection
                             for this container.

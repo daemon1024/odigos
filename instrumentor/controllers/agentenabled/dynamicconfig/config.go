@@ -167,6 +167,8 @@ func calculateTracesConfig(
 	// Kernel Traces - Agent only (not applicable to collector)
 	agentConfig.KernelTraces = traces.CalculateKernelTracesConfig(irls)
 
+	agentConfig.AdditionalSpanAttributes = traces.CalculateInterrogationSpanAttributes(irls)
+
 	return agentConfig, collectorConfig, nil
 }
 

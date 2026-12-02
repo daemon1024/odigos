@@ -306,6 +306,10 @@ type ContainerAgentConfig struct {
 
 	// Configure the log level for the agent itselg
 	AgentDiagnostics *instrumentationrules.AgentDiagnostics `json:"agentDiagnostics,omitempty"`
+
+	// Generation is the generation of the InstrumentationConfig this config was read from.
+	// Odiglet sets it when passing the config to eBPF agents; it is not stored.
+	Generation int64 `json:"-"`
 }
 
 // Config for the OpenTelemeetry SDKs that should be applied to a workload.

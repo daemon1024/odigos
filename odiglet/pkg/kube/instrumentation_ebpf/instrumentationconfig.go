@@ -141,6 +141,7 @@ func (i *InstrumentationConfigReconciler) sendConfigUpdates(ctx context.Context,
 	configUpdate := instrumentation.ConfigUpdate[ebpf.K8sConfigGroup]{}
 	for idx := range instrumentationConfig.Spec.Containers {
 		containerConfig := &instrumentationConfig.Spec.Containers[idx]
+		containerConfig.Generation = instrumentationConfig.Generation
 		cg := ebpf.K8sConfigGroup{Pw: podWorkload, ContainerName: containerConfig.ContainerName}
 		configUpdate[cg] = containerConfig
 	}

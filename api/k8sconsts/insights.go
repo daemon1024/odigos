@@ -13,6 +13,13 @@ const (
 	// client-side load balance (round_robin) across all insights replicas,
 	// instead of pinning to a single pod behind the regular ClusterIP VIP.
 	OdigosInsightsHeadlessServiceName = "odigos-insights-headless"
+
+	// OdigosInterrogationIDLabel is set on an InstrumentationRule created by an
+	// interrogation. The value is the interrogation's id (a UUID).
+	OdigosInterrogationIDLabel = "odigos.io/interrogation-id"
+	// OdigosInterrogationRoundLabel is set on an InstrumentationRule created by an
+	// interrogation. The value is the round that created it, in decimal ("1", "2", ...).
+	OdigosInterrogationRoundLabel = "odigos.io/interrogation-round"
 )
 
 // InsightsHTTPEndpoint returns the base URL of the insights HTTP API in the

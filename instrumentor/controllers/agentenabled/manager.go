@@ -61,7 +61,8 @@ func SetupWithManager(mgr ctrl.Manager, dp *distros.Provider) error {
 		ControllerManagedBy(mgr).
 		Named("agentenabled-instrumentationrules").
 		For(&odigosv1.InstrumentationRule{}).
-		WithEventFilter(predicate.GenerationChangedPredicate{}).
+		// The interrogation labels on a rule set the rounds in the agent configs.
+		WithEventFilter(predicate.Or(predicate.GenerationChangedPredicate{}, predicate.LabelChangedPredicate{})).
 		Complete(&InstrumentationRuleReconciler{
 			Client:          mgr.GetClient(),
 			DistrosProvider: dp,
