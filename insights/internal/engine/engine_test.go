@@ -1377,6 +1377,12 @@ func (f *fakeRepo) UpsertSourceVersions(_ context.Context, versions []repo.Sourc
 	return nil
 }
 
+func (f *fakeRepo) ListSourceVersions(_ context.Context) ([]repo.SourceVersion, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]repo.SourceVersion(nil), f.versions...), nil
+}
+
 func (f *fakeRepo) ListServiceVersions(_ context.Context, _, _ string) ([]repo.ServiceVersion, error) {
 	return nil, nil
 }

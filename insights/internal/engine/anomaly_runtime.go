@@ -48,6 +48,7 @@ func (a *anomalyRuntime) record(
 	deviated []repo.DeviationClass,
 	evidence map[string]json.RawMessage,
 	assessment risk.Assessment,
+	causedByTag string,
 	inventoryEpoch int,
 ) {
 	now := a.clock()
@@ -64,6 +65,7 @@ func (a *anomalyRuntime) record(
 		MaxScore:         assessment.Score,
 		LastSeen:         now,
 		LastTraceID:      t.TraceID,
+		CausedByTag:      causedByTag,
 	}, inventoryEpoch)
 	a.keep(ctx, t, tx, repo.AnomalySampleReason(signature), repo.AnomalyEvidenceSamplesPerIssue, nil)
 }

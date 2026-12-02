@@ -54,7 +54,7 @@ A flush writes all three tables in one transaction.
 
 | Table | Key | Merge on write |
 |---|---|---|
-| `anomaly_issues` | `(transaction_id, signature)` | `occurrences` summed, `max_score`/`last_seen`/decision timestamps max, `first_seen` min, descriptive columns follow the newest occurrence. |
+| `anomaly_issues` | `(transaction_id, signature)` | `occurrences` summed, `max_score`/`last_seen`/decision timestamps max, `first_seen` min, descriptive columns follow the newest occurrence. `caused_by_tag` (the upgrade that introduced the issue) follows the earliest occurrence. |
 | `guardrail_violations` | `(scope_type, scope_key, rule_key, offending)` | Same as `anomaly_issues`. |
 | `guardrail_recommendations` | `(scope_type, scope_key, recommendation_id)` | Overwrite per mining run; state set by the operator. |
 | `recommendation_live_counts` | `(scope_type, scope_key, recommendation_id, rule_key)` | `held`/`broken` summed, `first_at` min, `last_at` max. |

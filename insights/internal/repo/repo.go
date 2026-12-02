@@ -83,6 +83,9 @@ type Repository interface {
 	// last_seen. A version whose source is not stored is skipped.
 	UpsertSourceVersions(ctx context.Context, versions []SourceVersion) error
 
+	// ListSourceVersions is read on startup and reload, never per trace.
+	ListSourceVersions(ctx context.Context) ([]SourceVersion, error)
+
 	// ListServiceVersions returns the service's versions, newest first.
 	ListServiceVersions(ctx context.Context, namespace, service string) ([]ServiceVersion, error)
 

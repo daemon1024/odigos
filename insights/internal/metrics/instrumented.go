@@ -104,6 +104,16 @@ func (m *instrumentedRepo) UpsertSourceVersions(ctx context.Context, versions []
 	})
 }
 
+func (m *instrumentedRepo) ListSourceVersions(ctx context.Context) ([]repo.SourceVersion, error) {
+	var out []repo.SourceVersion
+	err := observe("ListSourceVersions", func() error {
+		var e error
+		out, e = m.inner.ListSourceVersions(ctx)
+		return e
+	})
+	return out, err
+}
+
 func (m *instrumentedRepo) ListServiceVersions(ctx context.Context, namespace, service string) ([]repo.ServiceVersion, error) {
 	var out []repo.ServiceVersion
 	err := observe("ListServiceVersions", func() error {

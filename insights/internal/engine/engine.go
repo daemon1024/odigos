@@ -73,6 +73,9 @@ type Engine struct {
 	// stacks and merges call trees into Redis (when autopilot is enabled).
 	autopilot *autopilot.Client
 
+	// versions knows each source's recent versions. See version_tracker.go.
+	versions *versionTracker
+
 	warnMu       sync.Mutex
 	warnThrottle map[string]*warnState
 }
@@ -103,6 +106,7 @@ func New(r repo.Repository, logger *commonlogger.OdigosLogger, learning *Learnin
 		sourceIdentity: sourceidentity.FromK8sResourceAttributesMap,
 		warnThrottle:   map[string]*warnState{},
 		admission:      newTransactionAdmission(),
+		versions:       newVersionTracker(),
 	}
 	e.store = newBaselineStore(r, logger)
 	e.samples = newSampleWriter(r, e.warn)
@@ -308,7 +312,7 @@ func (e *Engine) processOne(ctx context.Context, t *Trace, full *Trace, claims *
 				confirmed, confEv := e.confirmAnomaly(ctx, t, entry, deviated, evidence)
 				if len(confirmed) > 0 {
 					if assessment := e.assessRisk(confirmed, confEv, policy); assessment.Score >= threshold {
-						e.anomalies.record(ctx, t, tx, &policy, confirmed, confEv, assessment, system.settings.TransactionInventoryEpoch)
+						e.anomalies.record(ctx, t, tx, &policy, confirmed, confEv, assessment, e.upgradeCauseOf(t, tx), system.settings.TransactionInventoryEpoch)
 						claims.take(t.Root, confirmed, confEv)
 						anomalyFired = true
 					}

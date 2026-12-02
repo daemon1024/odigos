@@ -1,0 +1,125 @@
+package engine
+
+import (
+	"context"
+	"maps"
+	"testing"
+	"time"
+
+	tracepb "go.opentelemetry.io/proto/otlp/trace/v1"
+
+	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
+	"github.com/odigos-io/odigos/insights/internal/repo"
+)
+
+func TestVersionTracker_UpgradeVersion(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	v := newVersionTracker()
+
+	if got := v.upgradeVersion(1, "2.4.0", t0); got != "" {
+		t.Errorf("a source's first tag = %q, want not an upgrade", got)
+	}
+	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour)); got != "2.4.1" {
+		t.Errorf("new tag = %q, want 2.4.1", got)
+	}
+	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+UpgradeWindow-time.Second)); got != "2.4.1" {
+		t.Errorf("new tag inside its window = %q, want 2.4.1", got)
+	}
+	if got := v.upgradeVersion(1, "2.4.1", t0.Add(time.Hour+UpgradeWindow)); got != "" {
+		t.Errorf("new tag after its window = %q, want not an upgrade", got)
+	}
+	if got := v.upgradeVersion(1, "2.4.0", t0.Add(2*time.Hour)); got != "" {
+		t.Errorf("rollback to the first version = %q, want not an upgrade", got)
+	}
+	if got := v.upgradeVersion(2, "2.4.1", t0); got != "" {
+		t.Errorf("another source's first tag = %q, want not an upgrade", got)
+	}
+}
+
+func TestVersionTracker_KeepsNewestVersions(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	v := newVersionTracker()
+	for i, tag := range []string{"1.0", "1.1", "1.2", "1.3"} {
+		v.upgradeVersion(1, tag, t0.Add(time.Duration(i)*time.Minute))
+	}
+	// 1.0 was dropped, so 1.1 is now the oldest kept: where history starts.
+	if got := v.upgradeVersion(1, "1.1", t0.Add(10*time.Minute)); got != "" {
+		t.Errorf("oldest kept version = %q, want not an upgrade", got)
+	}
+	if got := len(v.bySource[1]); got != repo.MaxVersionsPerSource {
+		t.Errorf("kept %d versions, want %d", got, repo.MaxVersionsPerSource)
+	}
+}
+
+func TestVersionTracker_ReplaceTakesStoredFirstSeen(t *testing.T) {
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	v := newVersionTracker()
+	v.upgradeVersion(1, "2.4.0", t0.Add(-48*time.Hour))
+	// This replica first saw 2.4.1 now, another replica a day ago.
+	v.upgradeVersion(1, "2.4.1", t0)
+	v.upgradeVersion(1, "2.5.0", t0)
+	v.replace([]repo.SourceVersion{
+		{SourceID: 1, Tag: "2.4.0", FirstSeen: t0.Add(-48 * time.Hour)},
+		{SourceID: 1, Tag: "2.4.1", FirstSeen: t0.Add(-UpgradeWindow)},
+	})
+
+	if got := v.upgradeVersion(1, "2.4.1", t0); got != "" {
+		t.Errorf("2.4.1 after the stored window = %q, want not an upgrade", got)
+	}
+	if got := v.upgradeVersion(1, "2.5.0", t0); got != "2.5.0" {
+		t.Errorf("unflushed local 2.5.0 = %q, want it kept as an upgrade", got)
+	}
+}
+
+func TestEngine_CreditsAnomalyToTheUpgradeThatCausedIt(t *testing.T) {
+	for _, tc := range []struct {
+		name, attackTag, wantVersion string
+	}{
+		{name: "upgraded version", attackTag: "2.4.1", wantVersion: "2.4.1"},
+		{name: "same version", attackTag: "2.4.0", wantVersion: ""},
+		{name: "no tag", attackTag: "", wantVersion: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newFakeRepo()
+			eng := New(r, nil, countOnlyConfig(DefaultMinObservations), alertConfigFrom(repo.Policy{ID: 1, Enabled: true, FireAtScore: 1}))
+			eng.clock = func() time.Time { return time.Unix(0, 0).UTC() }
+			attrs := func(tag string) map[string]string {
+				a := maps.Clone(k8sResourceAttrs("shop"))
+				if tag != "" {
+					a[semconv.ContainerImageTag] = tag
+				}
+				return a
+			}
+
+			for i := int64(0); i < DefaultMinObservations; i++ {
+				tr := mkTrace(withRoot("POST /checkout", "checkout", tracepb.Span_SPAN_KIND_SERVER, nil),
+					withChild("root", "inventory.reserve", tracepb.Span_SPAN_KIND_CLIENT, nil, "okhttp3"))
+				tr.Root.ResourceAttrs = attrs("2.4.0")
+				tr.Root.SourceIdentity = eng.sourceIdentity(tr.Root.ResourceAttrs)
+				eng.Process(context.Background(), tr)
+			}
+			if err := eng.Flush(context.Background()); err != nil {
+				t.Fatalf("flush: %v", err)
+			}
+			if err := eng.ReloadVersions(context.Background()); err != nil {
+				t.Fatalf("reload versions: %v", err)
+			}
+
+			attack := mkTrace(withRoot("POST /checkout", "checkout", tracepb.Span_SPAN_KIND_SERVER, nil),
+				withChild("root", "fraud.score", tracepb.Span_SPAN_KIND_CLIENT, nil, "okhttp3"))
+			attack.Root.ResourceAttrs = attrs(tc.attackTag)
+			attack.Root.SourceIdentity = eng.sourceIdentity(attack.Root.ResourceAttrs)
+			eng.Process(context.Background(), attack)
+			if err := eng.Flush(context.Background()); err != nil {
+				t.Fatalf("flush: %v", err)
+			}
+
+			if len(r.anomalies) != 1 {
+				t.Fatalf("got %d anomalies, want 1", len(r.anomalies))
+			}
+			if got := r.anomalies[0].CausedByTag; got != tc.wantVersion {
+				t.Errorf("anomaly caused by %q, want %q", got, tc.wantVersion)
+			}
+		})
+	}
+}

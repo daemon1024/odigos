@@ -147,6 +147,9 @@ CREATE TABLE IF NOT EXISTS anomaly_issues (
     dismissed_at      timestamptz NOT NULL DEFAULT 'epoch',
     reopened_at       timestamptz NOT NULL DEFAULT 'epoch',
     last_trace_id     text NOT NULL DEFAULT '',
+    -- The tag of the transaction's source upgrade (a source_versions row) the first
+    -- occurrence came from; empty when it did not come from a recent upgrade.
+    caused_by_tag     text NOT NULL DEFAULT '',
     PRIMARY KEY (transaction_id, signature)
 );
 CREATE INDEX IF NOT EXISTS anomaly_issues_last_seen_idx ON anomaly_issues (last_seen DESC);

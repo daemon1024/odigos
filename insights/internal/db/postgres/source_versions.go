@@ -44,6 +44,16 @@ func (r *Repo) UpsertSourceVersions(ctx context.Context, versions []repo.SourceV
 	return nil
 }
 
+func (r *Repo) ListSourceVersions(ctx context.Context) ([]repo.SourceVersion, error) {
+	return queryRows(ctx, r.pool, "list source versions",
+		`SELECT source_id, tag, first_seen, last_seen FROM source_versions`,
+		func(s rowScanner) (repo.SourceVersion, error) {
+			var v repo.SourceVersion
+			err := s.Scan(&v.SourceID, &v.Tag, &v.FirstSeen, &v.LastSeen)
+			return v, err
+		})
+}
+
 func (r *Repo) ListServiceVersions(ctx context.Context, namespace, service string) ([]repo.ServiceVersion, error) {
 	return queryRows(ctx, r.pool, "list service versions",
 		`SELECT v.source_id, v.tag, v.first_seen, v.last_seen, COALESCE(c.container_name, '')

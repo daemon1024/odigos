@@ -156,24 +156,19 @@ func main() {
 		return
 	}
 
-	// Load the per-class learning policies into an in-memory snapshot so the
-	// promotion gate never hits the DB on the per-trace path. A background
-	// reloader refreshes it so edits apply at runtime without a restart.
+	// The trace path reads these snapshots instead of the DB. runSnapshotReloader
+	// keeps them fresh, so edits apply without a restart.
 	learningCfg, err := engine.LoadLearningConfig(rootCtx, r)
 	if err != nil {
 		log.Warn("failed to load learning policies; classes fall back to the count-only default", "error", err)
 	}
-	go runLearningPolicyReloader(rootCtx, log, r, learningCfg)
 
-	// Same pattern for the scoped alert policies: an in-memory snapshot resolves
-	// the policy off the per-trace path, kept fresh by a background reloader.
 	alertCfg, err := engine.LoadAlertConfig(rootCtx, r)
 	if err != nil {
 		log.Warn("failed to load alert policies; anomaly alerting is off until the next reload", "error", err)
 	}
 
 	eng := engine.New(r, log, learningCfg, alertCfg)
-	go runAlertPolicyReloader(rootCtx, log, eng)
 
 	if _, ok := os.LookupEnv(envAutopilotEnabled); ok {
 		redisEndpoint := k8sconsts.OdigosCacheEndpoint(env.GetCurrentNamespace())
@@ -191,15 +186,11 @@ func main() {
 		}
 	}
 
-	// Same pattern for service guardrails (operator-declared L7 segmentation):
-	// an in-memory snapshot resolves a service's guardrail off the per-trace
-	// path, kept fresh by a background reloader.
 	guardrailCfg, err := engine.LoadGuardrailConfig(rootCtx, r)
 	if err != nil {
 		log.Warn("failed to load service guardrails; guardrail enforcement is off until the next reload", "error", err)
 	}
 	eng.SetGuardrailConfig(guardrailCfg)
-	go runGuardrailPolicyReloader(rootCtx, log, eng)
 
 	systemCfg, err := engine.LoadSystemConfig(rootCtx, r)
 	if err != nil {
@@ -209,7 +200,18 @@ func main() {
 	if err := eng.SyncTransactionAdmission(rootCtx); err != nil {
 		log.Warn("failed to seed the per-service transaction index; the cap counts only this replica's admissions until the next reload", "error", err)
 	}
-	go runSystemSettingsReloader(rootCtx, log, eng)
+
+	if err := eng.ReloadVersions(rootCtx); err != nil {
+		log.Warn("failed to load source versions; until the next reload every source's first tag here counts as its first version", "error", err)
+	}
+
+	go runSnapshotReloader(rootCtx, log,
+		snapshotReload{"learning policies", func(ctx context.Context) error { return learningCfg.Reload(ctx, r) }},
+		snapshotReload{"alert policies", eng.ReloadAlertConfig},
+		snapshotReload{"service guardrails", eng.ReloadGuardrailConfig},
+		snapshotReload{"system settings", eng.ReloadSystemConfig},
+		snapshotReload{"source versions", eng.ReloadVersions},
+	)
 
 	// Engine-backed admin for REST writes.
 	apiHandle.SetAdmin(eng)
@@ -407,37 +409,13 @@ func runMigrate() int {
 	}
 }
 
-// runLearningPolicyReloader periodically refreshes the in-memory learning-policy
-// snapshot so operator edits take effect without a restart. A failed reload
-// leaves the previous snapshot in place.
-func runLearningPolicyReloader(
-	ctx context.Context,
-	log *commonlogger.OdigosLogger,
-	r repo.Repository,
-	cfg *engine.LearningConfig,
-) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if err := cfg.Reload(ctx, r); err != nil {
-				log.Warn("failed to reload learning policies; keeping previous snapshot", "error", err)
-			}
-		}
-	}
+type snapshotReload struct {
+	name   string
+	reload func(context.Context) error
 }
 
-// runAlertPolicyReloader periodically refreshes the in-memory alert-policy scope
-// snapshot so operator edits and new overrides take effect without a restart. A
-// failed reload leaves the previous snapshot in place.
-func runAlertPolicyReloader(
-	ctx context.Context,
-	log *commonlogger.OdigosLogger,
-	eng *engine.Engine,
-) {
+// A failed reload keeps that snapshot's previous state.
+func runSnapshotReloader(ctx context.Context, log *commonlogger.OdigosLogger, reloads ...snapshotReload) {
 	ticker := time.NewTicker(30 * time.Second)
 	defer ticker.Stop()
 	for {
@@ -445,49 +423,10 @@ func runAlertPolicyReloader(
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := eng.ReloadAlertConfig(ctx); err != nil {
-				log.Warn("failed to reload alert policies; keeping previous snapshot", "error", err)
-			}
-		}
-	}
-}
-
-// runGuardrailPolicyReloader periodically refreshes the in-memory
-// service-guardrail scope snapshot so operator edits take effect without a
-// restart. A failed reload leaves the previous snapshot in place.
-func runGuardrailPolicyReloader(
-	ctx context.Context,
-	log *commonlogger.OdigosLogger,
-	eng *engine.Engine,
-) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if err := eng.ReloadGuardrailConfig(ctx); err != nil {
-				log.Warn("failed to reload service guardrails; keeping previous snapshot", "error", err)
-			}
-		}
-	}
-}
-
-func runSystemSettingsReloader(
-	ctx context.Context,
-	log *commonlogger.OdigosLogger,
-	eng *engine.Engine,
-) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if err := eng.ReloadSystemConfig(ctx); err != nil {
-				log.Warn("failed to reload system settings; keeping previous snapshot", "error", err)
+			for _, s := range reloads {
+				if err := s.reload(ctx); err != nil {
+					log.Warn("failed to reload "+s.name+"; keeping previous snapshot", "error", err)
+				}
 			}
 		}
 	}

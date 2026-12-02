@@ -55,6 +55,43 @@ func TestSourceVersionsMergeAcrossReplicas(t *testing.T) {
 	}
 }
 
+// An issue is caused by the upgrade of its earliest occurrence, whichever replica
+// flushes first.
+func TestAnomalyIssueKeepsTheCauseOfItsFirstOccurrence(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc, _ := versionedService(t, r, "versions-anomaly")
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "GET /", repo.KindHTTP, map[string]string{"k8s.namespace.name": "ns", "odigos.workload.name": svc})
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+	record := func(firstSeen time.Time, causedByTag string) {
+		t.Helper()
+		if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{{
+			TransactionID: tx.ID, Signature: "sig", Occurrences: 1, FirstSeen: firstSeen, LastSeen: firstSeen, CausedByTag: causedByTag,
+		}}); err != nil {
+			t.Fatalf("record: %v", err)
+		}
+	}
+	// A later occurrence lands first, then the replica holding the earliest one
+	// flushes; after that, later occurrences never change it.
+	record(t0.Add(time.Minute), "")
+	record(t0, "2.4.1")
+	record(t0.Add(2*time.Minute), "")
+	if err := r.ResolveAnomalyIssue(ctx, tx.ID, "sig", repo.AnomalyResolveAccept); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+
+	issue, ok, err := r.GetAnomalyIssue(ctx, tx.ID, "sig")
+	if err != nil || !ok {
+		t.Fatalf("get issue: ok=%v err=%v", ok, err)
+	}
+	if issue.CausedByTag != "2.4.1" {
+		t.Errorf("issue caused by %q, want 2.4.1", issue.CausedByTag)
+	}
+}
+
 func TestRetentionKeepsNewestVersionsPerSource(t *testing.T) {
 	r := testRepo(t)
 	ctx := context.Background()
