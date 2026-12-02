@@ -124,8 +124,8 @@ COPY --from=public.ecr.aws/odigos/agents/nodejs-enterprise-14:v0.0.21@sha256:b9d
 COPY --from=dotnet-builder /dotnet-instrumentation /instrumentations/dotnet
 
 # java-ebpf-instrumentations
-COPY --from=public.ecr.aws/odigos/agents/java-ebpf-instrumentations:v2.64.0@sha256:06f0e42b04f9bca5729e82c35308561b7f3f6f4eca1fce6c73d291aa3223973a /instrumentations/java-ebpf /instrumentations/java-ebpf
-COPY --from=public.ecr.aws/odigos/agents/java-enterprise:v2.64.0@sha256:6c1645a738e9badb7632ce95b1c9717fd23fb240ca4268525d96fb5dba63c5d8 /instrumentations/java-ext-ebpf /instrumentations/java-ext-ebpf
+COPY --from=public.ecr.aws/odigos/agents/java-ebpf-instrumentations:v2.65.0@sha256:4b291a544e021c0ec44559f62d122488dd95a9689ebdb56652d645e6cfb5f946 /instrumentations/java-ebpf /instrumentations/java-ebpf
+COPY --from=public.ecr.aws/odigos/agents/java-enterprise:v2.65.0@sha256:c250a45debaec36dd1f7dbdcfb1236a756f797c6c85190677c61903d54116ddf /instrumentations/java-ext-ebpf /instrumentations/java-ext-ebpf
 
 # php-community
 COPY --from=public.ecr.aws/odigos/agents/php-community:v0.12.0@sha256:29b949cebd81bf9e8d5d715bfb72e6b45f9e2151f8e7fb8419c520faae2af16c /instrumentations/php /instrumentations/php
