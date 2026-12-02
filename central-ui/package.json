@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@apollo/client": "^4.3.5",
-    "@odigos/ui-kit": "npm:@odigos-io/ui-kit@0.0.336",
-    "@odigos/vmagent-api-apollo-client": "0.37.0",
+    "@odigos/ui-kit": "npm:@odigos-io/ui-kit@0.0.339",
+    "@odigos/vmagent-api-apollo-client": "0.38.0",
     "graphql": "^16.14.2",
     "graphql-ws": "^6.2.1",
     "next": "15.5.24",

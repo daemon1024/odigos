@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo } from 'react';
+import { useUserStore } from '@/store';
 import { useAuth, useCloudConnectorPermissionAlerts, useProxy } from '@/hooks';
 import { useNotificationStore } from '@odigos/ui-kit/store';
 import { CentralConnectionsNext } from '@odigos/ui-kit/containers';
-import { PlatformType, StatusType, type Connection } from '@odigos/ui-kit/types';
+import { PlatformType, StatusType, type Connection, type CurrentUser, type UserRole } from '@odigos/ui-kit/types';
 
 // A degraded connector (e.g. missing cloud permissions) is still connected, so it opens like a live connection;
 // connectedAt tells it apart from a connector whose runtime never connected. Mirrors the kit's isLive.
@@ -28,6 +29,9 @@ export default function Page() {
   const { selectProxy } = useProxy();
   const { systemConfig } = useAuth();
   const { addNotification } = useNotificationStore();
+  const { user } = useUserStore();
+  // Central's roles and the kit's are the same strings. The kit offers Update token to Admins and Owners only.
+  const currentUser = useMemo<CurrentUser | null>(() => (user ? { id: user.id, role: user.role as unknown as UserRole } : null), [user]);
   useCloudConnectorPermissionAlerts();
 
   const onClickConnection = useCallback(
@@ -43,5 +47,13 @@ export default function Page() {
     [selectProxy, addNotification],
   );
 
-  return <CentralConnectionsNext onClickConnection={onClickConnection} configMinSupportedVersion='1.16' snapshotMinSupportedVersion='1.21' centralVersion={systemConfig?.version} />;
+  return (
+    <CentralConnectionsNext
+      onClickConnection={onClickConnection}
+      configMinSupportedVersion='1.16'
+      snapshotMinSupportedVersion='1.21'
+      centralVersion={systemConfig?.version}
+      currentUser={currentUser}
+    />
+  );
 }

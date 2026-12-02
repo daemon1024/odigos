@@ -53,7 +53,7 @@ import { mapManagedCollectorInstructions, mapManagedCollectorReport } from '@/gr
 import { REVOKE_MANAGED_COLLECTOR_CREDENTIAL } from '@/graphql/remote/managed-collector-credentials';
 import { vmQuery, type VmSelect } from '@/graphql/remote/vm-dialect';
 import { safeJsonParse, trimVersion } from '@odigos/ui-kit/functions';
-import { supportsWorkloadReportRegion } from '@/graphql/remote/utils';
+import { isParseableAgentsApiVersion, supportsWorkloadReportRegion } from '@/graphql/remote/utils';
 import { mapVmRuleTypesToOptions } from '@/graphql/remote/vm-rule-types';
 import { CombinedGraphQLErrors, ServerError } from '@apollo/client/errors';
 import { mapVmActionTypesToOptions } from '@/graphql/remote/vm-action-types';
@@ -63,6 +63,7 @@ import { normalizeActionForWire, parseRenamesString } from '@/lib/action-form-no
 import { mapVmInstrumentationInstructions, vmInstrumentationInstructionsVariables } from '@/graphql/remote/vm-instrumentation-instructions';
 import { PlatformType, Tier, type Action, type CloudConnectorCreateResult, type CloudConnectorProvider, type Connection } from '@odigos/ui-kit/types';
 import { mapVmOverviewMetrics } from '@/graphql/remote/vm-overview-metrics';
+import { mapVmOnPremLicense, mapVmUpdateOnPremLicense } from '@/graphql/remote/vm-license';
 import { mapVmClearProfileCache, mapVmEnableSourceProfiling, mapVmHotFunctions, mapVmProfilingSlots, mapVmSourceProfile, vmProfilingService } from '@/graphql/remote/vm-profiling';
 import { mapVmActions, patchVmActionsQuery, vmCreateActionResult, vmCreateActionVariables, vmDeleteActionResult, vmDeleteActionVariables, vmUpdateActionResult, vmUpdateActionVariables } from '@/graphql/remote/vm-actions';
 import {
@@ -493,6 +494,20 @@ const dialectVersion = (ctx: OperationContext): string => (ctx as ProxyOperation
 // hand-written k8s `VersionedRemoteFetch` buckets.
 const isAgentsApiPlatform = (ctx: Pick<OperationContext, 'platformType'>): boolean => ctx.platformType !== PlatformType.K8s;
 
+// The on-prem license slots (GET_TOKENS / UPDATE_TOKEN) run on K8s and on VM
+// agents that report an agents-api schema. A cloud connector serves them only as
+// "unsupported" (its licence is installed with the connector), and a VM agent
+// from before agents-api (no schema version) matches documents by operation
+// name and knows neither license document.
+const onPremLicenseOp = <TData, TVars>(op: Operation<TData, TVars>): Operation<TData, TVars> => ({
+  ...op,
+  canRun: (ctx) => {
+    if (ctx.platformType === PlatformType.Connector) return false;
+    if (ctx.platformType === PlatformType.Vm && !isParseableAgentsApiVersion((ctx as ProxyOperationContext).schemaVersion)) return false;
+    return op.canRun ? op.canRun(ctx) : true;
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Version-aware input sanitizing.
 //
@@ -768,6 +783,7 @@ const withTargetProxyVersion = <TData, TVars>(op: Operation<TData, TVars>): Oper
   const target = (ctx: OperationContext) => targetProxyContext(ctx as ProxyOperationContext);
   return {
     document: op.document,
+    noCache: op.noCache,
     canRun: (ctx) => {
       const targetCtx = target(ctx);
       return !!targetCtx && (op.canRun ? op.canRun(targetCtx) : true);
@@ -1487,20 +1503,42 @@ const operations: OdigosApiOperations = withSourceMutationWorkloadsRefresh(
       transformResult: (raw) => (raw as { diagnose?: DiagnoseResult } | null | undefined)?.diagnose,
     },
 
-    // tokens — wire returns `{ computePlatform: { apiTokens: [...] } }`;
+    // tokens — K8s wire returns `{ computePlatform: { apiTokens: [...] } }`;
     // accept the legacy `tokens` name too for older backends.
-    GET_TOKENS: wrapVersioned<TokenPayload[], undefined>(GET_TOKENS, (d) => {
-      const env = d as
-        | {
-            apiTokens?: TokenPayload[];
-            tokens?: TokenPayload[];
-            computePlatform?: { apiTokens?: TokenPayload[]; tokens?: TokenPayload[] };
-          }
-        | null
-        | undefined;
-      return env?.computePlatform?.apiTokens ?? env?.computePlatform?.tokens ?? env?.apiTokens ?? env?.tokens ?? [];
+    // VM: the agent's license.jwt, read through `onPremLicense` (agents-api v0.38.0)
+    // and replaced through `updateOnPremLicense` (v0.22.0). Older dialects don't
+    // carry the documents, so `canRun` is false there; see `onPremLicenseOp` for
+    // connectors and pre-agents-api agents.
+    GET_TOKENS: onPremLicenseOp(
+      wrapVersioned<TokenPayload[], undefined>(
+        GET_TOKENS,
+        (d) => {
+          const env = d as
+            | {
+                apiTokens?: TokenPayload[];
+                tokens?: TokenPayload[];
+                computePlatform?: { apiTokens?: TokenPayload[]; tokens?: TokenPayload[] };
+              }
+            | null
+            | undefined;
+          return env?.computePlatform?.apiTokens ?? env?.computePlatform?.tokens ?? env?.apiTokens ?? env?.tokens ?? [];
+        },
+        undefined,
+        { select: (d) => d.OnPremLicenseDocument, transformResult: (data) => mapVmOnPremLicense(data) },
+      ),
+    ),
+    // Addressed to one cluster at a time, by its own platform and version: the cluster's
+    // token card, and the Connections page's Update token, which sends it to each selected
+    // cluster in turn. The variables carry the token, so it stays out of Apollo's cache.
+    UPDATE_TOKEN: withTargetProxyVersion({
+      ...onPremLicenseOp(
+        wrapVersioned<UpdateTokenResult, UpdateTokenVars>(UPDATE_TOKEN, undefined, undefined, {
+          select: (d) => d.UpdateOnPremLicenseDocument,
+          transformResult: (data) => mapVmUpdateOnPremLicense(data),
+        }),
+      ),
+      noCache: true,
     }),
-    UPDATE_TOKEN: wrapVersioned<UpdateTokenResult, UpdateTokenVars>(UPDATE_TOKEN),
 
     // metrics / service map
     // VM: agents-api `overviewMetrics` (v0.37.0). Older dialects don't carry the
