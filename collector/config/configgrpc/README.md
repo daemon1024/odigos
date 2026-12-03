@@ -63,7 +63,7 @@ To update:
 4. Regenerate. `make generate` skips this module because its schema `$ref`s (e.g. `/config/configtls.server_config`) resolve only from the upstream repo root, so run mdatagen against a temporary root built from the Go module cache:
 
 ```sh
-HERE=$PWD V=v1.70.0
+HERE=$PWD V=v1.72.0
 MC=$(go env GOMODCACHE)/go.opentelemetry.io/collector/config
 ROOT=$(mktemp -d) && mkdir $ROOT/config && git -C $ROOT init -q
 printf 'module go.opentelemetry.io/collector\n\ngo 1.27.0\n' > $ROOT/go.mod
@@ -77,5 +77,5 @@ Tests need `-ldflags=-checklinkname=0`, since go-rtml links to runtime internals
 
 ### Current Version
 
-- **Collector Version**: v0.164.0 (configgrpc v1.70.0)
-- **Last Updated**: 26/11/2026
+- **Collector Version**: v0.166.0 (configgrpc v1.72.0)
+- **Last Updated**: 03/12/2026

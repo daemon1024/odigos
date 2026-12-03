@@ -2,11 +2,10 @@
 
 This package is copied from [opentelemetry-collector-contrib](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/connector/servicegraphconnector) (module path unchanged). These notes list **Odigos-only behavior** so you can re-apply it after upgrading the vendored tree.
 
-**Upstream base: v0.164.1.** To upgrade, copy the new upstream tree over this one (keep this file and `LICENSE`), three-way merge `config.go`, `connector.go` and `connector_test.go` (base = previous upstream version, ours = this tree, theirs = new upstream), drop the `replace` lines from `go.mod`, and run `make generate`.
+**Upstream base: v0.166.0.** To upgrade, copy the new upstream tree over this one (keep this file and `LICENSE`), three-way merge `config.go`, `connector.go` and `connector_test.go` (base = previous upstream version, ours = this tree, theirs = new upstream), drop the `replace` lines from `go.mod`, and run `make generate`.
 
 Non-behavioral adjustments to the upstream tree:
 
-- `metadata.yaml`: `skip_strict_validation` on the two legacy feature gates, whose IDs predate the `service_graph` type rename and fail mdatagen v0.164.0 validation. Upstream removed these gates after v0.164.
 - `connector_test.go`: imports semconv v1.25.0 for the legacy attribute keys the Odigos tests use.
 
 ---
