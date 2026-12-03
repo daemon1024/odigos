@@ -87,6 +87,23 @@ generate: install-tools
 	done
 	$(MAKE) fmt
 
+# ebpf-core only provides C headers here, so it isn't required in go.mod.
+EBPF_CORE_VERSION ?= v0.40.0
+# The eBPF objects are committed, so they are built with the clang of a pinned image to stay reproducible.
+EBPF_BUILDER_IMAGE ?= registry.odigos.io/odiglet-base:v1.23
+.PHONY: generate-ebpf
+generate-ebpf: export GOPRIVATE := github.com/odigos-io/*
+generate-ebpf:
+	GOWORK=off go mod download github.com/odigos-io/ebpf-core@$(EBPF_CORE_VERSION)
+	@EBPF_CORE_DIR="$$(GOWORK=off go list -m -f '{{.Dir}}' github.com/odigos-io/ebpf-core@$(EBPF_CORE_VERSION))"; \
+	docker run --rm \
+		-v "$(CURDIR)":/collector \
+		-v "$$EBPF_CORE_DIR":/ebpf-core:ro \
+		-w /collector/extension/odigosprofilerprobeextension \
+		-e GOWORK=off \
+		-e CFLAGS="-I/ebpf-core/include -I/ebpf-core/include/libbpf" \
+		$(EBPF_BUILDER_IMAGE) go generate ./...
+
 # mdatagen does not group imports, so the generated files are only stable once goimports has run.
 # goimports gets the module's package dirs rather than ./, which would also rewrite the generated
 # odigosotelcol and the nested modules

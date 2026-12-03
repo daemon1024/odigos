@@ -35,11 +35,11 @@ func TestProfilingPipelineConfig_Enabled(t *testing.T) {
 
 	receiverCfg, ok := got.Receivers[pipeline.ProfilingReceiver].(config.GenericMap)
 	require.True(t, ok)
-	assert.Equal(t, []string{pipeline.ProfilingUprobeNotifyResumeProbe}, receiverCfg["probes"])
+	assert.Equal(t, []string{pipeline.ProfilingStackProbe}, receiverCfg["probes"])
 	assert.Equal(t, "auto", receiverCfg["pid_namespace_translation_mode"])
 	assert.Equal(t, "ignore", receiverCfg["error_mode"])
-	assert.Equal(t, config.GenericMap{"symbol": "uprobe_notify_resume"}, got.Extensions[pipeline.ProfilingUprobeNotifyResumeProbe])
-	assert.Equal(t, []string{pipeline.ProfilingUprobeNotifyResumeProbe}, got.Service.Extensions)
+	assert.Equal(t, config.GenericMap{}, got.Extensions[pipeline.ProfilingStackProbe])
+	assert.Equal(t, []string{pipeline.ProfilingStackProbe}, got.Service.Extensions)
 
 	pl, ok := got.Service.Pipelines["profiles"]
 	require.True(t, ok)

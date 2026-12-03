@@ -50,7 +50,7 @@ func ProfilingPipelineConfig(odigosNamespace string, profiling *common.Profiling
 		Receivers: config.GenericMap{
 			pipeline.ProfilingReceiver: config.GenericMap{
 				"obi_process_ctx": true,
-				"probes":          []string{pipeline.ProfilingUprobeNotifyResumeProbe},
+				"probes":          []string{pipeline.ProfilingStackProbe},
 				// Maps root PID namespace PIDs into odiglet's PID namespace, which differ on nested nodes (e.g. KinD).
 				// Requires kernel BTF, without it pods are not profiled.
 				// https://github.com/open-telemetry/opentelemetry-ebpf-profiler/pull/1801
@@ -64,12 +64,10 @@ func ProfilingPipelineConfig(odigosNamespace string, profiling *common.Profiling
 			pipeline.ProfilingNodeToGatewayExporter: exp,
 		},
 		Extensions: config.GenericMap{
-			pipeline.ProfilingUprobeNotifyResumeProbe: config.GenericMap{
-				"symbol": "uprobe_notify_resume",
-			},
+			pipeline.ProfilingStackProbe: config.GenericMap{},
 		},
 		Service: config.Service{
-			Extensions: []string{pipeline.ProfilingUprobeNotifyResumeProbe},
+			Extensions: []string{pipeline.ProfilingStackProbe},
 			Pipelines: map[string]config.Pipeline{
 				"profiles": {
 					Receivers:  []string{pipeline.ProfilingReceiver},

@@ -73,12 +73,12 @@ import (
 	googleclientauthextension "github.com/open-telemetry/opentelemetry-collector-contrib/extension/googleclientauthextension"
 	k8sleaderelector "github.com/open-telemetry/opentelemetry-collector-contrib/extension/k8sleaderelector"
 	opampextension "github.com/open-telemetry/opentelemetry-collector-contrib/extension/opampextension"
-	kprobe "go.opentelemetry.io/ebpf-profiler/probes/kprobe"
 	odigosconfigk8sextension "github.com/odigos-io/odigos/collector/extension/odigosconfigk8sextension"
 	odigoscapabilitiesextension "github.com/odigos-io/odigos/collector/extension/odigoscapabilitiesextension"
 	odigosenterpriseauthextension "github.com/odigos-io/odigos/collector/extension/odigosenterpriseauthextension"
 	odigosconfigvmextension "github.com/odigos-io/odigos/collector/extension/odigosconfigvmextension"
 	odigosconfigconnectorextension "github.com/odigos-io/odigos/collector/extension/odigosconfigconnectorextension"
+	odigosprofilerprobeextension "github.com/odigos-io/odigos/collector/extension/odigosprofilerprobeextension"
 	odigostailsamplingprocessor "github.com/odigos-io/odigos/collector/processors/odigostailsamplingprocessor"
 	odigosgroupbytraceprocessor "github.com/odigos-io/odigos/collector/processors/odigosgroupbytraceprocessor"
 	odigostracestateprocessor "github.com/odigos-io/odigos/collector/processors/odigostracestateprocessor"
@@ -158,12 +158,12 @@ func components() (otelcol.Factories, error) {
 		googleclientauthextension.NewFactory(),
 		k8sleaderelector.NewFactory(),
 		opampextension.NewFactory(),
-		kprobe.NewFactory(),
 		odigosconfigk8sextension.NewFactory(),
 		odigoscapabilitiesextension.NewFactory(),
 		odigosenterpriseauthextension.NewFactory(),
 		odigosconfigvmextension.NewFactory(),
 		odigosconfigconnectorextension.NewFactory(),
+		odigosprofilerprobeextension.NewFactory(),
 	)
 	if err != nil {
 		return otelcol.Factories{}, err
@@ -179,12 +179,12 @@ func components() (otelcol.Factories, error) {
 		googleclientauthextension.NewFactory().Type(): "github.com/open-telemetry/opentelemetry-collector-contrib/extension/googleclientauthextension v0.164.1",
 		k8sleaderelector.NewFactory().Type(): "github.com/open-telemetry/opentelemetry-collector-contrib/extension/k8sleaderelector v0.164.1",
 		opampextension.NewFactory().Type(): "github.com/open-telemetry/opentelemetry-collector-contrib/extension/opampextension v0.164.1",
-		kprobe.NewFactory().Type(): "go.opentelemetry.io/ebpf-profiler v0.0.202645",
 		odigosconfigk8sextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigoscapabilitiesextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigosenterpriseauthextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigosconfigvmextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigosconfigconnectorextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
+		odigosprofilerprobeextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 	})
 
 	factories.Receivers, err = otelcol.MakeFactoryMap[receiver.Factory](

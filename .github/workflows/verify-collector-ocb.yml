@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write
 
 jobs:
   verify-collector-ocb:
@@ -20,9 +21,16 @@ jobs:
         with:
           go-version-file: collector/odigosotelcol/go.mod
 
-      - name: Generate collector with ocb and component metadata
+      # The eBPF objects include the private ebpf-core headers.
+      - name: Get ro token for ebpf-core
+        uses: odigos-io/ci-core/sts@main
+        with:
+          pairs: |
+            odigos-io/ebpf-core:ro
+
+      - name: Generate collector with ocb, component metadata and eBPF objects
         working-directory: ./collector
-        run: make genodigoscol generate
+        run: make genodigoscol generate generate-ebpf
 
       - name: Verify Generate
         working-directory: ./collector
@@ -30,6 +38,6 @@ jobs:
           if [ -n "$(git status --porcelain .)" ]; then
             git status --porcelain .
             git diff .
-            echo "::error::collector is out of sync with its sources. Run 'make genodigoscol generate' in collector and commit the result."
+            echo "::error::collector is out of sync with its sources. Run 'make genodigoscol generate generate-ebpf' in collector and commit the result."
             exit 1
           fi
