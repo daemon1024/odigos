@@ -259,11 +259,45 @@ app.get('/http-match/tprefix/:tenantId/items/:itemId', function (req, res) {
 });
 }
 
-if (process.env.HTTP_MATCH_ENABLE_ROUTES !== 'false') {
-  registerHttpMatchRoutes();
+// Routes with the same shapes as the /http-match ones, called by the periodic outbound client
+// below. The e2e traffic job calls the /http-match routes, so keeping the two apart lets tests count
+// the server spans of each without the other's requests.
+function registerHttpMatchPeerRoutes() {
+  function peer(category, endpoint, description, params) {
+    return function (req, res) {
+      var body = { category: category, endpoint: endpoint, description: description };
+      (params || []).forEach(function (p) {
+        body[p.field] = req.params[p.param];
+      });
+      res.status(200).json(body);
+    };
+  }
+  app.get('/http-match-peer/exact/target',
+    peer('peer_exact_route', '/http-match-peer/exact/target', 'exact route called by the periodic outbound client'));
+  app.post('/http-match-peer/exact/post-target',
+    peer('peer_exact_route_post', '/http-match-peer/exact/post-target', 'POST exact route called by the periodic outbound client'));
+  app.get('/http-match-peer/prefix/segment',
+    peer('peer_prefix_route', '/http-match-peer/prefix/segment', 'prefix route called by the periodic outbound client'));
+  app.get('/http-match-peer/prefix/segment/nested',
+    peer('peer_prefix_route', '/http-match-peer/prefix/segment/nested', 'nested prefix route called by the periodic outbound client'));
+  app.get('/http-match-peer/texact/:resourceId',
+    peer('peer_templatized_exact', '/http-match-peer/texact/:resourceId', 'templatized exact route called by the periodic outbound client',
+      [{ field: 'resource_id', param: 'resourceId' }]));
+  app.get('/http-match-peer/tprefix/:tenantId/items',
+    peer('peer_templatized_prefix', '/http-match-peer/tprefix/:tenantId/items', 'templatized prefix route called by the periodic outbound client',
+      [{ field: 'tenant_id', param: 'tenantId' }]));
+  app.get('/http-match-peer/tprefix/:tenantId/items/:itemId',
+    peer('peer_templatized_prefix', '/http-match-peer/tprefix/:tenantId/items/:itemId', 'templatized prefix route with extra path, called by the periodic outbound client',
+      [{ field: 'tenant_id', param: 'tenantId' }, { field: 'item_id', param: 'itemId' }]));
 }
 
-// When HTTP_MATCH_PERIODIC_OUTBOUND=true (http-client deployment), issue periodic outbound HTTP client requests.
+if (process.env.HTTP_MATCH_ENABLE_ROUTES !== 'false') {
+  registerHttpMatchRoutes();
+  registerHttpMatchPeerRoutes();
+}
+
+// When HTTP_MATCH_PERIODIC_OUTBOUND=true (http-client deployment), issue periodic outbound HTTP client
+// requests to the peer's /http-match-peer routes, not the /http-match ones the e2e traffic job calls.
 var httpMatchOutboundTimer = null;
 
 function startHttpMatchPeriodicOutboundIfEnabled() {
@@ -277,14 +311,14 @@ function startHttpMatchPeriodicOutboundIfEnabled() {
   if (isNaN(intervalMs) || intervalMs < 1000) {
     intervalMs = 10000;
   }
-  var exactGetPath = '/http-match/exact/target';
-  var postExactPath = '/http-match/exact/post-target';
+  var exactGetPath = '/http-match-peer/exact/target';
+  var postExactPath = '/http-match-peer/exact/post-target';
   var prefixAndTemplatedPaths = [
-    '/http-match/prefix/segment',
-    '/http-match/prefix/segment/nested',
-    '/http-match/texact/out-peer-res',
-    '/http-match/tprefix/out-peer-tenant/items',
-    '/http-match/tprefix/out-peer-tenant/items/out-peer-item',
+    '/http-match-peer/prefix/segment',
+    '/http-match-peer/prefix/segment/nested',
+    '/http-match-peer/texact/out-peer-res',
+    '/http-match-peer/tprefix/out-peer-tenant/items',
+    '/http-match-peer/tprefix/out-peer-tenant/items/out-peer-item',
   ];
   var requestsPerTick = 2 + 1 + prefixAndTemplatedPaths.length;
   function fireOutbound() {

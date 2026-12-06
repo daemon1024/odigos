@@ -370,8 +370,44 @@ def _register_http_match_routes() -> None:
         )
 
 
+def _register_http_match_peer_routes() -> None:
+    """Routes with the same shapes as the /http-match ones, called by the periodic outbound client.
+
+    The e2e traffic job calls the /http-match routes, so keeping the two apart lets tests count the
+    server spans of each without the other's requests.
+    """
+
+    def peer(category: str, endpoint: str, description: str):
+        def view(**params):
+            return jsonify({"category": category, "endpoint": endpoint, "description": description, **params})
+
+        return view
+
+    routes = [
+        ("GET", "/http-match-peer/exact/target", "peer_exact_route", "/http-match-peer/exact/target",
+         "exact route called by the periodic outbound client"),
+        ("POST", "/http-match-peer/exact/post-target", "peer_exact_route_post", "/http-match-peer/exact/post-target",
+         "POST exact route called by the periodic outbound client"),
+        ("GET", "/http-match-peer/prefix/segment", "peer_prefix_route", "/http-match-peer/prefix/segment",
+         "prefix route called by the periodic outbound client"),
+        ("GET", "/http-match-peer/prefix/segment/nested", "peer_prefix_route", "/http-match-peer/prefix/segment/nested",
+         "nested prefix route called by the periodic outbound client"),
+        ("GET", "/http-match-peer/texact/<resource_id>", "peer_templatized_exact", "/http-match-peer/texact/:resourceId",
+         "templatized exact route called by the periodic outbound client"),
+        ("GET", "/http-match-peer/tprefix/<tenant_id>/items", "peer_templatized_prefix",
+         "/http-match-peer/tprefix/:tenantId/items", "templatized prefix route called by the periodic outbound client"),
+        ("GET", "/http-match-peer/tprefix/<tenant_id>/items/<item_id>", "peer_templatized_prefix",
+         "/http-match-peer/tprefix/:tenantId/items/:itemId",
+         "templatized prefix route with extra path, called by the periodic outbound client"),
+    ]
+    for i, (method, rule, category, endpoint, description) in enumerate(routes):
+        app.add_url_rule(rule, endpoint=f"http_match_peer_{i}", view_func=peer(category, endpoint, description),
+                         methods=[method])
+
+
 if HTTP_MATCH_ENABLE_ROUTES:
     _register_http_match_routes()
+    _register_http_match_peer_routes()
 
 
 def _http_get(url: str) -> None:
@@ -397,14 +433,15 @@ def _fire_http_match_outbound() -> None:
     default_base = default_peer.rstrip("/")
     exact_base = exact_peer.rstrip("/")
 
-    exact_get_path = "/http-match/exact/target"
-    post_exact_path = "/http-match/exact/post-target"
+    # The peer's /http-match-peer routes, not the /http-match ones the e2e traffic job calls.
+    exact_get_path = "/http-match-peer/exact/target"
+    post_exact_path = "/http-match-peer/exact/post-target"
     prefix_and_templated_paths = [
-        "/http-match/prefix/segment",
-        "/http-match/prefix/segment/nested",
-        "/http-match/texact/out-peer-res",
-        "/http-match/tprefix/out-peer-tenant/items",
-        "/http-match/tprefix/out-peer-tenant/items/out-peer-item",
+        "/http-match-peer/prefix/segment",
+        "/http-match-peer/prefix/segment/nested",
+        "/http-match-peer/texact/out-peer-res",
+        "/http-match-peer/tprefix/out-peer-tenant/items",
+        "/http-match-peer/tprefix/out-peer-tenant/items/out-peer-item",
     ]
 
     _http_get(default_base + exact_get_path)

@@ -1,6 +1,6 @@
 # Python head-sampling-http app (python-enterprise instrumentation).
-# Image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.1
-# (built from tests/common/services/python-head-sampling).
+# Image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.2
+# (built from tests/e2e/head-sampling-http-python/apps/python-head-sampling).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: head-sampling
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.1
+          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -68,7 +68,7 @@ spec:
     spec:
       containers:
         - name: head-sampling-http-server
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.1
+          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           env:
             - name: HTTP_MATCH_ENABLE_ROUTES
@@ -119,7 +119,7 @@ spec:
     spec:
       containers:
         - name: head-sampling-http-client
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.1
+          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           env:
             - name: HTTP_MATCH_ENABLE_ROUTES
@@ -166,7 +166,7 @@ spec:
     spec:
       containers:
         - name: kubelet-health-probes
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.1
+          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -223,7 +223,7 @@ spec:
     spec:
       containers:
         - name: kubelet-health-probes-query-params
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.1
+          image: us-central1-docker.pkg.dev/odigos-cloud/components/python-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

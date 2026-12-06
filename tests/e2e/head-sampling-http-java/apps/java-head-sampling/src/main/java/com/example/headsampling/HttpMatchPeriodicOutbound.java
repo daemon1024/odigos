@@ -12,6 +12,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Periodically calls the peer's /http-match-peer routes, to exercise HTTP client sampling rules.
+ * They are not the /http-match routes the e2e traffic job calls, so these requests are never
+ * counted as that job's.
+ */
 @Component
 public class HttpMatchPeriodicOutbound {
 
@@ -34,14 +39,14 @@ public class HttpMatchPeriodicOutbound {
         String defaultPeerBase = stripTrailingSlash(env("HTTP_MATCH_PEER_BASE_URL", "http://127.0.0.1:" + PORT));
         String exactPeerBase = stripTrailingSlash(env("HTTP_MATCH_EXACT_PEER_BASE_URL", defaultPeerBase));
         long intervalMs = parseIntervalMs(env("HTTP_MATCH_OUTBOUND_INTERVAL_MS", "10000"));
-        String exactGetPath = "/http-match/exact/target";
-        String postExactPath = "/http-match/exact/post-target";
+        String exactGetPath = "/http-match-peer/exact/target";
+        String postExactPath = "/http-match-peer/exact/post-target";
         String[] prefixAndTemplatedPaths = {
-                "/http-match/prefix/segment",
-                "/http-match/prefix/segment/nested",
-                "/http-match/texact/out-peer-res",
-                "/http-match/tprefix/out-peer-tenant/items",
-                "/http-match/tprefix/out-peer-tenant/items/out-peer-item",
+                "/http-match-peer/prefix/segment",
+                "/http-match-peer/prefix/segment/nested",
+                "/http-match-peer/texact/out-peer-res",
+                "/http-match-peer/tprefix/out-peer-tenant/items",
+                "/http-match-peer/tprefix/out-peer-tenant/items/out-peer-item",
         };
         int requestsPerTick = 2 + 1 + prefixAndTemplatedPaths.length;
 

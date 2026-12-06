@@ -7,7 +7,8 @@ spec:
     E2E for Odigos sampling on HTTP route matching with the Java agent.
     The Java agent does not do agent head sampling, so this scenario relies
     on gateway tail sampling (dry-run) to stamp odigos.sampling.* attributes.
-    Uses the prebuilt java-head-sampling image from Artifact Registry.
+    Uses the prebuilt java-head-sampling image, from Depot when the depotPullTokenTestImages value
+    is set (CI), from Artifact Registry otherwise.
     GraphQL kubelet probe coverage is omitted (Java app has no /graphql endpoint).
     HTTP client outbound asserts are omitted until tail-sampling can match url.full
     (Java client spans lack url.template / url.path).
@@ -15,6 +16,12 @@ spec:
   bindings:
     - name: traceDbNamespace
       value: traces
+    # The test apps' image and pull secrets: from Depot when CI passes its pull token, from Artifact
+    # Registry otherwise.
+    - name: javaHeadSamplingImage
+      value: (($values.depotPullTokenTestImages && 'p0xd21zf5r.registry.depot.dev/test/java-head-sampling:v0.0.2') || 'us-central1-docker.pkg.dev/odigos-cloud/components/java-head-sampling:v0.0.2')
+    - name: testImagePullSecrets
+      value: (($values.depotPullTokenTestImages && `[{"name":"depot-test-images"}]`) || `[]`)
   steps:
     - name: Prepare destination
       try:

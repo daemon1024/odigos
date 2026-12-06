@@ -123,7 +123,7 @@ spec:
       operation:
         httpClient:
           serverAddress: head-sampling-http-server
-          templatedPath: /http-match/exact/target
+          templatedPath: /http-match-peer/exact/target
       sourceScopes: &httpClientScopes
         sources:
           - kind: Deployment
@@ -135,26 +135,26 @@ spec:
       operation:
         httpClient:
           method: POST
-          templatedPath: /http-match/exact/post-target
+          templatedPath: /http-match-peer/exact/post-target
       sourceScopes: *httpClientScopes
     - name: http-match-outbound-prefix
       notes: Prefix match for outbound /http-match/prefix
       percentageAtMost: 50
       operation:
         httpClient:
-          templatedPathPrefix: /http-match/prefix
+          templatedPathPrefix: /http-match-peer/prefix
       sourceScopes: *httpClientScopes
     - name: http-match-outbound-templatized-exact
       notes: Templatized exact outbound /http-match/texact/*
       percentageAtMost: 50
       operation:
         httpClient:
-          templatedPath: /http-match/texact/*
+          templatedPath: /http-match-peer/texact/*
       sourceScopes: *httpClientScopes
     - name: http-match-outbound-templatized-prefix
       notes: Templatized prefix outbound /http-match/tprefix/*/items
       percentageAtMost: 50
       operation:
         httpClient:
-          templatedPathPrefix: /http-match/tprefix/*/items
+          templatedPathPrefix: /http-match-peer/tprefix/*/items
       sourceScopes: *httpClientScopes

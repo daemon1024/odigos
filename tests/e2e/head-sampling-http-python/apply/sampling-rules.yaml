@@ -112,43 +112,43 @@ spec:
   notes: Head sampling for periodic outbound HTTP client spans from head-sampling-http-client.
   noisyOperations:
     - name: http-match-outbound-exact
-      notes: Client GET to /http-match/exact/target
+      notes: Client GET to /http-match-peer/exact/target
       percentageAtMost: 50
       operation:
         httpClient:
           serverAddress: head-sampling-http-server
-          templatedPath: /http-match/exact/target
+          templatedPath: /http-match-peer/exact/target
       sourceScopes: &httpClientScopes
         sources:
           - kind: Deployment
             name: head-sampling-http-client
             namespace: default
     - name: http-match-outbound-post-exact
-      notes: Client POST to /http-match/exact/post-target
+      notes: Client POST to /http-match-peer/exact/post-target
       percentageAtMost: 10
       operation:
         httpClient:
           method: POST
-          templatedPath: /http-match/exact/post-target
+          templatedPath: /http-match-peer/exact/post-target
       sourceScopes: *httpClientScopes
     - name: http-match-outbound-prefix
-      notes: Prefix match for outbound /http-match/prefix
+      notes: Prefix match for outbound /http-match-peer/prefix
       percentageAtMost: 50
       operation:
         httpClient:
-          templatedPathPrefix: /http-match/prefix
+          templatedPathPrefix: /http-match-peer/prefix
       sourceScopes: *httpClientScopes
     - name: http-match-outbound-templatized-exact
-      notes: Templatized exact outbound /http-match/texact/*
+      notes: Templatized exact outbound /http-match-peer/texact/*
       percentageAtMost: 50
       operation:
         httpClient:
-          templatedPath: /http-match/texact/*
+          templatedPath: /http-match-peer/texact/*
       sourceScopes: *httpClientScopes
     - name: http-match-outbound-templatized-prefix
-      notes: Templatized prefix outbound /http-match/tprefix/*/items
+      notes: Templatized prefix outbound /http-match-peer/tprefix/*/items
       percentageAtMost: 50
       operation:
         httpClient:
-          templatedPathPrefix: /http-match/tprefix/*/items
+          templatedPathPrefix: /http-match-peer/tprefix/*/items
       sourceScopes: *httpClientScopes
