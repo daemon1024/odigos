@@ -4,10 +4,10 @@ import React, { Suspense, useCallback, useMemo } from 'react';
 import { useUserStore } from '@/store';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { CurrentUser, UserRole } from '@odigos/ui-kit/types';
-import { AccessManagementNext, type AccessTab } from '@odigos/ui-kit/containers';
+import { AccessManagement, type AccessTab } from '@odigos/ui-kit/containers';
 
 // The open tab lives in the URL (`?tab=`), so a refresh or a shared link opens on it.
-const AccessManagement = () => {
+const AccessManagementPage = () => {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -24,14 +24,14 @@ const AccessManagement = () => {
     [router, pathname, searchParams],
   );
 
-  return <AccessManagementNext currentUser={currentUser} tab={searchParams.get('tab') ?? undefined} onTabChange={onTabChange} />;
+  return <AccessManagement currentUser={currentUser} tab={searchParams.get('tab') ?? undefined} onTabChange={onTabChange} />;
 };
 
 // `useSearchParams` needs a Suspense boundary for the production build.
 export default function Page() {
   return (
     <Suspense>
-      <AccessManagement />
+      <AccessManagementPage />
     </Suspense>
   );
 }

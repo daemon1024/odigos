@@ -3,7 +3,7 @@
 import React, { useCallback } from 'react';
 import { ROUTES } from '@/utils';
 import { useRouter } from 'next/navigation';
-import { ServiceMapNext } from '@odigos/ui-kit/containers';
+import { ServiceMap } from '@odigos/ui-kit/containers';
 
 // Polling lives inside `<ServiceMap>` via `useOdigosApi()`.
 export default function Page() {
@@ -13,5 +13,5 @@ export default function Page() {
   const onRedirectToSampling = useCallback(() => router.push(ROUTES.SAMPLING), [router]);
 
   // Shadcn version of the service map (swap back to `ServiceMap` to compare).
-  return <ServiceMapNext onRedirectToSampling={onRedirectToSampling} />;
+  return <ServiceMap onRedirectToSampling={onRedirectToSampling} />;
 }

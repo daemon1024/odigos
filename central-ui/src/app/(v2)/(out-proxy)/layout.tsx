@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import styled from 'styled-components';
 import { getNavbarIcons } from '@/utils';
 import { CentralHeader } from '@/components';
-import { NavbarNext } from '@odigos/ui-kit/components';
+import { Navbar } from '@odigos/ui-kit/components';
 import { ErrorBoundary, FlexColumn, FlexRow } from '@odigos/ui-kit/components';
 
 const ViewportColumn = styled(FlexColumn)`
@@ -27,7 +27,7 @@ function Layout({ children }: PropsWithChildren) {
       <ViewportColumn $gap={0}>
         <CentralHeader />
         <ContentRow $gap={0}>
-          <NavbarNext height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname)} />
+          <Navbar height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname)} />
           {children}
         </ContentRow>
       </ViewportColumn>

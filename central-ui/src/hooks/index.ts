@@ -10,16 +10,13 @@
 //   - config — `useConfig` returns readonly state derived from user role.
 //   - proxy — `useProxy`, `useProxyCRUD` (proxy selection + delete-proxy
 //     mutation; not per-proxy CRUD).
-//   - teams / users — admin-only host concerns; not v2 container props.
+//   - teams — admin-only host concern; not a container prop.
 //   - tokens — `useTokenTracker` only (`useTokenCRUD` deleted; the kit's
 //     API context owns token CRUD).
 export * from './auth';
 export * from './common';
 export * from './compute-platforms';
 export * from './config';
-export * from './identity-providers';
 export * from './proxy';
-export * from './role-mappings';
 export * from './teams';
 export * from './tokens';
-export * from './users';

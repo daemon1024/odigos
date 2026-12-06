@@ -3,7 +3,7 @@
 import React, { useCallback } from 'react';
 import { ROUTES } from '@/utils';
 import { useRouter } from 'next/navigation';
-import { OverviewNext } from '@odigos/ui-kit/containers';
+import { Overview } from '@odigos/ui-kit/containers';
 
 // All data fetching (metrics polling, effective config for the Profiling
 // tab, drawer-fed entity refreshes) lives inside the kit's `<Overview>`
@@ -23,5 +23,5 @@ export default function Page() {
   }, [router]);
 
   // PLAT-1537 spike: shadcn version of the overview (swap back to `Overview` to compare).
-  return <OverviewNext onRedirectToProfiling={onRedirectToProfiling} onRedirectToSampling={onRedirectToSampling} onRedirectToUrlTemplatization={onRedirectToUrlTemplatization} />;
+  return <Overview onRedirectToProfiling={onRedirectToProfiling} onRedirectToSampling={onRedirectToSampling} onRedirectToUrlTemplatization={onRedirectToUrlTemplatization} />;
 }

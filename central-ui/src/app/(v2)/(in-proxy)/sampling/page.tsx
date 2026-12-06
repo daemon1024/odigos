@@ -5,7 +5,7 @@ import { ROUTES } from '@/utils';
 import { useProxy } from '@/hooks';
 import { useRouter } from 'next/navigation';
 import { PlatformType } from '@odigos/ui-kit/types';
-import { SamplingRulesNext } from '@odigos/ui-kit/containers';
+import { SamplingRules } from '@odigos/ui-kit/containers';
 
 export default function Page() {
   const router = useRouter();
@@ -15,5 +15,5 @@ export default function Page() {
   // clusters have a Settings page in Central.
   const onOpenSettings = useCallback((search: string) => router.push(`${ROUTES.SETTINGS}?${new URLSearchParams({ search })}`), [router]);
 
-  return <SamplingRulesNext onOpenSettings={platformType === PlatformType.K8s ? onOpenSettings : undefined} />;
+  return <SamplingRules onOpenSettings={platformType === PlatformType.K8s ? onOpenSettings : undefined} />;
 }

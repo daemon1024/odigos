@@ -2,7 +2,7 @@
 
 import React, { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ProfilingV2 } from '@odigos/ui-kit/containers';
+import { Profiling } from '@odigos/ui-kit/containers';
 import { ROUTES } from '@/utils/constants';
 
 function ProfilingPage() {
@@ -11,7 +11,7 @@ function ProfilingPage() {
 
   // The redesigned page replaces the existing one.
   return (
-    <ProfilingV2
+    <Profiling
       unavailableSourceKey={searchParams.get('unavailableSource')}
       onUnavailableSourceDismiss={() => router.replace(ROUTES.PROFILING)}
       selectedSourceKey={searchParams.get('source')}

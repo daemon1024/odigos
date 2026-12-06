@@ -37,18 +37,6 @@ export interface SignInPayload {
   status: SignInStatus;
 }
 
-export interface CreateUserResult {
-  success: boolean;
-  userID: string;
-  generatedPassword?: string;
-}
-
-export interface ResetUserPasswordResult {
-  success: boolean;
-  error?: string;
-  generatedPassword?: string;
-}
-
 export interface User {
   id: string;
   email: string;
@@ -57,16 +45,6 @@ export interface User {
   needsPasswordChange?: boolean;
   teams?: Team[];
   computePlatforms?: ComputePlatform[];
-}
-
-export interface UserInput {
-  email: string;
-  password?: string;
-  role: Role;
-  addTeamIds: string[];
-  removeTeamIds: string[];
-  addComputePlatformIds?: string[];
-  removeComputePlatformIds?: string[];
 }
 
 export interface Team {

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import styled from 'styled-components';
 import { getNavbarContext, getNavbarIcons } from '@/utils';
 import { CentralHeader } from '@/components';
-import { NavbarNext } from '@odigos/ui-kit/components';
+import { Navbar } from '@odigos/ui-kit/components';
 import { useProxy, useSSE, useTokenTracker } from '@/hooks';
 import { ErrorBoundary, FlexColumn, FlexRow } from '@odigos/ui-kit/components';
 
@@ -39,7 +39,7 @@ function Layout({ children }: PropsWithChildren) {
       <ViewportColumn $gap={0}>
         <CentralHeader />
         <ContentRow $gap={0}>
-          <NavbarNext height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname, proxyID, platformType)} context={getNavbarContext(router, proxyName, platformType)} />
+          <Navbar height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname, proxyID, platformType)} context={getNavbarContext(router, proxyName, platformType)} />
           {children}
         </ContentRow>
       </ViewportColumn>

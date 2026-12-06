@@ -4,7 +4,7 @@ import React, { useCallback } from 'react';
 import { ROUTES } from '@/utils';
 import { useRouter } from 'next/navigation';
 import { useConnectorDegradedMessage } from '@/hooks';
-import { OverviewNext } from '@odigos/ui-kit/containers';
+import { Overview } from '@odigos/ui-kit/containers';
 
 export default function Page() {
   const router = useRouter();
@@ -27,7 +27,7 @@ export default function Page() {
   );
 
   return (
-    <OverviewNext
+    <Overview
       onRedirectToProfiling={onRedirectToProfiling}
       onRedirectToSampling={onRedirectToSampling}
       onRedirectToUrlTemplatization={onRedirectToUrlTemplatization}

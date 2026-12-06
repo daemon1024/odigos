@@ -36,7 +36,7 @@ export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, i
   add(ROUTES.SAMPLING, 'Sampling Rules', SamplingIcon, { group: 'Pipeline' });
   add(ROUTES.URL_TEMPLATIZATION, 'URL Templatization', UrlTemplatizationIcon, { group: 'Pipeline' });
   // Instrumentation Agents has no page for now. Its GraphQL query and API adapter entry remain, so bringing it back
-  // takes a page rendering InstrumentationAgentsNext from @odigos/ui-kit/containers, a route and a menu entry here.
+  // takes a page rendering InstrumentationAgents from @odigos/ui-kit/containers, a route and a menu entry here.
 
   add(ROUTES.SETTINGS, 'Settings', SettingsIcon, { bottom: true });
 

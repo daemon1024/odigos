@@ -4,7 +4,7 @@ import React, { useCallback, useMemo } from 'react';
 import { useUserStore } from '@/store';
 import { useAuth, useCloudConnectorPermissionAlerts, useProxy } from '@/hooks';
 import { useNotificationStore } from '@odigos/ui-kit/store';
-import { CentralConnectionsNext } from '@odigos/ui-kit/containers';
+import { CentralConnections } from '@odigos/ui-kit/containers';
 import { PlatformType, StatusType, type Connection, type CurrentUser, type UserRole } from '@odigos/ui-kit/types';
 
 // A degraded connector (e.g. missing cloud permissions) is still connected, so it opens like a live connection;
@@ -12,7 +12,7 @@ import { PlatformType, StatusType, type Connection, type CurrentUser, type UserR
 const canOpen = (conn: Connection) =>
   conn.status === StatusType.Success || (conn.type === PlatformType.Connector && conn.status === StatusType.Warning && !!conn.connectedAt);
 
-// `<CentralConnectionsNext>` is the OUT-OF-PROXY entry point: this page lists
+// `<CentralConnections>` is the OUT-OF-PROXY entry point: this page lists
 // all connected proxy clusters and lets the user pick one. Connection
 // list / create / delete run through `useOdigosApi().connectionsApi`
 // (wired by the host adapter as bare central-backend ops). This page
@@ -48,7 +48,7 @@ export default function Page() {
   );
 
   return (
-    <CentralConnectionsNext
+    <CentralConnections
       onClickConnection={onClickConnection}
       configMinSupportedVersion='1.16'
       snapshotMinSupportedVersion='1.21'

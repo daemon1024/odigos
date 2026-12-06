@@ -3,7 +3,7 @@
 import React, { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { PlatformType } from '@odigos/ui-kit/types';
-import { SettingsNext } from '@odigos/ui-kit/containers';
+import { Settings } from '@odigos/ui-kit/containers';
 
 // Settings is being migrated to consume `useOdigosApi()` directly. Once that
 // migration lands, this page becomes a one-line `return <Settings />;`.
@@ -12,7 +12,7 @@ function SettingsPage() {
 
   // `?search=` comes from a feature gate's "Open in Settings".
   return (
-    <SettingsNext
+    <Settings
       minSupportedVersion={{
         [PlatformType.K8s]: 1.2,
       }}

@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import { InstrumentationAgentsNext } from '@odigos/ui-kit/containers';
+import { InstrumentationAgents } from '@odigos/ui-kit/containers';
 
 // Agents and Go offsets both flow via `useOdigosApi()` inside the kit container.
 export default function Page() {
-  return <InstrumentationAgentsNext />;
+  return <InstrumentationAgents />;
 }
