@@ -57,6 +57,8 @@ jobs:
         service: [instrumentor, insights, collector, operator, odiglet, agents, ui, cli, odiglet-extended, agents-extended]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Release builds (PRs and merge queue entries targeting a release branch): both platforms
       # without the layer cache, whatever the labels say.
@@ -164,6 +166,8 @@ jobs:
       NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # webapp is scanned separately because it runs with yarn, while the rest of the frontend runs with golang.
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -251,6 +255,8 @@ jobs:
       TAG: v0.0.0-pr-${{ github.event.number || github.run_number }}-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Helm
         uses: azure/setup-helm@v4.2.0
@@ -380,7 +386,10 @@ jobs:
     env:
       IMAGES_SAVE_TAG: ${{ needs.build-depot-images.outputs.save-tag }}
     steps:
+      # No git command in this job needs the token, so it is not left in the git config.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # A test with its own kind-config.yaml runs on that cluster layout, as in the kubernetes-tests action.
       - name: Resolve test directory
@@ -413,17 +422,25 @@ jobs:
           echo "minor-version=$(jq -r .minorVersion <<<"$version")" >> "$GITHUB_OUTPUT"
 
       # Runs in the background, so the steps up to "Wait for the kind cluster" run while the cluster starts.
+      # kind is installed and the cluster created here on purpose, not with helm/kind-action: the action's
+      # post step always deletes the cluster, which only adds time on these single-use runners.
       - name: Create the kind cluster
         id: kind-create
         background: true
-        uses: helm/kind-action@v1.14.0
-        with:
-          version: "v0.33.0"
-          node_image: ${{ steps.node-image.outputs.node-image }}
-          cluster_name: kind
-          config: ${{ env.KIND_CONFIG }}
-          wait: 120s
-          ignore_failed_clean: true
+        env:
+          KIND_VERSION: v0.33.0
+          KUBECTL_VERSION: v1.35.0
+          NODE_IMAGE: ${{ steps.node-image.outputs.node-image }}
+        run: |
+          set -euo pipefail
+          arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
+          curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-${arch}"
+          sudo install -m 0755 kind /usr/local/bin/kind && rm kind
+          if ! command -v kubectl >/dev/null; then
+            curl -fsSLo kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}/kubectl"
+            sudo install -m 0755 kubectl /usr/local/bin/kubectl && rm kubectl
+          fi
+          kind create cluster --name kind --image "$NODE_IMAGE" --config "$KIND_CONFIG" --wait 120s
 
       # oidc exchanges the job's GitHub OIDC token for a Depot token and exports it as DEPOT_TOKEN.
       - uses: depot/setup-action@v1
@@ -594,6 +611,8 @@ jobs:
     runs-on: depot-ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
@@ -624,6 +643,8 @@ jobs:
         ui
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
@@ -675,6 +696,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # Take the Go version from the module that builds the collector binary.
       - uses: actions/setup-go@v7
         with:

@@ -61,6 +61,7 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
+          persist-credentials: false
       - name: Diff against the base branch
         id: diff
         env:
@@ -110,6 +111,8 @@ jobs:
         service: [central-backend, central-proxy, central-ui]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Release builds: both platforms without the layer cache, whatever the labels say.
       - name: Resolve build options from PR labels
@@ -226,6 +229,8 @@ jobs:
       TAG: v0.0.0-pr-${{ github.event.number || github.run_number }}-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Helm
         uses: azure/setup-helm@v4.2.0
@@ -272,6 +277,8 @@ jobs:
         central-proxy
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@v7
         with:
           go-version-file: central-backend/go.mod
@@ -314,6 +321,8 @@ jobs:
         working-directory: central-ui
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -357,6 +366,8 @@ jobs:
       IMAGES_SAVE_TAG: ${{ needs.build-central-images.outputs.save-tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # oidc exchanges the job's GitHub OIDC token for a Depot token and exports it as DEPOT_TOKEN.
       - uses: depot/setup-action@v1
@@ -371,14 +382,23 @@ jobs:
       - name: Install chainsaw
         uses: kyverno/action-install-chainsaw@v0.2.13
 
+      # kind is installed and the cluster created here on purpose, not with helm/kind-action: the action's
+      # post step always deletes the cluster, which only adds time on these single-use runners.
       # Runs kind's default node image for this kind version.
       - name: Create kind cluster
-        uses: helm/kind-action@v1.14.0
-        with:
-          version: "v0.33.0"
-          cluster_name: kind
-          config: tests/common/apply/kind-config.yaml
-          ignore_failed_clean: true
+        env:
+          KIND_VERSION: v0.33.0
+          KUBECTL_VERSION: v1.35.0
+        run: |
+          set -euo pipefail
+          arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
+          curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-${arch}"
+          sudo install -m 0755 kind /usr/local/bin/kind && rm kind
+          if ! command -v kubectl >/dev/null; then
+            curl -fsSLo kubectl "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}/kubectl"
+            sudo install -m 0755 kubectl /usr/local/bin/kubectl && rm kubectl
+          fi
+          kind create cluster --name kind --config tests/common/apply/kind-config.yaml --wait 120s
 
       - name: Wait for cluster readiness
         run: bash tests/common/wait_for_kind_ready.sh
