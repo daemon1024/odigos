@@ -4,7 +4,6 @@ import (
 	"context"
 	"maps"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
 
@@ -619,11 +618,18 @@ func TestAcceptedReleaseItemIsTaggedOnTheAllowlist(t *testing.T) {
 func TestReleaseAttacksAreNotifiedButNotInTheFeed(t *testing.T) {
 	r := testRepo(t)
 	ctx := context.Background()
-	scopeKey := "ns/attack-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	svc, sourceID := versionedService(t, r, "attack")
+	scopeKey := "ns/" + svc
 	t0 := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "1.0.0", FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0},
+		{SourceID: sourceID, Tag: "1.1.0", FirstSeen: t0, LastSeen: t0},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
 	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
 		Scope: repo.ScopeService, ScopeKey: scopeKey, RuleKey: "allowed_egress", Offending: "169.254.169.254:80",
-		Occurrences: 1, MaxScore: 90, FirstSeen: t0, LastSeen: t0, CausedByTag: "1.1.0", InRelease: true,
+		Occurrences: 1, MaxScore: 90, FirstSeen: t0, LastSeen: t0, CausedBySourceID: sourceID, CausedByTag: "1.1.0", InRelease: true,
 	}}); err != nil {
 		t.Fatalf("record violation: %v", err)
 	}
@@ -643,5 +649,91 @@ func TestReleaseAttacksAreNotifiedButNotInTheFeed(t *testing.T) {
 	}
 	if !listed(notifications) {
 		t.Error("notifications miss an attack shown inside its release")
+	}
+}
+
+// Retention keeps only the newest repo.MaxVersionsPerSource versions of a
+// source, so a release the list no longer shows cannot hold its findings: they
+// belong back in the feed, as the ones it held for review already do.
+func TestFindingsReturnToTheFeedWhenTheirReleaseIsPruned(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc := uniqueService("pruned-release")
+	identity := maps.Clone(testSourceIdentity)
+	identity["odigos.workload.name"] = svc
+	sourceID := repo.HashSourceID(identity)
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Now().Add(-time.Minute).UTC().Truncate(time.Microsecond)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "2.4.0", FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0},
+		{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0, LastSeen: t0},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{
+		{TransactionID: tx.ID, Signature: "attack", Occurrences: 1, MaxScore: 95, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", InRelease: true},
+		{TransactionID: tx.ID, Signature: "held", Occurrences: 1, MaxScore: 45, FirstSeen: t0, LastSeen: t0, CausedByTag: "2.4.1", HeldForReview: true},
+	}); err != nil {
+		t.Fatalf("record anomalies: %v", err)
+	}
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{{
+		Scope: repo.ScopeService, ScopeKey: "ns/" + svc, RuleKey: "allowed_egress", Offending: "169.254.169.254:80",
+		Occurrences: 1, MaxScore: 95, FirstSeen: t0, LastSeen: t0, CausedBySourceID: sourceID, CausedByTag: "2.4.1", InRelease: true,
+	}}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
+	feed := func() (anomalies []string, violations int) {
+		t.Helper()
+		filter := repo.FindingListSince(t0.Add(-time.Hour), 500)
+		issues, err := r.ListAnomalyIssues(ctx, filter)
+		if err != nil {
+			t.Fatalf("list anomalies: %v", err)
+		}
+		for _, i := range issues {
+			if i.TransactionID == tx.ID {
+				anomalies = append(anomalies, i.Signature)
+			}
+		}
+		groups, err := r.ListGuardrailViolations(ctx, filter)
+		if err != nil {
+			t.Fatalf("list violations: %v", err)
+		}
+		for _, g := range groups {
+			if g.ScopeKey == "ns/"+svc {
+				violations++
+			}
+		}
+		slices.Sort(anomalies)
+		return anomalies, violations
+	}
+	if anomalies, violations := feed(); len(anomalies) != 0 || violations != 0 {
+		t.Fatalf("inside the release: feed lists %v and %d violations, want nothing", anomalies, violations)
+	}
+
+	// Three more deploys, then an hourly retention pass: 2.4.1 is no longer one
+	// of the source's newest versions, so the release list drops it.
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{
+		{SourceID: sourceID, Tag: "2.4.2", FirstSeen: t0.Add(time.Hour), LastSeen: t0.Add(time.Hour)},
+		{SourceID: sourceID, Tag: "2.4.3", FirstSeen: t0.Add(2 * time.Hour), LastSeen: t0.Add(2 * time.Hour)},
+		{SourceID: sourceID, Tag: "2.4.4", FirstSeen: t0.Add(3 * time.Hour), LastSeen: t0.Add(3 * time.Hour)},
+	}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	if err := r.PruneExpired(ctx, time.Now()); err != nil {
+		t.Fatalf("prune: %v", err)
+	}
+	upgrades, err := r.ListUpgrades(ctx, "ns", svc)
+	if err != nil {
+		t.Fatalf("list upgrades: %v", err)
+	}
+	if slices.ContainsFunc(upgrades, func(u repo.Upgrade) bool { return u.Tag == "2.4.1" }) {
+		t.Fatalf("releases = %+v, want 2.4.1 pruned", upgrades)
+	}
+	anomalies, violations := feed()
+	if !slices.Equal(anomalies, []string{"attack", "held"}) || violations != 1 {
+		t.Fatalf("pruned release: feed lists %v and %d violations, want the attack and the held finding back", anomalies, violations)
 	}
 }
