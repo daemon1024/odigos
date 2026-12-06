@@ -1,8 +1,10 @@
 package instrumentationrules
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -226,6 +228,11 @@ func (jcp *JavaCustomProbe) String() string {
 	return fmt.Sprintf("%s.%s", jcp.ClassName, jcp.MethodName)
 }
 
+// Compare orders Java probes by class, then method.
+func (jcp JavaCustomProbe) Compare(other JavaCustomProbe) int {
+	return cmp.Or(strings.Compare(jcp.ClassName, other.ClassName), strings.Compare(jcp.MethodName, other.MethodName))
+}
+
 // golang custom probe contains the details for a custom probe for golang applications,
 // which includes the package name, function name or receiver name and method name to be instrumented.
 // +kubebuilder:object:generate=true
@@ -269,6 +276,16 @@ func (gcp *GolangCustomProbe) Verify() error {
 	}
 }
 
+// Compare orders Go probes by package, function, receiver, then receiver method.
+func (gcp GolangCustomProbe) Compare(other GolangCustomProbe) int {
+	return cmp.Or(
+		strings.Compare(gcp.PackageName, other.PackageName),
+		strings.Compare(gcp.FunctionName, other.FunctionName),
+		strings.Compare(gcp.ReceiverName, other.ReceiverName),
+		strings.Compare(gcp.ReceiverMethodName, other.ReceiverMethodName),
+	)
+}
+
 func (gcp *GolangCustomProbeWithMetadata) Verify() error {
 	if err := gcp.CustomProbeMetadata.Verify(); err != nil {
 		return err
@@ -299,6 +316,11 @@ func (c *CppCustomProbe) Verify() error {
 	}
 
 	return nil
+}
+
+// Compare orders C++ probes by signature.
+func (c CppCustomProbe) Compare(other CppCustomProbe) int {
+	return strings.Compare(c.Signature, other.Signature)
 }
 
 func (c *CppCustomProbeWithMetadata) Verify() error {
@@ -344,6 +366,11 @@ func (pcp *PhpCustomProbe) String() string {
 		return pcp.FunctionName
 	}
 	return fmt.Sprintf("%s::%s", pcp.ClassName, pcp.FunctionName)
+}
+
+// Compare orders PHP probes by class, then function.
+func (pcp PhpCustomProbe) Compare(other PhpCustomProbe) int {
+	return cmp.Or(strings.Compare(pcp.ClassName, other.ClassName), strings.Compare(pcp.FunctionName, other.FunctionName))
 }
 
 // PythonCustomProbe contains the details for a custom probe for Python applications: a function
@@ -425,4 +452,18 @@ func (pcp *PythonCustomProbeWithMetadata) Verify() error {
 
 func (pcp *PythonCustomProbe) String() string {
 	return fmt.Sprintf("%s:%s", pcp.Module, pcp.Qualname)
+}
+
+// Compare orders Python probes by module, qualname, then captures.
+func (pcp PythonCustomProbe) Compare(other PythonCustomProbe) int {
+	return cmp.Or(
+		strings.Compare(pcp.Module, other.Module),
+		strings.Compare(pcp.Qualname, other.Qualname),
+		slices.CompareFunc(pcp.Captures, other.Captures, PythonCapture.Compare),
+	)
+}
+
+// Compare orders captures by path, then mode.
+func (c PythonCapture) Compare(other PythonCapture) int {
+	return cmp.Or(strings.Compare(c.Path, other.Path), strings.Compare(string(c.Mode), string(other.Mode)))
 }
