@@ -127,3 +127,45 @@ func TestUpdateRemoteConfig_CreatesWhenMissing(t *testing.T) {
 		t.Fatalf("rollout not persisted on create: %+v", cfg.Rollout)
 	}
 }
+
+// TestUpdateRemoteConfig_ProfilingMemoryAllocations covers Central turning allocation profiling on and off: the
+// remote config keeps profiling.ui (configureProfilingCache's), keeps an explicit false, and a nil leaves it as is.
+func TestUpdateRemoteConfig_ProfilingMemoryAllocations(t *testing.T) {
+	remoteConfigTestClient(t, `
+profiling:
+  ui:
+    maxSlots: 50
+`)
+	set := func(allocations *bool) {
+		t.Helper()
+		if err := UpdateRemoteConfig(context.Background(), func(cfg *common.OdigosConfiguration) {
+			ApplyProfilingMemoryAllocations(cfg, allocations)
+		}); err != nil {
+			t.Fatalf("UpdateRemoteConfig: %v", err)
+		}
+	}
+	allocations := func() *bool {
+		t.Helper()
+		cfg := readRemoteConfig(t)
+		if cfg.Profiling == nil || cfg.Profiling.Ui == nil || cfg.Profiling.Ui.MaxSlots != 50 {
+			t.Fatalf("profiling.ui was dropped: %+v", cfg.Profiling)
+		}
+		if cfg.Profiling.Memory == nil {
+			return nil
+		}
+		return cfg.Profiling.Memory.Allocations
+	}
+
+	set(new(true))
+	if got := allocations(); got == nil || !*got {
+		t.Fatalf("allocations not turned on: %v", got)
+	}
+	set(nil)
+	if got := allocations(); got == nil || !*got {
+		t.Fatalf("nil changed allocations: %v", got)
+	}
+	set(new(false))
+	if got := allocations(); got == nil || *got {
+		t.Fatalf("allocations not turned off (false must be kept): %v", got)
+	}
+}

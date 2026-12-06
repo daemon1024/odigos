@@ -194,6 +194,9 @@ export const GET_EFFECTIVE_CONFIG = gql`
       }
       profiling {
         enabled
+        memory {
+          allocations
+        }
       }
       cardinalityControl {
         urlTemplatization {

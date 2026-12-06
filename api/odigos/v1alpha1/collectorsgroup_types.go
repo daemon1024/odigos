@@ -237,6 +237,9 @@ type CollectorsGroupSpec struct {
 	// for the gateway's groupby processor, used by tail sampling and Insights.
 	// Unset fields use the processor defaults. Only relevant for the cluster gateway collector.
 	TraceAggregation *common.TraceAggregationConfiguration `json:"traceAggregation,omitempty"`
+
+	// Profiling holds the profiling settings from the odigos configuration, without the UI-only cache settings.
+	Profiling *common.ProfilingConfiguration `json:"profiling,omitempty"`
 }
 
 // CollectorsGroupStatus defines the observed state of Collector

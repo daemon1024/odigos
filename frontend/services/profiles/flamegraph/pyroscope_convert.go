@@ -84,8 +84,9 @@ func stringFromPprofStringTable(table []string, idx int64) string {
 //     ConvertOtelToGoogle expects at least one numeric Value per sample. We synthesize a single value:
 //     the number of timestamps in that sample (one aggregate weight, not one Value per timestamp).
 //     That preserves a non-zero weight so the sample is not dropped while staying scalar.
-//   - If multiple Values are present (multi-dimensional sample types) but downstream expects one column,
-//     we keep only the first Value to avoid mixing incompatible units in the flame merge path.
+//   - Multiple Values are per-timestamp values of the profile's single sample type (one per event,
+//     e.g. allocated bytes per sampled allocation), so the sample's weight is their sum.
+//     https://github.com/open-telemetry/opentelemetry-proto/blob/v1.11.1/opentelemetry/proto/profiles/v1development/profiles.proto#L484
 func normalizeSampleValuesForPyroscope(profile *otelProfile.Profile) {
 	if profile == nil {
 		return
@@ -101,7 +102,11 @@ func normalizeSampleValuesForPyroscope(profile *otelProfile.Profile) {
 		if len(s.Values) <= 1 {
 			continue
 		}
-		s.Values = []int64{s.Values[0]}
+		var sum int64
+		for _, v := range s.Values {
+			sum += v
+		}
+		s.Values = []int64{sum}
 	}
 }
 

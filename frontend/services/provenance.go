@@ -72,6 +72,9 @@ func recordOverlayProvenance(config *common.OdigosConfiguration, provenance map[
 			provenance["rollout.maxConcurrentRollouts"] = sourceName
 		}
 	}
+	if config.Profiling != nil && config.Profiling.Memory != nil && config.Profiling.Memory.Allocations != nil {
+		provenance["profiling.memory.allocations"] = sourceName
+	}
 	if config.CollectorGateway != nil {
 		if config.CollectorGateway.HttpsProxyAddress != nil {
 			provenance["collectorGateway.httpsProxyAddress"] = sourceName

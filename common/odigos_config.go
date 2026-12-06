@@ -596,6 +596,8 @@ type ProfilingConfiguration struct {
 	// Symbolization controls how native (C/C++/Rust) frames are resolved to
 	// function names. Mirrors the VM agent's profiling.symbolization.native flag.
 	Symbolization *ProfilingSymbolizationConfiguration `json:"symbolization,omitempty" yaml:"symbolization,omitempty"`
+	// Memory controls memory profiling. Only allocation profiles are supported for now, no live heap (in-use) profiles.
+	Memory *ProfilingMemoryConfiguration `json:"memory,omitempty" yaml:"memory,omitempty"`
 	// Ui tunes the UI backend's in-memory profile cache (slot count, per-slot and
 	// TTL limits). Applied live by the frontend on effective-config changes, so
 	// edits from the settings page take effect without restarting the UI pod.
@@ -622,6 +624,34 @@ func (p *ProfilingConfiguration) NativeSymbolizationEnabled() bool {
 		return *p.Symbolization.Native // explicit opt-out/opt-in
 	}
 	return true // default ON
+}
+
+// +kubebuilder:object:generate=true
+// ProfilingMemoryConfiguration controls memory profiling.
+type ProfilingMemoryConfiguration struct {
+	// Allocations collects allocation profiles (alloc_space, alloc_objects): where memory is
+	// allocated, not what is still live. Only Java apps (HotSpot 11+) instrumented by Odigos
+	// produce them for now. Off by default.
+	Allocations *bool `json:"allocations,omitempty" yaml:"allocations,omitempty"`
+}
+
+// MemoryAllocationsEnabled reports whether allocation profiles should be collected.
+// It requires profiling itself to be enabled, and is off unless explicitly set.
+func (p *ProfilingConfiguration) MemoryAllocationsEnabled() bool {
+	if p == nil || p.Enabled == nil || !*p.Enabled {
+		return false
+	}
+	return p.Memory != nil && p.Memory.Allocations != nil && *p.Memory.Allocations
+}
+
+// WithoutUi returns a copy without the UI cache settings, which only the UI reads.
+func (p *ProfilingConfiguration) WithoutUi() *ProfilingConfiguration {
+	if p == nil {
+		return nil
+	}
+	out := *p
+	out.Ui = nil
+	return &out
 }
 
 // +kubebuilder:object:generate=true

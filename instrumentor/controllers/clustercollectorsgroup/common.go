@@ -66,7 +66,7 @@ func newClusterCollectorGroup(namespace string, resourcesSettings *odigosv1.Coll
 	httpsProxyAddress *string, noProxy []string, nodeSelector *map[string]string, deploymentName string,
 	metricsConfig *odigosv1.CollectorsGroupMetricsCollectionSettings, tailSampling *sampling.TailSamplingConfiguration,
 	dryRun *bool, spanSamplingAttributes *sampling.SpanSamplingAttributesConfiguration,
-	traceAggregation *common.TraceAggregationConfiguration) *odigosv1.CollectorsGroup {
+	traceAggregation *common.TraceAggregationConfiguration, profiling *common.ProfilingConfiguration) *odigosv1.CollectorsGroup {
 	return &odigosv1.CollectorsGroup{
 		TypeMeta: metav1.TypeMeta{
 			Kind:       "CollectorsGroup",
@@ -93,6 +93,7 @@ func newClusterCollectorGroup(namespace string, resourcesSettings *odigosv1.Coll
 			SamplingDryRun:                        dryRun,
 			SpanSamplingAttributes:                spanSamplingAttributes,
 			TraceAggregation:                      traceAggregation,
+			Profiling:                             profiling,
 		},
 	}
 }
@@ -155,7 +156,7 @@ func sync(ctx context.Context, c client.Client, scheme *runtime.Scheme) error {
 	clusterCollectorGroup := newClusterCollectorGroup(namespace, resourceSettings,
 		*serviceGraph, clusterMetricsEnabled, odigosConfiguration.CollectorGateway.HttpsProxyAddress,
 		noProxy, nodeSelector, deploymentName, ownMetricsConfig, tailSampling, dryRun, spanSamplingAttributes,
-		resolveTraceAggregation(k8slogger.FromContext(ctx), &odigosConfiguration))
+		resolveTraceAggregation(k8slogger.FromContext(ctx), &odigosConfiguration), odigosConfiguration.Profiling.WithoutUi())
 	err = utils.SetOwnerControllerToInstrumentorDeployment(ctx, c, clusterCollectorGroup, scheme)
 	if err != nil {
 		return err

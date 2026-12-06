@@ -4,4 +4,6 @@ import type { EffectiveConfigInput } from '@odigos/ui-kit/types';
 export type RemoteConfigInput = Pick<Partial<EffectiveConfigInput>, 'rollout'> & {
   /** The gateway's https proxy (v1.41+): an empty address means no proxy, and an empty `noProxy` means no bypass list, over Helm's. */
   collectorGateway?: { httpsProxyAddress?: string; noProxy?: string[] };
+  /** Java memory allocation profiling (v1.41+). `profiling.enabled` is Helm-only. */
+  profiling?: { memory?: { allocations?: boolean } };
 };

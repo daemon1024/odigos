@@ -8,6 +8,9 @@ const (
 	// ProfilingStackProbe is the profiler probe extension that takes a stack sample when an
 	// instrumentation starts a sampled span, linked to that span.
 	ProfilingStackProbe = "odigos_profiler_probe"
+	// ProfilingHeapProbe is the profiler extension that collects allocation profiles from processes
+	// emitting otel_memory USDTs. Added only when profiling.memory.allocations is on.
+	ProfilingHeapProbe = "heap"
 
 	// Node collector profiles domain — receive on host, forward to cluster gateway.
 	ProfilingNodeFilterProcessor        = "filter/profiles-node"

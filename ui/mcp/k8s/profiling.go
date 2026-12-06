@@ -161,7 +161,7 @@ func getSourceProfileHandler(deps Deps) server.ToolHandlerFunc {
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
-		out, err := profiles.GetProfilingForSource(ctx, deps.ProfileStore, ns, kind, name)
+		out, err := profiles.GetProfilingForSource(ctx, deps.ProfileStore, ns, kind, name, "")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}
@@ -184,7 +184,7 @@ func getSourceHotFunctionsHandler(deps Deps) server.ToolHandlerFunc {
 		if topN <= 0 {
 			topN = 15
 		}
-		out, err := profiles.GetProfilingForSource(ctx, deps.ProfileStore, ns, kind, name)
+		out, err := profiles.GetProfilingForSource(ctx, deps.ProfileStore, ns, kind, name, "")
 		if err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

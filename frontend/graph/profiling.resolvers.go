@@ -16,11 +16,15 @@ import (
 )
 
 // Profiling is the resolver for the profiling field.
-func (r *k8sActualSourceResolver) Profiling(ctx context.Context, obj *model.K8sActualSource) (*model.SourceProfilingResult, error) {
+func (r *k8sActualSourceResolver) Profiling(ctx context.Context, obj *model.K8sActualSource, sampleType *string) (*model.SourceProfilingResult, error) {
 	if r.ProfileStore == nil {
 		return nil, nil
 	}
-	out, err := profiles.GetProfilingForSource(ctx, r.ProfileStore, obj.Namespace, string(obj.Kind), obj.Name)
+	requestedSampleType := ""
+	if sampleType != nil {
+		requestedSampleType = *sampleType
+	}
+	out, err := profiles.GetProfilingForSource(ctx, r.ProfileStore, obj.Namespace, string(obj.Kind), obj.Name, requestedSampleType)
 	if err != nil {
 		return nil, err
 	}

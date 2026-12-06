@@ -129,6 +129,11 @@ func profileStacksFrom(pd pprofile.Profiles) []profileStack {
 			for k := 0; k < profiles.Len(); k++ {
 				profile := profiles.At(k)
 				sampleType := stringAt(stringTable, profile.SampleType().TypeStrindex())
+				// currently not using memory allocation samples, and focusing on CPU
+				// we might add these in the future as well.
+				if sampleType == consts.ProfilingAllocSpaceSampleType || sampleType == consts.ProfilingAllocObjectsSampleType {
+					continue
+				}
 				samples := profile.Samples()
 				for s := 0; s < samples.Len(); s++ {
 					sample := samples.At(s)

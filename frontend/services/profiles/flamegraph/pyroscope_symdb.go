@@ -16,8 +16,8 @@ import (
 
 const symdbFlameMaxNodesDefault int64 = 2048
 
-func BuildFlamebearerViaPyroscopeSymdb(ctx context.Context, chunks [][]byte, maxNodes int64) (*pyrofb.FlamebearerProfile, *phlaremodel.FunctionNameTree, error) {
-	gp, pt, extra := MergedGoogleProfileForPyroscopeSymdb(chunks)
+func BuildFlamebearerViaPyroscopeSymdb(ctx context.Context, chunks [][]byte, maxNodes int64, sampleType string) (*pyrofb.FlamebearerProfile, *phlaremodel.FunctionNameTree, error) {
+	gp, pt, extra := MergedGoogleProfileForPyroscopeSymdb(chunks, sampleType)
 	if maxNodes <= 0 {
 		maxNodes = symdbFlameMaxNodesDefault
 	}
@@ -103,10 +103,15 @@ func SymbolStatsFromFunctionNameTree(t *phlaremodel.FunctionNameTree) []SymbolSt
 	return sym.AggregateSymbolStats()
 }
 
-// MergedGoogleProfileForPyroscopeSymdb returns one Google pprof profile to feed symdb
-func MergedGoogleProfileForPyroscopeSymdb(chunks [][]byte) (*googleProfile.Profile, *typesv1.ProfileType, []Sample) {
+// MergedGoogleProfileForPyroscopeSymdb returns one Google pprof profile to feed symdb.
+// sampleType picks one profile type (e.g. alloc_space); empty means the CPU profile.
+func MergedGoogleProfileForPyroscopeSymdb(chunks [][]byte, sampleType string) (*googleProfile.Profile, *typesv1.ProfileType, []Sample) {
+	if sampleType == "" {
+		sampleType = DefaultProfileType().SampleType
+	}
 	all := collectGoogleProfilesFromChunks(chunks)
-	merged, intraExtra := mergeGoogleProfilesGrouped(all)
+	matching := profilesOfSampleType(all, sampleType)
+	merged, intraExtra := mergeGoogleProfilesGrouped(matching)
 	if len(merged) == 0 {
 		return nil, DefaultProfileType(), intraExtra
 	}
@@ -172,4 +177,14 @@ func collectGoogleProfilesFromChunks(chunks [][]byte) []*googleProfile.Profile {
 		all = append(all, googleProfilesFromParsedRequest(req)...)
 	}
 	return all
+}
+
+func profilesOfSampleType(profiles []*googleProfile.Profile, sampleType string) []*googleProfile.Profile {
+	var matching []*googleProfile.Profile
+	for _, p := range profiles {
+		if profileTypeFromGoogleProfile(p).SampleType == sampleType {
+			matching = append(matching, p)
+		}
+	}
+	return matching
 }

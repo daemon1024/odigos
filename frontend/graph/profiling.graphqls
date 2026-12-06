@@ -51,9 +51,10 @@ type SourceProfilingResult {
 
 extend type K8sActualSource {
   """
-  Buffered CPU profile for this source
+  Buffered profile for this source. sampleType picks one profile type, e.g. alloc_space
+  (allocated bytes) or alloc_objects (allocated objects). When omitted, the CPU profile.
   """
-  profiling: SourceProfilingResult
+  profiling(sampleType: String): SourceProfilingResult
 }
 
 extend type Query {

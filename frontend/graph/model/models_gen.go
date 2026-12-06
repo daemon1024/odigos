@@ -2315,7 +2315,8 @@ type K8sActualSource struct {
 	Conditions                []*Condition       `json:"conditions,omitempty"`
 	ManifestYaml              *string            `json:"manifestYAML,omitempty"`
 	InstrumentationConfigYaml *string            `json:"instrumentationConfigYAML,omitempty"`
-	// Buffered CPU profile for this source
+	// Buffered profile for this source. sampleType picks one profile type, e.g. alloc_space
+	// (allocated bytes) or alloc_objects (allocated objects). When omitted, the CPU profile.
 	Profiling *SourceProfilingResult `json:"profiling,omitempty"`
 }
 
@@ -2803,6 +2804,7 @@ type LocalUIConfigInput struct {
 	ComponentLogLevels    *LocalUIConfigComponentLogLevelsInput    `json:"componentLogLevels,omitempty"`
 	CardinalityControl    *LocalUIConfigCardinalityControlInput    `json:"cardinalityControl,omitempty"`
 	CollectorGateway      *LocalUIConfigCollectorGatewayInput      `json:"collectorGateway,omitempty"`
+	Profiling             *LocalUIConfigProfilingInput             `json:"profiling,omitempty"`
 }
 
 type LocalUIConfigInstrumentorInput struct {
@@ -2825,6 +2827,15 @@ type LocalUIConfigLiveTrafficLearningInput struct {
 type LocalUIConfigLiveTrafficLearningRuleComputationInput struct {
 	MinObservationsForRule      *int `json:"minObservationsForRule,omitempty"`
 	MinCardinalityForTemplating *int `json:"minCardinalityForTemplating,omitempty"`
+}
+
+// profiling.enabled is Helm-only (it renders odiglet's profiling mounts), so the UI overlay can't set it.
+type LocalUIConfigProfilingInput struct {
+	Memory *LocalUIConfigProfilingMemoryInput `json:"memory,omitempty"`
+}
+
+type LocalUIConfigProfilingMemoryInput struct {
+	Allocations *bool `json:"allocations,omitempty"`
 }
 
 type LocalUIConfigRolloutInput struct {
@@ -3119,7 +3130,13 @@ type PodWorkloadInput struct {
 }
 
 type ProfilingConfig struct {
-	Enabled *bool `json:"enabled,omitempty"`
+	Enabled *bool                  `json:"enabled,omitempty"`
+	Memory  *ProfilingMemoryConfig `json:"memory,omitempty"`
+}
+
+type ProfilingMemoryConfig struct {
+	// Java allocation profiles (alloc_space, alloc_objects): where memory is allocated, not what is still live.
+	Allocations *bool `json:"allocations,omitempty"`
 }
 
 // In-memory profiling buffer stats
@@ -3224,6 +3241,15 @@ type RemoteConfigCollectorGatewayInput struct {
 type RemoteConfigInput struct {
 	Rollout          *RemoteConfigRolloutInput          `json:"rollout,omitempty"`
 	CollectorGateway *RemoteConfigCollectorGatewayInput `json:"collectorGateway,omitempty"`
+	Profiling        *RemoteConfigProfilingInput        `json:"profiling,omitempty"`
+}
+
+type RemoteConfigProfilingInput struct {
+	Memory *RemoteConfigProfilingMemoryInput `json:"memory,omitempty"`
+}
+
+type RemoteConfigProfilingMemoryInput struct {
+	Allocations *bool `json:"allocations,omitempty"`
 }
 
 type RemoteConfigRollout struct {

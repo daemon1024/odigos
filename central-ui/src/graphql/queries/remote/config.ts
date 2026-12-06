@@ -20,7 +20,7 @@ export const GET_CONFIG: VersionedRemoteFetch = {
 
 export const GET_EFFECTIVE_CONFIG: VersionedRemoteFetch = {
   [PlatformType.K8s]: {
-    // v1.41: the gateway's no-proxy list (set from Central's Cluster Configuration).
+    // v1.41: the gateway's no-proxy list and memory allocation profiling (both set from Central's Cluster Configuration).
     'v1.41': `
   query GetEffectiveConfig {
     effectiveConfig {
@@ -197,6 +197,9 @@ export const GET_EFFECTIVE_CONFIG: VersionedRemoteFetch = {
       }
       profiling {
         enabled
+        memory {
+          allocations
+        }
       }
       provenance {
         helmPath

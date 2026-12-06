@@ -59,6 +59,7 @@ import { CombinedGraphQLErrors, ServerError } from '@apollo/client/errors';
 import { mapVmActionTypesToOptions } from '@/graphql/remote/vm-action-types';
 import { ApolloLink, type ApolloClient, type DocumentNode } from '@apollo/client';
 import type { ComputePlatform, RemoteConfigInput, VersionedRemoteFetch, WorkloadWithOdigosHealthStatus } from '@/types';
+import { toRemoteConfigWire } from './remote-config-wire';
 import { normalizeActionForWire, parseRenamesString } from '@/lib/action-form-normalization';
 import { mapVmInstrumentationInstructions, vmInstrumentationInstructionsVariables } from '@/graphql/remote/vm-instrumentation-instructions';
 import { PlatformType, Tier, type Action, type CloudConnectorCreateResult, type CloudConnectorProvider, type Connection } from '@odigos/ui-kit/types';
@@ -272,6 +273,7 @@ import type {
   ServiceMapSources,
   SourceProfilingResult,
   SourceProfilingVars,
+  SourceAllocationProfilingVars,
   TestConnectionResponse,
   TokenPayload,
   Workload,
@@ -338,6 +340,7 @@ import {
   GET_COLLECTOR_POD_INFO,
   GET_PROFILING_SLOTS,
   GET_SOURCE_PROFILING,
+  GET_SOURCE_ALLOCATION_PROFILING,
   GET_PROFILE_HOT_FUNCTIONS,
   GET_SAMPLING_RULES,
   GET_SERVICE_MAP,
@@ -1176,15 +1179,9 @@ const withActionRenames = <TData, TVars>(op: Operation<TData, TVars>): Operation
 // shape before the inner variables are embedded in RemoteFetch /
 // RemoteMultiFetch. Each targeted proxy runs the mutation on its own cluster;
 // `connectionIds` selects the fan-out targets in the kit runner, not in the
-// inner GraphQL variables. Only what `RemoteConfigInput` takes is forwarded:
-// `rollout`, and `collectorGateway` (the https proxy, v1.41+; the kit's
-// Cluster Configuration only writes it to clusters that take it).
+// inner GraphQL variables. `toRemoteConfigWire` forwards only what `RemoteConfigInput` takes.
 const withRemoteConfigVars = <TData,>(op: Operation<TData, UpdateRemoteConfigVars>): Operation<TData, UpdateRemoteConfigVars> => {
-  const toWire = (vars: UpdateRemoteConfigVars | undefined) => {
-    const formData = vars?.formData as RemoteConfigInput | undefined;
-    const collectorGateway = formData?.collectorGateway ? { httpsProxyAddress: formData.collectorGateway.httpsProxyAddress, noProxy: formData.collectorGateway.noProxy } : undefined;
-    return { config: { rollout: formData?.rollout, collectorGateway } } as unknown as UpdateRemoteConfigVars;
-  };
+  const toWire = (vars: UpdateRemoteConfigVars | undefined) => toRemoteConfigWire(vars?.formData as RemoteConfigInput | undefined) as unknown as UpdateRemoteConfigVars;
   return {
     ...op,
     transformVariables: op.transformVariables ? (vars, ctx) => op.transformVariables!(toWire(vars), ctx) : undefined,
@@ -1576,6 +1573,11 @@ const operations: OdigosApiOperations = withSourceMutationWorkloadsRefresh(
         transformVariables: (vars) => ({ service: vmProfilingService(vars) }),
         transformResult: (data) => mapVmSourceProfile(data),
       },
+    ),
+    // K8s only, from v1.41 (no older bucket and no VM spec, so the kit keeps those on CPU).
+    GET_SOURCE_ALLOCATION_PROFILING: wrapVersioned<SourceProfilingResult, SourceAllocationProfilingVars>(
+      GET_SOURCE_ALLOCATION_PROFILING,
+      (d) => (d as { computePlatform?: { source?: { profiling?: SourceProfilingResult } } } | null | undefined)?.computePlatform?.source?.profiling,
     ),
     ENABLE_SOURCE_PROFILING: blockWhenReadonly(
       wrapVersioned<EnableProfilingResult, SourceProfilingVars>(ENABLE_SOURCE_PROFILING, (d) => (d as { enableSourceProfiling?: EnableProfilingResult })?.enableSourceProfiling, undefined, {

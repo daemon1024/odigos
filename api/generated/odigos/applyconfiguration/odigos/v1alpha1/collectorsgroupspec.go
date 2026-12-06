@@ -99,6 +99,8 @@ type CollectorsGroupSpecApplyConfiguration struct {
 	// for the gateway's groupby processor, used by tail sampling and Insights.
 	// Unset fields use the processor defaults. Only relevant for the cluster gateway collector.
 	TraceAggregation *common.TraceAggregationConfiguration `json:"traceAggregation,omitempty"`
+	// Profiling holds the profiling settings from the odigos configuration, without the UI-only cache settings.
+	Profiling *common.ProfilingConfiguration `json:"profiling,omitempty"`
 }
 
 // CollectorsGroupSpecApplyConfiguration constructs a declarative configuration of the CollectorsGroupSpec type for use with
@@ -262,5 +264,13 @@ func (b *CollectorsGroupSpecApplyConfiguration) WithSpanSamplingAttributes(value
 // If called multiple times, the TraceAggregation field is set to the value of the last call.
 func (b *CollectorsGroupSpecApplyConfiguration) WithTraceAggregation(value common.TraceAggregationConfiguration) *CollectorsGroupSpecApplyConfiguration {
 	b.TraceAggregation = &value
+	return b
+}
+
+// WithProfiling sets the Profiling field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the Profiling field is set to the value of the last call.
+func (b *CollectorsGroupSpecApplyConfiguration) WithProfiling(value common.ProfilingConfiguration) *CollectorsGroupSpecApplyConfiguration {
+	b.Profiling = &value
 	return b
 }

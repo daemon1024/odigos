@@ -156,6 +156,14 @@ type WaspConfig {
 
 type ProfilingConfig {
   enabled: Boolean
+  memory: ProfilingMemoryConfig
+}
+
+type ProfilingMemoryConfig {
+  """
+  Java allocation profiles (alloc_space, alloc_objects): where memory is allocated, not what is still live.
+  """
+  allocations: Boolean
 }
 
 type LiveTrafficLearningAutomaticRulesConfig {
@@ -334,9 +342,18 @@ input RemoteConfigCollectorGatewayInput {
   httpsProxyAddress: String
   noProxy: [String!]
 }
+# Java allocation profiling (profiling.memory.allocations). profiling.enabled stays Helm-only, because enabling it
+# renders odiglet's profiling mounts.
+input RemoteConfigProfilingInput {
+  memory: RemoteConfigProfilingMemoryInput
+}
+input RemoteConfigProfilingMemoryInput {
+  allocations: Boolean
+}
 input RemoteConfigInput {
   rollout: RemoteConfigRolloutInput
   collectorGateway: RemoteConfigCollectorGatewayInput
+  profiling: RemoteConfigProfilingInput
 }
 
 input LocalUiConfigRolloutInput {
@@ -360,6 +377,17 @@ input LocalUiConfigInstrumentorInput {
 input LocalUiConfigCollectorGatewayInput {
   httpsProxyAddress: String
   noProxy: [String!]
+}
+
+"""
+profiling.enabled is Helm-only (it renders odiglet's profiling mounts), so the UI overlay can't set it.
+"""
+input LocalUiConfigProfilingInput {
+  memory: LocalUiConfigProfilingMemoryInput
+}
+
+input LocalUiConfigProfilingMemoryInput {
+  allocations: Boolean
 }
 
 input LocalUiConfigAllowConcurrentAgentsInput {
@@ -435,6 +463,7 @@ input LocalUiConfigInput {
   componentLogLevels: LocalUiConfigComponentLogLevelsInput
   cardinalityControl: LocalUiConfigCardinalityControlInput
   collectorGateway: LocalUiConfigCollectorGatewayInput
+  profiling: LocalUiConfigProfilingInput
 }
 
 type ConfigYamlField {

@@ -30,6 +30,9 @@ func (r *mutationResolver) UpdateRemoteConfig(ctx context.Context, config model.
 		if config.CollectorGateway != nil {
 			services.ApplyGatewayProxy(remoteConfig, config.CollectorGateway.HTTPSProxyAddress, config.CollectorGateway.NoProxy)
 		}
+		if config.Profiling != nil && config.Profiling.Memory != nil {
+			services.ApplyProfilingMemoryAllocations(remoteConfig, config.Profiling.Memory.Allocations)
+		}
 	})
 	if err != nil {
 		return false, err

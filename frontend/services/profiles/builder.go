@@ -9,11 +9,11 @@ import (
 )
 
 // buildPyroscopeProfileFromChunks builds a Pyroscope-shaped profile from OTLP chunks stored in the ProfileStore buffer.
-func buildPyroscopeProfileFromChunks(ctx context.Context, chunks [][]byte) flamegraph.FlamebearerProfile {
+func buildPyroscopeProfileFromChunks(ctx context.Context, chunks [][]byte, sampleType string) flamegraph.FlamebearerProfile {
 	const maxNodes = 2048
 	// flamebearerProfile: Grafana Pyroscope flame-tree JSON (levels, names, ticks) from merged OTLP chunks.
 	// functionNameTree: parallel structure used only for Odigos symbol statistics on top of the same merge.
-	flamebearerProfile, functionNameTree, err := flamegraph.BuildFlamebearerViaPyroscopeSymdb(ctx, chunks, maxNodes)
+	flamebearerProfile, functionNameTree, err := flamegraph.BuildFlamebearerViaPyroscopeSymdb(ctx, chunks, maxNodes, sampleType)
 	if err != nil {
 		flamebearerProfile = nil
 	}

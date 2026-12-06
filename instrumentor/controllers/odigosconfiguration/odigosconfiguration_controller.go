@@ -375,6 +375,13 @@ func mergeConfigs(baseConfig *common.OdigosConfiguration, addtionalConfig *commo
 		if overlay.Exporter != nil {
 			dst.Exporter = overlay.Exporter
 		}
+		// memory.allocations is a Settings toggle: it adds the heap probe to the node collector, no Helm-rendered resource.
+		if overlay.Memory != nil && overlay.Memory.Allocations != nil {
+			if dst.Memory == nil {
+				dst.Memory = &common.ProfilingMemoryConfiguration{}
+			}
+			dst.Memory.Allocations = overlay.Memory.Allocations
+		}
 		if overlay.Ui != nil {
 			if dst.Ui == nil {
 				dst.Ui = &common.ProfilingUiConfiguration{}

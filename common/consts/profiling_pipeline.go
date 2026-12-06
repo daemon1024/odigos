@@ -14,3 +14,10 @@ const (
 	// Cluster gateway profiles pipeline — OTLP in from nodes, export to UI (no extra processors).
 	ProfilingGatewayToUIExporter = "otlp_grpc/profiles-to-ui"
 )
+
+// Profile types from the profiler's heap probe (profiling.memory.allocations).
+// Views and exporters built for CPU stacks leave them out.
+const (
+	ProfilingAllocSpaceSampleType   = "alloc_space"
+	ProfilingAllocObjectsSampleType = "alloc_objects"
+)

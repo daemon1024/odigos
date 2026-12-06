@@ -25,3 +25,16 @@ export const GET_SOURCE_PROFILING = gql`
     }
   }
 `;
+
+// One allocation profile (sampleType alloc_space or alloc_objects) from the source's slot.
+export const GET_SOURCE_ALLOCATION_PROFILING = gql`
+  query GetSourceAllocationProfiling($namespace: String!, $kind: K8sResourceKind!, $name: String!, $sampleType: String) {
+    computePlatform {
+      source(sourceId: { namespace: $namespace, kind: $kind, name: $name }) {
+        profiling(sampleType: $sampleType) {
+          profileJson
+        }
+      }
+    }
+  }
+`;

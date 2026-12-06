@@ -17,7 +17,6 @@ import (
 	"github.com/odigos-io/odigos/instrumentor/controllers/pipeline"
 	"github.com/odigos-io/odigos/k8sutils/pkg/env"
 	k8slogger "github.com/odigos-io/odigos/k8sutils/pkg/logger"
-	"github.com/odigos-io/odigos/k8sutils/pkg/utils"
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -50,12 +49,7 @@ func (b *nodeCollectorBaseReconciler) SyncConfigMap(ctx context.Context, sources
 		return errors.Join(err, errors.New("failed to check if tracing load balancing is needed"))
 	}
 
-	var profilingCfg *odigoscommon.ProfilingConfiguration
-	if cfg, err := utils.GetCurrentOdigosConfiguration(ctx, b.Client); err == nil {
-		profilingCfg = cfg.Profiling
-	}
-
-	configDomains, configAsYamlText, err := calculateCollectorConfigDomains(ctx, b.odigosNamespace, datacollection, sources, clusterCollectorGroup.Status.ReceiverSignals, processors, pipeline.ControllerConfig.OnGKE, tracingLoadBalancingNeeded, profilingCfg)
+	configDomains, configAsYamlText, err := calculateCollectorConfigDomains(ctx, b.odigosNamespace, datacollection, sources, clusterCollectorGroup.Status.ReceiverSignals, processors, pipeline.ControllerConfig.OnGKE, tracingLoadBalancingNeeded)
 	if err != nil {
 		return errors.Join(err, errors.New("failed to calculate collector config domains"))
 	}
@@ -175,8 +169,7 @@ func calculateCollectorConfigDomains(
 	clusterCollectorSignals []odigoscommon.ObservabilitySignal,
 	processors []*odigosv1.Processor,
 	onGKE bool,
-	loadBalancingNeeded bool,
-	profiling *odigoscommon.ProfilingConfiguration) (map[string]config.Config, string, error) {
+	loadBalancingNeeded bool) (map[string]config.Config, string, error) {
 
 	logger := k8slogger.FromContext(ctx)
 
@@ -211,7 +204,7 @@ func calculateCollectorConfigDomains(
 	}
 	configDomains["processors"] = processorsResults.ProcessorsConfig
 
-	if collectorconfig.NodeNeedsOdigosConfigK8sExtension(processors, profiling) {
+	if collectorconfig.NodeNeedsOdigosConfigK8sExtension(processors, nodeCG.Spec.Profiling) {
 		configDomains["odigos_config_extension"] = collectorconfig.NodeOdigosExtDomain()
 	}
 
@@ -295,8 +288,8 @@ func calculateCollectorConfigDomains(
 		configDomains["logs"] = logsConfig
 	}
 
-	if odigoscommon.ProfilingPipelineActive(profiling) {
-		configDomains["profiling"] = collectorconfig.ProfilingPipelineConfig(odigosNamespace, profiling, processorsResults.ProfilesProcessors)
+	if odigoscommon.ProfilingPipelineActive(nodeCG.Spec.Profiling) {
+		configDomains["profiling"] = collectorconfig.ProfilingPipelineConfig(odigosNamespace, nodeCG.Spec.Profiling, processorsResults.ProfilesProcessors)
 	}
 
 	mergedConfig, err := config.MergeConfigs(configDomains)

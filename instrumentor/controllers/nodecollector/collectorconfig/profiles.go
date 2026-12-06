@@ -46,11 +46,21 @@ func ProfilingPipelineConfig(odigosNamespace string, profiling *common.Profiling
 	pipelineProcessors = append(pipelineProcessors, manifestProcessorNames...)
 	pipelineProcessors = append(pipelineProcessors, odigosTrafficMetricsProcessorName) // keep traffic metrics last for most accurate tracking
 
+	// Each probe is a collector extension, so the same list feeds the receiver and service::extensions.
+	probes := []string{pipeline.ProfilingStackProbe}
+	extensions := config.GenericMap{
+		pipeline.ProfilingStackProbe: config.GenericMap{},
+	}
+	if profiling.MemoryAllocationsEnabled() {
+		probes = append(probes, pipeline.ProfilingHeapProbe)
+		extensions[pipeline.ProfilingHeapProbe] = config.GenericMap{}
+	}
+
 	return config.Config{
 		Receivers: config.GenericMap{
 			pipeline.ProfilingReceiver: config.GenericMap{
 				"obi_process_ctx": true,
-				"probes":          []string{pipeline.ProfilingStackProbe},
+				"probes":          probes,
 				// Maps root PID namespace PIDs into odiglet's PID namespace, which differ on nested nodes (e.g. KinD).
 				// Requires kernel BTF, without it pods are not profiled.
 				// https://github.com/open-telemetry/opentelemetry-ebpf-profiler/pull/1801
@@ -63,11 +73,9 @@ func ProfilingPipelineConfig(odigosNamespace string, profiling *common.Profiling
 		Exporters: config.GenericMap{
 			pipeline.ProfilingNodeToGatewayExporter: exp,
 		},
-		Extensions: config.GenericMap{
-			pipeline.ProfilingStackProbe: config.GenericMap{},
-		},
+		Extensions: extensions,
 		Service: config.Service{
-			Extensions: []string{pipeline.ProfilingStackProbe},
+			Extensions: probes,
 			Pipelines: map[string]config.Pipeline{
 				"profiles": {
 					Receivers:  []string{pipeline.ProfilingReceiver},

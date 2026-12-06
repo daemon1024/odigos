@@ -1,0 +1,18 @@
+apiVersion: internal.odigos.io/v1beta1
+kind: Configuration
+metadata:
+  name: profiling
+  displayName: Profiling
+spec:
+  fields:
+    - displayName: Profiling Enabled
+      componentType: toggle
+      isHelmOnly: true
+      description: Collect continuous CPU profiles from instrumented workloads, viewed on the Profiling page. Enabling this changes the odiglet DaemonSet and must be set via Helm.
+      helmValuePath: profiling.enabled
+    - displayName: Memory Allocations
+      componentType: toggle
+      isHelmOnly: false
+      description: Collect allocation profiles for Java apps (HotSpot 11+) instrumented by Odigos, shown next to the CPU profile. They show where memory is allocated, not what is still live on the heap. Off by default. Takes effect without restarting the apps.
+      helmValuePath: profiling.memory.allocations
+      renderCondition: ["profiling.enabled", "==", "true"]

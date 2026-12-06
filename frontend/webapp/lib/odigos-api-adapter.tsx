@@ -119,6 +119,7 @@ import {
   GET_SOURCE,
   GET_SOURCE_LIBRARIES,
   GET_SOURCE_PROFILING,
+  GET_SOURCE_ALLOCATION_PROFILING,
   GET_TOKENS,
   GET_WORKLOADS,
   GET_WORKLOADS_BY_IDS,
@@ -449,6 +450,10 @@ const operations: OdigosApiOperations & { PERSIST_SOURCES_AND_NAMESPACES: { docu
       const env = raw as { computePlatform?: { source?: { profiling?: SourceProfilingResult } }; sourceProfiling?: SourceProfilingResult } | null | undefined;
       return env?.computePlatform?.source?.profiling ?? env?.sourceProfiling;
     },
+  },
+  GET_SOURCE_ALLOCATION_PROFILING: {
+    document: GET_SOURCE_ALLOCATION_PROFILING,
+    transformResult: (raw: unknown) => (raw as { computePlatform?: { source?: { profiling?: SourceProfilingResult } } } | null | undefined)?.computePlatform?.source?.profiling,
   },
   ENABLE_SOURCE_PROFILING: {
     document: ENABLE_SOURCE_PROFILING,

@@ -322,6 +322,7 @@ func newNodeCollectorGroup(odigosConfiguration common.OdigosConfiguration, allDe
 			OtlpExporterConfiguration: otlpExporterConfiguration,
 			ResourceDetectors:         resourceDetectors,
 			Metrics:                   metricsConfig,
+			Profiling:                 odigosConfiguration.Profiling.WithoutUi(),
 		},
 	}
 }

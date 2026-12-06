@@ -52,3 +52,13 @@ for (const [name, document, before, from, shape] of cases) {
     for (const platformType of [kit.PlatformType.Vm, kit.PlatformType.Connector]) assert.equal(getVersionedQuery(document, platformType, 'v1.40.0'), undefined, platformType);
   });
 }
+
+// PLAT-2221/2222: an older cluster would answer CPU data for a query without `sampleType`, so the allocation profile
+// document exists only from v1.41, on Kubernetes; the kit treats the slot as unsupported elsewhere and stays on CPU.
+const profilingQueries = load('../src/graphql/queries/remote/profiling.ts', deps);
+test('GET_SOURCE_ALLOCATION_PROFILING resolves only on Kubernetes proxies from v1.41', () => {
+  const document = profilingQueries.GET_SOURCE_ALLOCATION_PROFILING;
+  for (const version of ['v1.40.0', 'v1.17.3']) assert.equal(getVersionedQuery(document, kit.PlatformType.K8s, version), undefined, version);
+  assert.match(getVersionedQuery(document, kit.PlatformType.K8s, 'v1.41.0'), /profiling\(sampleType: \$sampleType\)/);
+  for (const platformType of [kit.PlatformType.Vm, kit.PlatformType.Connector]) assert.equal(getVersionedQuery(document, platformType, 'v1.41.0'), undefined, platformType);
+});

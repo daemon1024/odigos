@@ -188,6 +188,33 @@ func applyLocalUiConfigInput(cfg *common.OdigosConfiguration, input model.LocalU
 	if input.CollectorGateway != nil {
 		ApplyGatewayProxy(cfg, input.CollectorGateway.HTTPSProxyAddress, input.CollectorGateway.NoProxy)
 	}
+	if input.Profiling != nil {
+		applyProfilingInput(cfg, input.Profiling)
+	}
+}
+
+// applyProfilingInput sets the profiling fields the UI may change. profiling.enabled is not one of them:
+// it is Helm-only, because enabling it renders odiglet's profiling mounts.
+func applyProfilingInput(cfg *common.OdigosConfiguration, input *model.LocalUIConfigProfilingInput) {
+	if input.Memory != nil {
+		ApplyProfilingMemoryAllocations(cfg, input.Memory.Allocations)
+	}
+}
+
+// ApplyProfilingMemoryAllocations sets profiling.memory.allocations in an overlay (the cluster's own Settings, or
+// Central's remote config). nil leaves it as it is; false is kept, so it turns allocations off over a lower layer.
+// The rest of the overlay's profiling block (e.g. profiling.ui, written by configureProfilingCache) is kept.
+func ApplyProfilingMemoryAllocations(cfg *common.OdigosConfiguration, allocations *bool) {
+	if allocations == nil {
+		return
+	}
+	if cfg.Profiling == nil {
+		cfg.Profiling = &common.ProfilingConfiguration{}
+	}
+	if cfg.Profiling.Memory == nil {
+		cfg.Profiling.Memory = &common.ProfilingMemoryConfiguration{}
+	}
+	cfg.Profiling.Memory.Allocations = allocations
 }
 
 func applyCardinalityControlInput(cfg *common.OdigosConfiguration, input *model.LocalUIConfigCardinalityControlInput) {

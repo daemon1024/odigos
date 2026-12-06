@@ -341,7 +341,7 @@ func getDesiredDeployment(ctx context.Context, c client.Client, enabledDests *od
 	}
 
 	var featureGates []string
-	if common.ProfilingPipelineActive(odigosConfiguration.Profiling) {
+	if common.ProfilingPipelineActive(gateway.Spec.Profiling) {
 		featureGates = append(featureGates, "service.profilesSupport")
 	}
 	if odigosConfiguration.ClickhouseJsonTypeEnabledProperty != nil && *odigosConfiguration.ClickhouseJsonTypeEnabledProperty {

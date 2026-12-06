@@ -98,8 +98,9 @@ type GetProfilingOutput struct {
 	Profile flamegraph.FlamebearerProfile
 }
 
-// GetProfilingForSource returns the aggregated profile for a workload.
-func GetProfilingForSource(ctx context.Context, store common.ProfileStoreRef, namespace, kindStr, name string) (*GetProfilingOutput, error) {
+// GetProfilingForSource returns the aggregated profile for a workload. sampleType picks one
+// profile type (e.g. alloc_space); empty means the CPU view.
+func GetProfilingForSource(ctx context.Context, store common.ProfileStoreRef, namespace, kindStr, name, sampleType string) (*GetProfilingOutput, error) {
 	id, err := SourceIDFromStrings(namespace, kindStr, name)
 	if err != nil {
 		return nil, err
@@ -110,7 +111,7 @@ func GetProfilingForSource(ctx context.Context, store common.ProfileStoreRef, na
 	if chunks == nil {
 		return &GetProfilingOutput{Profile: emptyFlamebearerProfile()}, nil
 	}
-	return &GetProfilingOutput{Profile: buildPyroscopeProfileFromChunks(ctx, chunks)}, nil
+	return &GetProfilingOutput{Profile: buildPyroscopeProfileFromChunks(ctx, chunks, sampleType)}, nil
 }
 
 func emptyFlamebearerProfile() flamegraph.FlamebearerProfile {

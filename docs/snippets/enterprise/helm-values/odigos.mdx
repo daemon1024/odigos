@@ -292,6 +292,16 @@ profiling:
     # description: Max bytes per slot (default 8 MiB).
     # @schema
     slotMaxBytes: 8388608
+  # @schema
+  # description: Memory profiling (written when profiling.enabled is true). Only allocation profiles for now, no live heap.
+  # @schema
+  memory:
+    # @schema
+    # description: |-
+    #   Collect allocation profiles (alloc_space, alloc_objects) for Java apps (HotSpot 11+) instrumented by Odigos.
+    #   Shows where memory is allocated, not live heap usage.
+    # @schema
+    # allocations: false
 
 # @schema
 # description: Configuration for OpenTelemetry (OTEL) agents instrumentation environment variables.

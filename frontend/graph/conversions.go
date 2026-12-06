@@ -463,6 +463,14 @@ func setEffectiveConfigNestedStructs(result *model.EffectiveConfig, config *comm
 		if config.Profiling.Enabled != nil {
 			pc.record("profiling.enabled")
 		}
+		if config.Profiling.Memory != nil {
+			result.Profiling.Memory = &model.ProfilingMemoryConfig{
+				Allocations: config.Profiling.Memory.Allocations,
+			}
+			if config.Profiling.Memory.Allocations != nil {
+				pc.record("profiling.memory.allocations")
+			}
+		}
 	}
 
 	if config.CardinalityControl != nil {

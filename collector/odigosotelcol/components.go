@@ -79,6 +79,7 @@ import (
 	odigosconfigvmextension "github.com/odigos-io/odigos/collector/extension/odigosconfigvmextension"
 	odigosconfigconnectorextension "github.com/odigos-io/odigos/collector/extension/odigosconfigconnectorextension"
 	odigosprofilerprobeextension "github.com/odigos-io/odigos/collector/extension/odigosprofilerprobeextension"
+	heap "go.opentelemetry.io/ebpf-profiler/probes/heap"
 	odigostailsamplingprocessor "github.com/odigos-io/odigos/collector/processors/odigostailsamplingprocessor"
 	odigosgroupbytraceprocessor "github.com/odigos-io/odigos/collector/processors/odigosgroupbytraceprocessor"
 	odigostracestateprocessor "github.com/odigos-io/odigos/collector/processors/odigostracestateprocessor"
@@ -164,6 +165,7 @@ func components() (otelcol.Factories, error) {
 		odigosconfigvmextension.NewFactory(),
 		odigosconfigconnectorextension.NewFactory(),
 		odigosprofilerprobeextension.NewFactory(),
+		heap.NewFactory(),
 	)
 	if err != nil {
 		return otelcol.Factories{}, err
@@ -185,6 +187,7 @@ func components() (otelcol.Factories, error) {
 		odigosconfigvmextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigosconfigconnectorextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigosprofilerprobeextension.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
+		heap.NewFactory().Type(): "go.opentelemetry.io/ebpf-profiler v0.0.202649",
 	})
 
 	factories.Receivers, err = otelcol.MakeFactoryMap[receiver.Factory](

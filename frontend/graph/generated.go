@@ -1693,7 +1693,7 @@ type ComplexityRoot struct {
 		Namespace                 func(childComplexity int) int
 		NumberOfInstances         func(childComplexity int) int
 		OtelServiceName           func(childComplexity int) int
-		Profiling                 func(childComplexity int) int
+		Profiling                 func(childComplexity int, sampleType *string) int
 		Selected                  func(childComplexity int) int
 	}
 
@@ -2357,6 +2357,11 @@ type ComplexityRoot struct {
 
 	ProfilingConfig struct {
 		Enabled func(childComplexity int) int
+		Memory  func(childComplexity int) int
+	}
+
+	ProfilingMemoryConfig struct {
+		Allocations func(childComplexity int) int
 	}
 
 	ProfilingSlots struct {
@@ -2743,7 +2748,7 @@ type K8sActualNamespaceResolver interface {
 	Sources(ctx context.Context, obj *model.K8sActualNamespace) ([]*model.K8sActualSource, error)
 }
 type K8sActualSourceResolver interface {
-	Profiling(ctx context.Context, obj *model.K8sActualSource) (*model.SourceProfilingResult, error)
+	Profiling(ctx context.Context, obj *model.K8sActualSource, sampleType *string) (*model.SourceProfilingResult, error)
 }
 type K8sNamespaceResolver interface {
 	MarkedForInstrumentation(ctx context.Context, obj *model.K8sNamespace) (bool, error)
@@ -10751,7 +10756,12 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 			break
 		}
 
-		return e.complexity.K8sActualSource.Profiling(childComplexity), true
+		args, err := ec.field_K8sActualSource_profiling_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.K8sActualSource.Profiling(childComplexity, args["sampleType"].(*string)), true
 
 	case "K8sActualSource.selected":
 		if e.complexity.K8sActualSource.Selected == nil {
@@ -14015,6 +14025,20 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.ProfilingConfig.Enabled(childComplexity), true
 
+	case "ProfilingConfig.memory":
+		if e.complexity.ProfilingConfig.Memory == nil {
+			break
+		}
+
+		return e.complexity.ProfilingConfig.Memory(childComplexity), true
+
+	case "ProfilingMemoryConfig.allocations":
+		if e.complexity.ProfilingMemoryConfig.Allocations == nil {
+			break
+		}
+
+		return e.complexity.ProfilingMemoryConfig.Allocations(childComplexity), true
+
 	case "ProfilingSlots.activeKeys":
 		if e.complexity.ProfilingSlots.ActiveKeys == nil {
 			break
@@ -15499,6 +15523,8 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputLocalUiConfigLiveTrafficLearningAutomaticRulesInput,
 		ec.unmarshalInputLocalUiConfigLiveTrafficLearningInput,
 		ec.unmarshalInputLocalUiConfigLiveTrafficLearningRuleComputationInput,
+		ec.unmarshalInputLocalUiConfigProfilingInput,
+		ec.unmarshalInputLocalUiConfigProfilingMemoryInput,
 		ec.unmarshalInputLocalUiConfigRolloutInput,
 		ec.unmarshalInputLocalUiConfigSamplingInput,
 		ec.unmarshalInputLocalUiConfigSpanSamplingAttributesInput,
@@ -15515,6 +15541,8 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputPythonCustomProbeInput,
 		ec.unmarshalInputRemoteConfigCollectorGatewayInput,
 		ec.unmarshalInputRemoteConfigInput,
+		ec.unmarshalInputRemoteConfigProfilingInput,
+		ec.unmarshalInputRemoteConfigProfilingMemoryInput,
 		ec.unmarshalInputRemoteConfigRolloutInput,
 		ec.unmarshalInputSamplingConfigInput,
 		ec.unmarshalInputSourcesScopesInput,
@@ -17034,6 +17062,34 @@ func (ec *executionContext) field_Insights_upgrades_argsService(
 
 	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("service"))
 	if tmp, ok := rawArgs["service"]; ok {
+		return ec.unmarshalOString2ᚖstring(ctx, tmp)
+	}
+
+	var zeroVal *string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_K8sActualSource_profiling_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_K8sActualSource_profiling_argsSampleType(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["sampleType"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_K8sActualSource_profiling_argsSampleType(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*string, error) {
+	if _, ok := rawArgs["sampleType"]; !ok {
+		var zeroVal *string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("sampleType"))
+	if tmp, ok := rawArgs["sampleType"]; ok {
 		return ec.unmarshalOString2ᚖstring(ctx, tmp)
 	}
 
@@ -35369,6 +35425,8 @@ func (ec *executionContext) fieldContext_EffectiveConfig_profiling(_ context.Con
 			switch field.Name {
 			case "enabled":
 				return ec.fieldContext_ProfilingConfig_enabled(ctx, field)
+			case "memory":
+				return ec.fieldContext_ProfilingConfig_memory(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ProfilingConfig", field.Name)
 		},
@@ -71682,7 +71740,7 @@ func (ec *executionContext) _K8sActualSource_profiling(ctx context.Context, fiel
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.K8sActualSource().Profiling(rctx, obj)
+		return ec.resolvers.K8sActualSource().Profiling(rctx, obj, fc.Args["sampleType"].(*string))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -71696,7 +71754,7 @@ func (ec *executionContext) _K8sActualSource_profiling(ctx context.Context, fiel
 	return ec.marshalOSourceProfilingResult2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐSourceProfilingResult(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_K8sActualSource_profiling(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_K8sActualSource_profiling(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "K8sActualSource",
 		Field:      field,
@@ -71709,6 +71767,17 @@ func (ec *executionContext) fieldContext_K8sActualSource_profiling(_ context.Con
 			}
 			return nil, fmt.Errorf("no field named %q was found under type SourceProfilingResult", field.Name)
 		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_K8sActualSource_profiling_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -92046,6 +92115,92 @@ func (ec *executionContext) fieldContext_ProfilingConfig_enabled(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _ProfilingConfig_memory(ctx context.Context, field graphql.CollectedField, obj *model.ProfilingConfig) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ProfilingConfig_memory(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Memory, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ProfilingMemoryConfig)
+	fc.Result = res
+	return ec.marshalOProfilingMemoryConfig2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐProfilingMemoryConfig(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ProfilingConfig_memory(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProfilingConfig",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "allocations":
+				return ec.fieldContext_ProfilingMemoryConfig_allocations(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ProfilingMemoryConfig", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProfilingMemoryConfig_allocations(ctx context.Context, field graphql.CollectedField, obj *model.ProfilingMemoryConfig) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ProfilingMemoryConfig_allocations(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Allocations, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ProfilingMemoryConfig_allocations(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProfilingMemoryConfig",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ProfilingSlots_activeKeys(ctx context.Context, field graphql.CollectedField, obj *model.ProfilingSlots) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ProfilingSlots_activeKeys(ctx, field)
 	if err != nil {
@@ -106667,7 +106822,7 @@ func (ec *executionContext) unmarshalInputLocalUiConfigInput(ctx context.Context
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"telemetryEnabled", "ignoredNamespaces", "ignoredContainers", "ignoreOdigosNamespace", "clusterName", "instrumentor", "allowConcurrentAgents", "rollout", "autoRollback", "goAutoOffsetsCron", "goAutoOffsetsMode", "sampling", "componentLogLevels", "cardinalityControl", "collectorGateway"}
+	fieldsInOrder := [...]string{"telemetryEnabled", "ignoredNamespaces", "ignoredContainers", "ignoreOdigosNamespace", "clusterName", "instrumentor", "allowConcurrentAgents", "rollout", "autoRollback", "goAutoOffsetsCron", "goAutoOffsetsMode", "sampling", "componentLogLevels", "cardinalityControl", "collectorGateway", "profiling"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -106779,6 +106934,13 @@ func (ec *executionContext) unmarshalInputLocalUiConfigInput(ctx context.Context
 				return it, err
 			}
 			it.CollectorGateway = data
+		case "profiling":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("profiling"))
+			data, err := ec.unmarshalOLocalUiConfigProfilingInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐLocalUIConfigProfilingInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Profiling = data
 		}
 	}
 
@@ -106929,6 +107091,60 @@ func (ec *executionContext) unmarshalInputLocalUiConfigLiveTrafficLearningRuleCo
 				return it, err
 			}
 			it.MinCardinalityForTemplating = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputLocalUiConfigProfilingInput(ctx context.Context, obj any) (model.LocalUIConfigProfilingInput, error) {
+	var it model.LocalUIConfigProfilingInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"memory"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "memory":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("memory"))
+			data, err := ec.unmarshalOLocalUiConfigProfilingMemoryInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐLocalUIConfigProfilingMemoryInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Memory = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputLocalUiConfigProfilingMemoryInput(ctx context.Context, obj any) (model.LocalUIConfigProfilingMemoryInput, error) {
+	var it model.LocalUIConfigProfilingMemoryInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"allocations"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "allocations":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("allocations"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Allocations = data
 		}
 	}
 
@@ -107641,7 +107857,7 @@ func (ec *executionContext) unmarshalInputRemoteConfigInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"rollout", "collectorGateway"}
+	fieldsInOrder := [...]string{"rollout", "collectorGateway", "profiling"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -107662,6 +107878,67 @@ func (ec *executionContext) unmarshalInputRemoteConfigInput(ctx context.Context,
 				return it, err
 			}
 			it.CollectorGateway = data
+		case "profiling":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("profiling"))
+			data, err := ec.unmarshalORemoteConfigProfilingInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐRemoteConfigProfilingInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Profiling = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputRemoteConfigProfilingInput(ctx context.Context, obj any) (model.RemoteConfigProfilingInput, error) {
+	var it model.RemoteConfigProfilingInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"memory"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "memory":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("memory"))
+			data, err := ec.unmarshalORemoteConfigProfilingMemoryInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐRemoteConfigProfilingMemoryInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Memory = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputRemoteConfigProfilingMemoryInput(ctx context.Context, obj any) (model.RemoteConfigProfilingMemoryInput, error) {
+	var it model.RemoteConfigProfilingMemoryInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"allocations"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "allocations":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("allocations"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Allocations = data
 		}
 	}
 
@@ -125261,6 +125538,44 @@ func (ec *executionContext) _ProfilingConfig(ctx context.Context, sel ast.Select
 			out.Values[i] = graphql.MarshalString("ProfilingConfig")
 		case "enabled":
 			out.Values[i] = ec._ProfilingConfig_enabled(ctx, field, obj)
+		case "memory":
+			out.Values[i] = ec._ProfilingConfig_memory(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var profilingMemoryConfigImplementors = []string{"ProfilingMemoryConfig"}
+
+func (ec *executionContext) _ProfilingMemoryConfig(ctx context.Context, sel ast.SelectionSet, obj *model.ProfilingMemoryConfig) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, profilingMemoryConfigImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ProfilingMemoryConfig")
+		case "allocations":
+			out.Values[i] = ec._ProfilingMemoryConfig_allocations(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -140105,6 +140420,22 @@ func (ec *executionContext) unmarshalOLocalUiConfigLiveTrafficLearningRuleComput
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalOLocalUiConfigProfilingInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐLocalUIConfigProfilingInput(ctx context.Context, v any) (*model.LocalUIConfigProfilingInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputLocalUiConfigProfilingInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalOLocalUiConfigProfilingMemoryInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐLocalUIConfigProfilingMemoryInput(ctx context.Context, v any) (*model.LocalUIConfigProfilingMemoryInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputLocalUiConfigProfilingMemoryInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) unmarshalOLocalUiConfigRolloutInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐLocalUIConfigRolloutInput(ctx context.Context, v any) (*model.LocalUIConfigRolloutInput, error) {
 	if v == nil {
 		return nil, nil
@@ -140495,6 +140826,13 @@ func (ec *executionContext) marshalOProfilingConfig2ᚖgithubᚗcomᚋodigosᚑi
 	return ec._ProfilingConfig(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalOProfilingMemoryConfig2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐProfilingMemoryConfig(ctx context.Context, sel ast.SelectionSet, v *model.ProfilingMemoryConfig) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ProfilingMemoryConfig(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalOProfilingSlots2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐProfilingSlots(ctx context.Context, sel ast.SelectionSet, v *model.ProfilingSlots) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
@@ -140790,6 +141128,22 @@ func (ec *executionContext) unmarshalORemoteConfigCollectorGatewayInput2ᚖgithu
 		return nil, nil
 	}
 	res, err := ec.unmarshalInputRemoteConfigCollectorGatewayInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalORemoteConfigProfilingInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐRemoteConfigProfilingInput(ctx context.Context, v any) (*model.RemoteConfigProfilingInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputRemoteConfigProfilingInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalORemoteConfigProfilingMemoryInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐRemoteConfigProfilingMemoryInput(ctx context.Context, v any) (*model.RemoteConfigProfilingMemoryInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputRemoteConfigProfilingMemoryInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 

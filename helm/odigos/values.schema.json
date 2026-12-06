@@ -2373,6 +2373,20 @@
           "required": [],
           "title": "exporter"
         },
+        "memory": {
+          "additionalProperties": false,
+          "description": "Memory profiling (written when profiling.enabled is true). Only allocation profiles for now, no live heap.",
+          "properties": {
+            "allocations": {
+              "default": "false",
+              "description": "Collect allocation profiles (alloc_space, alloc_objects) for Java apps (HotSpot 11+) instrumented by Odigos.\nShows where memory is allocated, not live heap usage.",
+              "required": [],
+              "title": "allocations"
+            }
+          },
+          "required": [],
+          "title": "memory"
+        },
         "ui": {
           "additionalProperties": false,
           "description": "UI-side profiling resource limits (written when profiling.enabled is true). Override any field from Helm as needed.",

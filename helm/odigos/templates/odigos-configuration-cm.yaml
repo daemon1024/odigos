@@ -113,6 +113,10 @@ data:
         slotTTLSeconds: {{ $pui.slotTTLSeconds | default 300 | int }}
         maxSlots: {{ $pui.maxSlots | default 32 | int }}
         slotMaxBytes: {{ $pui.slotMaxBytes | default 8388608 | int }}
+      {{- with .Values.profiling.memory }}
+      memory:
+        allocations: {{ .allocations }}
+      {{- end }}
     {{- end }}
     {{- if .Values.collectorGateway }}
     {{- $gwLimiter := include "collector.gateway.memoryLimiter" . | fromYaml }}

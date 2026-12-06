@@ -185,7 +185,6 @@ func TestCalculateConfigMapData(t *testing.T) {
 		},
 		false, /* onGKE */
 		true,  /* loadBalancingNeeded */
-		nil,   /* profiling */
 	)
 
 	assert.Equal(t, err, nil)
@@ -269,7 +268,6 @@ func TestNodeCollectorUsesLoadBalancingExporterForTailSampling(t *testing.T) {
 		nil,                 /* processors */
 		false,               /* onGKE */
 		loadBalancingNeeded, /* loadBalancingNeeded */
-		nil,                 /* profiling */
 	)
 
 	assert.NoError(t, err)
@@ -337,7 +335,6 @@ func TestCalculateConfigMapDataTracesOnlyNoLoadBalancing(t *testing.T) {
 		},
 		false, /* onGKE */
 		false, /* loadBalancingNeeded */
-		nil,   /* profiling */
 	)
 
 	assert.Equal(t, err, nil)

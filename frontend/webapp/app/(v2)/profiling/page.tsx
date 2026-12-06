@@ -15,6 +15,7 @@ function ProfilingPage() {
       unavailableSourceKey={searchParams.get('unavailableSource')}
       onUnavailableSourceDismiss={() => router.replace(ROUTES.PROFILING)}
       selectedSourceKey={searchParams.get('source')}
+      onOpenSettings={(search) => router.push(`${ROUTES.SETTINGS}?${new URLSearchParams({ search })}`)}
       onSelectedSourceKeyChange={(key) => router.push(key ? `${ROUTES.PROFILING}?${new URLSearchParams({ source: key })}` : ROUTES.PROFILING)}
     />
   );

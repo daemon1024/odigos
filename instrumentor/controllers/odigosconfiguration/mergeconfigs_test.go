@@ -296,3 +296,38 @@ func TestMergeConfigs_GatewayProxy_EmptyBase(t *testing.T) {
 		t.Fatalf("overlay no-proxy list not applied to empty base: %+v", base.CollectorGateway)
 	}
 }
+
+// TestMergeConfigs_ProfilingMemoryAllocations verifies the Settings toggle for Java allocation profiles
+// (profiling.memory.allocations, set through the local UI overlay) reaches the effective config, both
+// turning it on over Helm's default and turning it back off, without touching profiling.enabled.
+func TestMergeConfigs_ProfilingMemoryAllocations(t *testing.T) {
+	base := &common.OdigosConfiguration{
+		Profiling: &common.ProfilingConfiguration{
+			Enabled: new(true),
+			Memory:  &common.ProfilingMemoryConfiguration{Allocations: new(false)},
+		},
+	}
+	mergeConfigs(base, &common.OdigosConfiguration{
+		Profiling: &common.ProfilingConfiguration{Memory: &common.ProfilingMemoryConfiguration{Allocations: new(true)}},
+	})
+	if !base.Profiling.MemoryAllocationsEnabled() {
+		t.Fatalf("memory.allocations from the overlay was dropped by mergeConfigs")
+	}
+	if base.Profiling.Enabled == nil || !*base.Profiling.Enabled {
+		t.Errorf("profiling.enabled changed; the overlay didn't set it")
+	}
+
+	mergeConfigs(base, &common.OdigosConfiguration{
+		Profiling: &common.ProfilingConfiguration{Memory: &common.ProfilingMemoryConfiguration{Allocations: new(false)}},
+	})
+	if base.Profiling.MemoryAllocationsEnabled() {
+		t.Errorf("turning memory.allocations off in the overlay didn't reach the effective config")
+	}
+
+	// An overlay without memory leaves the base value.
+	base.Profiling.Memory.Allocations = new(true)
+	mergeConfigs(base, &common.OdigosConfiguration{Profiling: &common.ProfilingConfiguration{}})
+	if !base.Profiling.MemoryAllocationsEnabled() {
+		t.Errorf("an overlay without memory reset memory.allocations")
+	}
+}

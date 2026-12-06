@@ -274,6 +274,67 @@ spec:
                   timeout:
                     type: string
                 type: object
+              profiling:
+                description: Profiling holds the profiling settings from the odigos
+                  configuration, without the UI-only cache settings.
+                properties:
+                  enabled:
+                    type: boolean
+                  exporter:
+                    properties:
+                      enableDataCompression:
+                        type: boolean
+                      retryOnFailure:
+                        properties:
+                          enabled:
+                            type: boolean
+                          initialInterval:
+                            type: string
+                          maxElapsedTime:
+                            type: string
+                          maxInterval:
+                            type: string
+                        type: object
+                      timeout:
+                        type: string
+                    type: object
+                  memory:
+                    description: Memory controls memory profiling. Only allocation
+                      profiles are supported for now, no live heap (in-use) profiles.
+                    properties:
+                      allocations:
+                        description: |-
+                          Allocations collects allocation profiles (alloc_space, alloc_objects): where memory is
+                          allocated, not what is still live. Only Java apps (HotSpot 11+) instrumented by Odigos
+                          produce them for now. Off by default.
+                        type: boolean
+                    type: object
+                  symbolization:
+                    description: |-
+                      Symbolization controls how native (C/C++/Rust) frames are resolved to
+                      function names. Mirrors the VM agent's profiling.symbolization.native flag.
+                    properties:
+                      native:
+                        description: |-
+                          Native enables on-host symbolization of native (C/C++/Rust) frames in the node
+                          collector (odigossymbolizeprocessor). On by default when profiling is enabled;
+                          set to false to leave native frames as raw addresses.
+                        type: boolean
+                    type: object
+                  ui:
+                    description: |-
+                      Ui tunes the UI backend's in-memory profile cache (slot count, per-slot and
+                      TTL limits). Applied live by the frontend on effective-config changes, so
+                      edits from the settings page take effect without restarting the UI pod.
+                    properties:
+                      maxSlots:
+                        type: integer
+                      slotMaxBytes:
+                        type: integer
+                      slotTTLSeconds:
+                        type: integer
+                    type: object
+                type: object
               resourceDetectors:
                 description: |-
                   ResourceDetectors controls which OpenTelemetry resource detectors are enabled
