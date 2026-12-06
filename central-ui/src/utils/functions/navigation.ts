@@ -5,7 +5,6 @@ import { getPlatformIcon, getPlatformLabel } from '@odigos/ui-kit/functions';
 import { GatedFeature } from '@odigos/ui-kit/constants';
 import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
 import {
-  CodeIcon,
   ConnectionsIcon,
   OverviewIcon,
   PipelineCollectorIcon,
@@ -47,7 +46,8 @@ export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, p
       add(ROUTES.COLLECTORS, 'Collectors', PipelineCollectorIcon, { group: 'Pipeline' });
       add(ROUTES.SAMPLING, 'Sampling Rules', SamplingIcon, { group: 'Pipeline' });
       add(ROUTES.URL_TEMPLATIZATION, 'URL Templatization', UrlTemplatizationIcon, { group: 'Pipeline' });
-      add(ROUTES.INSTRUMENTATION_AGENTS, 'Instrumentation Agents', CodeIcon, { group: 'Pipeline' });
+      // Instrumentation Agents has no page for now, as in Odigos UI. Its GraphQL query and API adapter entry remain, so
+      // bringing it back takes a page rendering the kit's InstrumentationAgents container, a route and a menu entry here.
       add(ROUTES.SETTINGS, 'Settings', SettingsIcon, { bottom: true });
     } else if (platformType === PlatformType.Connector) {
       add(ROUTES.COLLECTORS, 'Collectors', PipelineCollectorIcon, { group: 'Pipeline' });
