@@ -170,7 +170,9 @@ const upsertGuardrailViolationSQL = `INSERT INTO guardrail_violations AS g
 		max_score     = GREATEST(g.max_score, EXCLUDED.max_score),
 		first_seen    = LEAST(g.first_seen, EXCLUDED.first_seen),
 		last_seen     = GREATEST(g.last_seen, EXCLUDED.last_seen),
-		accepted_at   = GREATEST(g.accepted_at, EXCLUDED.accepted_at),
+		-- A learned occurrence accepts the group only if it's the earliest, like the release columns above.
+		accepted_at   = GREATEST(g.accepted_at,
+			CASE WHEN EXCLUDED.learned AND EXCLUDED.first_seen >= g.first_seen THEN 'epoch'::timestamptz ELSE EXCLUDED.accepted_at END),
 		dismissed_at  = GREATEST(g.dismissed_at, EXCLUDED.dismissed_at),
 		reopened_at   = GREATEST(g.reopened_at, EXCLUDED.reopened_at),
 		last_trace_id = CASE WHEN EXCLUDED.last_seen >= g.last_seen THEN EXCLUDED.last_trace_id ELSE g.last_trace_id END`
@@ -228,7 +230,7 @@ func (r *Repo) RecordGuardrailViolations(ctx context.Context, hits []repo.Guardr
 			learned = append(learned, []any{row.args[0], row.args[1], row.args[2], row.args[3], row.args[12], row.args[13]})
 		}
 	}
-	if err := execBatch(ctx, r.pool, learnGuardrailItemSQL, learned); err != nil {
+	if err := execBatch(ctx, r.pool, learnFlushedGuardrailItemSQL, learned); err != nil {
 		return fmt.Errorf("learn guardrail items: %w", err)
 	}
 	return nil
@@ -260,6 +262,14 @@ const learnGuardrailItemSQL = `UPDATE service_guardrails
 			COALESCE((SELECT t.service || ' ' FROM transactions AS t WHERE t.source_id = $5 LIMIT 1), '') || $6::text)),
 		updated_at = now()
 	WHERE scope_type = $1 AND scope_key = $2 AND NOT COALESCE(rule_lists->$3::text, '[]'::jsonb) ? $4::text`
+
+// learnFlushedGuardrailItemSQL is learnGuardrailItemSQL for an occurrence a
+// replica flushed as learned, which only the stored group can confirm: a group
+// that already existed before the release keeps the cause of its earliest
+// occurrence (learned = false), and its item is not the release's to allow.
+const learnFlushedGuardrailItemSQL = learnGuardrailItemSQL + `
+	AND EXISTS (SELECT 1 FROM guardrail_violations AS g
+		WHERE g.scope_type = $1 AND g.scope_key = $2 AND g.rule_key = $3 AND g.offending = $4 AND g.learned)`
 
 // DeleteGuardrailViolationsForRule drops every violation group for one rule
 // key. Used on transaction inventory reset.

@@ -35,7 +35,9 @@ const upsertAnomalyIssueSQL = `INSERT INTO anomaly_issues AS a
 		max_score         = GREATEST(a.max_score, EXCLUDED.max_score),
 		first_seen        = LEAST(a.first_seen, EXCLUDED.first_seen),
 		last_seen         = GREATEST(a.last_seen, EXCLUDED.last_seen),
-		accepted_at       = GREATEST(a.accepted_at, EXCLUDED.accepted_at),
+		-- A learned occurrence accepts the issue only if it's the earliest, like the release columns above.
+		accepted_at       = GREATEST(a.accepted_at,
+			CASE WHEN EXCLUDED.learned AND EXCLUDED.first_seen >= a.first_seen THEN 'epoch'::timestamptz ELSE EXCLUDED.accepted_at END),
 		dismissed_at      = GREATEST(a.dismissed_at, EXCLUDED.dismissed_at),
 		reopened_at       = GREATEST(a.reopened_at, EXCLUDED.reopened_at)`
 

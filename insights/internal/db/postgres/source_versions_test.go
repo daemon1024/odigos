@@ -463,6 +463,108 @@ func TestLearnedViolationsJoinTheAllowlist(t *testing.T) {
 	}
 }
 
+// A violation group that was already open before the release keeps the cause of
+// its earliest occurrence, so auto-learn must leave it alone: its item is not
+// the release's to add to the allowlist, and the release does not accept it.
+func TestOldViolationIsNotLearnedByALaterRelease(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc, sourceID := versionedService(t, r, "old-violation")
+	scopeKey := "ns/" + svc
+	if err := r.UpsertServiceGuardrail(ctx, repo.ServiceGuardrail{
+		Scope: repo.ScopeService, ScopeKey: scopeKey,
+		RuleLists: map[repo.RuleKey][]string{"allowed_callees": {"ns/sanctions"}},
+		RuleModes: map[repo.RuleKey]repo.RuleMode{"allowed_callees": repo.RuleModeEnforce},
+	}); err != nil {
+		t.Fatalf("upsert guardrail: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	hit := func(at time.Time, learned bool) repo.GuardrailViolationHit {
+		h := repo.GuardrailViolationHit{
+			Scope: repo.ScopeService, ScopeKey: scopeKey, RuleKey: "allowed_callees", Offending: "ns/fraud",
+			Occurrences: 1, MaxScore: 50, FirstSeen: at, LastSeen: at, Learned: learned,
+		}
+		if learned {
+			h.CausedBySourceID, h.CausedByTag = sourceID, "2.4.1"
+		}
+		return h
+	}
+	// Three days of an open, untriaged violation, then the service is redeployed
+	// and the same violation re-fires inside the new release's window.
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{hit(now.Add(-72*time.Hour), false)}); err != nil {
+		t.Fatalf("record violation: %v", err)
+	}
+	if err := r.RecordGuardrailViolations(ctx, []repo.GuardrailViolationHit{hit(now, true)}); err != nil {
+		t.Fatalf("record violation during the release: %v", err)
+	}
+
+	group, ok, err := r.GetGuardrailViolation(ctx, scopeKey, "allowed_callees", "ns/fraud")
+	if err != nil || !ok {
+		t.Fatalf("get violation: ok=%v err=%v", ok, err)
+	}
+	if group.CausedByTag != "" || group.Learned {
+		t.Fatalf("violation caused by %q learned=%v, want the cause of its earliest occurrence: none",
+			group.CausedByTag, group.Learned)
+	}
+	if group.Status != repo.GuardrailViolationOpen {
+		t.Errorf("violation status = %v, want it still open: the release did not cause it", group.Status)
+	}
+
+	guardrails, err := r.ListServiceGuardrails(ctx)
+	if err != nil {
+		t.Fatalf("list guardrails: %v", err)
+	}
+	g := guardrails[slices.IndexFunc(guardrails, func(g repo.ServiceGuardrail) bool { return g.ScopeKey == scopeKey })]
+	if got := g.RuleLists["allowed_callees"]; !slices.Equal(got, []string{"ns/sanctions"}) {
+		t.Errorf("allowed_callees = %v, want the pre-existing violation left out of the allowlist", got)
+	}
+	if got := g.RuleLearned["allowed_callees"]; len(got) != 0 {
+		t.Errorf("learned = %v, want nothing credited to the release", got)
+	}
+}
+
+// The same for an anomaly issue: a release it did not come from never accepts it.
+func TestOldAnomalyIsNotAcceptedByALaterRelease(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc := uniqueService("old-anomaly")
+	identity := maps.Clone(testSourceIdentity)
+	identity["odigos.workload.name"] = svc
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "POST /refunds", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	occurrence := func(at time.Time, learned bool) repo.AnomalyOccurrence {
+		o := repo.AnomalyOccurrence{
+			TransactionID: tx.ID, Signature: "sig", Occurrences: 1, MaxScore: 90,
+			FirstSeen: at, LastSeen: at, Learned: learned,
+		}
+		if learned {
+			o.CausedByTag = "2.4.1"
+		}
+		return o
+	}
+	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{occurrence(now.Add(-72*time.Hour), false)}); err != nil {
+		t.Fatalf("record anomaly: %v", err)
+	}
+	if err := r.RecordAnomalyOccurrences(ctx, []repo.AnomalyOccurrence{occurrence(now, true)}); err != nil {
+		t.Fatalf("record anomaly during the release: %v", err)
+	}
+
+	issue, ok, err := r.GetAnomalyIssue(ctx, tx.ID, "sig")
+	if err != nil || !ok {
+		t.Fatalf("get issue: ok=%v err=%v", ok, err)
+	}
+	if issue.CausedByTag != "" || issue.Learned {
+		t.Fatalf("issue caused by %q learned=%v, want the cause of its earliest occurrence: none",
+			issue.CausedByTag, issue.Learned)
+	}
+	if issue.Status != repo.AnomalyIssueOpen {
+		t.Errorf("issue status = %v, want it still open: the release did not cause it", issue.Status)
+	}
+}
+
 func TestAcceptedReleaseItemIsTaggedOnTheAllowlist(t *testing.T) {
 	r := testRepo(t)
 	ctx := context.Background()
