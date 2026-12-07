@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/odigos-io/odigos/common/autopilot"
+	"github.com/odigos-io/odigos/common/interrogation"
 	"github.com/odigos-io/odigos/frontend/graph/model"
 	"github.com/odigos-io/odigos/frontend/services/insights"
 )
@@ -17,10 +17,10 @@ const (
 
 // Libraries classify as application code. Odigos agent frames are dropped at
 // ingest, and are shown as runtime if any remain.
-var frameKindToModel = map[autopilot.FrameKind]model.AutopilotFrameKind{
-	autopilot.FrameKindApp:             model.AutopilotFrameKindApp,
-	autopilot.FrameKindRuntime:         model.AutopilotFrameKindRuntime,
-	autopilot.FrameKindInstrumentation: model.AutopilotFrameKindRuntime,
+var frameKindToModel = map[interrogation.FrameKind]model.AutopilotFrameKind{
+	interrogation.FrameKindApp:             model.AutopilotFrameKindApp,
+	interrogation.FrameKindRuntime:         model.AutopilotFrameKindRuntime,
+	interrogation.FrameKindInstrumentation: model.AutopilotFrameKindRuntime,
 }
 
 // classifyFrame returns the frame's kind. Non-JVM frames are treated as application
@@ -29,7 +29,7 @@ func classifyFrame(name, frameType string) model.AutopilotFrameKind {
 	if frameType != frameTypeJVM && frameType != frameTypeHotspot {
 		return model.AutopilotFrameKindApp
 	}
-	return frameKindToModel[autopilot.ClassifyFrame(name)]
+	return frameKindToModel[interrogation.ClassifyFrame(name)]
 }
 
 // TransactionIDs parses GraphQL transaction ids for the insights API. Ids that
@@ -46,7 +46,7 @@ func TransactionIDs(ids []string) (parsed []int64, ok bool) {
 
 // TransactionsToModel converts insights' call tree transactions to GraphQL
 // models, keeping their order.
-func TransactionsToModel(txs []insights.AutopilotCallTreeTransaction) []*model.AutopilotTransaction {
+func TransactionsToModel(txs []insights.InterrogationCallTreeTransaction) []*model.AutopilotTransaction {
 	out := make([]*model.AutopilotTransaction, 0, len(txs))
 	for _, tx := range txs {
 		out = append(out, &model.AutopilotTransaction{
@@ -60,7 +60,7 @@ func TransactionsToModel(txs []insights.AutopilotCallTreeTransaction) []*model.A
 	return out
 }
 
-func callTreeToModel(nodes []insights.AutopilotCallTreeNode) []*model.AutopilotCallTreeNode {
+func callTreeToModel(nodes []insights.InterrogationCallTreeNode) []*model.AutopilotCallTreeNode {
 	out := make([]*model.AutopilotCallTreeNode, 0, len(nodes))
 	for _, n := range nodes {
 		out = append(out, &model.AutopilotCallTreeNode{

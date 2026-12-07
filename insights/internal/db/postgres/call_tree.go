@@ -11,7 +11,7 @@ import (
 // callTreeInsertChunk bounds the nodes sent in one INSERT.
 const callTreeInsertChunk = 5000
 
-// InsertCallTreeNodes stores autopilot call tree nodes. Nodes already stored
+// InsertCallTreeNodes stores interrogation call tree nodes. Nodes already stored
 // are skipped, so re-sending a whole call tree only adds its new nodes. Each
 // chunk is one statement: the columns go in as arrays and unnest turns them
 // back into rows.
@@ -27,7 +27,7 @@ func (r *Repo) InsertCallTreeNodes(ctx context.Context, nodes []repo.CallTreeNod
 			}
 		}
 		if _, err := r.pool.Exec(ctx, `
-INSERT INTO autopilot_call_tree_nodes (
+INSERT INTO interrogation_call_tree_nodes (
 	source_id, transaction_id, sample_type, node_id, parent, function_name, frame_type
 )
 SELECT * FROM unnest(
@@ -106,7 +106,7 @@ WITH src AS (
 	WHERE namespace = $1 AND workload_kind = $2 AND workload_name = $3 AND container_name = $4
 ), page AS (
 	SELECT transaction_id, count(*) FILTER (WHERE parent = 'root' AND sample_type = 'samples') AS sample_roots
-	FROM autopilot_call_tree_nodes
+	FROM interrogation_call_tree_nodes
 	WHERE source_id = (SELECT source_id FROM src)` + filters + `
 	GROUP BY transaction_id
 	ORDER BY sample_roots DESC, transaction_id::text
@@ -115,7 +115,7 @@ WITH src AS (
 SELECT p.transaction_id, coalesce(t.operation, ''), coalesce(t.entry_kind, ''),
 	n.source_id, n.sample_type, n.node_id, n.parent, n.function_name, n.frame_type
 FROM page AS p
-JOIN autopilot_call_tree_nodes AS n
+JOIN interrogation_call_tree_nodes AS n
 	ON n.source_id = (SELECT source_id FROM src) AND n.transaction_id = p.transaction_id
 LEFT JOIN transactions AS t ON t.transaction_id = p.transaction_id
 ORDER BY p.sample_roots DESC, p.transaction_id::text, n.sample_type, n.node_id`, args

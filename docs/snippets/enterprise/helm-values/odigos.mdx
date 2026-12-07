@@ -195,7 +195,7 @@ cardinalityControl:
 #   (for example cardinality-control URL templatization rule computation).
 #   Deployed when a consuming feature is enabled (currently
 #   cardinalityControl.urlTemplatization.liveTrafficLearning.enabled or
-#   insights.autopilot.enabled).
+#   insights.interrogation.enabled).
 #   Backend is an implementation detail (Redis, published as odigos-cache with the
 #   Odigos release tag); values stay backend-agnostic so the chart can switch to
 #   another cache (e.g. Memcached) without renaming this section. Override the
@@ -1452,14 +1452,14 @@ insights:
 
   # @schema
   # description: |-
-  #   Autopilot (off by default). When enabled and profiling.enabled is true,
+  #   Interrogation (off by default). When enabled and profiling.enabled is true,
   #   the cluster gateway writes profile stacks linked to traces into the shared
   #   cache (cacheDb), keyed by trace id, for later trace-profile correlation.
   #   Enabling it also deploys the shared cache (cacheDb).
   # @schema
-  autopilot:
+  interrogation:
     # @schema
-    # description: When true, enables autopilot. Requires profiling.enabled=true to write profile stacks.
+    # description: When true, enables interrogation. Requires profiling.enabled=true to write profile stacks.
     # @schema
     enabled: false
 

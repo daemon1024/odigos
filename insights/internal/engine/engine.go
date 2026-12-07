@@ -12,7 +12,7 @@ import (
 	"github.com/odigos-io/odigos/common/collector/sourceidentity"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 
-	"github.com/odigos-io/odigos/insights/internal/autopilot"
+	"github.com/odigos-io/odigos/insights/internal/interrogation"
 	"github.com/odigos-io/odigos/insights/internal/metrics"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 	"github.com/odigos-io/odigos/insights/internal/risk"
@@ -69,9 +69,9 @@ type Engine struct {
 	// the inventory (max_transactions_per_service). See transaction_admission.go.
 	admission *transactionAdmission
 
-	// autopilot optionally correlates java-ebpf traces with Redis profile
-	// stacks and merges call trees into Redis (when autopilot is enabled).
-	autopilot *autopilot.Client
+	// interrogation optionally correlates java-ebpf traces with Redis profile
+	// stacks and merges call trees into Redis (when interrogation is enabled).
+	interrogation *interrogation.Client
 
 	// versions knows each source's recent versions. See version_tracker.go.
 	versions *versionTracker
@@ -177,19 +177,19 @@ func (e *Engine) Process(ctx context.Context, t *Trace) {
 	// each firing down the trace and keeps it to a single finding on the
 	// outermost transaction that flagged it. See anomaly_claims.go.
 	claims := newAnomalyClaims(t)
-	var invocations []autopilot.ServiceInvocation
+	var invocations []interrogation.ServiceInvocation
 	for _, sub := range subs {
 		tx, ok := e.processOne(ctx, sub, t, claims)
 		// Only identities processOne resolved and the per-service cap admitted
-		// get a call tree; see recordAutopilot.
-		if !ok || e.autopilot == nil {
+		// get a call tree; see recordInterrogation.
+		if !ok || e.interrogation == nil {
 			continue
 		}
-		if invocation, ok := autopilotServiceInvocation(sub, tx); ok {
+		if invocation, ok := interrogationServiceInvocation(sub, tx); ok {
 			invocations = append(invocations, invocation)
 		}
 	}
-	e.recordAutopilot(t.TraceID, invocations)
+	e.recordInterrogation(t.TraceID, invocations)
 }
 
 // processOne scores and learns a single (sub-)transaction. The Trace passed

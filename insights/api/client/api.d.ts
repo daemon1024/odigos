@@ -1177,7 +1177,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/autopilot/call-trees": {
+    "/api/v1/interrogation/call-trees": {
         parameters: {
             query?: never;
             header?: never;
@@ -1186,10 +1186,10 @@ export interface paths {
         };
         /**
          * List a workload container's transaction call trees
-         * @description **Use for:** the functions each transaction of a workload container runs, as the call trees autopilot built from its profile stacks.
+         * @description **Use for:** the functions each transaction of a workload container runs, as the call trees interrogation built from its profile stacks.
          *     Ordered by the number of CPU-sample call paths (most first), then by transaction id. Empty when the container has no call trees yet, including when insights hasn't stored its source yet.
          */
-        get: operations["listAutopilotCallTrees"];
+        get: operations["listInterrogationCallTrees"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1599,12 +1599,12 @@ export interface components {
             count: number;
             items: components["schemas"]["TransactionStat"][];
         };
-        AutopilotCallTreeList: {
+        InterrogationCallTreeList: {
             count: number;
-            items: components["schemas"]["AutopilotCallTreeTransaction"][];
+            items: components["schemas"]["InterrogationCallTreeTransaction"][];
         };
         /** @description One transaction's call trees, one per sample type, as a flat node list. */
-        AutopilotCallTreeTransaction: {
+        InterrogationCallTreeTransaction: {
             /** Format: int64 */
             transaction_id: number;
             /** @description The transaction's operation, as in `Transaction.operation`. Absent until insights stores the transaction. */
@@ -1615,10 +1615,10 @@ export interface components {
             identity_dimensions?: components["schemas"]["TransactionIdentityValue"][];
             /** @description HTTP, GRPC, CONSUMER, PRODUCER, CRON or INTERNAL. Absent with `operation`. */
             entry_kind?: string;
-            nodes: components["schemas"]["AutopilotCallTreeNode"][];
+            nodes: components["schemas"]["InterrogationCallTreeNode"][];
         };
         /** @description One function on a call path of the transaction's profile stacks. */
-        AutopilotCallTreeNode: {
+        InterrogationCallTreeNode: {
             /** @description Unique within the transaction: `<sample_type>:<stored node id>`. A call path has the same stored id in each sample type's tree. */
             id: string;
             /** @description The parent node's `id`. Absent for roots. */
@@ -4982,7 +4982,7 @@ export interface operations {
             500: components["responses"]["Error"];
         };
     };
-    listAutopilotCallTrees: {
+    listInterrogationCallTrees: {
         parameters: {
             query: {
                 namespace: string;
@@ -5011,7 +5011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AutopilotCallTreeList"];
+                    "application/json": components["schemas"]["InterrogationCallTreeList"];
                 };
             };
             400: components["responses"]["Error"];

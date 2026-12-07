@@ -52,7 +52,7 @@
     },
     "cacheDb": {
       "additionalProperties": false,
-      "description": "Shared cache DB used by Odigos features that need a cluster-local cache\n(for example cardinality-control URL templatization rule computation).\nDeployed when a consuming feature is enabled (currently\ncardinalityControl.urlTemplatization.liveTrafficLearning.enabled or\ninsights.autopilot.enabled).\nBackend is an implementation detail (Redis, published as odigos-cache with the\nOdigos release tag); values stay backend-agnostic so the chart can switch to\nanother cache (e.g. Memcached) without renaming this section. Override the\nimage via images.cache or imagePrefix like other Odigos components.",
+      "description": "Shared cache DB used by Odigos features that need a cluster-local cache\n(for example cardinality-control URL templatization rule computation).\nDeployed when a consuming feature is enabled (currently\ncardinalityControl.urlTemplatization.liveTrafficLearning.enabled or\ninsights.interrogation.enabled).\nBackend is an implementation detail (Redis, published as odigos-cache with the\nOdigos release tag); values stay backend-agnostic so the chart can switch to\nanother cache (e.g. Memcached) without renaming this section. Override the\nimage via images.cache or imagePrefix like other Odigos components.",
       "properties": {
         "maxmemory": {
           "default": "220mb",
@@ -781,20 +781,6 @@
           "required": [],
           "title": "affinity"
         },
-        "autopilot": {
-          "additionalProperties": false,
-          "description": "Autopilot (off by default). When enabled and profiling.enabled is true,\nthe cluster gateway writes profile stacks linked to traces into the shared\ncache (cacheDb), keyed by trace id, for later trace-profile correlation.\nEnabling it also deploys the shared cache (cacheDb).",
-          "properties": {
-            "enabled": {
-              "default": "false",
-              "description": "When true, enables autopilot. Requires profiling.enabled=true to write profile stacks.",
-              "required": [],
-              "title": "enabled"
-            }
-          },
-          "required": [],
-          "title": "autopilot"
-        },
         "autoscaling": {
           "additionalProperties": false,
           "description": "CPU-based HorizontalPodAutoscaler for insights (always on; requires\nmetrics-server). The HPA owns the replica count. min/max replicas default\nto the gateway's values.",
@@ -1031,6 +1017,20 @@
           "description": "When true, deploys the insights service. Default false (off).",
           "required": [],
           "title": "enabled"
+        },
+        "interrogation": {
+          "additionalProperties": false,
+          "description": "Interrogation (off by default). When enabled and profiling.enabled is true,\nthe cluster gateway writes profile stacks linked to traces into the shared\ncache (cacheDb), keyed by trace id, for later trace-profile correlation.\nEnabling it also deploys the shared cache (cacheDb).",
+          "properties": {
+            "enabled": {
+              "default": "false",
+              "description": "When true, enables interrogation. Requires profiling.enabled=true to write profile stacks.",
+              "required": [],
+              "title": "enabled"
+            }
+          },
+          "required": [],
+          "title": "interrogation"
         },
         "nodeSelector": {
           "default": "",

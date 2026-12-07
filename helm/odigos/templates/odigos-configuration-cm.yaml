@@ -60,8 +60,8 @@ data:
     insights:
       enabled: {{ .Values.insights.enabled }}
     {{- end }}
-    {{- if include "odigos.autopilotEnabled" . }}
-    autopilot:
+    {{- if include "odigos.interrogationEnabled" . }}
+    interrogation:
       enabled: true
     {{- end }}
     {{- if include "cardinalityControl.urlTemplatization.liveTrafficLearning.enabled" . | eq "true" }}

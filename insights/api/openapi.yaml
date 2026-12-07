@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Odigos Insights Service API
-  version: 14.0.0
+  version: 15.0.0
   description: >
     HTTP API for the Odigos Insights (security) service. This spec is the source
     of truth for the contract: the Go server wire types (internal/api/http/apitypes)
@@ -44,9 +44,9 @@ tags:
     description: Liveness and readiness probes.
   - name: services
     description: Per-service activity rollups.
-  - name: autopilot
+  - name: interrogation
     description: >
-      The call trees autopilot builds per transaction from profile stacks, by
+      The call trees interrogation builds per transaction from profile stacks, by
       workload container. Backs the Profiling page's "By transaction" view.
   - name: transactions
     description: >
@@ -1650,18 +1650,18 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
-  /api/v1/autopilot/call-trees:
+  /api/v1/interrogation/call-trees:
     get:
-      tags: [autopilot]
+      tags: [interrogation]
       summary: List a workload container's transaction call trees
       description: >
         **Use for:** the functions each transaction of a workload container runs,
-        as the call trees autopilot built from its profile stacks.
+        as the call trees interrogation built from its profile stacks.
 
         Ordered by the number of CPU-sample call paths (most first), then by
         transaction id. Empty when the container has no call trees yet,
         including when insights hasn't stored its source yet.
-      operationId: listAutopilotCallTrees
+      operationId: listInterrogationCallTrees
       parameters:
         - name: namespace
           in: query
@@ -1705,7 +1705,7 @@ paths:
           description: The container's transactions with their call trees.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/AutopilotCallTreeList" }
+              schema: { $ref: "#/components/schemas/InterrogationCallTreeList" }
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
 
@@ -2359,16 +2359,16 @@ components:
           items: { $ref: "#/components/schemas/TransactionStat" }
       required: [count, items]
 
-    AutopilotCallTreeList:
+    InterrogationCallTreeList:
       type: object
       properties:
         count: { type: integer }
         items:
           type: array
-          items: { $ref: "#/components/schemas/AutopilotCallTreeTransaction" }
+          items: { $ref: "#/components/schemas/InterrogationCallTreeTransaction" }
       required: [count, items]
 
-    AutopilotCallTreeTransaction:
+    InterrogationCallTreeTransaction:
       type: object
       description: One transaction's call trees, one per sample type, as a flat node list.
       properties:
@@ -2394,10 +2394,10 @@ components:
           description: HTTP, GRPC, CONSUMER, PRODUCER, CRON or INTERNAL. Absent with `operation`.
         nodes:
           type: array
-          items: { $ref: "#/components/schemas/AutopilotCallTreeNode" }
+          items: { $ref: "#/components/schemas/InterrogationCallTreeNode" }
       required: [transaction_id, nodes]
 
-    AutopilotCallTreeNode:
+    InterrogationCallTreeNode:
       type: object
       description: One function on a call path of the transaction's profile stacks.
       properties:

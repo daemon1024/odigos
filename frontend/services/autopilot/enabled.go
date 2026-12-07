@@ -22,5 +22,5 @@ func IsEnabled(ctx context.Context, c client.Client) (bool, error) {
 
 // EnabledFromOdigosConfig reports whether autopilot is enabled for a loaded config.
 func EnabledFromOdigosConfig(cfg *common.OdigosConfiguration) bool {
-	return cfg.AutopilotEnabled()
+	return cfg.InterrogationEnabled()
 }

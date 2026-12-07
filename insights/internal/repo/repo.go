@@ -40,7 +40,7 @@ type Repository interface {
 	// seeded at startup and re-synced on settings reload; not on the per-trace path.
 	ListTransactionRefs(ctx context.Context) ([]TransactionRef, error)
 
-	// ListCallTreeTransactions returns the autopilot call trees of one workload
+	// ListCallTreeTransactions returns the interrogation call trees of one workload
 	// container, one entry per transaction. Ordered by the number of
 	// CPU-sample call paths, most first, then by transaction id. Empty when the
 	// container's source isn't stored yet.

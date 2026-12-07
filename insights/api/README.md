@@ -82,7 +82,7 @@ detail on click**.
 
 ### Profiling: by transaction
 
-- **A Java service's transactions and the functions each runs** → `GET /autopilot/call-trees?namespace=&workload_kind=&workload_name=&container_name=` (the call trees autopilot built from profile stacks; `limit`/`offset` to page)
+- **A Java service's transactions and the functions each runs** → `GET /interrogation/call-trees?namespace=&workload_kind=&workload_name=&container_name=` (the call trees interrogation built from profile stacks; `limit`/`offset` to page)
 
 ### Anomaly investigate / compare
 

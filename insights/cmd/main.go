@@ -1,7 +1,7 @@
 // Command insights is the entrypoint for the odigos-enterprise-insights
 // service. It boots the HTTP API (consumed by the UI) and the OTLP gRPC
 // receiver (fed by the Odigos gateway), both backed by Postgres, and
-// optionally the autopilot call-tree writer (see internal/autopilot).
+// optionally the interrogation call-tree writer (see internal/interrogation).
 package main
 
 import (
@@ -24,11 +24,11 @@ import (
 	"github.com/odigos-io/odigos/k8sutils/pkg/env"
 
 	apihttp "github.com/odigos-io/odigos/insights/internal/api/http"
-	"github.com/odigos-io/odigos/insights/internal/autopilot"
 	"github.com/odigos-io/odigos/insights/internal/cache"
 	"github.com/odigos-io/odigos/insights/internal/db/postgres"
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/migrate"
 	"github.com/odigos-io/odigos/insights/internal/engine"
+	"github.com/odigos-io/odigos/insights/internal/interrogation"
 	"github.com/odigos-io/odigos/insights/internal/leader"
 	"github.com/odigos-io/odigos/insights/internal/metrics"
 	"github.com/odigos-io/odigos/insights/internal/notify"
@@ -59,11 +59,11 @@ const (
 	// quantity such as 8Gi), so the Storage page can report how full it is.
 	envPostgresVolumeSize = "POSTGRES_VOLUME_SIZE"
 
-	// envAutopilotEnabled, when set to any value, turns on the autopilot
+	// envInterrogationEnabled, when set to any value, turns on the interrogation
 	// call-tree writer, which reads profile stacks from odigos-cache in the
 	// insights namespace. The Helm chart sets it only when
-	// insights.autopilot.enabled is true.
-	envAutopilotEnabled = "AUTOPILOT_ENABLED"
+	// insights.interrogation.enabled is true.
+	envInterrogationEnabled = "INTERROGATION_ENABLED"
 
 	// leaderLease elects the one replica that runs the singleton jobs (findings
 	// notifier, recommendation sweeps, retention). The chart grants leases get/create/update.
@@ -170,17 +170,17 @@ func main() {
 
 	eng := engine.New(r, log, learningCfg, alertCfg)
 
-	if _, ok := os.LookupEnv(envAutopilotEnabled); ok {
+	if _, ok := os.LookupEnv(envInterrogationEnabled); ok {
 		redisEndpoint := k8sconsts.OdigosCacheEndpoint(env.GetCurrentNamespace())
-		ic, err := autopilot.Open(redisEndpoint, pg, log)
+		ic, err := interrogation.Open(redisEndpoint, pg, log)
 		if err != nil {
-			log.Warn("autopilot call-tree writer unavailable; java-ebpf profile correlation disabled",
+			log.Warn("interrogation call-tree writer unavailable; java-ebpf profile correlation disabled",
 				"redis_endpoint", redisEndpoint, "error", err)
 		} else {
-			eng.SetAutopilot(ic)
+			eng.SetInterrogation(ic)
 			defer func() {
 				if err := ic.Close(); err != nil {
-					log.Warn("autopilot call-tree writer close failed", "error", err)
+					log.Warn("interrogation call-tree writer close failed", "error", err)
 				}
 			}()
 		}

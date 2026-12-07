@@ -15,7 +15,7 @@ func ManagedByFromLabels(labels map[string]string) model.ManagedBy {
 		return model.ManagedByProfile
 	case k8sconsts.OdigosUIManagedByValue:
 		return model.ManagedByOdigosUI
-	case k8sconsts.OdigosAutopilotLoopManagedByValue:
+	case k8sconsts.OdigosInterrogationLoopManagedByValue:
 		return model.ManagedByAutopilotLoop
 	case k8sconsts.OdigosLiveTrafficLearningManagedByValue:
 		return model.ManagedByLiveTrafficLearning

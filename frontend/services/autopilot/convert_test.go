@@ -10,19 +10,19 @@ import (
 	"github.com/odigos-io/odigos/frontend/services/insights"
 )
 
-func node(id, parent, name, frameType, sampleType string) insights.AutopilotCallTreeNode {
-	return insights.AutopilotCallTreeNode{ID: id, ParentID: parent, FunctionName: name, FrameType: frameType, SampleType: sampleType}
+func node(id, parent, name, frameType, sampleType string) insights.InterrogationCallTreeNode {
+	return insights.InterrogationCallTreeNode{ID: id, ParentID: parent, FunctionName: name, FrameType: frameType, SampleType: sampleType}
 }
 
 func TestTransactionsToModel(t *testing.T) {
-	txs := TransactionsToModel([]insights.AutopilotCallTreeTransaction{
+	txs := TransactionsToModel([]insights.InterrogationCallTreeTransaction{
 		{
 			TransactionID:      7636099928166363546,
 			Operation:          "POST /claims [http.response.status_code=200]",
 			OperationName:      "POST /claims",
 			IdentityDimensions: []insights.TransactionIdentityValue{{Key: "http.response.status_code", Value: "200"}},
 			EntryKind:          "HTTP",
-			Nodes: []insights.AutopilotCallTreeNode{
+			Nodes: []insights.InterrogationCallTreeNode{
 				node("samples:a", "", "submit", "jvm", "samples"),
 				node("samples:b", "samples:a", "validate", "jvm", "samples"),
 				node("events:a", "", "submit", "jvm", "events"),
@@ -60,9 +60,9 @@ func TestTransactionsToModel(t *testing.T) {
 }
 
 func TestTransactionsToModelClassifiesFrames(t *testing.T) {
-	txs := TransactionsToModel([]insights.AutopilotCallTreeTransaction{{
+	txs := TransactionsToModel([]insights.InterrogationCallTreeTransaction{{
 		TransactionID: 1,
-		Nodes: []insights.AutopilotCallTreeNode{
+		Nodes: []insights.InterrogationCallTreeNode{
 			node("n1", "", "void com.rowan.notify.Controller.create(java.lang.String)", "jvm", "samples"),
 			node("n2", "n1", "java.util.concurrent.CompletableFuture org.springframework.kafka.core.KafkaTemplate.send(java.lang.String, java.lang.Object)", "jvm", "samples"),
 			node("n3", "n2", "java.lang.Object java.util.HashMap.get(java.lang.Object)", "hotspot", "samples"),

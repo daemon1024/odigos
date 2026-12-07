@@ -21,7 +21,7 @@ func TestManagedByFromLabels(t *testing.T) {
 		k8sconsts.OdigosProfilesManagedByLabel: k8sconsts.OdigosUIManagedByValue,
 	}))
 	require.Equal(t, model.ManagedByAutopilotLoop, managedByFromLabels(map[string]string{
-		k8sconsts.OdigosProfilesManagedByLabel: k8sconsts.OdigosAutopilotLoopManagedByValue,
+		k8sconsts.OdigosProfilesManagedByLabel: k8sconsts.OdigosInterrogationLoopManagedByValue,
 	}))
 	require.Equal(t, model.ManagedByLiveTrafficLearning, ManagedByFromLabels(map[string]string{
 		k8sconsts.OdigosProfilesManagedByLabel: k8sconsts.OdigosLiveTrafficLearningManagedByValue,

@@ -832,7 +832,7 @@ func (r *k8sWorkloadContainerResolver) AutopilotTransactions(ctx context.Context
 		return nil, err
 	}
 
-	params := insights.ListAutopilotCallTreesParams{
+	params := insights.ListInterrogationCallTreesParams{
 		Namespace:     workloadID.Namespace,
 		WorkloadKind:  string(workloadID.Kind),
 		WorkloadName:  workloadID.Name,
@@ -861,7 +861,7 @@ func (r *k8sWorkloadContainerResolver) AutopilotTransactions(ctx context.Context
 		params.Offset = *offset
 	}
 
-	txs, err := client.ListAutopilotCallTrees(ctx, params)
+	txs, err := client.ListInterrogationCallTrees(ctx, params)
 	if err != nil {
 		return nil, insights.GraphQLError(ctx, err)
 	}

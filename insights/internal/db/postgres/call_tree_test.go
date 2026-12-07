@@ -41,7 +41,7 @@ func TestCallTreeResyncIsNoOp(t *testing.T) {
 	t.Cleanup(func() { _ = conn.Close(ctx) })
 	var n int
 	if err := conn.QueryRow(ctx,
-		`SELECT count(*) FROM autopilot_call_tree_nodes WHERE source_id = $1 AND transaction_id = $2`,
+		`SELECT count(*) FROM interrogation_call_tree_nodes WHERE source_id = $1 AND transaction_id = $2`,
 		sourceID, txID).Scan(&n); err != nil {
 		t.Fatal(err)
 	}

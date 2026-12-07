@@ -27,7 +27,7 @@ import (
 	googlecloudstorageexporter "github.com/odigos-io/odigos/collector/exporters/googlecloudstorageexporter"
 	mockdestinationexporter "github.com/odigos-io/odigos/collector/exporters/mockdestinationexporter"
 	odigosurltemplatizationexporter "github.com/odigos-io/odigos/collector/exporters/odigosurltemplatizationexporter"
-	odigosautopilotprofilesexporter "github.com/odigos-io/odigos/collector/exporters/odigosautopilotprofilesexporter"
+	odigosinterrogationprofilesexporter "github.com/odigos-io/odigos/collector/exporters/odigosinterrogationprofilesexporter"
 	awscloudwatchlogsexporter "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/awscloudwatchlogsexporter"
 	awsemfexporter "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/awsemfexporter"
 	awss3exporter "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/awss3exporter"
@@ -229,7 +229,7 @@ func components() (otelcol.Factories, error) {
 		googlecloudstorageexporter.NewFactory(),
 		mockdestinationexporter.NewFactory(),
 		odigosurltemplatizationexporter.NewFactory(),
-		odigosautopilotprofilesexporter.NewFactory(),
+		odigosinterrogationprofilesexporter.NewFactory(),
 		awscloudwatchlogsexporter.NewFactory(),
 		awsemfexporter.NewFactory(),
 		awss3exporter.NewFactory(),
@@ -278,7 +278,7 @@ func components() (otelcol.Factories, error) {
 		googlecloudstorageexporter.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		mockdestinationexporter.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		odigosurltemplatizationexporter.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
-		odigosautopilotprofilesexporter.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
+		odigosinterrogationprofilesexporter.NewFactory().Type(): "github.com/odigos-io/odigos/collector v0.0.0-00010101000000-000000000000",
 		awscloudwatchlogsexporter.NewFactory().Type(): "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/awscloudwatchlogsexporter v0.166.0",
 		awsemfexporter.NewFactory().Type(): "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/awsemfexporter v0.166.0",
 		awss3exporter.NewFactory().Type(): "github.com/open-telemetry/opentelemetry-collector-contrib/exporter/awss3exporter v0.166.0",

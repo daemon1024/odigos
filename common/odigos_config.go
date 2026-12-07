@@ -664,10 +664,10 @@ type InsightsConfiguration struct {
 }
 
 // +kubebuilder:object:generate=true
-// AutopilotConfiguration toggles autopilot. Disabled unless Enabled is set.
+// InterrogationConfiguration toggles interrogation. Disabled unless Enabled is set.
 // When on and profiling is enabled, the cluster gateway writes linked profile
 // stacks to the shared cacheDb Redis for later trace–profile correlation.
-type AutopilotConfiguration struct {
+type InterrogationConfiguration struct {
 	Enabled *bool `json:"enabled,omitempty" yaml:"enabled,omitempty"`
 }
 
@@ -835,7 +835,7 @@ type OdigosConfiguration struct {
 
 	Insights *InsightsConfiguration `json:"insights,omitempty" yaml:"insights,omitempty"`
 
-	Autopilot *AutopilotConfiguration `json:"autopilot,omitempty" yaml:"autopilot,omitempty"`
+	Interrogation *InterrogationConfiguration `json:"interrogation,omitempty" yaml:"interrogation,omitempty"`
 
 	CardinalityControl *CardinalityControlConfiguration `json:"cardinalityControl,omitempty" yaml:"cardinalityControl,omitempty"`
 }
@@ -864,16 +864,16 @@ func (o *OdigosConfiguration) InsightsEnabled() bool {
 	return o != nil && InsightsPipelineActive(o.Insights)
 }
 
-// AutopilotActive reports whether autopilot should run. Opt-in: Enabled must
+// InterrogationActive reports whether interrogation should run. Opt-in: Enabled must
 // be explicitly true.
-func AutopilotActive(c *AutopilotConfiguration) bool {
+func InterrogationActive(c *InterrogationConfiguration) bool {
 	return c != nil && c.Enabled != nil && *c.Enabled
 }
 
-// AutopilotEnabled reports whether autopilot is explicitly enabled on
+// InterrogationEnabled reports whether interrogation is explicitly enabled on
 // this configuration.
-func (o *OdigosConfiguration) AutopilotEnabled() bool {
-	return o != nil && AutopilotActive(o.Autopilot)
+func (o *OdigosConfiguration) InterrogationEnabled() bool {
+	return o != nil && InterrogationActive(o.Interrogation)
 }
 
 // UrlTemplatizationLiveTrafficLearningActive reports whether traffic-based URL

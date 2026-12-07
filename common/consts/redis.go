@@ -6,12 +6,12 @@ const (
 	// written by the url templatization exporter and learned from by the instrumentor.
 	RedisDBURLTemplatizationLiveTrafficLearning = 0
 
-	// RedisDBAutopilotProfilesTransactionsCorrelation holds profile stacks per trace,
-	// written by the autopilot profiles exporter for correlating transactions with profiles.
-	RedisDBAutopilotProfilesTransactionsCorrelation = 1
+	// RedisDBInterrogationProfilesTransactionsCorrelation holds profile stacks per trace,
+	// written by the interrogation profiles exporter for correlating transactions with profiles.
+	RedisDBInterrogationProfilesTransactionsCorrelation = 1
 )
 
-// RedisAutopilotProfileKeyPrefix prefixes the per-trace profile stacks hash in
-// RedisDBAutopilotProfilesTransactionsCorrelation: the autopilot profiles
+// RedisInterrogationProfileKeyPrefix prefixes the per-trace profile stacks hash in
+// RedisDBInterrogationProfilesTransactionsCorrelation: the interrogation profiles
 // exporter writes <prefix><hex(traceId)>, and insights reads it.
-const RedisAutopilotProfileKeyPrefix = "odigos:autopilot:profile:"
+const RedisInterrogationProfileKeyPrefix = "odigos:interrogation:profile:"

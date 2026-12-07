@@ -1,6 +1,6 @@
 package repo
 
-// CallTreeNode is one node of an autopilot call tree: a function on the call
+// CallTreeNode is one node of an interrogation call tree: a function on the call
 // paths of a transaction's profile stacks. Parent is "root" for roots,
 // otherwise the parent's NodeID.
 type CallTreeNode struct {

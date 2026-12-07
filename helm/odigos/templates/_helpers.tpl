@@ -254,9 +254,9 @@ imagePullSecrets:
 {{- end -}}
 {{- end }}
 
-{{/* Returns true when autopilot is enabled (insights.autopilot.enabled). */}}
-{{- define "odigos.autopilotEnabled" -}}
-{{- if .Values.insights.autopilot.enabled -}}
+{{/* Returns true when interrogation is enabled (insights.interrogation.enabled). */}}
+{{- define "odigos.interrogationEnabled" -}}
+{{- if .Values.insights.interrogation.enabled -}}
 true
 {{- end -}}
 {{- end -}}
@@ -264,8 +264,8 @@ true
 {{/* Returns true when the shared cache DB should be deployed (any consuming feature enabled). */}}
 {{- define "cacheDb.enabled" -}}
 {{- $ltl := eq (include "cardinalityControl.urlTemplatization.liveTrafficLearning.enabled" .) "true" -}}
-{{- $autopilot := include "odigos.autopilotEnabled" . -}}
-{{- if or $ltl $autopilot -}}
+{{- $interrogation := include "odigos.interrogationEnabled" . -}}
+{{- if or $ltl $interrogation -}}
 true
 {{- end -}}
 {{- end }}

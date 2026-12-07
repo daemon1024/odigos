@@ -54,9 +54,9 @@ func NewRouter(r repo.Repository, log *commonlogger.OdigosLogger) (*gin.Engine, 
 		v1.POST("/upgrades/accept", api.acceptUpgrade)
 		v1.POST("/upgrades/reject", api.rejectUpgrade)
 
-		// A workload container's transactions with their autopilot call trees -
+		// A workload container's transactions with their interrogation call trees -
 		// backs the Profiling page's "By transaction" view.
-		v1.GET("/autopilot/call-trees", api.listAutopilotCallTrees)
+		v1.GET("/interrogation/call-trees", api.listInterrogationCallTrees)
 
 		// Transactions the UI browses, most frequent first. Filterable by
 		// ?namespace=&service= (drill into one service) and ?kind=HTTP|GRPC|...

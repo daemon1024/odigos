@@ -62,7 +62,7 @@ func TestGetInstrumentationRuleReportsManagedBy(t *testing.T) {
 				Name:      "rule-autopilot",
 				Namespace: consts.DefaultOdigosNamespace,
 				Labels: map[string]string{
-					k8sconsts.OdigosProfilesManagedByLabel: k8sconsts.OdigosAutopilotLoopManagedByValue,
+					k8sconsts.OdigosProfilesManagedByLabel: k8sconsts.OdigosInterrogationLoopManagedByValue,
 				},
 			},
 			Spec: v1alpha1.InstrumentationRuleSpec{RuleName: "autopilot"},

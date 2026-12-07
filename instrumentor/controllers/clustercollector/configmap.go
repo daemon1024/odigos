@@ -191,10 +191,10 @@ func syncConfigMap(enabledDests *odigosv1.DestinationList, allProcessors *odigos
 
 	collectorLogLevel := string(odigoscommon.LogLevelInfo)
 	var insightsCfg *odigoscommon.InsightsConfiguration
-	var autopilotCfg *odigoscommon.AutopilotConfiguration
+	var interrogationCfg *odigoscommon.InterrogationConfiguration
 	var cardinalityControlCfg *odigoscommon.CardinalityControlConfiguration
 	if odigosCfg, err := utils.GetCurrentOdigosConfiguration(ctx, c); err == nil {
-		autopilotCfg = odigosCfg.Autopilot
+		interrogationCfg = odigosCfg.Interrogation
 		insightsCfg = odigosCfg.Insights
 		cardinalityControlCfg = odigosCfg.CardinalityControl
 		if odigosCfg.ComponentLogLevels != nil {
@@ -225,7 +225,7 @@ func syncConfigMap(enabledDests *odigosv1.DestinationList, allProcessors *odigos
 			if err := addProfilingGatewayPipeline(c, env.GetCurrentNamespace(), gateway.Spec.Profiling); err != nil {
 				return err
 			}
-			if err := addAutopilotExporters(c, env.GetCurrentNamespace(), autopilotCfg, autopilotGroupByTraceWait(gatewayOptions.TraceAggregation)); err != nil {
+			if err := addInterrogationExporters(c, env.GetCurrentNamespace(), interrogationCfg, interrogationGroupByTraceWait(gatewayOptions.TraceAggregation)); err != nil {
 				return err
 			}
 			addEnterpriseAuthExtension(c)

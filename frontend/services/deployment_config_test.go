@@ -78,12 +78,12 @@ func TestBuildConfigResponseAutopilotEnabled(t *testing.T) {
 	}{
 		{
 			name:       "enabled",
-			configYAML: "autopilot:\n  enabled: true\n",
+			configYAML: "interrogation:\n  enabled: true\n",
 			want:       true,
 		},
 		{
 			name:       "disabled",
-			configYAML: "autopilot:\n  enabled: false\n",
+			configYAML: "interrogation:\n  enabled: false\n",
 			want:       false,
 		},
 		{
