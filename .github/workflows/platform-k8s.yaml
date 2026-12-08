@@ -462,7 +462,7 @@ jobs:
         with:
           go-version: "~1.27.4"
           check-latest: true
-          cache: true
+          cache: false
 
       - name: Install ko
         if: matrix.test == 'karpenter-mount-methods'
@@ -617,10 +617,11 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.4"
-      - name: Set up Goreleaser
-        uses: goreleaser/goreleaser-action@v6
+          cache-dependency-path: cli/go.sum
+      - name: Build with GoReleaser
+        uses: goreleaser/goreleaser-action@v7
         with:
-          version: latest
+          version: '~> v2'
           args: build --snapshot --clean
 
   test-platform-k8s-modules:
