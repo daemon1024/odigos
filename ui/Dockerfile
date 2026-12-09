@@ -37,7 +37,8 @@ COPY --from=webapp /webapp/out /
 ############################################################
 # 2) Build Go. ui replaces these odigos modules with local paths.
 ############################################################
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
+ENV GOFIPS140=v1.26.0-cd900eea
 ARG SERVICE_NAME=ui
 ARG TARGETARCH
 ARG LD_FLAGS

@@ -1,5 +1,6 @@
 # Build the manager binary
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
+ENV GOFIPS140=v1.26.0-cd900eea
 ARG TARGETOS
 ARG TARGETARCH
 ARG ODIGOS_VERSION
@@ -45,7 +46,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build -ldflags
 # Wraps the published odigos-operator image of the same tag instead of recompiling it. Build with
 # --target rhel --build-context source=docker-image://<registry>/odigos-operator:<tag>
 # Licenses are generated from the module sources; the manager binary is not rebuilt.
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS rhel-licenses
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS rhel-licenses
 WORKDIR /go/src/github.com/odigos-io/odigos
 COPY api/ api/
 COPY k8sutils/ k8sutils/

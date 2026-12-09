@@ -460,7 +460,7 @@ jobs:
         if: matrix.test == 'karpenter-mount-methods'
         uses: actions/setup-go@v7
         with:
-          go-version: "~1.27.4"
+          go-version: "~1.27.5"
           check-latest: true
           cache: false
 
@@ -616,7 +616,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: cli/go.sum
       - name: Build with GoReleaser
         uses: goreleaser/goreleaser-action@v7
@@ -648,7 +648,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: "**/go.sum"
       # odiglet's tests generate and compile eBPF code.
       - name: Install build dependencies

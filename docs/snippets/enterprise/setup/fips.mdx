@@ -1,0 +1,61 @@
+Odigos components written in Go are built with the [Go Cryptographic Module](https://go.dev/doc/security/fips140)
+v1.26.0, which is validated under FIPS 140-3
+([CMVP certificate #5581](https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5581)),
+and run it in FIPS 140-3 mode by default. There is nothing to configure.
+
+This covers:
+
+- **Kubernetes**: odiglet, instrumentor, the gateway and node collectors, UI, insights, the operator, the
+  `odigos` CLI, and the RHEL-certified images used on OpenShift.
+- **Odigos Central**: central-backend, central-proxy, the cloud connectors, the OpAMP gateway, and the
+  connector database migration tools.
+- **VM, ECS and Docker agents**: `odigos-vmagent`, `odictl`, the ECS and Docker agents, and the
+  `odigos-otelcol` package.
+
+## What FIPS mode changes
+
+Cryptography runs inside the validated module, and every TLS connection an Odigos component makes or
+accepts, including exports to destinations, is limited to FIPS-approved parameters:
+
+| | Allowed in FIPS mode |
+| --- | --- |
+| Protocol | TLS 1.2 and TLS 1.3 |
+| Cipher suites | AES-GCM (TLS 1.2 with ECDHE, and TLS 1.3) |
+| Key exchange | ECDHE over P-256, P-384 or P-521, or a hybrid ML-KEM group such as X25519MLKEM768 |
+| Certificates | RSA 2048 bits or larger, ECDSA P-256, P-384 or P-521, Ed25519 |
+| TLS 1.2 | The server must support Extended Master Secret (RFC 7627) |
+
+Current SaaS backends and TLS stacks meet these requirements. A destination fails with a TLS handshake error
+if its endpoint offers only one of the following:
+
+- TLS 1.2 without Extended Master Secret
+- CBC cipher suites with SHA-1, such as `ECDHE-RSA-AES256-SHA`
+- ChaCha20-Poly1305 cipher suites
+- X25519 key exchange
+- An RSA certificate smaller than 2048 bits
+
+Each Odigos component also uses about 32 MiB more memory in FIPS mode, for the scratch buffer of the
+module's SP 800-90B entropy source. If you set custom memory limits for the collectors, leave room for it.
+
+## Verify
+
+Every Odigos Go binary records its FIPS settings in its build info, which `go version -m` prints on any
+machine with Go installed. For example, for odiglet:
+
+```bash
+docker create --name odiglet registry.odigos.io/odigos-enterprise-odiglet:<version>
+docker cp odiglet:/root/odiglet ./odiglet && docker rm odiglet
+go version -m ./odiglet | grep -E 'GOFIPS140|DefaultGODEBUG'
+```
+
+The output includes:
+
+```text
+	build	DefaultGODEBUG=fips140=on
+	build	GOFIPS140=v1.26.0-cd900eea
+```
+
+On a VM, run the same `go version -m` command on `/usr/bin/odigos-vmagent` and `/usr/bin/odigos-otelcol`.
+
+On OpenShift, the RHEL-certified images contain the same binaries and can be scanned with Red Hat's
+[check-payload](https://github.com/openshift/check-payload).

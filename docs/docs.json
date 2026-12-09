@@ -63,6 +63,7 @@
                     ]
                   },
                   "enterprise/setup/verifying-images",
+                  "enterprise/setup/fips",
                   "enterprise/setup/upgrade",
                   "enterprise/setup/uninstall"
                 ]

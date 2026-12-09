@@ -5,6 +5,7 @@ project_name: odigos
 builds:
   - env:
       - CGO_ENABLED=0
+      - GOFIPS140=v1.26.0-cd900eea
     goos:
       - linux
       - windows

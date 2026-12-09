@@ -136,6 +136,9 @@ COPY --from=public.ecr.aws/odigos/agents/java-enterprise:v2.65.0@sha256:c250a45d
 ######### Go modules #########
 # Module setup shared by the odiglet, CSI driver and deviceplugin builders.
 FROM --platform=$BUILDPLATFORM ${ODIGLET_BASE_IMAGE} AS go-modules
+# odiglet-base:v1.23 ships Go 1.27.4, which does not have this FIPS module.
+ENV GOTOOLCHAIN=go1.27.5
+ENV GOFIPS140=v1.26.0-cd900eea
 ENV GOINSECURE=go.opentelemetry.io*
 ENV GOPRIVATE=github.com/odigos-io/odigos-device-plugin
 

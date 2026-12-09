@@ -1,4 +1,5 @@
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
+ENV GOFIPS140=v1.26.0-cd900eea
 ARG SERVICE_NAME=central-proxy
 
 WORKDIR /workspace

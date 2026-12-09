@@ -2,7 +2,8 @@
 # The floor is the `go 1.27.0` that the collector components declare, since the builder runs with
 # GOTOOLCHAIN=local; above that it tracks the latest 1.27 patch, because the stdlib compiled into both binaries is what
 # image scans flag.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS builder
+ENV GOFIPS140=v1.26.0-cd900eea
 # install the required tooling for calling `setcap` on the compiled binary
 RUN apt-get update && apt-get install -y --no-install-recommends libcap2-bin
 WORKDIR /go/src
@@ -48,7 +49,7 @@ RUN mkdir -p /go/src/image-root/var/lib/odigos/collector-supervisor && \
 # Wraps the published odigos-enterprise-collector image of the same tag instead of recompiling it. Build with
 # --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-collector:<tag>
 # Licenses are generated from the module sources; the collector binaries are not rebuilt.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-trixie AS rhel-licenses
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS rhel-licenses
 COPY ./common/ /go/src/common
 COPY ./odigosauth/ /go/src/odigosauth
 COPY ./collector/ /go/src/collector

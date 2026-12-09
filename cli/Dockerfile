@@ -17,7 +17,8 @@ RUN set -e && \
     done && \
     helm package helm/odigos helm/odigos-central -d /workspace/chart-artifacts
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
+ENV GOFIPS140=v1.26.0-cd900eea
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION

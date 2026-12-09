@@ -38,7 +38,8 @@
 ARG LAMBDA_AGENTS_IMAGE=registry.odigos.io/odigos-lambda-agents:v0.0.31
 
 # --- Go build ------------------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
+ENV GOFIPS140=v1.26.0-cd900eea
 ENV GOWORK=off
 ENV GOPRIVATE=github.com/odigos-io/*
 ARG TARGETARCH

@@ -10,7 +10,7 @@ before:
 
 builds:
   - id: odigos-otelcol-linux
-    env: [CGO_ENABLED=0]
+    env: [CGO_ENABLED=0, GOFIPS140=v1.26.0-cd900eea]
     dir: odigosotelcol
     main: .
     binary: odigos-otelcol
