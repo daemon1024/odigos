@@ -323,6 +323,15 @@ func getCriticalFiles(bp string) map[string]struct{} {
 	// restarts. The enterprise agent jar below is preserved for the same reason.
 	cf[filepath.Join(bp, "java", "javaagent.jar")] = struct{}{}
 	cf[filepath.Join(bp, "java-ebpf", "tracing_probes.so")] = struct{}{}
+	// java-ebpf agent jars, attached to running JVMs. The JVM keeps the jars it was attached
+	// with open and memory-mapped, so rewriting them in place under a live JVM crashes it
+	// (SIGSEGV in libzip ZIP_GetEntry) the next time it reads them, e.g. when the upgraded
+	// agent attaches again. Renaming the old copy aside (instead of deleting it) also keeps
+	// the path in /proc/<pid>/maps valid, which the java-ebpf probe loader reads.
+	cf[filepath.Join(bp, "java-ebpf", "dtrace-injector.jar")] = struct{}{}
+	cf[filepath.Join(bp, "java-ebpf", "utils.jar")] = struct{}{}
+	cf[filepath.Join(bp, "java-ebpf", "dtrace-injector-java6.jar")] = struct{}{}
+	cf[filepath.Join(bp, "java-ebpf", "utils6.jar")] = struct{}{}
 	cf[filepath.Join(bp, "java-ext-ebpf", "end_span_usdt.so")] = struct{}{}
 	cf[filepath.Join(bp, "java-ext-ebpf", "javaagent.jar")] = struct{}{}
 	cf[filepath.Join(bp, "java-ext-ebpf", "otel_agent_extension.jar")] = struct{}{}
