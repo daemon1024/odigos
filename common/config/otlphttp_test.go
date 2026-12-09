@@ -189,6 +189,48 @@ func TestParseOtlpHttpEndpoint(t *testing.T) {
 			want:    "http://localhost:4318",
 			wantErr: false,
 		},
+		{
+			name:    "no scheme defaults to http",
+			args:    args{rawURL: "localhost:4318", port: "4318", path: ""},
+			want:    "http://localhost:4318",
+			wantErr: false,
+		},
+		{
+			name:    "no scheme, dotted host and no port",
+			args:    args{rawURL: "collector.example.com", port: "4318", path: ""},
+			want:    "http://collector.example.com:4318",
+			wantErr: false,
+		},
+		{
+			name:    "no scheme, ip and port",
+			args:    args{rawURL: "10.0.0.1:4318", port: "", path: ""},
+			want:    "http://10.0.0.1:4318",
+			wantErr: false,
+		},
+		{
+			name:    "no scheme, with path",
+			args:    args{rawURL: "collector:4318/v1/traces", port: "", path: "/v1/traces"},
+			want:    "http://collector:4318/v1/traces",
+			wantErr: false,
+		},
+		{
+			name:    "https is kept",
+			args:    args{rawURL: "https://collector:4318", port: "", path: ""},
+			want:    "https://collector:4318",
+			wantErr: false,
+		},
+		{
+			name:    "other scheme is still an error",
+			args:    args{rawURL: "invalid://localhost:4318", port: "", path: ""},
+			want:    "",
+			wantErr: true,
+		},
+		{
+			name:    "empty is an error",
+			args:    args{rawURL: "   ", port: "4318", path: ""},
+			want:    "",
+			wantErr: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -91,6 +91,14 @@ func parseOtlpGrpcUrlWithDefaultPort(rawURL string, encrypted bool, defaultPort 
 
 func parseOtlpHttpEndpoint(rawUrl string, defaultPort string, requiredPath string) (string, error) {
 	noWhiteSpaces := strings.TrimSpace(rawUrl)
+	if noWhiteSpaces == "" {
+		return "", fmt.Errorf("otlp http endpoint is empty")
+	}
+	// No scheme (host:port): default to http. The check is on "://" and comes before
+	// url.Parse, which reads "localhost:4318" as scheme "localhost".
+	if !strings.Contains(noWhiteSpaces, "://") {
+		noWhiteSpaces = "http://" + noWhiteSpaces
+	}
 	parsedUrl, err := url.Parse(noWhiteSpaces)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse otlp http endpoint: %w", err)
