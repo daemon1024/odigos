@@ -110,6 +110,7 @@ spec:
               kubectl get pods -n default -l app=python-rollout -o wide
               kubectl get pods -n default -l app=nodejs-rollout -o wide
               kubectl get pods -n default -l app=java-rollout -o wide
+              kubectl get pods -n default -l app=python-workloadref -o wide
               echo ""
               echo "=== InstrumentationConfigs ==="
               kubectl get instrumentationconfigs -n default -o yaml

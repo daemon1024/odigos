@@ -62,6 +62,9 @@ func Do(ctx context.Context, c client.Client, ic *odigosv1alpha1.Instrumentation
 	if getErr != nil {
 		return RolloutResult{}, client.IgnoreNotFound(getErr)
 	}
+	if resolveErr := workload.ResolveWorkloadRef(ctx, c, workloadObj); resolveErr != nil {
+		return RolloutResult{}, resolveErr
+	}
 
 	// Don't allow rollout of static pods, cronjobs or jobs
 	if pw.Kind == k8sconsts.WorkloadKindStaticPod {
@@ -411,9 +414,7 @@ func workloadLabelSelector(obj client.Object) (*metav1.LabelSelector, error) {
 			MatchLabels: o.Spec.Selector,
 		}
 	case *argorolloutsv1alpha1.Rollout:
-		selector = &metav1.LabelSelector{
-			MatchLabels: o.Spec.Selector.MatchLabels,
-		}
+		selector = o.Spec.Selector
 	default:
 		return nil, fmt.Errorf("workloadLabelSelector: unsupported workload kind %T", obj)
 	}

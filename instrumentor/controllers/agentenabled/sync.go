@@ -375,6 +375,9 @@ func hasUninstrumentedPodsWithBackoff(ctx context.Context, c client.Client, pw k
 
 	workloadClientObj := workload.ClientObjectFromWorkloadKind(pw.Kind)
 	if getErr := c.Get(ctx, client.ObjectKey{Name: pw.Name, Namespace: pw.Namespace}, workloadClientObj); getErr == nil {
+		if resolveErr := workload.ResolveWorkloadRef(ctx, c, workloadClientObj); resolveErr != nil {
+			return nil, resolveErr
+		}
 		hasPodInBackoff, backoffErr := rollout.WorkloadHasNonInstrumentedPodInBackoff(ctx, c, workloadClientObj)
 		if backoffErr != nil {
 			logger.Debug("failed to check for pods in backoff", "err", backoffErr, "workload", pw.Name, "namespace", pw.Namespace)

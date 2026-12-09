@@ -76,6 +76,10 @@ func GetMatchLabels(obj metav1.Object) map[string]string {
 		// DeploymentConfig selector is map[string]string directly
 		labels = obj.Spec.Selector
 	case *argorolloutsv1alpha1.Rollout:
+		// nil for a Rollout that takes its selector from spec.workloadRef
+		if obj.Spec.Selector == nil {
+			return nil
+		}
 		labels = obj.Spec.Selector.MatchLabels
 	default:
 		return nil

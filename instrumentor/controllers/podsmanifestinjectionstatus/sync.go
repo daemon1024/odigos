@@ -41,6 +41,9 @@ func syncWorkload(ctx context.Context, client ctrl.Client, pw k8sconsts.PodWorkl
 	if err != nil {
 		return ctrl.IgnoreNotFound(err)
 	}
+	if err := workload.ResolveWorkloadRef(ctx, client, workloadObj); err != nil {
+		return err
+	}
 
 	var pods []corev1.Pod
 	switch pw.Kind {

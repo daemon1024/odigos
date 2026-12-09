@@ -67,6 +67,9 @@ func (r *InstrumentationConfigReconciler) nodeNamesForWorkload(ctx context.Conte
 	if err != nil {
 		return nodes, client.IgnoreNotFound(err)
 	}
+	if err := workload.ResolveWorkloadRef(ctx, r.Client, workloadObj); err != nil {
+		return nodes, err
+	}
 
 	switch pw.Kind {
 	case k8sconsts.WorkloadKindStaticPod:

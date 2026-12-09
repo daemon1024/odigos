@@ -64,3 +64,26 @@ status:
       restartCount: 0
       started: true
   phase: Running
+---
+# Python workloadRef Rollout Pod
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: python-workloadref
+spec:
+  containers:
+    - name: python-workloadref
+      resources:
+        limits:
+          instrumentation.odigos.io/generic: '1'
+        requests:
+          instrumentation.odigos.io/generic: '1'
+status:
+  containerStatuses:
+    - name: python-workloadref
+      ready: true
+      restartCount: 0
+      started: true
+  phase: Running

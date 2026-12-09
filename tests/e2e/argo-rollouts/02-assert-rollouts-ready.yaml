@@ -38,3 +38,16 @@ status:
   readyReplicas: 1
   availableReplicas: 1
 
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: python-workloadref-rollout
+  namespace: default
+  labels:
+    app: python-workloadref
+    odigos.io/e2e: argo-rollout-test
+status:
+  replicas: 1
+  readyReplicas: 1
+  availableReplicas: 1

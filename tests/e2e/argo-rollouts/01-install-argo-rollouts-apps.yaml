@@ -170,3 +170,57 @@ spec:
     - protocol: TCP
       port: 3000
       targetPort: 3000
+
+---
+##################################################
+# Python Argo Rollout with workloadRef
+# The Rollout has no selector or template of its own: Argo takes both from the referenced Deployment.
+# This is how Rollouts are created when migrating an existing Deployment.
+##################################################
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: python-workloadref
+  namespace: default
+  labels:
+    app: python-workloadref
+spec:
+  # the Rollout runs the pods, the Deployment only provides the template
+  replicas: 0
+  selector:
+    matchLabels:
+      app: python-workloadref
+  template:
+    metadata:
+      labels:
+        app: python-workloadref
+    spec:
+      containers:
+        - name: python-workloadref
+          image: public.ecr.aws/odigos/python-latest-version:v0.0.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DJANGO_SETTINGS_MODULE
+              value: "myapp.settings"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: python-workloadref-rollout
+  namespace: default
+  labels:
+    app: python-workloadref
+    odigos.io/e2e: argo-rollout-test
+spec:
+  replicas: 1
+  strategy:
+    canary:
+      steps:
+        - setWeight: 100
+  revisionHistoryLimit: 2
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: python-workloadref

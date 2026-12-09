@@ -30,6 +30,11 @@ func getRelevantResources(ctx context.Context, c client.Client, pw k8sconsts.Pod
 	if err != nil && !apierrors.IsNotFound(err) {
 		return nil, nil, nil, nil, nil, nil, err
 	}
+	if err == nil {
+		if err := workload.ResolveWorkloadRef(ctx, c, obj); err != nil {
+			return nil, nil, nil, nil, nil, nil, err
+		}
+	}
 
 	workloadObj, err := workload.ObjectToWorkload(obj)
 	if err != nil {

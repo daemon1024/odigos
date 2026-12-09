@@ -288,6 +288,10 @@ func syncWorkload(ctx context.Context, k8sClient client.Client, scheme *runtime.
 		return ctrl.Result{}, deleteWorkloadInstrumentationConfig(ctx, k8sClient, pw)
 	}
 
+	if err := workload.ResolveWorkloadRef(ctx, k8sClient, obj); err != nil {
+		return ctrl.Result{}, err
+	}
+
 	workloadObj, err := workload.ObjectToWorkload(obj)
 	if err != nil {
 		return ctrl.Result{}, err
