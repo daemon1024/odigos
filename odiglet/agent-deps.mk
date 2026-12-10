@@ -191,4 +191,5 @@ upgrade-cpp-version:
 	@go mod tidy
 	@echo "Updating cpp (ebpf-core) go module version to $(AGENT_VERSION) in instrumentor/go.mod"
 	@cd ../instrumentor && go get github.com/odigos-io/ebpf-core@$(AGENT_VERSION) && go mod tidy
+	@cd ../instrumentor/enterprise && go mod tidy
 	@echo "Successfully updated cpp (ebpf-core) version to $(AGENT_VERSION) in odiglet/go.mod and instrumentor/go.mod"
