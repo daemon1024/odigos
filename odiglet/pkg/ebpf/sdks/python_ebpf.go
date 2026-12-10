@@ -42,9 +42,6 @@ const odigosDistroNameEnv = "ODIGOS_DISTRO_NAME"
 //     works (that goes through Close, not ApplyConfig). Teardown/attach are unaffected.
 //   - traceIdSuffix is not threaded (MEDIUM-6): python-ebpf has no WithTraceIdSuffix, so python-ebpf spans
 //     use standard random trace IDs, not the enterprise timestamp-suffixed scheme Go/Java use.
-//   - No log-to-trace correlation (NIT-13): python-ebpf is intentionally NOT logcapture-wrapped (it
-//     emits spans out-of-process and populates no in-kernel ActiveSpanByLinuxTid map), so it lacks the
-//     eBPF log correlation Go/Java get. Wrapping it would be wrong, not a fix.
 //   - On a Run-error (e.g. eBPF load fails on an old kernel) the target /proc/<pid>/mem handle is held
 //     until the pod exits (LOW-8), and Close does not block on the data plane's final flush (LOW-9, a
 //     small span loss on odiglet shutdown). Both are bounded and non-fatal.
@@ -208,6 +205,11 @@ func pythonEbpfConfig(conf instrumentation.Config) (pyebpf.Config, error) {
 	if containerConfig == nil {
 		return cfg, nil
 	}
+	// Kernel spans and captured log lines find the thread's current span in ebpf-core's span
+	// correlation index; python-ebpf publishes to it only while one of them is on.
+	cfg.SpanCorrelation = (containerConfig.Traces != nil && containerConfig.Traces.KernelTraces != nil) ||
+		(containerConfig.Logs != nil && containerConfig.Logs.EbpfLogCapture != nil &&
+			containerConfig.Logs.EbpfLogCapture.Enabled != nil && *containerConfig.Logs.EbpfLogCapture.Enabled)
 	if containerConfig.Traces != nil {
 		cfg.HeadSampling = convertPythonEbpfHeadSampling(containerConfig.Traces.HeadSampling)
 		cfg.TraceVerbosity = convertPythonEbpfTraceVerbosity(containerConfig.Traces.TraceVerbosity)
