@@ -14,6 +14,9 @@ inputs:
   onprem-token:
     description: "Odigos on-prem token the tests install Odigos with (exported to chainsaw as ODIGOS_API_KEY)"
     required: true
+  depot-pull-token-test-images:
+    description: "Pull token for the Depot test registry the test apps come from (passed to chainsaw as depotPullTokenTestImages)"
+    required: true
   supported-versions:
     description: >-
       JSON map of every supported Kubernetes version to its kind node image and minor version.
@@ -146,11 +149,13 @@ runs:
         ODIGOS_API_KEY: ${{ inputs.onprem-token }}
         IMAGE_TAG: e2e-test
         KUBERNETES_MINOR_VERSION: ${{ fromJSON(inputs.supported-versions)[inputs.kubernetes-version].minorVersion }}
+        DEPOT_PULL_TOKEN_TEST_IMAGES: ${{ inputs.depot-pull-token-test-images }}
       run: |
         chainsaw test "$TEST_DIR" \
           --apply-timeout 30s \
           --values - <<EOF
         k8sMinorVersion: ${KUBERNETES_MINOR_VERSION}
+        depotPullTokenTestImages: "${DEPOT_PULL_TOKEN_TEST_IMAGES}"
         EOF
 
     - name: Cluster diagnostics

@@ -1,3 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: depot-test-images
+  namespace: default
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: >-
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,9 +25,11 @@ spec:
       labels:
         app: otel-crash-demo
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: api
-          image: ghcr.io/odigos-io/simple-demo/odigos-demo-crash:v2.0.0
+          image: p0xd21zf5r.registry.depot.dev/test/simple-demo/crash:v2.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000

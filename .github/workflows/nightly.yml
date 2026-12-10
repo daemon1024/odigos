@@ -328,6 +328,7 @@ jobs:
           test-scenario: ${{ matrix.test-scenario }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           onprem-token: ${{ secrets.ODIGOS_E2E_TESTS_API_KEY }}
+          depot-pull-token-test-images: ${{ secrets.DEPOT_PULL_TOKEN_TEST_IMAGES }}
 
   kubernetes-tests-report:
     if: always()
