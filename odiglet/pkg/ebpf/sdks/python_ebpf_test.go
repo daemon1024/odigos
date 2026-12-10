@@ -144,8 +144,8 @@ func TestPythonEbpfSpanMetricsMapping(t *testing.T) {
 	}
 }
 
-// TestPythonEbpfHeadersMapping pins that the headers-collection rules' keys reach python-ebpf as its
-// server request headers, and that no rule, or one with no keys, records none.
+// TestPythonEbpfHeadersMapping pins that the headers-collection rules' keys reach python-ebpf as both
+// its request and response headers, and that no rule, or one with no keys, records none.
 func TestPythonEbpfHeadersMapping(t *testing.T) {
 	got, err := pythonEbpfConfig(&odigosv1.ContainerAgentConfig{
 		Traces: &agentsignalconfig.AgentTracesConfig{
@@ -155,7 +155,8 @@ func TestPythonEbpfHeadersMapping(t *testing.T) {
 	if err != nil {
 		t.Fatalf("valid config: %v", err)
 	}
-	want := pyebpf.HTTPHeaders{RequestKeys: []string{"X-Request-Id", "user-agent"}}
+	keys := []string{"X-Request-Id", "user-agent"}
+	want := pyebpf.HTTPHeaders{RequestKeys: keys, ResponseKeys: keys}
 	if got.HTTPHeaders == nil || !reflect.DeepEqual(*got.HTTPHeaders, want) {
 		t.Errorf("headers = %#v, want %#v", got.HTTPHeaders, want)
 	}
@@ -243,6 +244,43 @@ func TestPythonEbpfDBQueryMapping(t *testing.T) {
 		if err != nil || got.DBQueryPayload != nil {
 			t.Errorf("payload rules %#v: DB queries = %#v, %v; want nil", pc, got.DBQueryPayload, err)
 		}
+	}
+}
+
+// TestPythonEbpfHTTPPayloadAndCodeAttributesMapping pins that each HTTP payload rule reaches
+// python-ebpf with its limits, that the code attributes rule reaches it with unset attributes off, and
+// that no rule records neither.
+func TestPythonEbpfHTTPPayloadAndCodeAttributesMapping(t *testing.T) {
+	maxLen, drop := int64(1024), true
+	got, err := pythonEbpfConfig(&odigosv1.ContainerAgentConfig{
+		Traces: &agentsignalconfig.AgentTracesConfig{
+			PayloadCollection: &instrumentationrules.PayloadCollection{
+				HttpRequest:  &instrumentationrules.HttpPayloadCollection{MaxPayloadLength: &maxLen, DropPartialPayloads: &drop},
+				HttpResponse: &instrumentationrules.HttpPayloadCollection{},
+			},
+			CodeAttributes: &instrumentationrules.CodeAttributes{FilePath: boolptr(true), LineNumber: boolptr(true), Stacktrace: boolptr(false)},
+		},
+	})
+	if err != nil {
+		t.Fatalf("valid config: %v", err)
+	}
+	if want := (pyebpf.HTTPPayload{MaxPayloadLength: 1024, DropPartialPayloads: true}); got.HTTPRequestPayload == nil || *got.HTTPRequestPayload != want {
+		t.Errorf("HTTP request bodies = %#v, want %#v", got.HTTPRequestPayload, want)
+	}
+	if got.HTTPResponsePayload == nil || *got.HTTPResponsePayload != (pyebpf.HTTPPayload{}) {
+		t.Errorf("HTTP response bodies = %#v, want the zero rule", got.HTTPResponsePayload)
+	}
+	if want := (pyebpf.CodeAttributes{FilePath: true, LineNumber: true}); got.CodeAttributes == nil || *got.CodeAttributes != want {
+		t.Errorf("code attributes = %#v, want %#v", got.CodeAttributes, want)
+	}
+
+	got, err = pythonEbpfConfig(&odigosv1.ContainerAgentConfig{
+		Traces: &agentsignalconfig.AgentTracesConfig{
+			PayloadCollection: &instrumentationrules.PayloadCollection{DbQuery: &instrumentationrules.DbQueryPayloadCollection{}},
+		},
+	})
+	if err != nil || got.HTTPRequestPayload != nil || got.HTTPResponsePayload != nil || got.CodeAttributes != nil {
+		t.Errorf("no HTTP or code rule: %#v, %#v, %#v, %v; want nil", got.HTTPRequestPayload, got.HTTPResponsePayload, got.CodeAttributes, err)
 	}
 }
 

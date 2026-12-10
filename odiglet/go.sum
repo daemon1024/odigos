@@ -285,8 +285,8 @@ github.com/odigos-io/enterprise-go-instrumentation v1.35.0 h1:ChZOM5MKoj1F6FU+YI
 github.com/odigos-io/enterprise-go-instrumentation v1.35.0/go.mod h1:FmP2FTARcCXeqahpy1ely+8qc9JEibiMbJ6+tat4McY=
 github.com/odigos-io/odigos-device-plugin v1.19.8 h1:YsNALk+mZeMVvgvn7FYGUKEPuZizODyJnP17a0ZMgaY=
 github.com/odigos-io/odigos-device-plugin v1.19.8/go.mod h1:hE6uBely/Hblo3G3PbkzMFq0/OUlvE8VEQxZAX+2fro=
-github.com/odigos-io/python-ebpf v0.0.0-20261209153150-ab1a27deda20 h1:6QLtQC/6/zMYE3pvXtq9LWBzmpb8HHZLsO7VLGPT25o=
-github.com/odigos-io/python-ebpf v0.0.0-20261209153150-ab1a27deda20/go.mod h1:w8+TrkstSJQjlK/GwhrsruFR7QeVnFz6fY8sJiwMyFk=
+github.com/odigos-io/python-ebpf v0.0.0-20261209164534-a15ae3d139cb h1:QPgsWi1WU7wsATpKIc5WwWJG/0qbUUtHuAytrXGHvys=
+github.com/odigos-io/python-ebpf v0.0.0-20261209164534-a15ae3d139cb/go.mod h1:w8+TrkstSJQjlK/GwhrsruFR7QeVnFz6fY8sJiwMyFk=
 github.com/odigos-io/runtime-detector v0.0.28 h1:7XNgfymAFo4ILRJQlthbU1R9AtmS7MKaIIZP9f9/9FY=
 github.com/odigos-io/runtime-detector v0.0.28/go.mod h1:58AjEfokMPBaKYqXwC0pqDnzm9kVjGNO4QB68qbtutg=
 github.com/ohler55/ojg v1.28.2 h1:HjWBhdvw0o0yrgiVE+qzlK0awPeH1V6S1bLHE7wV4H8=

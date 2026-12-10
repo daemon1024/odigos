@@ -10,6 +10,7 @@ spec:
     - go
     - java
     - javascript
+    - python
   fields:
     # Persisted as `headersCollection: { headerKeys: [...] }`; `wrapKey` nests the
     # string list under `headerKeys`. Defaults to `["*"]` (collect all headers).

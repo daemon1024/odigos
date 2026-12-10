@@ -36,9 +36,9 @@ const odigosDistroNameEnv = "ODIGOS_DISTRO_NAME"
 // the node-crash risk CRITICAL-1 and the amd64 gap HIGH-2 and the false headSampling claim HIGH-3
 // were all fixed). These are enterprise control-plane feature divergences from sdks/java.go, left for
 // a follow-up because the v1 goal is a correct, functional, no-restart attach:
-//   - InitialConfig and ApplyConfig carry head sampling, span metrics, trace verbosity, request
-//     headers, the messaging and DB query payload rules and Python custom probes (MEDIUM-4/5): the HTTP body rules from the
-//     control plane are accepted but dropped until python-ebpf takes them, and the watch set is always DefaultWatchedQualnames. Full instrumentation REMOVAL still
+//   - InitialConfig and ApplyConfig carry head sampling, span metrics, trace verbosity, HTTP
+//     headers, code attributes, the HTTP, messaging and DB query payload rules and Python custom probes
+//     (MEDIUM-4/5), and the watch set is always DefaultWatchedQualnames. Full instrumentation REMOVAL still
 //     works (that goes through Close, not ApplyConfig). Teardown/attach are unaffected.
 //   - traceIdSuffix is not threaded (MEDIUM-6): python-ebpf has no WithTraceIdSuffix, so python-ebpf spans
 //     use standard random trace IDs, not the enterprise timestamp-suffixed scheme Go/Java use.
@@ -189,10 +189,10 @@ func (w *pythonEbpfInstrumentation) ApplyConfig(ctx context.Context, config inst
 
 // pythonEbpfConfig is python-ebpf's config for a container: the built-in watch set (without it the
 // target is attached but nothing is watched), its head sampling, nil keeping every trace, its trace
-// verbosity, nil tracing every library, the HTTP headers its spans record, nil for none, its messaging
-// payload rule, nil recording no message body, its DB query payload rule, nil recording no
-// db.query.text, its custom probes, and its span metrics, nil leaving them off. A nil config keeps the
-// defaults, as java.go does.
+// verbosity, nil tracing every library, the HTTP headers its spans record, nil for none, its HTTP and
+// messaging payload rules, nil recording no body, its DB query payload rule, nil recording no
+// db.query.text, its code attributes rule, nil recording none, its custom probes, and its span metrics,
+// nil leaving them off. A nil config keeps the defaults, as java.go does.
 func pythonEbpfConfig(conf instrumentation.Config) (pyebpf.Config, error) {
 	cfg := pyebpf.Config{WatchedQualnames: pyebpf.DefaultWatchedQualnames}
 	if conf == nil {
@@ -214,8 +214,13 @@ func pythonEbpfConfig(conf instrumentation.Config) (pyebpf.Config, error) {
 		cfg.HeadSampling = convertPythonEbpfHeadSampling(containerConfig.Traces.HeadSampling)
 		cfg.TraceVerbosity = convertPythonEbpfTraceVerbosity(containerConfig.Traces.TraceVerbosity)
 		cfg.HTTPHeaders = convertPythonEbpfHeaders(containerConfig.Traces.HeadersCollection)
+		if pc := containerConfig.Traces.PayloadCollection; pc != nil {
+			cfg.HTTPRequestPayload = convertPythonEbpfHTTPPayload(pc.HttpRequest)
+			cfg.HTTPResponsePayload = convertPythonEbpfHTTPPayload(pc.HttpResponse)
+		}
 		cfg.MessagingPayload = convertPythonEbpfMessaging(containerConfig.Traces.PayloadCollection)
 		cfg.DBQueryPayload = convertPythonEbpfDBQuery(containerConfig.Traces.PayloadCollection)
+		cfg.CodeAttributes = convertPythonEbpfCodeAttributes(containerConfig.Traces.CodeAttributes)
 		cfg.Probes = convertPythonEbpfProbes(containerConfig.Traces.CustomInstrumentations)
 	}
 	// The instrumentor sets span metrics when the user opted in or a trace surge rule covers the
@@ -248,15 +253,51 @@ func convertPythonEbpfTraceVerbosity(tv *instrumentationrules.TraceVerbosity) *p
 	return &pyebpf.TraceVerbosity{DisabledLibraries: names(tv.DisabledLibraries), EnabledLibraries: names(tv.EnabledLibraries)}
 }
 
-// convertPythonEbpfHeaders passes the headers-collection rules' header keys as the request headers a
-// server span records. python-ebpf lowercases them and refuses, with a warning, names past its limits
-// (pyebpf.MaxHeaders, pyebpf.MaxHeaderName). It records no response or client request headers yet,
-// which the Go agent records under the same keys.
+// convertPythonEbpfHeaders passes the headers-collection rules' header keys as both the request
+// headers a server or client span records and the response headers a server span records, as the Go
+// agent does. python-ebpf lowercases them and refuses, with a warning, names past its limits
+// (pyebpf.MaxHeaders, pyebpf.MaxHeaderName).
 func convertPythonEbpfHeaders(hc *instrumentationrules.HttpHeadersCollection) *pyebpf.HTTPHeaders {
 	if hc == nil || len(hc.HeaderKeys) == 0 {
 		return nil
 	}
-	return &pyebpf.HTTPHeaders{RequestKeys: hc.HeaderKeys}
+	return &pyebpf.HTTPHeaders{RequestKeys: hc.HeaderKeys, ResponseKeys: hc.HeaderKeys}
+}
+
+// convertPythonEbpfHTTPPayload passes an HTTP payload rule: with HttpRequest's python-ebpf records a
+// client span's request body as http.request.body, and with HttpResponse's a server span's response
+// body as http.response.body, when it is readable text, as the Go agent does, reading at most
+// pyebpf.MaxHTTPBody bytes of it in the kernel. MimeTypes is not passed, as go.go does not. A nil
+// MaxPayloadLength sets no other limit, and a nil DropPartialPayloads cuts a longer body.
+func convertPythonEbpfHTTPPayload(hp *instrumentationrules.HttpPayloadCollection) *pyebpf.HTTPPayload {
+	if hp == nil {
+		return nil
+	}
+	p := &pyebpf.HTTPPayload{}
+	if hp.MaxPayloadLength != nil {
+		p.MaxPayloadLength = *hp.MaxPayloadLength
+	}
+	if hp.DropPartialPayloads != nil {
+		p.DropPartialPayloads = *hp.DropPartialPayloads
+	}
+	return p
+}
+
+// convertPythonEbpfCodeAttributes passes the code attributes rule, each unset attribute off, as go.go
+// does: a client, producer or internal span records the app's own call site (code.filepath,
+// code.lineno, code.column, code.function, code.namespace) and its stack as code.stacktrace.
+func convertPythonEbpfCodeAttributes(ca *instrumentationrules.CodeAttributes) *pyebpf.CodeAttributes {
+	if ca == nil {
+		return nil
+	}
+	return &pyebpf.CodeAttributes{
+		FilePath:   booleanValueWithDefault(ca.FilePath),
+		LineNumber: booleanValueWithDefault(ca.LineNumber),
+		Column:     booleanValueWithDefault(ca.Column),
+		Function:   booleanValueWithDefault(ca.Function),
+		Namespace:  booleanValueWithDefault(ca.Namespace),
+		Stacktrace: booleanValueWithDefault(ca.Stacktrace),
+	}
 }
 
 // convertPythonEbpfMessaging passes the messaging payload rule: python-ebpf records a Kafka producer's

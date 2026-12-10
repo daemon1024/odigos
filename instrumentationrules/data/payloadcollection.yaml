@@ -9,6 +9,7 @@ spec:
   supportedLanguages:
     - go
     - javascript
+    - python
     - ruby
   fields:
     # Persisted as `payloadCollection: { httpRequest, httpResponse, dbQuery,

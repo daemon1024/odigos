@@ -30,6 +30,9 @@ spec:
     spanMetrics:
       supported: true
   traces:
+    # A code attributes rule makes a client, producer or internal span record the app's own call site
+    # (code.filepath, code.lineno, code.column, code.function, code.namespace) and its stack as
+    # code.stacktrace, read in the kernel at the span's start. Server and consumer spans record none.
     codeAttributes:
       supported: true
     # python-ebpf decides head sampling in the kernel at each trace's root, matching match-all,
@@ -41,14 +44,15 @@ spec:
     # on at runtime. Spans of the app's own tracers carry other scopes, which it cannot turn off.
     traceVerbosity:
       disablingOdigosAgentLibrariesSupported: true
-    # A headers-collection rule's keys are recorded on server spans as http.request.header.<key>, read
-    # in the kernel at the server's enter. Response and client request headers are not recorded yet.
+    # A headers-collection rule's keys are recorded on server spans as http.request.header.<key> and
+    # http.response.header.<key>, and on client spans as http.request.header.<key>, read in the kernel.
     headersCollection:
       supported: true
     # A payload-collection rule's messaging part records a Kafka message's value as
     # messaging.message.body (kafka-python, aiokafka, confluent-kafka), read in the kernel. Its DB query
     # part records a DB span's whole query as db.query.text, which python-ebpf records only with it, as
-    # the Go agent does. HTTP bodies are not recorded yet.
+    # the Go agent does. Its HTTP parts record a client span's request body as http.request.body and a
+    # server span's response body as http.response.body, when it is readable text.
     payloadCollection:
       supported: true
     # A custom instrumentation rule's Python probes, each a function by module and qualname, get a span
