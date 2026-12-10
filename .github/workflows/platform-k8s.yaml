@@ -666,6 +666,7 @@ jobs:
             odigos-io/enterprise-go-instrumentation:enterprise-ro
             odigos-io/python-ebpf:enterprise-ro
             odigos-io/odigos-device-plugin:ro
+            odigos-io/runtime-detector:ro
       # Tests every module even after a failure, then fails if any module failed.
       - name: Test modules
         run: |

@@ -70,6 +70,7 @@ jobs:
             odigos-io/enterprise-go-instrumentation:enterprise-ro
             odigos-io/python-ebpf:enterprise-ro
             odigos-io/odigos-device-plugin:ro
+            odigos-io/runtime-detector:ro
 
       - name: Set up Go
         uses: actions/setup-go@v7

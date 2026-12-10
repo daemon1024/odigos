@@ -27,6 +27,7 @@ jobs:
             odigos-io/enterprise-go-instrumentation:enterprise-ro
             odigos-io/python-ebpf:enterprise-ro
             odigos-io/odigos-device-plugin:ro
+            odigos-io/runtime-detector:ro
       - name: run make go-mod-tidy
         env:
           GOPRIVATE: github.com/odigos-io/*
@@ -59,6 +60,7 @@ jobs:
             odigos-io/enterprise-go-instrumentation:enterprise-ro
             odigos-io/python-ebpf:enterprise-ro
             odigos-io/odigos-device-plugin:ro
+            odigos-io/runtime-detector:ro
       - name: run make verify-go-mod-graph
         env:
           GOPRIVATE: github.com/odigos-io/*
