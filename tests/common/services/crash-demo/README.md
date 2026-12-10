@@ -21,11 +21,15 @@ docker build --platform linux/amd64 -t crash-demo:v2.0.0 .
 # Alternative: Use buildx for multi-platform build
 # docker buildx build --platform linux/amd64,linux/arm64 -t crash-demo:v2.0.0 .
 
-# Tag for ghcr.io
-docker tag crash-demo:v2.0.0 ghcr.io/odigos-io/simple-demo/odigos-demo-crash:v2.0.0
+# Log in with the depot CLI's token
+yq '.api_token' "$HOME/Library/Application Support/depot/depot.yaml" | \
+  docker login p0xd21zf5r.registry.depot.dev -u x-token --password-stdin
 
-# Push to GitHub Container Registry
-docker push ghcr.io/odigos-io/simple-demo/odigos-demo-crash:v2.0.0
+# Tag for the Depot test registry the e2e tests pull from
+docker tag crash-demo:v2.0.0 p0xd21zf5r.registry.depot.dev/test/simple-demo/crash:v2.0.0
+
+# Push to the Depot test registry
+docker push p0xd21zf5r.registry.depot.dev/test/simple-demo/crash:v2.0.0
 ```
 
 ## Testing Locally
