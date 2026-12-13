@@ -109,3 +109,89 @@ func TestLogzioModifyConfigRegion(t *testing.T) {
 		})
 	}
 }
+
+// upstreamRegionFallback is getListenerURL from the pinned logzio exporter
+// (exporter/logzioexporter/factory.go @ v0.159.0), which is what resolves the
+// traces and logs endpoint when only "region" is set. It maps four region codes
+// and sends everything else to the US listener.
+func upstreamRegionFallback(region string, signal string) string {
+	switch region {
+	case "ca", "eu", "uk", "au":
+		return "https://otlp-listener-" + region + ".logz.io/v1/" + signal
+	default:
+		return "https://otlp-listener.logz.io/v1/" + signal
+	}
+}
+
+func TestLogzioOtlpListenerEndpoint(t *testing.T) {
+	tests := []struct {
+		name string
+		// the value the LOGZIO_REGION dropdown stores
+		region string
+		// the regional OTLP listener Logz.io documents for that region, empty
+		// when the region is not one we recognize
+		wantHost string
+		// whether the pinned exporter would reach wantHost from "region" alone
+		coveredUpstream bool
+	}{
+		{name: "us", region: "listener.logz.io", wantHost: "https://otlp-listener.logz.io", coveredUpstream: true},
+		{name: "au", region: "listener-au.logz.io", wantHost: "https://otlp-listener-au.logz.io", coveredUpstream: true},
+		{name: "ca", region: "listener-ca.logz.io", wantHost: "https://otlp-listener-ca.logz.io", coveredUpstream: true},
+		{name: "eu", region: "listener-eu.logz.io", wantHost: "https://otlp-listener-eu.logz.io", coveredUpstream: true},
+		{name: "uk", region: "listener-uk.logz.io", wantHost: "https://otlp-listener-uk.logz.io", coveredUpstream: true},
+		// nl and wa are offered by the dropdown and mapped by GetListenerUrl for
+		// metrics, but the exporter has no mapping for them
+		{name: "nl", region: "listener-nl.logz.io", wantHost: "https://otlp-listener-nl.logz.io", coveredUpstream: false},
+		{name: "wa", region: "listener-wa.logz.io", wantHost: "https://otlp-listener-wa.logz.io", coveredUpstream: false},
+		// a value neither half recognizes is left to the exporter exactly as before
+		{name: "unrecognized region", region: "listener-xx.logz.io", wantHost: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dest := &mockDestination{
+				id:     "test-id",
+				config: map[string]string{"LOGZIO_REGION": tt.region},
+				signals: []common.ObservabilitySignal{
+					common.TracesObservabilitySignal,
+					common.LogsObservabilitySignal,
+				},
+			}
+
+			currentConfig := &Config{
+				Exporters:  GenericMap{},
+				Processors: GenericMap{},
+				Service:    Service{Pipelines: map[string]Pipeline{}},
+			}
+
+			_, err := (&Logzio{}).ModifyConfig(dest, currentConfig)
+			require.NoError(t, err)
+
+			traces, ok := currentConfig.Exporters["logzio/tracing-test-id"].(GenericMap)
+			require.True(t, ok)
+			logs, ok := currentConfig.Exporters["logzio/logs-test-id"].(GenericMap)
+			require.True(t, ok)
+
+			if tt.wantHost == "" {
+				assert.NotContains(t, traces, "endpoint")
+				assert.NotContains(t, logs, "endpoint")
+				return
+			}
+
+			assert.Equal(t, tt.wantHost+"/v1/traces", traces["endpoint"])
+			assert.Equal(t, tt.wantHost+"/v1/logs", logs["endpoint"])
+
+			code := (&Logzio{}).normalizeRegion(tt.region)
+			if tt.coveredUpstream {
+				// the explicit endpoint must not move a region the exporter
+				// already resolved correctly
+				assert.Equal(t, upstreamRegionFallback(code, "traces"), traces["endpoint"])
+				assert.Equal(t, upstreamRegionFallback(code, "logs"), logs["endpoint"])
+			} else {
+				// without the explicit endpoint these two land on the US listener
+				assert.NotEqual(t, upstreamRegionFallback(code, "traces"), traces["endpoint"])
+				assert.NotEqual(t, upstreamRegionFallback(code, "logs"), logs["endpoint"])
+			}
+		})
+	}
+}

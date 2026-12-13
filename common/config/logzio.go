@@ -32,6 +32,24 @@ func (l *Logzio) normalizeRegion(region string) string {
 	return region
 }
 
+// getOtlpListenerUrl returns the regional OTLP listener Logz.io documents for a
+// two letter region code, or false for a code it does not recognize.
+//
+// The endpoint has to be set explicitly instead of letting the logzio exporter
+// derive it from its "region" field: that field is only mapped for ca, eu, uk
+// and au upstream, and every other code - nl and wa included - falls through to
+// the US listener.
+func (l *Logzio) getOtlpListenerUrl(region string, signal string) (string, bool) {
+	switch region {
+	case "us":
+		return "https://otlp-listener.logz.io/v1/" + signal, true
+	case "au", "ca", "eu", "nl", "uk", "wa":
+		return "https://otlp-listener-" + region + ".logz.io/v1/" + signal, true
+	default:
+		return "", false
+	}
+}
+
 // GetListenerUrl Generates logzio listener url based on aws region
 func (l *Logzio) GetListenerUrl(region string) string {
 	var url string
@@ -65,10 +83,14 @@ func (l *Logzio) ModifyConfig(dest ExporterConfigurer, currentConfig *Config) ([
 	region := l.normalizeRegion(dest.GetConfig()["LOGZIO_REGION"])
 	if isTracingEnabled(dest) {
 		exporterName := "logzio/tracing-" + dest.GetID()
-		currentConfig.Exporters[exporterName] = GenericMap{
+		exporterConfig := GenericMap{
 			"region":        region,
 			"account_token": SecretEnvPlaceholder("LOGZIO_TRACING_TOKEN", dest),
 		}
+		if listenerUrl, ok := l.getOtlpListenerUrl(region, "traces"); ok {
+			exporterConfig["endpoint"] = listenerUrl
+		}
+		currentConfig.Exporters[exporterName] = exporterConfig
 		tracesPipelineName := "traces/logzio-" + dest.GetID()
 		currentConfig.Service.Pipelines[tracesPipelineName] = Pipeline{
 			Exporters: []string{exporterName},
@@ -97,10 +119,14 @@ func (l *Logzio) ModifyConfig(dest ExporterConfigurer, currentConfig *Config) ([
 
 	if isLoggingEnabled(dest) {
 		exporterName := "logzio/logs-" + dest.GetID()
-		currentConfig.Exporters[exporterName] = GenericMap{
+		exporterConfig := GenericMap{
 			"region":        region,
 			"account_token": SecretEnvPlaceholder("LOGZIO_LOGS_TOKEN", dest),
 		}
+		if listenerUrl, ok := l.getOtlpListenerUrl(region, "logs"); ok {
+			exporterConfig["endpoint"] = listenerUrl
+		}
+		currentConfig.Exporters[exporterName] = exporterConfig
 		currentConfig.Processors["attributes/logzio"] = GenericMap{
 			"actions": []GenericMap{
 				{
