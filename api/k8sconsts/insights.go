@@ -18,7 +18,8 @@ const (
 	// interrogation. The value is the interrogation's id (a UUID).
 	OdigosInterrogationIDLabel = "odigos.io/interrogation-id"
 	// OdigosInterrogationRoundLabel is set on an InstrumentationRule created by an
-	// interrogation. The value is the round that created it, in decimal ("1", "2", ...).
+	// interrogation. The value is the round that examines the rule's newest probes,
+	// the one after the round that added them, in decimal ("2", "3", ...).
 	OdigosInterrogationRoundLabel = "odigos.io/interrogation-round"
 )
 

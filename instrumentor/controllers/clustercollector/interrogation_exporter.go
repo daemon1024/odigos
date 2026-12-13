@@ -36,7 +36,7 @@ func interrogationGroupByTraceWait(t *common.TraceAggregationConfiguration) stri
 
 // addInterrogationExporters enables the interrogation profiles exporter when
 // interrogation is on and the gateway profiles pipeline exists. Profile stacks
-// land in Redis; insights correlates them into call-trie structure in ClickHouse.
+// land in Redis; insights correlates them into call-tree structure in Postgres.
 // groupByTraceWaitDuration is how long the gateway groupbytrace holds a trace (e.g. "30s");
 // the profiles exporter uses 2× that as the Redis whole-trace key TTL.
 func addInterrogationExporters(c *config.Config, odigosNs string, interrogation *common.InterrogationConfiguration, groupByTraceWaitDuration string) error {

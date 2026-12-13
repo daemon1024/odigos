@@ -17,7 +17,7 @@ const (
 
 // Config configures the interrogation profiles exporter.
 // Linked sample stacks are written to cacheDb Redis for the insights
-// interrogation service to correlate into call-trie structure.
+// interrogation service to correlate into call-tree structure.
 type Config struct {
 	// RedisEndpoint is the cacheDb Redis address (host:port),
 	// e.g. odigos-cache.odigos-system:6379.
