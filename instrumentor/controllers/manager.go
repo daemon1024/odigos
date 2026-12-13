@@ -6,8 +6,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/go-logr/logr"
-
+	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/distros"
 	"github.com/odigos-io/odigos/instrumentor/controllers/actions"
 	"github.com/odigos-io/odigos/instrumentor/controllers/agentenabled"
@@ -64,7 +63,6 @@ func init() {
 }
 
 type KubeManagerOptions struct {
-	Logger                   logr.Logger
 	MetricsServerBindAddress string
 	HealthProbeBindAddress   string
 	WebhookPort              int
@@ -72,7 +70,7 @@ type KubeManagerOptions struct {
 }
 
 func CreateManager(opts KubeManagerOptions) (ctrl.Manager, error) {
-	ctrl.SetLogger(opts.Logger)
+	ctrl.SetLogger(commonlogger.ToLogr())
 
 	odigosNs := env.GetCurrentNamespace()
 	nsSelector := client.InNamespace(odigosNs).AsSelector()
@@ -188,18 +186,22 @@ func CreateManager(opts KubeManagerOptions) (ctrl.Manager, error) {
 	return ctrl.NewManager(ctrl.GetConfigOrDie(), mgrOptions)
 }
 
-type OdigosConfigurationOptions struct {
-	OdigosVersion string
-	DynamicClient *dynamic.DynamicClient
+type SetupConfig struct {
+	DistrosProvider                        *distros.Provider
+	K8sVersion                             *version.Version
+	OdigosVersion                          string
+	DynamicClient                          *dynamic.DynamicClient
+	ScheduleOdigletOnlyOnInstrumentedNodes bool
+	InstrumentedPodsNodeLabelRetention     time.Duration
 }
 
-func SetupWithManager(ctx context.Context, mgr manager.Manager, dp *distros.Provider, k8sVersion *version.Version, scheduleOdigletOnlyOnInstrumentedNodes bool, instrumentedPodsNodeLabelRetention time.Duration, configOpts OdigosConfigurationOptions) error {
-	err := odigosconfiguration.SetupWithManager(mgr, configOpts.OdigosVersion, configOpts.DynamicClient)
+func SetupWithManager(ctx context.Context, mgr manager.Manager, config SetupConfig) error {
+	err := odigosconfiguration.SetupWithManager(mgr, config.OdigosVersion, config.DynamicClient)
 	if err != nil {
 		return fmt.Errorf("failed to create controllers for odigos configuration: %w", err)
 	}
 
-	err = odigospro.SetupWithManager(mgr, configOpts.OdigosVersion)
+	err = odigospro.SetupWithManager(mgr, config.OdigosVersion)
 	if err != nil {
 		return fmt.Errorf("failed to create controllers for odigos pro: %w", err)
 	}
@@ -214,12 +216,12 @@ func SetupWithManager(ctx context.Context, mgr manager.Manager, dp *distros.Prov
 		return fmt.Errorf("failed to create controllers for node collectors group: %w", err)
 	}
 
-	err = agentenabled.SetupWithManager(mgr, dp)
+	err = agentenabled.SetupWithManager(mgr, config.DistrosProvider)
 	if err != nil {
 		return fmt.Errorf("failed to create controller for agent enabled: %w", err)
 	}
 
-	err = sourceinstrumentation.SetupWithManager(mgr, k8sVersion)
+	err = sourceinstrumentation.SetupWithManager(mgr, config.K8sVersion)
 	if err != nil {
 		return fmt.Errorf("failed to create controller for start language detection: %w", err)
 	}
@@ -229,8 +231,8 @@ func SetupWithManager(ctx context.Context, mgr manager.Manager, dp *distros.Prov
 		return fmt.Errorf("failed to create controller for pod injection: %w", err)
 	}
 
-	if scheduleOdigletOnlyOnInstrumentedNodes {
-		err = instrumentednodes.SetupWithManager(ctx, mgr, instrumentedPodsNodeLabelRetention)
+	if config.ScheduleOdigletOnlyOnInstrumentedNodes {
+		err = instrumentednodes.SetupWithManager(ctx, mgr, config.InstrumentedPodsNodeLabelRetention)
 		if err != nil {
 			return fmt.Errorf("failed to create controller for instrumented nodes: %w", err)
 		}
@@ -241,7 +243,7 @@ func SetupWithManager(ctx context.Context, mgr manager.Manager, dp *distros.Prov
 		return fmt.Errorf("failed to create controller for node collector: %w", err)
 	}
 
-	err = clustercollector.SetupWithManager(mgr, configOpts.OdigosVersion)
+	err = clustercollector.SetupWithManager(mgr, config.OdigosVersion)
 	if err != nil {
 		return fmt.Errorf("failed to create controller for cluster collector: %w", err)
 	}

@@ -19,12 +19,14 @@ import (
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/destinations"
 	"github.com/odigos-io/odigos/distros"
+	enterprisedistros "github.com/odigos-io/odigos/distros/enterprise"
 	"github.com/odigos-io/odigos/instrumentor/controllers"
 	controllerconfig "github.com/odigos-io/odigos/instrumentor/controllers/controller_config"
 	"github.com/odigos-io/odigos/instrumentor/controllers/metricshandler"
 	"github.com/odigos-io/odigos/instrumentor/controllers/pipeline"
 	"github.com/odigos-io/odigos/instrumentor/internal/clusterinfo"
 	"github.com/odigos-io/odigos/instrumentor/report"
+	"github.com/odigos-io/odigos/instrumentor/urltemplatization"
 	"github.com/odigos-io/odigos/k8sutils/pkg/certs"
 	"github.com/odigos-io/odigos/k8sutils/pkg/utils"
 	"github.com/odigos-io/odigos/recommendations"
@@ -39,7 +41,6 @@ import (
 	"k8s.io/client-go/kubernetes"
 	controllerruntime "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
-	"sigs.k8s.io/controller-runtime/pkg/manager"
 )
 
 const defaultCollectorImage = "registry.odigos.io/odigos-collector"
@@ -51,37 +52,32 @@ type Instrumentor struct {
 	webhooksRegistered *atomic.Bool
 	k8sVersion         *version.Version
 	pprofPort          int
+	telemetryDisabled  bool
 }
 
 // Options configures a new Instrumentor.
 type Options struct {
-	ManagerOptions  controllers.KubeManagerOptions
-	DistrosProvider *distros.Provider
-	// Runnables build runnables that are registered on the controller-runtime manager
-	// before it starts (e.g. enterprise periodic jobs). Each factory receives the manager
-	// so the runnable can use its cached client. Runnables participate in manager
-	// lifecycle and can opt into leader election via manager.LeaderElectionRunnable.
-	Runnables []func(mgr manager.Manager) manager.Runnable
-	PprofPort int
+	ManagerOptions    controllers.KubeManagerOptions
+	PprofPort         int
+	TelemetryDisabled bool
 }
 
+// New creates the controller-runtime manager and adds every controller, background job and health
+// check to it. The webhooks are registered by Run, once the serving certificate is ready.
 func New(opts Options) (*Instrumentor, error) {
 	err := feature.Setup()
 	if err != nil {
 		return nil, err
 	}
 
-	err = destinations.Load()
+	err = loadCatalogs()
 	if err != nil {
-		return nil, fmt.Errorf("unable to load destinations data: %w", err)
+		return nil, err
 	}
 
-	if err := recommendations.Load(); err != nil {
-		return nil, fmt.Errorf("unable to load recommendations catalog: %w", err)
-	}
-
-	if err := actions.Load(); err != nil {
-		return nil, fmt.Errorf("unable to load actions catalog: %w", err)
+	dp, err := enterprisedistros.NewEnterpriseProvider()
+	if err != nil {
+		return nil, fmt.Errorf("unable to initialize distribution provider: %w", err)
 	}
 
 	mgr, err := controllers.CreateManager(opts.ManagerOptions)
@@ -89,49 +85,113 @@ func New(opts Options) (*Instrumentor, error) {
 		return nil, err
 	}
 
-	for _, newRunnable := range opts.Runnables {
-		if err := mgr.Add(newRunnable(mgr)); err != nil {
-			return nil, fmt.Errorf("unable to add runnable: %w", err)
-		}
+	odigosNs := env.GetCurrentNamespace()
+
+	err = addJobs(mgr, odigosNs)
+	if err != nil {
+		return nil, err
 	}
 
-	odigosNs := env.GetCurrentNamespace()
+	err = recordClusterInfo(mgr, odigosNs)
+	if err != nil {
+		return nil, err
+	}
+
+	// setup the certificate rotator
+	rotatorSetupFinished := make(chan struct{})
+	err = addCertRotator(mgr, rotatorSetupFinished)
+	if err != nil {
+		return nil, err
+	}
+
+	k8sVersion, err := utils.ClusterVersion()
+	if err != nil {
+		return nil, err
+	}
+
+	setControllerConfig()
+
+	// wire up the controllers and webhooks
+	err = setupControllers(mgr, dp, k8sVersion)
+	if err != nil {
+		return nil, err
+	}
+
+	// Add health and ready probes
+	webhooksRegistered := &atomic.Bool{}
+	err = addHealthChecks(mgr, webhooksRegistered)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Instrumentor{
+		mgr:                mgr,
+		certReady:          rotatorSetupFinished,
+		dp:                 dp,
+		webhooksRegistered: webhooksRegistered,
+		k8sVersion:         k8sVersion,
+		pprofPort:          opts.PprofPort,
+		telemetryDisabled:  opts.TelemetryDisabled,
+	}, nil
+}
+
+func loadCatalogs() error {
+	err := destinations.Load()
+	if err != nil {
+		return fmt.Errorf("unable to load destinations data: %w", err)
+	}
+
+	if err := recommendations.Load(); err != nil {
+		return fmt.Errorf("unable to load recommendations catalog: %w", err)
+	}
+
+	if err := actions.Load(); err != nil {
+		return fmt.Errorf("unable to load actions catalog: %w", err)
+	}
+	return nil
+}
+
+func addJobs(mgr controllerruntime.Manager, odigosNs string) error {
+	if os.Getenv(k8sconsts.UrlTemplatizationLiveTrafficLearningEnvVar) != "" {
+		if err := mgr.Add(urltemplatization.NewLiveTrafficLearningJob(mgr.GetClient(), commonlogger.LoggerCompat())); err != nil {
+			return fmt.Errorf("unable to add url templatization live traffic learning job: %w", err)
+		}
+	}
 
 	// One-shot upgrade cleanup after autoscaler merged into instrumentor:
 	// delete leftover autoscaler webhook cert Secrets and the custom-metrics
 	// APIService if Odigos still owns it but Helm does not, so the next helm
 	// upgrade can create it. Safe once those objects are gone.
 	// Remove after 8 April 2027 (6 months after this landed).
-	mgr.Add(&certs.SecretDeleteMigration{Client: mgr.GetClient(), Logger: opts.ManagerOptions.Logger, Secret: types.NamespacedName{
+	mgr.Add(&certs.SecretDeleteMigration{Client: mgr.GetClient(), Logger: commonlogger.ToLogr(), Secret: types.NamespacedName{
 		Namespace: odigosNs,
 		Name:      k8sconsts.DeprecatedAutoscalerWebhookSecretName,
 	}})
-	mgr.Add(&certs.SecretDeleteMigration{Client: mgr.GetClient(), Logger: opts.ManagerOptions.Logger, Secret: types.NamespacedName{
+	mgr.Add(&certs.SecretDeleteMigration{Client: mgr.GetClient(), Logger: commonlogger.ToLogr(), Secret: types.NamespacedName{
 		Namespace: odigosNs,
 		Name:      k8sconsts.AutoscalerWebhookSecretName,
 	}})
 	mgr.Add(&metricshandler.APIServiceDeleteMigration{
 		Client: mgr.GetClient(),
-		Logger: opts.ManagerOptions.Logger,
+		Logger: commonlogger.ToLogr(),
 	})
+	return nil
+}
 
-	dynamicClient, err := dynamic.NewForConfig(mgr.GetConfig())
-	if err != nil {
-		return nil, fmt.Errorf("unable to create dynamic client: %w", err)
-	}
-
+func recordClusterInfo(mgr controllerruntime.Manager, odigosNs string) error {
 	clientset, err := kubernetes.NewForConfig(mgr.GetConfig())
 	if err != nil {
-		return nil, fmt.Errorf("unable to create kubernetes client: %w", err)
+		return fmt.Errorf("unable to create kubernetes client: %w", err)
 	}
 	err = clusterinfo.RecordClusterInfo(context.Background(), clientset, odigosNs)
 	if err != nil {
-		opts.ManagerOptions.Logger.Error(err, "unable to record cluster info, skipping")
+		commonlogger.ToLogr().Error(err, "unable to record cluster info, skipping")
 	}
+	return nil
+}
 
-	// setup the certificate rotator
-	rotatorSetupFinished := make(chan struct{})
-	err = rotator.AddRotator(mgr, &rotator.CertRotator{
+func addCertRotator(mgr controllerruntime.Manager, rotatorSetupFinished chan struct{}) error {
+	err := rotator.AddRotator(mgr, &rotator.CertRotator{
 		SecretKey: types.NamespacedName{
 			Namespace: env.GetCurrentNamespace(),
 			Name:      k8sconsts.InstrumentorWebhookSecretName,
@@ -166,71 +226,61 @@ func New(opts Options) (*Instrumentor, error) {
 		LookaheadInterval:      90 * 24 * time.Hour,       // 90 days
 	})
 	if err != nil {
-		return nil, fmt.Errorf("unable to add cert rotator: %w", err)
+		return fmt.Errorf("unable to add cert rotator: %w", err)
 	}
+	return nil
+}
 
-	k8sVersion, err := utils.ClusterVersion()
-	if err != nil {
-		return nil, err
-	}
-
+func setControllerConfig() {
 	collectorImage := defaultCollectorImage
 	if collectorImageEnv, ok := os.LookupEnv("ODIGOS_COLLECTOR_IMAGE"); ok {
 		collectorImage = collectorImageEnv
 	}
 	onGKE := isRunningOnGKE(context.Background())
 	if onGKE {
-		opts.ManagerOptions.Logger.Info("Running on GKE")
+		commonlogger.ToLogr().Info("Running on GKE")
 	}
 	pipeline.ControllerConfig = &controllerconfig.ControllerConfig{
 		K8sVersion:     feature.K8sVersion(),
 		CollectorImage: collectorImage,
 		OnGKE:          onGKE,
 	}
+}
 
-	// wire up the controllers and webhooks
-	scheduleOdigletOnlyOnInstrumentedNodes, instrumentedPodsNodeLabelRetention := parseFirstInstrumentedPodAtNodeLabelRetention()
-	configOpts := controllers.OdigosConfigurationOptions{
-		OdigosVersion: os.Getenv(consts.OdigosVersionEnvVarName),
-		DynamicClient: dynamicClient,
-	}
-	err = controllers.SetupWithManager(context.Background(), mgr, opts.DistrosProvider, k8sVersion, scheduleOdigletOnlyOnInstrumentedNodes, instrumentedPodsNodeLabelRetention, configOpts)
+func setupControllers(mgr controllerruntime.Manager, dp *distros.Provider, k8sVersion *version.Version) error {
+	dynamicClient, err := dynamic.NewForConfig(mgr.GetConfig())
 	if err != nil {
-		return nil, err
+		return fmt.Errorf("unable to create dynamic client: %w", err)
 	}
 
-	// Add health and ready probes
+	scheduleOdigletOnlyOnInstrumentedNodes, instrumentedPodsNodeLabelRetention := parseFirstInstrumentedPodAtNodeLabelRetention()
+	return controllers.SetupWithManager(context.Background(), mgr, controllers.SetupConfig{
+		DistrosProvider:                        dp,
+		K8sVersion:                             k8sVersion,
+		OdigosVersion:                          os.Getenv(consts.OdigosVersionEnvVarName),
+		DynamicClient:                          dynamicClient,
+		ScheduleOdigletOnlyOnInstrumentedNodes: scheduleOdigletOnlyOnInstrumentedNodes,
+		InstrumentedPodsNodeLabelRetention:     instrumentedPodsNodeLabelRetention,
+	})
+}
+
+func addHealthChecks(mgr controllerruntime.Manager, webhooksRegistered *atomic.Bool) error {
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
-		return nil, fmt.Errorf("unable to set up health check: %w", err)
+		return fmt.Errorf("unable to set up health check: %w", err)
 	}
 
-	if err := mgr.AddReadyzCheck("readyz", func(req *http.Request) error {
-		return mgr.GetWebhookServer().StartedChecker()(req)
-	}); err != nil {
-		return nil, fmt.Errorf("unable to set up ready check: %w", err)
-	}
-
-	webhooksRegistered := &atomic.Bool{}
 	if err := mgr.AddReadyzCheck("readyz", func(req *http.Request) error {
 		if !webhooksRegistered.Load() {
 			return errors.New("webhooks not registered yet")
 		}
 		return nil
 	}); err != nil {
-		return nil, fmt.Errorf("unable to set up cert rotator check: %w", err)
+		return fmt.Errorf("unable to set up cert rotator check: %w", err)
 	}
-
-	return &Instrumentor{
-		mgr:                mgr,
-		certReady:          rotatorSetupFinished,
-		dp:                 opts.DistrosProvider,
-		webhooksRegistered: webhooksRegistered,
-		k8sVersion:         k8sVersion,
-		pprofPort:          opts.PprofPort,
-	}, nil
+	return nil
 }
 
-func (i *Instrumentor) Run(ctx context.Context, odigosTelemetryDisabled bool) {
+func (i *Instrumentor) Run(ctx context.Context) {
 	logger := commonlogger.LoggerCompat().With("subsystem", "instrumentor")
 	g, groupCtx := errgroup.WithContext(ctx)
 
@@ -247,7 +297,7 @@ func (i *Instrumentor) Run(ctx context.Context, odigosTelemetryDisabled bool) {
 		return nil
 	})
 
-	if !odigosTelemetryDisabled {
+	if !i.telemetryDisabled {
 		// Start telemetry report
 		g.Go(func() error {
 			report.Start(groupCtx, i.mgr.GetClient())

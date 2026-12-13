@@ -262,7 +262,7 @@ jobs:
             description: 'The Odigos Operator installs and manages Odigos in a cluster'
           - service: instrumentor
             image: odigos-enterprise-instrumentor
-            file: instrumentor/enterprise/Dockerfile
+            file: instrumentor/Dockerfile
             runner: depot-ubuntu-latest
             summary: 'Instrumentor for Odigos'
             description: 'Instrumentor manages auto-instrumentation for workloads with Odigos.'

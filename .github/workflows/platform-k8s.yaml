@@ -637,7 +637,6 @@ jobs:
         procdiscovery
         destinations
         instrumentor
-        instrumentor/enterprise
         odiglet
         insights
         frontend

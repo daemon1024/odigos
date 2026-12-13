@@ -60,7 +60,7 @@ target "_platform-k8s" {
 
 target "instrumentor" {
   inherits   = ["_platform-k8s"]
-  dockerfile = "instrumentor/enterprise/Dockerfile"
+  dockerfile = "instrumentor/Dockerfile"
   args = {
     BUILDKIT_CACHE_MOUNT_NS = "instrumentor"
   }

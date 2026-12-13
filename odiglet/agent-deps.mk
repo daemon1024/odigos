@@ -178,8 +178,6 @@ upgrade-golang-version:
 	@go mod tidy
 	@echo "Successfully updated golang agents version to $(AGENT_VERSION) in go.mod"
 
-# cpp (ebpf-core) is consumed as the github.com/odigos-io/ebpf-core go module in two modules:
-# odiglet (where this makefile runs) and the sibling instrumentor module. Bump both to the same version.
 .PHONY: upgrade-cpp-version
 upgrade-cpp-version:
 	@if [ -z "$(AGENT_VERSION)" ]; then \
@@ -189,7 +187,4 @@ upgrade-cpp-version:
 	@echo "Updating cpp (ebpf-core) go module version to $(AGENT_VERSION) in odiglet/go.mod"
 	@go get github.com/odigos-io/ebpf-core@$(AGENT_VERSION)
 	@go mod tidy
-	@echo "Updating cpp (ebpf-core) go module version to $(AGENT_VERSION) in instrumentor/go.mod"
-	@cd ../instrumentor && go get github.com/odigos-io/ebpf-core@$(AGENT_VERSION) && go mod tidy
-	@cd ../instrumentor/enterprise && go mod tidy
-	@echo "Successfully updated cpp (ebpf-core) version to $(AGENT_VERSION) in odiglet/go.mod and instrumentor/go.mod"
+	@echo "Successfully updated cpp (ebpf-core) version to $(AGENT_VERSION) in odiglet/go.mod"

@@ -2,7 +2,7 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5 AS builder
 ENV GOFIPS140=v1.26.0-cd900eea
 
 WORKDIR /workspace
-# instrumentor/enterprise replaces these odigos modules with local paths.
+# instrumentor replaces these odigos modules with local paths.
 COPY actions/ actions/
 COPY api/ api/
 COPY common/ common/
@@ -14,7 +14,7 @@ COPY profiles/ profiles/
 COPY recommendations/ recommendations/
 COPY status/ status/
 COPY instrumentor/ instrumentor/
-WORKDIR /workspace/instrumentor/enterprise
+WORKDIR /workspace/instrumentor
 RUN --mount=type=cache,target=/go/pkg \
     go mod download && go mod verify
 ARG TARGETARCH
@@ -39,7 +39,7 @@ LABEL "summary"="Instrumentor for Odigos"
 LABEL "description"="Instrumentor manages auto-instrumentation for workloads with Odigos."
 WORKDIR /
 COPY --from=source /app /app
-COPY instrumentor/enterprise/LICENSE /licenses/LICENSE
+COPY instrumentor/licenses/LICENSE /licenses/LICENSE
 USER 65532:65532
 ENTRYPOINT ["/app"]
 

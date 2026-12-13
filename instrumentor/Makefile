@@ -37,19 +37,15 @@ vet: ## Run go vet against code.
 test: fmt vet envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" go test -v ./... -p 1 -coverprofile cover.out
 
-.PHONY: test-env-overwirte
-test-env-overwirte: fmt vet envtest ## Run tests.
-	KUBEBUILDER_ASSETS="$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)" go test ./controllers/instrumentationdevice -p 1 -coverprofile cover.out
-
 ##@ Build
 
 .PHONY: build
 build: fmt vet ## Build manager binary.
-	go build -o bin/manager main.go
+	go build -o bin/manager ./cmd
 
 .PHONY: run
 run: fmt vet ## Run a controller from your host.
-	go run ./main.go
+	go run ./cmd
 
 ##@ Build Dependencies
 
@@ -66,13 +62,3 @@ ENVTEST_VERSION ?= release-0.22
 envtest: $(ENVTEST) ## Download envtest-setup locally if necessary.
 $(ENVTEST): $(LOCALBIN)
 	GOBIN=$(LOCALBIN) go install sigs.k8s.io/controller-runtime/tools/setup-envtest@$(ENVTEST_VERSION)
-
-.PHONY: go-licenses
-go-licenses: $(LOCALBIN)
-	GOBIN=$(LOCALBIN) go install github.com/google/go-licenses@latest
-
-# collector/odigosotelcol has to be run separately due to current ambiguous import upstream
-.PHONY: licenses
-licenses: go-licenses
-	rm -rf $(PWD)/licenses
-	$(LOCALBIN)/go-licenses save . --save_path=licenses
