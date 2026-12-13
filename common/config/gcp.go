@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"time"
+
 	"github.com/odigos-io/odigos/common"
 )
 
@@ -17,13 +20,24 @@ func (g *GoogleCloud) DestType() common.DestinationType {
 
 func (g *GoogleCloud) ModifyConfig(dest ExporterConfigurer, currentConfig *Config) ([]string, error) {
 	var pipelineNames []string
+
+	// the collector parses the exporter's timeout as a duration, so a value it cannot parse
+	// fails the whole collector config rather than just this destination.
+	timeout := dest.GetConfig()[gcpTimeoutKey]
+	if timeout != "" {
+		duration, err := time.ParseDuration(timeout)
+		if err != nil || duration <= 0 {
+			return nil, fmt.Errorf("GCP_TIMEOUT must be a positive duration")
+		}
+	}
+
 	if isTracingEnabled(dest) {
 		exporterName := "googlecloud/" + dest.GetID()
 		exporterConfig := GenericMap{}
 		if projectId, exists := dest.GetConfig()[gcpProjectIdKey]; exists {
 			exporterConfig["project"] = projectId
 		}
-		if timeout, exists := dest.GetConfig()[gcpTimeoutKey]; exists {
+		if timeout != "" {
 			exporterConfig["timeout"] = timeout
 		}
 
@@ -43,7 +57,7 @@ func (g *GoogleCloud) ModifyConfig(dest ExporterConfigurer, currentConfig *Confi
 				"default_log_name": "opentelemetry.io/collector-exported-log",
 			},
 		}
-		if timeout, exists := dest.GetConfig()[gcpTimeoutKey]; exists {
+		if timeout != "" {
 			exporterConfig["timeout"] = timeout
 		}
 

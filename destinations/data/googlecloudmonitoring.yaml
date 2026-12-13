@@ -23,7 +23,7 @@ spec:
         type: text
         placeholder: 10s
         required: false
-        tooltip: The request timeout in seconds for the Google Cloud Monitoring API. Defaults to 10 seconds. Increasing this value can help with deadline exceeded errors.
+        tooltip: Positive duration for Google Cloud Monitoring API requests, for example 10s or 1m. Defaults to 10s. Increasing this value can help with deadline exceeded errors.
 
     - name: GCP_PROJECT_ID
       displayName: Project ID

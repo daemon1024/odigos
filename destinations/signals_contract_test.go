@@ -70,6 +70,7 @@ var dsEndpointDialects = []string{
 var dsFieldOverrides = map[string]map[string]string{
 	"azuredataexplorer":       {"AZURE_DATA_EXPLORER_CLUSTER_URI": "https://odigos-probe.eastus.kusto.windows.net"},
 	"dynamic":                 {"DYNAMIC_CONFIGURATION_DATA": "endpoint: odigos-probe.example.com:4317\n"},
+	"googlecloud":             {"GCP_TIMEOUT": "5s"},
 	"googlemanagedprometheus": {"GCP_TIMEOUT": "5s"},
 	"localfilearchive":        {"FILE_ARCHIVE_PATH": "/var/odigos/archive"},
 	"microsoftsentinel":       {"MICROSOFT_SENTINEL_ENDPOINT": "https://odigos-probe.eastus-1.ingest.monitor.azure.com", "MICROSOFT_SENTINEL_RULE_ID": "dcr-00000000000000000000000000000000", "MICROSOFT_SENTINEL_STREAM_NAME": "Custom-OdigosProbe"},
