@@ -53,6 +53,13 @@ func (svc *UserService) CreateUser(ctx context.Context, input *model.WriteUserIn
 		return nil, fmt.Errorf("role is required")
 	}
 
+	// Owners rank above admins, so only an owner may hand out the owner role.
+	// CreateUser returns the generated password of an account created without
+	// one, so without this an admin could mint an owner and sign in as it.
+	if *role == model.RoleOwner && !utils.IsUserOwner(ctx) {
+		return nil, fmt.Errorf("only an owner can grant the owner role")
+	}
+
 	userExists, err := svc.CheckUserExists(*email)
 	if err != nil {
 		return nil, fmt.Errorf("failed to validate user email: %w", err)
@@ -144,12 +151,28 @@ func (svc *UserService) UpdateUser(ctx context.Context, userID string, input *mo
 		return nil, err
 	}
 
+	// Owners rank above admins, so an admin can neither change an owner's role
+	// nor grant the owner role, to themselves or anyone else. deleteUser and
+	// resetUserPassword already refuse the same way; without it here an admin
+	// can demote the owner outright, which bypasses both of those refusals.
+	if user.Role == model.RoleOwner && !utils.IsUserOwner(ctx) {
+		errorMsg := "only an owner can change an owner's role"
+		return &model.GeneralResult{Success: false, Error: &errorMsg}, nil
+	}
+	if *newRole == model.RoleOwner && !utils.IsUserOwner(ctx) {
+		errorMsg := "only an owner can grant the owner role"
+		return &model.GeneralResult{Success: false, Error: &errorMsg}, nil
+	}
+
 	oldRole := user.Role
-	err = svc.kcUser.RemoveRealmRoleFromUser(adminToken, *email, strings.ToLower(string(oldRole)))
+	// The role calls look the account up by email, so they must use the email of
+	// the user userID resolved to. A caller-supplied one that belongs to someone
+	// else would move that account's roles instead, past the checks above.
+	err = svc.kcUser.RemoveRealmRoleFromUser(adminToken, user.Email, strings.ToLower(string(oldRole)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to remove role: %w", err)
 	}
-	err = svc.kcUser.AddRealmRoleToUser(adminToken, *email, strings.ToLower(string(*newRole)))
+	err = svc.kcUser.AddRealmRoleToUser(adminToken, user.Email, strings.ToLower(string(*newRole)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to assign role: %w", err)
 	}
