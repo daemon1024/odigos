@@ -79,14 +79,7 @@ var dsFieldOverrides = map[string]map[string]string{
 // Destinations whose catalog entry declares a signal that the configurer never renders a pipeline
 // for. Each entry is a live gap, not an accepted difference: once the configurer is fixed,
 // TestEveryKnownSignalContractGapStillDiverges fails until the entry is deleted.
-//
-// dynamic: #4831 added "profiles: supported: true" to data/dynamic.yaml and added the profiles
-// branch to genericotlp.go, otlphttp.go and pyroscope.go, but not to dynamic.go. Selecting
-// profiles on a Dynamic destination returns no error and no pipeline, so the destination reports
-// healthy while profiles are never advertised to the agents.
-var dsDeclaredButNotRendered = map[string][]common.ObservabilitySignal{
-	"dynamic": {common.ProfilesObservabilitySignal},
-}
+var dsDeclaredButNotRendered = map[string][]common.ObservabilitySignal{}
 
 // The mirror image: a configurer that renders a pipeline for a signal its catalog entry calls
 // unsupported. The UI will not offer the signal, but a Destination applied straight to the API
