@@ -1,7 +1,5 @@
 # Java head-sampling-http app (java-ebpf-instrumentations).
-# Image: java-head-sampling, built from ../apps/java-head-sampling. The test's javaHeadSamplingImage
-# and testImagePullSecrets bindings pull it from Depot when the depotPullTokenTestImages value is
-# set (faster in CI), from Artifact Registry otherwise.
+# Image: p0xd21zf5r.registry.depot.dev/test/java-head-sampling:v0.0.2, built from ../apps/java-head-sampling.
 # No kubelet-health-probes-query-params: Java app has no /graphql endpoint.
 apiVersion: v1
 kind: Secret
@@ -11,7 +9,7 @@ metadata:
 type: kubernetes.io/dockerconfigjson
 stringData:
   .dockerconfigjson: >-
-    (($values.depotPullTokenTestImages && to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}})) || '{"auths":{}}')
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -30,10 +28,11 @@ spec:
       labels:
         app: head-sampling
     spec:
-      imagePullSecrets: ($testImagePullSecrets)
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: head-sampling
-          image: ($javaHeadSamplingImage)
+          image: p0xd21zf5r.registry.depot.dev/test/java-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -79,10 +78,11 @@ spec:
       labels:
         app: head-sampling-http-server
     spec:
-      imagePullSecrets: ($testImagePullSecrets)
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: head-sampling-http-server
-          image: ($javaHeadSamplingImage)
+          image: p0xd21zf5r.registry.depot.dev/test/java-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           env:
             - name: HTTP_MATCH_ENABLE_ROUTES
@@ -131,10 +131,11 @@ spec:
       labels:
         app: head-sampling-http-client
     spec:
-      imagePullSecrets: ($testImagePullSecrets)
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: head-sampling-http-client
-          image: ($javaHeadSamplingImage)
+          image: p0xd21zf5r.registry.depot.dev/test/java-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           env:
             - name: HTTP_MATCH_ENABLE_ROUTES
@@ -179,10 +180,11 @@ spec:
       labels:
         app: kubelet-health-probes
     spec:
-      imagePullSecrets: ($testImagePullSecrets)
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: kubelet-health-probes
-          image: ($javaHeadSamplingImage)
+          image: p0xd21zf5r.registry.depot.dev/test/java-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

@@ -1,5 +1,15 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: depot-test-images
+  namespace: default
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: >-
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
+---
 # Node.js head-sampling-http app (nodejs-enterprise instrumentation).
-# Image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-head-sampling:v0.0.2
+# Image: p0xd21zf5r.registry.depot.dev/test/nodejs-head-sampling:v0.0.2
 # (built from tests/e2e/head-sampling-http-nodejs/apps/nodejs-head-sampling).
 apiVersion: apps/v1
 kind: Deployment
@@ -18,9 +28,11 @@ spec:
       labels:
         app: head-sampling
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: head-sampling
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-head-sampling:v0.0.2
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -66,9 +78,11 @@ spec:
       labels:
         app: head-sampling-http-server
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: head-sampling-http-server
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-head-sampling:v0.0.2
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           env:
             - name: HTTP_MATCH_ENABLE_ROUTES
@@ -117,9 +131,11 @@ spec:
       labels:
         app: head-sampling-http-client
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: head-sampling-http-client
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-head-sampling:v0.0.2
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           env:
             - name: HTTP_MATCH_ENABLE_ROUTES
@@ -164,9 +180,11 @@ spec:
       labels:
         app: kubelet-health-probes
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: kubelet-health-probes
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-head-sampling:v0.0.2
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -221,9 +239,11 @@ spec:
       labels:
         app: kubelet-health-probes-query-params
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: kubelet-health-probes-query-params
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-head-sampling:v0.0.2
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-head-sampling:v0.0.2
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

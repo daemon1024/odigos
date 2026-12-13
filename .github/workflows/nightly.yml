@@ -254,6 +254,7 @@ jobs:
           platform: ${{ matrix.platform }}
           image_registry: 061717858829.dkr.ecr.us-east-1.amazonaws.com
           image_tag: ${{ github.sha }}-multiarch
+          depot_pull_token_test_images: ${{ secrets.DEPOT_PULL_TOKEN_TEST_IMAGES }}
         env:
           GITHUB_RUN_ID: ${{ github.run_id }}
           ODIGOS_API_KEY: ${{ secrets.ODIGOS_E2E_TESTS_API_KEY }}

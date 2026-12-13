@@ -36,14 +36,13 @@ Notes:
 # Navigate to the service directory
 cd tests/common/services/nodejs-tail-sampling
 
-# Authenticate (if needed)
-gcloud auth configure-docker us-central1-docker.pkg.dev
-# If push fails with "docker-credential-gcloud: executable file not found" (Homebrew gcloud):
-# ln -sf /opt/homebrew/share/google-cloud-sdk/bin/docker-credential-gcloud /opt/homebrew/bin/docker-credential-gcloud
+# Log in with the depot CLI's token
+yq '.api_token' "$HOME/Library/Application Support/depot/depot.yaml" | \
+  docker login p0xd21zf5r.registry.depot.dev -u x-token --password-stdin
 
-# Build and push multi-arch (amd64 + arm64) to Artifact Registry
+# Build and push multi-arch (amd64 + arm64) to the Depot test registry the e2e tests pull from
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-tail-sampling:v0.0.3 \
+  -t p0xd21zf5r.registry.depot.dev/test/nodejs-tail-sampling:v0.0.3 \
   --push .
 ```
 
@@ -59,4 +58,4 @@ curl http://localhost:8080/healthz
 ## Usage in Tests
 
 This service is used in:
-- `tests/e2e/tail-sampling-nodejs/` (pulls `us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-tail-sampling:v0.0.3`)
+- `tests/e2e/tail-sampling-nodejs/` (pulls `p0xd21zf5r.registry.depot.dev/test/nodejs-tail-sampling:v0.0.3`)

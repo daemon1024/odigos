@@ -11,7 +11,7 @@ metadata:
 type: kubernetes.io/dockerconfigjson
 stringData:
   .dockerconfigjson: >-
-    (($values.depotPullTokenTestImages && to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}})) || '{"auths":{}}')
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -29,10 +29,11 @@ spec:
       labels:
         app: simple-trace-db
     spec:
-      imagePullSecrets: (($values.depotPullTokenTestImages && `[{"name":"depot-test-images"}]`) || `[]`)
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: simple-trace-db
-          image: (($values.depotPullTokenTestImages && 'p0xd21zf5r.registry.depot.dev/test/simple-trace-db:v0.0.13') || 'us-central1-docker.pkg.dev/odigos-cloud/components/simple-trace-db:v0.0.13')
+          image: p0xd21zf5r.registry.depot.dev/test/simple-trace-db:v0.0.13
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 4318

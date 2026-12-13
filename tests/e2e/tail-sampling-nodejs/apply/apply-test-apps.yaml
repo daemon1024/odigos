@@ -1,5 +1,15 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: depot-test-images
+  namespace: default
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: >-
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
+---
 # Node.js tail-sampling app (nodejs-enterprise instrumentation).
-# Image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-tail-sampling:v0.0.3
+# Image: p0xd21zf5r.registry.depot.dev/test/nodejs-tail-sampling:v0.0.3
 # (built from tests/common/services/nodejs-tail-sampling).
 apiVersion: apps/v1
 kind: Deployment
@@ -18,9 +28,11 @@ spec:
       labels:
         app: tail-sampling-errors
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: tail-sampling-errors
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-tail-sampling:v0.0.3
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-tail-sampling:v0.0.3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -54,9 +66,11 @@ spec:
       labels:
         app: tail-sampling-duration
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: tail-sampling-duration
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-tail-sampling:v0.0.3
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-tail-sampling:v0.0.3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -90,9 +104,11 @@ spec:
       labels:
         app: tail-sampling-http-server
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: tail-sampling-http-server
-          image: us-central1-docker.pkg.dev/odigos-cloud/components/nodejs-tail-sampling:v0.0.3
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-tail-sampling:v0.0.3
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

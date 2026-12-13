@@ -17,6 +17,9 @@ inputs:
   image_tag:
     description: "Tag of the images built for this run"
     required: true
+  depot_pull_token_test_images:
+    description: "Pull token for the Depot test registry the test apps come from (passed to chainsaw as depotPullTokenTestImages)"
+    required: true
 
 runs:
   using: "composite"
@@ -159,8 +162,11 @@ runs:
       shell: bash
       env:
         IMAGE_TAG: ${{ inputs.image_tag }}
+        DEPOT_PULL_TOKEN_TEST_IMAGES: ${{ inputs.depot_pull_token_test_images }}
       run: |
-        chainsaw test "$TEST_DIR"
+        chainsaw test "$TEST_DIR" --values - <<EOF
+        depotPullTokenTestImages: "${DEPOT_PULL_TOKEN_TEST_IMAGES}"
+        EOF
 
     - name: Cluster diagnostics
       if: failure()
