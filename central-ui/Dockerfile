@@ -24,7 +24,8 @@ RUN --mount=type=secret,id=npmrc,target=/root/.npmrc,required=false \
 COPY . .
 
 # Build the Next.js app
-RUN yarn build
+# The server source maps embed the original TypeScript, and the runtime never reads them.
+RUN yarn build && find .next -name '*.map' -delete
 
 ######### RHEL-certified image (rhel target) #########
 # Wraps the published odigos-enterprise-central-ui image of the same tag instead of recompiling it. Build with
