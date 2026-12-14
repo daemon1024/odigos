@@ -2,6 +2,7 @@ package odigospiimaskingprocessor
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 
@@ -43,52 +44,66 @@ func newPiiMaskingProcessor(set processor.Settings, cfg *Config) *piiMaskingProc
 	}
 }
 
+// compilePiiMaskingConfig compiles every rule it can and reports the ones it could not, the same
+// way odigosurltemplateprocessor skips an unparsable templatization rule. A rule the user got wrong
+// must not take the workload's remaining masking down with it: the categories and the other rules
+// are what keep PII out of the exported spans.
 func compilePiiMaskingConfig(cfg *actions.PiiMaskingConfig) (compiledPiiMaskingConfig, error) {
+	var errs []error
+
+	categories := make([]actions.PiiCategory, 0, len(cfg.PiiCategories))
 	for i, category := range cfg.PiiCategories {
 		if _, ok := categoryMasks[category]; !ok {
-			return compiledPiiMaskingConfig{}, fmt.Errorf("piiCategories[%d]: unsupported category %q", i, category)
+			errs = append(errs, fmt.Errorf("piiCategories[%d]: unsupported category %q", i, category))
+			continue
 		}
+		categories = append(categories, category)
 	}
 
-	customMaskers, err := compileCustomMaskers(cfg)
-	if err != nil {
-		return compiledPiiMaskingConfig{}, err
-	}
+	customMaskers, maskerErrs := compileCustomMaskers(cfg)
+	errs = append(errs, maskerErrs...)
+
 	return compiledPiiMaskingConfig{
-		categories:    append([]actions.PiiCategory(nil), cfg.PiiCategories...),
+		categories:    categories,
 		customMaskers: customMaskers,
-	}, nil
+	}, errors.Join(errs...)
 }
 
-func compileCustomMaskers(cfg *actions.PiiMaskingConfig) ([]*regexp.Regexp, error) {
+func compileCustomMaskers(cfg *actions.PiiMaskingConfig) ([]*regexp.Regexp, []error) {
 	out := make([]*regexp.Regexp, 0, len(cfg.CustomFormatMaskings)+len(cfg.CustomRegexMaskings))
+	var errs []error
 
 	for i, masking := range cfg.CustomFormatMaskings {
 		if masking.LookupKey == "" {
-			return nil, fmt.Errorf("customFormatMaskings[%d]: lookupKey is required", i)
+			errs = append(errs, fmt.Errorf("customFormatMaskings[%d]: lookupKey is required", i))
+			continue
 		}
 		res, err := buildFormatMaskingRegexes(masking.LookupKey, masking.DataFormat)
 		if err != nil {
-			return nil, fmt.Errorf("customFormatMaskings[%d]: %w", i, err)
+			errs = append(errs, fmt.Errorf("customFormatMaskings[%d]: %w", i, err))
+			continue
 		}
 		out = append(out, res...)
 	}
 
 	for i, masking := range cfg.CustomRegexMaskings {
 		if masking.Regex == "" {
-			return nil, fmt.Errorf("customRegexMaskings[%d]: regex is required", i)
+			errs = append(errs, fmt.Errorf("customRegexMaskings[%d]: regex is required", i))
+			continue
 		}
 		re, err := regexp.Compile(masking.Regex)
 		if err != nil {
-			return nil, fmt.Errorf("customRegexMaskings[%d]: invalid regex: %w", i, err)
+			errs = append(errs, fmt.Errorf("customRegexMaskings[%d]: invalid regex: %w", i, err))
+			continue
 		}
 		if re.NumSubexp() < 1 {
-			return nil, fmt.Errorf("customRegexMaskings[%d]: regex must contain at least one capture group", i)
+			errs = append(errs, fmt.Errorf("customRegexMaskings[%d]: regex must contain at least one capture group", i))
+			continue
 		}
 		out = append(out, re)
 	}
 
-	return out, nil
+	return out, errs
 }
 
 // Start resolves odigos_config_extension for per-source config lookups.
@@ -132,9 +147,7 @@ func (p *piiMaskingProcessor) OnSet(key string, cfg *commonapi.SourceCollectorCo
 
 	compiled, err := compilePiiMaskingConfig(cfg.PiiMasking)
 	if err != nil {
-		p.logger.Warn("invalid pii masking config; skipping", zap.String("key", key), zap.Error(err))
-		p.maskersCache.delete(key)
-		return
+		p.logger.Warn("skipping invalid pii masking rules; the rest still apply", zap.String("key", key), zap.Error(err))
 	}
 	if len(compiled.categories) == 0 && len(compiled.customMaskers) == 0 {
 		p.maskersCache.delete(key)

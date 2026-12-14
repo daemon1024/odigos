@@ -295,6 +295,23 @@ func TestCompilePiiMaskingConfig(t *testing.T) {
 	}
 }
 
+func TestCompilePiiMaskingConfig_KeepsTheRulesItCanCompile(t *testing.T) {
+	compiled, err := compilePiiMaskingConfig(&actions.PiiMaskingConfig{
+		PiiCategories: []actions.PiiCategory{actions.EmailMasking, "PHONE"},
+		CustomRegexMaskings: []actions.CustomRegexMasking{
+			// RE2 has no lookbehind, so this one cannot compile.
+			{Regex: `(?<=ssn=)(\d+)`},
+			{Regex: `api_key=([^\s&]+)`},
+		},
+	})
+
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "unsupported category")
+	assert.Contains(t, err.Error(), "invalid regex")
+	assert.Equal(t, []actions.PiiCategory{actions.EmailMasking}, compiled.categories)
+	assert.Len(t, compiled.customMaskers, 1)
+}
+
 func TestConfigValidate(t *testing.T) {
 	extID := component.MustNewID("odigosconfigk8s")
 
@@ -425,4 +442,80 @@ func TestExtension_SkipsWhenNoConfig(t *testing.T) {
 	msg, ok := span.Attributes().Get("message")
 	require.True(t, ok)
 	require.Equal(t, "contact user@example.com", msg.Str())
+}
+
+// RE2 has no lookbehind, so this is the first thing a user writes that the collector cannot compile.
+const unsupportedLookbehindRegex = `(?<=ssn=)(\d+)`
+
+func TestExtension_InvalidCustomRegexKeepsTheOtherRules(t *testing.T) {
+	proc := newPiiMaskingProcessor(processortest.NewNopSettings(processortest.NopType), &Config{})
+
+	ext := &stubOdigosConfigExtension{key: "default/deployment/app/container"}
+	proc.provider = ext
+	proc.OnSet(ext.key, &commonapi.SourceCollectorConfig{
+		PiiMasking: &actions.PiiMaskingConfig{
+			PiiCategories:       []actions.PiiCategory{actions.CreditCardMasking, actions.EmailMasking},
+			CustomRegexMaskings: []actions.CustomRegexMasking{{Regex: unsupportedLookbehindRegex}},
+		},
+	})
+
+	traces := generateTestTrace(map[string]string{
+		"payment": "card 4111111111111111 for user@example.com",
+	})
+
+	out, err := proc.processTraces(context.Background(), traces)
+	require.NoError(t, err)
+
+	span := out.ResourceSpans().At(0).ScopeSpans().At(0).Spans().At(0)
+	payment, ok := span.Attributes().Get("payment")
+	require.True(t, ok)
+	assert.Equal(t, "card ***CREDIT_CARD*** for ***EMAIL***", payment.Str())
+}
+
+func TestExtension_InvalidCustomRegexDoesNotDropAWorkingConfig(t *testing.T) {
+	proc := newPiiMaskingProcessor(processortest.NewNopSettings(processortest.NopType), &Config{})
+
+	ext := &stubOdigosConfigExtension{key: "default/deployment/app/container"}
+	proc.provider = ext
+	proc.OnSet(ext.key, &commonapi.SourceCollectorConfig{
+		PiiMasking: &actions.PiiMaskingConfig{
+			PiiCategories: []actions.PiiCategory{actions.CreditCardMasking},
+		},
+	})
+	_, cached := proc.maskersCache.get(ext.key)
+	require.True(t, cached, "control: the working config is cached before the bad rule arrives")
+
+	// A second PiiMasking action adds a rule the collector cannot compile; the merged config for
+	// this container now carries both.
+	proc.OnSet(ext.key, &commonapi.SourceCollectorConfig{
+		PiiMasking: &actions.PiiMaskingConfig{
+			PiiCategories:       []actions.PiiCategory{actions.CreditCardMasking},
+			CustomRegexMaskings: []actions.CustomRegexMasking{{Regex: unsupportedLookbehindRegex}},
+		},
+	})
+
+	traces := generateTestTrace(map[string]string{"payment": "card 4111111111111111"})
+
+	out, err := proc.processTraces(context.Background(), traces)
+	require.NoError(t, err)
+
+	span := out.ResourceSpans().At(0).ScopeSpans().At(0).Spans().At(0)
+	payment, ok := span.Attributes().Get("payment")
+	require.True(t, ok)
+	assert.Equal(t, "card ***CREDIT_CARD***", payment.Str())
+}
+
+func TestExtension_ConfigWithOnlyInvalidRulesIsNotCached(t *testing.T) {
+	proc := newPiiMaskingProcessor(processortest.NewNopSettings(processortest.NopType), &Config{})
+
+	ext := &stubOdigosConfigExtension{key: "default/deployment/app/container"}
+	proc.provider = ext
+	proc.OnSet(ext.key, &commonapi.SourceCollectorConfig{
+		PiiMasking: &actions.PiiMaskingConfig{
+			CustomRegexMaskings: []actions.CustomRegexMasking{{Regex: unsupportedLookbehindRegex}},
+		},
+	})
+
+	_, cached := proc.maskersCache.get(ext.key)
+	assert.False(t, cached)
 }
