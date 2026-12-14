@@ -1,2 +1,0 @@
-ALTER TABLE interrogation_call_tree_nodes RENAME CONSTRAINT interrogation_call_tree_nodes_pkey TO autopilot_call_tree_nodes_pkey;
-ALTER TABLE interrogation_call_tree_nodes RENAME TO autopilot_call_tree_nodes;
