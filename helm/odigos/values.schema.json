@@ -1821,11 +1821,6 @@
                   "title": "failureThreshold",
                   "type": "integer"
                 },
-                "initialDelaySeconds": {
-                  "default": 10,
-                  "title": "initialDelaySeconds",
-                  "type": "integer"
-                },
                 "periodSeconds": {
                   "default": 10,
                   "title": "periodSeconds",
@@ -1839,34 +1834,6 @@
               },
               "required": [],
               "title": "livenessProbe",
-              "type": "object"
-            },
-            "readinessProbe": {
-              "additionalProperties": false,
-              "properties": {
-                "failureThreshold": {
-                  "default": 3,
-                  "title": "failureThreshold",
-                  "type": "integer"
-                },
-                "initialDelaySeconds": {
-                  "default": 10,
-                  "title": "initialDelaySeconds",
-                  "type": "integer"
-                },
-                "periodSeconds": {
-                  "default": 10,
-                  "title": "periodSeconds",
-                  "type": "integer"
-                },
-                "timeoutSeconds": {
-                  "default": 10,
-                  "title": "timeoutSeconds",
-                  "type": "integer"
-                }
-              },
-              "required": [],
-              "title": "readinessProbe",
               "type": "object"
             },
             "resources": {
@@ -1912,6 +1879,29 @@
               "required": [],
               "title": "resources",
               "type": "object"
+            },
+            "startupProbe": {
+              "additionalProperties": false,
+              "description": "Checks every second until the device plugin serves. The container is\nready as soon as it passes, and liveness waits for it.",
+              "properties": {
+                "failureThreshold": {
+                  "default": 60,
+                  "title": "failureThreshold",
+                  "type": "integer"
+                },
+                "periodSeconds": {
+                  "default": 1,
+                  "title": "periodSeconds",
+                  "type": "integer"
+                },
+                "timeoutSeconds": {
+                  "default": 5,
+                  "title": "timeoutSeconds",
+                  "type": "integer"
+                }
+              },
+              "required": [],
+              "title": "startupProbe"
             }
           },
           "required": [],

@@ -1234,13 +1234,16 @@ odiglet:
       limits:
         cpu: 100m
         memory: 300Mi
+    # @schema
+    # description: |-
+    #   Checks every second until the device plugin serves. The container is
+    #   ready as soon as it passes, and liveness waits for it.
+    # @schema
+    startupProbe:
+      periodSeconds: 1
+      failureThreshold: 60
+      timeoutSeconds: 5
     livenessProbe:
-      initialDelaySeconds: 10
-      failureThreshold: 3
-      periodSeconds: 10
-      timeoutSeconds: 10
-    readinessProbe:
-      initialDelaySeconds: 10
       failureThreshold: 3
       periodSeconds: 10
       timeoutSeconds: 10
