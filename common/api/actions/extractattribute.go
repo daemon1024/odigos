@@ -18,6 +18,7 @@ package actions
 
 import (
 	"fmt"
+	"regexp"
 )
 
 type ExtractAttributeProcessorConfig struct {
@@ -70,6 +71,18 @@ func BuildExtractAttributeProcessorConfig(cfg *ExtractAttributeConfig) (ExtractA
 		}
 		if hasRegex && extraction.LookupKey != "" {
 			return config, fmt.Errorf("extractions[%d]: lookupKey must be empty when regex is set", i)
+		}
+		if hasRegex {
+			// The collector compiles this regex while building the processor, and a collector config
+			// is loaded all-or-nothing, so a regex that RE2 rejects takes the whole gateway down with
+			// it. Reject it here instead, where the error reaches the Action status.
+			re, regexErr := regexp.Compile(extraction.Regex)
+			if regexErr != nil {
+				return config, fmt.Errorf("extractions[%d]: invalid regex: %w", i, regexErr)
+			}
+			if re.NumSubexp() < 1 {
+				return config, fmt.Errorf("extractions[%d]: regex must contain at least one capture group", i)
+			}
 		}
 
 		config.Extractions = append(config.Extractions, ExtractAttributeProcessorRule{
