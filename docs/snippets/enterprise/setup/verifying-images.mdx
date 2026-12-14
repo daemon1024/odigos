@@ -11,9 +11,7 @@ Always verify by digest:
 
 <Note>
 Verify against `registry.odigos.io`, logged in with your Odigos token. Versions published
-before signing went live were signed retroactively in
-`us-central1-docker.pkg.dev/odigos-cloud/components`; verify those against that registry,
-as in the worked example below.
+before signing went live can't be verified there.
 </Note>
 
 ```bash
@@ -45,13 +43,13 @@ The SBOM attestation is attached to the **multi-arch index digest** — always p
 the digest from `imagetools inspect` as above, not a per-platform child digest
 (children carry signatures but no attestation).
 
-<Accordion title="Full worked example: verifying odigos-instrumentor v1.35.0">
+<Accordion title="Full worked example: verifying odigos-enterprise-agents v1.40.0">
 
 Run as-is — no placeholders to fill in:
 
 ```bash
-IMG=us-central1-docker.pkg.dev/odigos-cloud/components/odigos-instrumentor
-TAG=v1.35.0
+IMG=registry.odigos.io/odigos-enterprise-agents
+TAG=v1.40.0
 DIGEST=$(docker buildx imagetools inspect "${IMG}:${TAG}" --format '{{.Manifest.Digest}}')
 IDENTITY='^https://github\.com/odigos-io/(odigos/\.github/workflows/publish-modules\.yml@refs/tags/v.*|ci-core/\.github/workflows/backfill-sign\.yml@refs/heads/main)$'
 
@@ -69,24 +67,19 @@ cosign verify-attestation --type cyclonedx \
 Expected output (trimmed):
 
 ```text
-Verification for us-central1-docker.pkg.dev/odigos-cloud/components/odigos-instrumentor@sha256:f46fa614… --
+Verification for registry.odigos.io/odigos-enterprise-agents@sha256:d4786c7b… --
 The following checks were performed on each of these signatures:
   - The cosign claims were validated
   - Existence of the claims in the transparency log was verified offline
   - The code-signing certificate was verified using trusted certificate authority certificates
-[{"critical":{"identity":{"docker-reference":"…/odigos-instrumentor"},
-  "image":{"docker-manifest-digest":"sha256:f46fa614…"},"type":"cosign container image signature"}, …}]
+[{"critical":{"identity":{"docker-reference":"…/odigos-enterprise-agents@sha256:d4786c7b…"},
+  "image":{"docker-manifest-digest":"sha256:d4786c7b…"},"type":"cosign container image signature"}, …}]
 
-1022
+2850
 ```
 
-The 1022 components are the SBOM contents — inspect them with
-`jq '.predicate.components'` instead of `length`, e.g. the first entries here are
-`base-files 13.8+deb13u6` and `github.com/argoproj/argo-rollouts v1.9.1`. Because
-v1.35.0 predates release-time signing, the certificate for this version names the
-audited backfill workflow (`ci-core/.github/workflows/backfill-sign.yml`) — that is
-the expected identity for retroactively signed history, and the reason the identity
-regexp accepts both workflows.
+The 2850 components are the SBOM contents — inspect them with
+`jq '.predicate.components'` instead of `length`.
 
 </Accordion>
 
