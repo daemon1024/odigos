@@ -12,7 +12,6 @@ permissions:
   id-token: 'write'
 
 env:
-  GCR_REPO: "us-central1-docker.pkg.dev/odigos-cloud/components"
   GCR_PRIVATE_REPO: "us-central1-docker.pkg.dev/odigos-cloud/components-private"
 
 jobs:
@@ -83,13 +82,6 @@ jobs:
       - name: Install crane
         uses: imjasonh/setup-crane@v0.4
 
-      # oras is used for the cross-repo mirrors: `oras copy -r` carries the
-      # cosign signature and SBOM referrers with the image, which `crane copy`
-      # drops. The same-repo RC->stable retags keep crane — referrers attach
-      # to the digest, so a retag inside one repo never loses them.
-      - name: Install oras
-        uses: oras-project/setup-oras@1d808f7d7f6995cc68b7bf507bfe5c5446e1dc9d # v2.0.1
-
       - id: gcp-auth
         name: Authenticate with Google Cloud
         uses: google-github-actions/auth@v3
@@ -110,10 +102,6 @@ jobs:
             # All non-RHEL component images (OSS + enterprise), promoted in components-private only.
             GCR_IMAGE_NAMES=("odigos-autoscaler" "odigos-scheduler" "odigos-operator" "odigos-cli" "odigos-victoria-metrics" "odigos-cache" "odigos-enterprise-central-backend" "odigos-enterprise-central-proxy" "odigos-enterprise-central-ui" "odigos-enterprise-ui" "odigos-enterprise-agents" "odigos-enterprise-collector" "odigos-enterprise-instrumentor" "odigos-enterprise-odiglet" "odigos-enterprise-insights" "odigos-enterprise-connector-runtime" "odigos-enterprise-connector-aws" "odigos-enterprise-connector-azure" "odigos-enterprise-connector-gcp" "odigos-enterprise-connector-postgres")
 
-            # Community images, built only for versions released before odigos-enterprise moved here.
-            # Promoted in every registry where the RC tag exists, and skipped otherwise.
-            LEGACY_COMMUNITY_IMAGE_NAMES=("odigos-agents" "odigos-instrumentor" "odigos-odiglet" "odigos-collector" "odigos-ui")
-
             # Keep this empty for now to support another image SUFFIXES in the future if needed (e.g. rhel-certified)
             IMAGE_SUFFIXES=("")
             # Track failed copies for potential rollback
@@ -129,20 +117,6 @@ jobs:
                   FAILED_COPIES+=("${REPO}/${IMAGE_NAME}${SUFFIX}")
                 else
                   echo "Successfully copied ${REPO}/${IMAGE_NAME}${SUFFIX}"
-                fi
-              done
-            done
-
-            for IMAGE_NAME in "${LEGACY_COMMUNITY_IMAGE_NAMES[@]}"; do
-              for REPO in "${GCR_REPO}"; do
-                if ! crane digest ${REPO}/${IMAGE_NAME}:${{ env.RC_TAG }} >/dev/null 2>&1; then
-                  echo "Skipping ${REPO}/${IMAGE_NAME}: no ${{ env.RC_TAG }} tag"
-                  continue
-                fi
-                if ! crane copy ${REPO}/${IMAGE_NAME}:${{ env.RC_TAG }} ${REPO}/${IMAGE_NAME}:${{ env.STABLE_TAG }}; then
-                  FAILED_COPIES+=("${REPO}/${IMAGE_NAME}")
-                elif [ "${REPO}" = "${GCR_REPO}" ] && ! oras copy -r ${GCR_REPO}/${IMAGE_NAME}:${{ env.STABLE_TAG }} ${GCR_PRIVATE_REPO}/${IMAGE_NAME}:${{ env.STABLE_TAG }}; then
-                  FAILED_COPIES+=("${GCR_PRIVATE_REPO}/${IMAGE_NAME}")
                 fi
               done
             done
