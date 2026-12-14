@@ -1,0 +1,5 @@
+# Generated files. GitHub collapses them in pull request diffs.
+frontend/graph/generated.go linguist-generated=true
+frontend/graph/model/models_gen.go linguist-generated=true
+insights/api/client/api.d.ts linguist-generated=true
+insights/internal/api/http/apitypes/models.gen.go linguist-generated=true
