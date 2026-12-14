@@ -29,7 +29,7 @@ BUNDLE_METADATA_OPTS ?= $(BUNDLE_CHANNELS) $(BUNDLE_DEFAULT_CHANNEL)
 #
 # For example, running 'make bundle-build bundle-push catalog-build catalog-push' will build and push both
 # odigos.io/odigos-operator-bundle:$VERSION and odigos.io/odigos-operator-catalog:$VERSION.
-IMAGE_TAG_BASE ?= us-central1-docker.pkg.dev/odigos-cloud/components/odigos-operator
+IMAGE_TAG_BASE ?= us-central1-docker.pkg.dev/odigos-cloud/components-private/odigos-operator
 
 # ORG defines the base for component images. Can be set to your docker registry for testing.
 ORG ?= registry.connect.redhat.com/odigos
