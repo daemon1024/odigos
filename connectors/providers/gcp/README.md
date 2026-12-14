@@ -41,7 +41,7 @@ pkg/computeplatform/{detector,reconciler,store}    GKE/GCE discovery + inventory
 - `ODIGOS_GCP_CREDENTIALS_JSON` — optional service account key JSON. Empty uses Application Default
 Credentials (GKE Workload Identity / metadata server).
 - `ODIGOS_CLOUDRUN_AGENT_IMAGE` — optional. The **Cloud Run agents image** the instrumentor stages the
-language agent files from (default `us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0`).
+language agent files from (default `us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0`).
 This is a dedicated, serverless-oriented image (built from [`agents/Dockerfile`](./agents/Dockerfile)) that
 ships only **env-driven** agents — unlike the odiglet `odigos-agents` image, it does not include the
 OpAMP-driven distros (e.g. `nodejs-community`) that can't run without an odiglet/OpAMP server.

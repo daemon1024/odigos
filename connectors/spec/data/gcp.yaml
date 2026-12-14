@@ -377,7 +377,7 @@ setup:
             emptyDir = { medium = MEMORY, sizeLimit = 500Mi }
           containers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
             volumeMounts = [{ name = odigos-agent, mountPath = /var/odigos }]
             startupProbe = { tcpSocket = { port = 2400 }, periodSeconds = 3, timeoutSeconds = 1, failureThreshold = 30 }
@@ -444,7 +444,7 @@ setup:
             # --- the agent-staging sidecar: it copies the Java agent into the shared volume ---
             containers {
               name  = "odigos-agent"
-              image = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               # Cloud Run has no run-to-completion containers, so the stager holds a port instead of
               # exiting, and the startup probe below is what tells Cloud Run staging has finished.
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
@@ -559,7 +559,7 @@ setup:
         #
         # spec.template.spec.containers: add the Java staging sidecar
         #   - name: odigos-agent
-        #     image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #     image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #     command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
         #     volumeMounts: [{ name: odigos-agent, mountPath: /var/odigos }]
         #     startupProbe: { tcpSocket: { port: 2400 }, periodSeconds: 3, timeoutSeconds: 1, failureThreshold: 30 }
@@ -615,7 +615,7 @@ setup:
             emptyDir = { medium = MEMORY, sizeLimit = 500Mi }
           containers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
             volumeMounts = [{ name = odigos-agent, mountPath = /var/odigos }]
             startupProbe = { tcpSocket = { port = 2400 }, periodSeconds = 3, timeoutSeconds = 1, failureThreshold = 30 }
@@ -683,7 +683,7 @@ setup:
             # --- the agent-staging sidecar: it copies the Python agent into the shared volume ---
             containers {
               name  = "odigos-agent"
-              image = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               # Cloud Run has no run-to-completion containers, so the stager holds a port instead of
               # exiting, and the startup probe below is what tells Cloud Run staging has finished.
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
@@ -802,7 +802,7 @@ setup:
         #
         # spec.template.spec.containers: add the Python staging sidecar
         #   - name: odigos-agent
-        #     image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #     image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #     command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
         #     volumeMounts: [{ name: odigos-agent, mountPath: /var/odigos }]
         #     startupProbe: { tcpSocket: { port: 2400 }, periodSeconds: 3, timeoutSeconds: 1, failureThreshold: 30 }
@@ -859,7 +859,7 @@ setup:
             emptyDir = { medium = MEMORY, sizeLimit = 500Mi }
           containers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
             volumeMounts = [{ name = odigos-agent, mountPath = /var/odigos }]
             startupProbe = { tcpSocket = { port = 2400 }, periodSeconds = 3, timeoutSeconds = 1, failureThreshold = 30 }
@@ -926,7 +926,7 @@ setup:
             # --- the agent-staging sidecar: it copies the Node.js agent into the shared volume ---
             containers {
               name  = "odigos-agent"
-              image = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               # Cloud Run has no run-to-completion containers, so the stager holds a port instead of
               # exiting, and the startup probe below is what tells Cloud Run staging has finished.
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
@@ -1041,7 +1041,7 @@ setup:
         #
         # spec.template.spec.containers: add the Node.js staging sidecar
         #   - name: odigos-agent
-        #     image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #     image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #     command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
         #     volumeMounts: [{ name: odigos-agent, mountPath: /var/odigos }]
         #     startupProbe: { tcpSocket: { port: 2400 }, periodSeconds: 3, timeoutSeconds: 1, failureThreshold: 30 }
@@ -1097,7 +1097,7 @@ setup:
             emptyDir = { medium = MEMORY, sizeLimit = 500Mi }
           containers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
             volumeMounts = [{ name = odigos-agent, mountPath = /var/odigos }]
             startupProbe = { tcpSocket = { port = 2400 }, periodSeconds = 3, timeoutSeconds = 1, failureThreshold = 30 }
@@ -1170,7 +1170,7 @@ setup:
             # --- the agent-staging sidecar: it copies the .NET agent into the shared volume ---
             containers {
               name  = "odigos-agent"
-              image = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               # Cloud Run has no run-to-completion containers, so the stager holds a port instead of
               # exiting, and the startup probe below is what tells Cloud Run staging has finished.
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
@@ -1307,7 +1307,7 @@ setup:
         #
         # spec.template.spec.containers: add the .NET staging sidecar
         #   - name: odigos-agent
-        #     image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #     image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #     command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet && while true; do nc -l -p 2400 >/dev/null 2>&1; done"]
         #     volumeMounts: [{ name: odigos-agent, mountPath: /var/odigos }]
         #     startupProbe: { tcpSocket: { port: 2400 }, periodSeconds: 3, timeoutSeconds: 1, failureThreshold: 30 }

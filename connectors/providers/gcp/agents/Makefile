@@ -9,7 +9,7 @@
 #   make build-push TAG=v0.2.0 # override the tag
 #   make print                 # show the fully-qualified image ref
 
-REGISTRY ?= us-central1-docker.pkg.dev/odigos-cloud/components
+REGISTRY ?= us-central1-docker.pkg.dev/odigos-cloud/public-agents
 IMAGE    ?= cloud-run-agents
 TAG      ?= v0.1.0
 PLATFORM ?= linux/amd64

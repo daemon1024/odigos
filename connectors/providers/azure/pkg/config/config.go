@@ -22,7 +22,7 @@ type Credentials struct {
 // DefaultAgentImage is the container image the Container Apps instrumentor stages OpenTelemetry agents
 // from. Reuses the serverless-oriented cloud-run-agents image (env-driven agents under /instrumentations).
 // Override with ODIGOS_CONTAINERAPPS_AGENT_IMAGE.
-const DefaultAgentImage = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+const DefaultAgentImage = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
 
 // Config is the Azure connector configuration: the generic base config plus Azure-specific fields. The
 // connector scans every resource group in the subscription via list-by-subscription APIs, so there is

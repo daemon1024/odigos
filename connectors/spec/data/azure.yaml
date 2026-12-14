@@ -238,7 +238,7 @@ setup:
             storageType = EmptyDir      (Container Apps accepts no size limit on it)
           initContainers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java"]
             volumeMounts = [{ volumeName = odigos-agent, mountPath = /var/odigos }]
 
@@ -299,7 +299,7 @@ setup:
             # --- starts the application container only after it succeeds. No probe or dependency is needed.
             init_container {
               name    = "odigos-agent"
-              image   = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image   = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java"]
 
               volume_mounts {
@@ -409,7 +409,7 @@ setup:
               initContainers: [
                 {
                   name: 'odigos-agent'
-                  image: 'us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0'
+                  image: 'us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0'
                   command: [ 'sh', '-c', 'mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java' ]
                   volumeMounts: [
                     { volumeName: 'odigos-agent', mountPath: '/var/odigos' }
@@ -487,7 +487,7 @@ setup:
         #
         #   initContainers:
         #     - name: odigos-agent
-        #       image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #       image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #       command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/java /var/odigos/java"]
         #       volumeMounts:
         #         - volumeName: odigos-agent
@@ -555,7 +555,7 @@ setup:
             storageType = EmptyDir      (Container Apps accepts no size limit on it)
           initContainers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python"]
             volumeMounts = [{ volumeName = odigos-agent, mountPath = /var/odigos }]
 
@@ -617,7 +617,7 @@ setup:
             # --- starts the application container only after it succeeds. No probe or dependency is needed.
             init_container {
               name    = "odigos-agent"
-              image   = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image   = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python"]
 
               volume_mounts {
@@ -731,7 +731,7 @@ setup:
               initContainers: [
                 {
                   name: 'odigos-agent'
-                  image: 'us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0'
+                  image: 'us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0'
                   command: [ 'sh', '-c', 'mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python' ]
                   volumeMounts: [
                     { volumeName: 'odigos-agent', mountPath: '/var/odigos' }
@@ -810,7 +810,7 @@ setup:
         #
         #   initContainers:
         #     - name: odigos-agent
-        #       image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #       image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #       command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/python /var/odigos/python"]
         #       volumeMounts:
         #         - volumeName: odigos-agent
@@ -880,7 +880,7 @@ setup:
             storageType = EmptyDir      (Container Apps accepts no size limit on it)
           initContainers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs"]
             volumeMounts = [{ volumeName = odigos-agent, mountPath = /var/odigos }]
 
@@ -941,7 +941,7 @@ setup:
             # --- starts the application container only after it succeeds. No probe or dependency is needed.
             init_container {
               name    = "odigos-agent"
-              image   = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image   = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs"]
 
               volume_mounts {
@@ -1051,7 +1051,7 @@ setup:
               initContainers: [
                 {
                   name: 'odigos-agent'
-                  image: 'us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0'
+                  image: 'us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0'
                   command: [ 'sh', '-c', 'mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs' ]
                   volumeMounts: [
                     { volumeName: 'odigos-agent', mountPath: '/var/odigos' }
@@ -1129,7 +1129,7 @@ setup:
         #
         #   initContainers:
         #     - name: odigos-agent
-        #       image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #       image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #       command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/nodejs /var/odigos/nodejs"]
         #       volumeMounts:
         #         - volumeName: odigos-agent
@@ -1197,7 +1197,7 @@ setup:
             storageType = EmptyDir      (Container Apps accepts no size limit on it)
           initContainers: add
             name    = odigos-agent
-            image   = us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+            image   = us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
             command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet"]
             volumeMounts = [{ volumeName = odigos-agent, mountPath = /var/odigos }]
 
@@ -1264,7 +1264,7 @@ setup:
             # --- starts the application container only after it succeeds. No probe or dependency is needed.
             init_container {
               name    = "odigos-agent"
-              image   = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+              image   = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
               command = ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet"]
 
               volume_mounts {
@@ -1396,7 +1396,7 @@ setup:
               initContainers: [
                 {
                   name: 'odigos-agent'
-                  image: 'us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0'
+                  image: 'us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0'
                   command: [ 'sh', '-c', 'mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet' ]
                   volumeMounts: [
                     { volumeName: 'odigos-agent', mountPath: '/var/odigos' }
@@ -1478,7 +1478,7 @@ setup:
         #
         #   initContainers:
         #     - name: odigos-agent
-        #       image: us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+        #       image: us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
         #       command: ["sh", "-c", "mkdir -p /var/odigos && cp -r /instrumentations/dotnet /var/odigos/dotnet"]
         #       volumeMounts:
         #         - volumeName: odigos-agent

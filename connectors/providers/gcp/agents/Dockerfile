@@ -11,8 +11,8 @@
 # copy the agent files regardless of their ownership/permissions.
 #
 # Build + push (Cloud Run pulls only from *.gcr.io, *-docker.pkg.dev or docker.io):
-#   docker build --platform linux/amd64 -t us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0 .
-#   docker push us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0
+#   docker build --platform linux/amd64 -t us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0 .
+#   docker push us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0
 
 # v2.21.0 was the first release with official JDK 25 support (older Byte Buddy rejects Java 25+ class
 # files, failing every transformation); keep this recent so bleeding-edge JDKs auto-instrument.

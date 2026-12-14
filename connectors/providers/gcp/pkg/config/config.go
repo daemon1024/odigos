@@ -29,7 +29,7 @@ type Credentials struct {
 // It must live in a registry Cloud Run can pull from — only [region.]gcr.io, [region-]docker.pkg.dev
 // (Artifact Registry) and docker.io are allowed. Override with ODIGOS_CLOUDRUN_AGENT_IMAGE (e.g. a mirror
 // in the project's own Artifact Registry).
-const DefaultAgentImage = "us-central1-docker.pkg.dev/odigos-cloud/components/cloud-run-agents:v0.1.0"
+const DefaultAgentImage = "us-central1-docker.pkg.dev/odigos-cloud/public-agents/cloud-run-agents:v0.1.0"
 
 // Config is the GCP connector configuration: the generic base config plus GCP-specific fields. The
 // connector scans every location/zone in the project via location wildcards, so there is no location
