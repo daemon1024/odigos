@@ -18,6 +18,8 @@ env:
   VICTORIA_METRICS_VERSION: "v1.144.0"
   # Upstream Redis tag re-hosted as odigos-cache:<odigos-tag> (same pattern as VictoriaMetrics).
   REDIS_VERSION: "8.10.2"
+  # Upstream LiteLLM tag re-hosted as odigos-litellm:<odigos-tag> (same pattern as Redis).
+  LITELLM_VERSION: "v1.101.0"
 
 jobs:
   package-helm:
@@ -515,6 +517,36 @@ jobs:
         with:
           refs: us-central1-docker.pkg.dev/odigos-cloud/components-private/odigos-cache
           digest: ${{ steps.cache-copy.outputs.digest }}
+
+      - name: Copy LiteLLM image to GCR as odigos-litellm
+        id: litellm-copy
+        env:
+          SOURCE_IMAGE: ghcr.io/berriai/litellm:${{ env.LITELLM_VERSION }}
+          GCR_PRIVATE_DEST_IMAGE: us-central1-docker.pkg.dev/odigos-cloud/components-private/odigos-litellm
+        run: |
+          oras copy -r ${SOURCE_IMAGE} ${GCR_PRIVATE_DEST_IMAGE}:${{ env.TAG }}
+
+          # LITELLM_VERSION is pinned per branch, so :latest here tracks whichever
+          # release owns it rather than the last one to run.
+          if [ "${{ env.PUSH_LATEST }}" = "true" ]; then
+            oras copy -r ${SOURCE_IMAGE} ${GCR_PRIVATE_DEST_IMAGE}:latest
+          else
+            echo "Skipping :latest mirror for ${{ env.TAG }}"
+          fi
+
+          # The copy preserves the upstream digest; capture it so our copies
+          # can be signed by digest.
+          echo "digest=$(oras resolve ${SOURCE_IMAGE})" >> "$GITHUB_OUTPUT"
+
+      # LiteLLM is a re-host of an upstream image under our name. The signature
+      # attests that WE published this exact digest in our registries — not that
+      # we built it. Signed at the destinations because there is no upstream
+      # cosign signature to carry over.
+      - name: Sign re-hosted odigos-litellm image
+        uses: odigos-io/ci-core/sign-oci@main
+        with:
+          refs: us-central1-docker.pkg.dev/odigos-cloud/components-private/odigos-litellm
+          digest: ${{ steps.litellm-copy.outputs.digest }}
 
       - name: Set notification messages
         run: |
