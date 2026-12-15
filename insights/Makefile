@@ -78,3 +78,5 @@ loadtest-start:
 ## loadtest-stop: remove k6 loadtest Deployment
 loadtest-stop:
 	$(MAKE) -C loadtest stop
+
+include interrogation.mk

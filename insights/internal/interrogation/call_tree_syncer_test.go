@@ -61,7 +61,7 @@ func (f *fakeCallTreeNodeStore) snapshot() [][]repo.CallTreeNode {
 	return append([][]repo.CallTreeNode(nil), f.inserts...)
 }
 
-func waitFor(t *testing.T, cond func() bool) {
+func waitForSync(t *testing.T, cond func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for !cond() {
@@ -101,7 +101,7 @@ func TestCallTreeSyncer_DebouncesPerSource(t *testing.T) {
 		t.Fatalf("inserts before the delay = %d, want 0", got)
 	}
 
-	waitFor(t, func() bool { return len(st.snapshot()) == 1 })
+	waitForSync(t, func() bool { return len(st.snapshot()) == 1 })
 	if nodes := st.snapshot()[0]; len(nodes) != 2 {
 		t.Fatalf("synced nodes = %d, want 2 (both keys in one sync)", len(nodes))
 	}
@@ -120,9 +120,9 @@ func TestCallTreeSyncer_RetriesFailedSync(t *testing.T) {
 	_ = rdb.HSet(context.Background(), key, sha1Hex("root\x00jvm\x00com.app.A"), "root\x00jvm\x00com.app.A").Err()
 
 	s.changed([]string{key})
-	waitFor(t, func() bool { return st.attemptCount() > 0 })
+	waitForSync(t, func() bool { return st.attemptCount() > 0 })
 	st.setFail(false)
-	waitFor(t, func() bool { return len(st.snapshot()) == 1 })
+	waitForSync(t, func() bool { return len(st.snapshot()) == 1 })
 }
 
 // Keys that are not call tree keys of a stored sample type never reach the store.
@@ -137,7 +137,7 @@ func TestCallTreeSyncer_IgnoresUnsyncableKeys(t *testing.T) {
 	_ = rdb.HSet(ctx, samplesKey, sha1Hex("root\x00jvm\x00com.app.A"), "root\x00jvm\x00com.app.A").Err()
 
 	s.changed([]string{redisCallTreeKeyPrefix + "42\x1fsamples", cpuKey, samplesKey})
-	waitFor(t, func() bool { return len(st.snapshot()) == 1 })
+	waitForSync(t, func() bool { return len(st.snapshot()) == 1 })
 	nodes := st.snapshot()[0]
 	if len(nodes) != 1 || nodes[0].SampleType != "samples" {
 		t.Fatalf("synced nodes = %+v, want only the samples node", nodes)
@@ -173,12 +173,12 @@ func TestCallTreeSyncer_SlowSyncDoesNotBlockQueue(t *testing.T) {
 	key := redisCallTreeKey(42, "samples", "1")
 	_ = rdb.HSet(ctx, key, sha1Hex("root\x00jvm\x00com.app.A"), "root\x00jvm\x00com.app.A").Err()
 	s.changed([]string{key})
-	waitFor(t, func() bool { return st.attemptCount() == 1 })
+	waitForSync(t, func() bool { return st.attemptCount() == 1 })
 
 	for i := 0; i < 2*callTreeSyncQueueSize; i++ {
 		s.changed([]string{redisCallTreeKey(int64(1000+i), "samples", "1")})
 	}
-	waitFor(t, func() bool { return len(s.changes) == 0 })
+	waitForSync(t, func() bool { return len(s.changes) == 0 })
 	close(st.block)
-	waitFor(t, func() bool { return len(st.snapshot()) == 1 })
+	waitForSync(t, func() bool { return len(st.snapshot()) == 1 })
 }

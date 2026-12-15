@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
@@ -26,4 +27,15 @@ func instrumentationConfigForSource(ctx context.Context, c client.Client, source
 		return nil, fmt.Errorf("get instrumentation config %s/%s: %w", source.Namespace, name, err)
 	}
 	return &ic, nil
+}
+
+// Instrumented reports whether the workload still has an InstrumentationConfig.
+func (m *Manager) Instrumented(ctx context.Context, source store.SourceKey) (bool, error) {
+	if _, err := instrumentationConfigForSource(ctx, m.Client, source); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
 }

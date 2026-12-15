@@ -26,6 +26,14 @@ var (
 	RPCSystem           = string(otelsemconv.RPCSystemKey)
 	FaaSTrigger         = string(otelsemconv.FaaSTriggerKey)
 
+	// Resource attributes that name where a trace ran, in an interrogation's
+	// trace text.
+	ServiceVersion         = string(otelsemconv.ServiceVersionKey)
+	K8SDeploymentName      = string(otelsemconv.K8SDeploymentNameKey)
+	K8SStatefulSetName     = string(otelsemconv.K8SStatefulSetNameKey)
+	K8SDaemonSetName       = string(otelsemconv.K8SDaemonSetNameKey)
+	TelemetryDistroVersion = string(otelsemconv.TelemetryDistroVersionKey)
+
 	// Set by Odigos agents as a single string, not semconv's container.image.tags array.
 	ContainerImageTag = consts.ContainerImageTagAttribute
 	// Set as an array by the collector's k8sattributes processor (the Odigos K8s
@@ -62,17 +70,24 @@ var (
 	RPCService        = string(otelsemconv.RPCServiceKey)
 	RPCMethod         = string(otelsemconv.RPCMethodKey)
 	PeerService       = string(otelsemconv.PeerServiceKey)
+	URLTemplate       = string(otelsemconv.URLTemplateKey)
 
 	// Messaging. Key, offset and partition are copied by the broker between a
 	// producer and its consumers: the transport-mirrored fields.
 	MessagingSystem                 = string(otelsemconv.MessagingSystemKey)
 	MessagingOperationType          = string(otelsemconv.MessagingOperationTypeKey)
+	MessagingDestinationName        = string(otelsemconv.MessagingDestinationNameKey)
+	MessagingDestinationTemplate    = string(otelsemconv.MessagingDestinationTemplateKey)
 	MessagingKafkaMessageKey        = string(otelsemconv.MessagingKafkaMessageKeyKey)
 	MessagingKafkaOffset            = string(otelsemconv.MessagingKafkaOffsetKey)
 	MessagingDestinationPartitionID = string(otelsemconv.MessagingDestinationPartitionIDKey)
 	MessagingMessageID              = string(otelsemconv.MessagingMessageIDKey)
 	MessagingMessageConversationID  = string(otelsemconv.MessagingMessageConversationIDKey)
 )
+
+// DBQuerySummary is newer than semconv v1.27, which has no typed constant
+// for it.
+const DBQuerySummary = "db.query.summary"
 
 // Odigos custom-instrumentation capture (D4). A custom-instrumented method
 // produces a span carrying the probed code site and its captured values. The
@@ -137,6 +152,18 @@ func isDigits(s string) bool {
 	}
 	return true
 }
+
+// Interrogation rounds the agent stamps on every span of a container that an
+// interrogation's InstrumentationRule affects, from the rule's labels (the
+// instrumentor's InterrogationIDsAttribute and InterrogationRoundsAttribute).
+// Both are arrays, matched by index. Decoding keeps them whole, joined with
+// InterrogationListSeparator, where other array attributes keep only their
+// first element.
+const (
+	InterrogationIDs           = "odigos.interrogation.ids"
+	InterrogationRounds        = "odigos.interrogation.rounds"
+	InterrogationListSeparator = ","
+)
 
 // Legacy fallbacks - attributes we still consult because pre-v1.21
 // instrumentations emit them. semconv no longer exposes typed constants for

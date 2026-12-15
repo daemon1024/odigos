@@ -12,19 +12,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/adk/v2/session"
 
 	"github.com/odigos-io/odigos/insights/internal/db/postgres"
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/pgtest"
 	"github.com/odigos-io/odigos/insights/internal/engine"
+	"github.com/odigos-io/odigos/insights/internal/interrogation"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/schema"
+	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
 // interrogationDB is a migrated database of the test's own: retention counts
 // every row, so it cannot share one with other tests.
 type interrogationDB struct {
-	repo *postgres.Repo
-	sql  *pgxpool.Pool
+	repo     *postgres.Repo
+	sessions *interrogation.Sessions
+	probes   *apstore.Client
+	sql      *pgxpool.Pool
 }
 
 func newInterrogationDB(t *testing.T) interrogationDB {
@@ -35,12 +42,22 @@ func newInterrogationDB(t *testing.T) interrogationDB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = r.Close() })
+	s, err := interrogation.OpenSessions(context.Background(), dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	probes, err := apstore.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = probes.Close() })
 	pool, err := pgxpool.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return interrogationDB{repo: r, sql: pool}
+	return interrogationDB{repo: r, sessions: s, probes: probes, sql: pool}
 }
 
 func (d interrogationDB) exec(t *testing.T, query string, args ...any) {
@@ -48,6 +65,120 @@ func (d interrogationDB) exec(t *testing.T, query string, args ...any) {
 	if _, err := d.sql.Exec(context.Background(), query, args...); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func interrogationRequest(name string) repo.InterrogationRequest {
+	return repo.InterrogationRequest{
+		Source:   deployment(name),
+		Question: "why is " + name + " slow?",
+		Changes:  repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationProbeChanges{MaxProbes: 20}},
+		Budget:   repo.InterrogationBudget{TimeLimitSeconds: 3600, MaxRounds: 5},
+		Trigger:  repo.InterrogationTrigger{Kind: repo.InterrogationTriggerManual, Actor: "alice"},
+	}
+}
+
+// start stores a queued run of workload ns/Deployment/<workload>.
+func (d interrogationDB) start(t *testing.T, ctx context.Context, id, workload string) {
+	t.Helper()
+	if err := d.sessions.Start(ctx, id, interrogationRequest(workload)); err != nil {
+		t.Fatalf("start %s: %v", id, err)
+	}
+}
+
+// appendRun appends an event to the run's session as the workflow's runner
+// does, with items as its API events.
+func (d interrogationDB) appendRun(t *testing.T, id string, delta map[string]any, items ...map[string]any) {
+	t.Helper()
+	d.appendRunAt(t, id, time.Now(), delta, items...)
+}
+
+// appendRunAt is appendRun with the event stamped at; ADK sets the session's
+// update_time to the stamp of its last event.
+func (d interrogationDB) appendRunAt(t *testing.T, id string, at time.Time, delta map[string]any, items ...map[string]any) {
+	t.Helper()
+	ctx := context.Background()
+	svc := d.sessions.Service()
+	got, err := svc.Get(ctx, &session.GetRequest{AppName: interrogation.AppName, UserID: id, SessionID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := session.NewEvent(ctx, "runner")
+	ev.Author = "interrogation"
+	ev.Timestamp = at
+	ev.Actions.StateDelta = delta
+	if len(items) > 0 {
+		ev.CustomMetadata = map[string]any{"interrogation": items, "interrogation_seq": items[len(items)-1]["seq"]}
+	}
+	if err := svc.AppendEvent(ctx, got.Session, ev); err != nil {
+		t.Fatalf("append to %s: %v", id, err)
+	}
+}
+
+func (d interrogationDB) markStarted(t *testing.T, id string, at time.Time) {
+	t.Helper()
+	d.appendRun(t, id, map[string]any{"run": map[string]any{"status": "running", "started_at": at}})
+}
+
+// end appends the workflow's last event: its terminal state and open false.
+func (d interrogationDB) end(t *testing.T, id string, run map[string]any) {
+	t.Helper()
+	d.appendRun(t, id, map[string]any{"run": run, "open": false})
+}
+
+// request stores a probe of the run's workload as RequestProbe does and
+// returns its change id.
+func (d interrogationDB) request(t *testing.T, id, workload, target string, now time.Time) string {
+	t.Helper()
+	p := apstore.RequestedProbe{
+		Probe: apstore.Probe{
+			Namespace: "ns", WorkloadKind: "Deployment", WorkloadName: workload, ContainerName: "app", TransactionID: "42", Target: target,
+			Recommendation: schema.Recommendation{Language: "java", Function: target},
+		},
+		ChangeID:        "chg_" + id + "_" + target,
+		InterrogationID: id,
+		Round:           1,
+	}
+	got, err := d.probes.InsertRequestedProbe(context.Background(), p, 20, now)
+	if err != nil {
+		t.Fatalf("request %s on %s: %v", target, id, err)
+	}
+	return got.ChangeID
+}
+
+// planUses reports whether the plan of query, with sequential scans off,
+// reads index.
+func (d interrogationDB) planUses(t *testing.T, index, query string, args ...any) bool {
+	t.Helper()
+	var plan []string
+	err := pgx.BeginFunc(context.Background(), d.sql, func(tx pgx.Tx) error {
+		ctx := context.Background()
+		if _, err := tx.Exec(ctx, `SET LOCAL enable_seqscan = off`); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `EXPLAIN `+query, args...)
+		if err != nil {
+			return err
+		}
+		plan, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(plan, "\n"), index) {
+		t.Logf("plan:\n%s", strings.Join(plan, "\n"))
+		return false
+	}
+	return true
+}
+
+func mustGet(t *testing.T, r *postgres.Repo, id string, now time.Time) repo.Interrogation {
+	t.Helper()
+	in, ok, err := r.GetInterrogation(context.Background(), id, now)
+	if err != nil || !ok {
+		t.Fatalf("get %s: ok=%v err=%v", id, ok, err)
+	}
+	return in
 }
 
 // Run session states as the workflow and the session store leave them.
@@ -298,6 +429,132 @@ func TestRetention_Changes(t *testing.T) {
 	}
 }
 
+func TestGetInterrogation(t *testing.T) {
+	d := newInterrogationDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+
+	if _, ok, err := d.repo.GetInterrogation(ctx, "unknown", now); ok || err != nil {
+		t.Fatalf("unknown run: ok=%v err=%v", ok, err)
+	}
+
+	d.start(t, ctx, "run", "app")
+	in := mustGet(t, d.repo, "run", now)
+	if status, _, _ := in.Status(); status != "queued" || !in.Open || in.Started || in.Run != nil {
+		t.Errorf("queued run: status %q, open %v, started %v, run %s", status, in.Open, in.Started, in.Run)
+	}
+	if want := interrogationRequest("app"); !reflect.DeepEqual(in.Request, want) {
+		t.Errorf("request = %+v, want %+v", in.Request, want)
+	}
+	if in.CreatedAt.IsZero() || in.Closed != nil || in.Control.Stop != nil {
+		t.Errorf("queued run = %+v", in)
+	}
+
+	d.markStarted(t, "run", now)
+	d.appendRun(t, "run", map[string]any{"run": map[string]any{"status": "running", "started_at": now, "seq": 7}})
+	if err := d.sessions.Extend(ctx, "run", 600, 28800, now); err != nil {
+		t.Fatal(err)
+	}
+	in = mustGet(t, d.repo, "run", now)
+	if status, _, _ := in.Status(); status != "running" || !in.Started || in.Seq != 7 || in.Control.ExtendSeconds != 600 {
+		t.Errorf("running run: status %q, started %v, seq %d, control %+v", status, in.Started, in.Seq, in.Control)
+	}
+	if !strings.Contains(string(in.Run), `"seq": 7`) && !strings.Contains(string(in.Run), `"seq":7`) {
+		t.Errorf("run = %s, want the workflow's state", in.Run)
+	}
+
+	if err := d.sessions.Stop(ctx, "run", interrogation.Stop{Changes: interrogation.ChangesRevert, Actor: "bob", At: now}); err != nil {
+		t.Fatal(err)
+	}
+	in = mustGet(t, d.repo, "run", now)
+	if status, _, _ := in.Status(); status != "stopping" || in.Control.Stop == nil || in.Control.Stop.Actor != "bob" {
+		t.Errorf("stopped run: status %q, control %+v", status, in.Control)
+	}
+
+	d.end(t, "run", map[string]any{"status": "stopped", "end_reason": "stopped_by_user", "started_at": now, "seq": 9})
+	in = mustGet(t, d.repo, "run", now)
+	if status, reason, _ := in.Status(); status != "stopped" || reason != "stopped_by_user" || in.Open || in.Seq != 9 {
+		t.Errorf("ended run: status %q, reason %q, open %v, seq %d", status, reason, in.Open, in.Seq)
+	}
+
+	d.start(t, ctx, "overdue", "other")
+	d.markStarted(t, "overdue", now)
+	if err := d.sessions.CloseOverdue(ctx, "overdue", interrogation.Closed{Reason: "interrupted", Error: "late", At: now}); err != nil {
+		t.Fatal(err)
+	}
+	in = mustGet(t, d.repo, "overdue", now)
+	if status, reason, errText := in.Status(); status != "failed" || reason != "interrupted" || errText != "late" || in.Closed == nil || !in.Closed.At.Equal(now) {
+		t.Errorf("overdue run: %q %q %q, closed %+v", status, reason, errText, in.Closed)
+	}
+}
+
+// One case per counter: each stored change is in exactly one wire state, and
+// the counts agree with State(now) of the rows.
+func TestGetInterrogation_ChangeCounts(t *testing.T) {
+	d := newInterrogationDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	d.start(t, ctx, "run", "app")
+	d.markStarted(t, "run", now)
+
+	ids := map[string]string{}
+	for _, name := range []string{"requested", "blocked", "active", "kept", "reverting", "failed", "reverted", "expired"} {
+		ids[name] = d.request(t, "run", "app", "a.B."+name, now)
+	}
+	d.setChange(t, ids["blocked"], `block_reason = 'rule_disabled'`)
+	d.setChange(t, ids["active"], `in_rule = true`)
+	d.setChange(t, ids["kept"], `state = 'kept', expires_at = 'epoch', in_rule = true`)
+	d.setChange(t, ids["reverting"], `state = 'reverted', end_reason = 'stop', in_rule = true`)
+	d.setChange(t, ids["failed"], `state = 'reverted', end_reason = 'not_applied_in_time'`)
+	d.setChange(t, ids["reverted"], `state = 'reverted', end_reason = 'stop'`)
+	d.setChange(t, ids["expired"], `expires_at = $2`, now.Add(-time.Minute))
+
+	got := mustGet(t, d.repo, "run", now).Changes
+	for _, tc := range []struct {
+		counter   string
+		got, want int
+	}{
+		{"stored", got.Stored, 8},
+		{"live", got.Live, 4},
+		{"reverting", got.Reverting, 1},
+		{"reverted", got.Reverted, 1},
+		{"expired", got.Expired, 1},
+		{"failed", got.Failed, 1},
+	} {
+		t.Run(tc.counter, func(t *testing.T) {
+			if tc.got != tc.want {
+				t.Errorf("%s = %d, want %d", tc.counter, tc.got, tc.want)
+			}
+		})
+	}
+	if want := now.Add(time.Hour); !got.NextExpiryAt.Equal(want) {
+		t.Errorf("next expiry %v, want %v", got.NextExpiryAt, want)
+	}
+
+	changes, err := d.repo.ListInterrogationChanges(ctx, "run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tally := map[repo.ChangeState]int{}
+	for _, c := range changes {
+		tally[c.State(now)]++
+	}
+	derived := repo.InterrogationChangeCounts{
+		Stored:    len(changes),
+		Live:      tally["requested"] + tally["blocked"] + tally["active"],
+		Reverting: tally["reverting"], Reverted: tally["reverted"], Expired: tally["expired"], Failed: tally["failed"],
+	}
+	got.NextExpiryAt = time.Time{}
+	if got != derived {
+		t.Errorf("counts %+v, from State(now) %+v", got, derived)
+	}
+
+	d.start(t, ctx, "none", "empty")
+	if c := mustGet(t, d.repo, "none", now).Changes; c != (repo.InterrogationChangeCounts{}) {
+		t.Errorf("a run with no change counts %+v", c)
+	}
+}
+
 func TestListInterrogations(t *testing.T) {
 	d := newInterrogationDB(t)
 	ctx := context.Background()
@@ -337,6 +594,11 @@ func TestListInterrogations(t *testing.T) {
 	if page, err := d.repo.ListInterrogations(ctx, "gone", 50, now); err != nil || len(page) != 0 {
 		t.Errorf("before an unknown id: %d runs, err %v", len(page), err)
 	}
+
+	q, a := postgres.ListInterrogationsQuery("c", 2, now)
+	if !d.planUses(t, "interrogation_created_idx", q, a...) {
+		t.Error("the list does not read interrogation_created_idx")
+	}
 }
 
 func TestOpenInterrogations(t *testing.T) {
@@ -359,6 +621,9 @@ func TestOpenInterrogations(t *testing.T) {
 	if !strings.Contains(string(open[0].Control), `"bob"`) || !strings.Contains(string(open[0].State), `"running"`) || !open[0].UpdateTime.Equal(now) {
 		t.Errorf("open run %+v", open[0])
 	}
+	if !d.planUses(t, "interrogation_open_workload_idx", postgres.OpenInterrogationsQuery) {
+		t.Error("the open runs do not come from interrogation_open_workload_idx")
+	}
 
 	h, ok, err := d.repo.InterrogationWorkloadHolder(ctx, "ns/Deployment/q")
 	if err != nil || !ok || h.ID != "queued" || h.Started || !h.CreatedAt.Equal(now.Add(time.Second)) {
@@ -372,45 +637,76 @@ func TestOpenInterrogations(t *testing.T) {
 	}
 }
 
+// The same runs, seeded as stored and written through the session store: one
+// queued, one running, one completed, one closed by the leader while the
+// workflow ran, and one stopped before a leader picked it up.
 func TestInterrogationSummary(t *testing.T) {
-	d := newInterrogationDB(t)
-	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
+	for _, tc := range []struct {
+		name string
+		runs func(t *testing.T, d interrogationDB)
+	}{
+		{"seeded", func(t *testing.T, d interrogationDB) {
+			d.seedRun(t, "queued", "q", queuedRun, now)
+			d.seedRun(t, "running", "r", map[string]any{"open": true, "run": map[string]any{"status": "running", "started_at": now}}, now)
+			d.seedRun(t, "done", "d", map[string]any{"open": false, "run": map[string]any{"status": "completed", "end_reason": "done", "round": 2,
+				"started_at": now.Add(-10 * time.Minute), "ended_at": now, "model_calls": 3, "input_tokens": 100, "output_tokens": 10, "model": "m1"}}, now)
+			// Closed by the leader while the workflow ran: its ending is under closed.
+			d.seedRun(t, "overdue", "o", map[string]any{"open": false, "closed": map[string]any{"reason": "interrupted", "at": now},
+				"run": map[string]any{"status": "running", "round": 4, "started_at": now.Add(-30 * time.Minute),
+					"model_calls": 1, "input_tokens": 50, "output_tokens": 5, "model": "m2"}}, now.Add(time.Second))
+			d.seedRun(t, "stopped", "s", closedQueuedRun, now)
+		}},
+		{"sessions", func(t *testing.T, d interrogationDB) {
+			ctx := context.Background()
+			d.start(t, ctx, "queued", "q")
+			d.start(t, ctx, "running", "r")
+			d.markStarted(t, "running", now)
+			d.start(t, ctx, "done", "d")
+			d.end(t, "done", map[string]any{"status": "completed", "end_reason": "done", "round": 2,
+				"started_at": now.Add(-10 * time.Minute), "ended_at": now, "model_calls": 3, "input_tokens": 100, "output_tokens": 10, "model": "m1"})
+			d.start(t, ctx, "overdue", "o")
+			d.appendRun(t, "overdue", map[string]any{"run": map[string]any{"status": "running", "round": 4,
+				"started_at": now.Add(-30 * time.Minute), "model_calls": 1, "input_tokens": 50, "output_tokens": 5, "model": "m2"}})
+			if err := d.sessions.CloseOverdue(ctx, "overdue", interrogation.Closed{Reason: "interrupted", At: now}); err != nil {
+				t.Fatal(err)
+			}
+			d.start(t, ctx, "stopped", "s")
+			if ok, err := d.sessions.CloseQueued(ctx, "stopped", interrogation.Closed{Reason: "stopped_by_user", At: now}); !ok || err != nil {
+				t.Fatalf("close queued: %v %v", ok, err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := newInterrogationDB(t)
+			ctx := context.Background()
+			empty, err := d.repo.InterrogationSummary(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if empty.Total != 0 || empty.Averaged != 0 || empty.RunningSources == nil || empty.Model != "" {
+				t.Errorf("empty summary %+v", empty)
+			}
 
-	empty, err := d.repo.InterrogationSummary(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if empty.Total != 0 || empty.Averaged != 0 || empty.RunningSources == nil || empty.Model != "" {
-		t.Errorf("empty summary %+v", empty)
-	}
-
-	d.seedRun(t, "queued", "q", queuedRun, now)
-	d.seedRun(t, "running", "r", map[string]any{"open": true, "run": map[string]any{"status": "running", "started_at": now}}, now)
-	d.seedRun(t, "done", "d", map[string]any{"open": false, "run": map[string]any{"status": "completed", "end_reason": "done", "round": 2,
-		"started_at": now.Add(-10 * time.Minute), "ended_at": now, "model_calls": 3, "input_tokens": 100, "output_tokens": 10, "model": "m1"}}, now)
-	// Closed by the leader while the workflow ran: its ending is under closed.
-	d.seedRun(t, "overdue", "o", map[string]any{"open": false, "closed": map[string]any{"reason": "interrupted", "at": now},
-		"run": map[string]any{"status": "running", "round": 4, "started_at": now.Add(-30 * time.Minute),
-			"model_calls": 1, "input_tokens": 50, "output_tokens": 5, "model": "m2"}}, now.Add(time.Second))
-	d.seedRun(t, "stopped", "s", closedQueuedRun, now)
-
-	s, err := d.repo.InterrogationSummary(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s.Queued != 1 || s.Running != 1 || s.Total != 5 || s.Ended != 3 || s.Averaged != 2 {
-		t.Errorf("summary counts %+v", s)
-	}
-	if len(s.RunningSources) != 1 || !reflect.DeepEqual(s.RunningSources[0], deployment("r")) {
-		t.Errorf("running sources %+v", s.RunningSources)
-	}
-	if s.AvgRounds != 3 || s.AvgDurationSeconds != 20*60 {
-		t.Errorf("averages: rounds %v, duration %v; want 3 and 1200", s.AvgRounds, s.AvgDurationSeconds)
-	}
-	// The model is that of the run updated last.
-	if s.ModelCalls != 4 || s.InputTokens != 150 || s.OutputTokens != 15 || s.Model != "m2" {
-		t.Errorf("model usage %+v", s)
+			tc.runs(t, d)
+			s, err := d.repo.InterrogationSummary(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s.Queued != 1 || s.Running != 1 || s.Total != 5 || s.Ended != 3 || s.Averaged != 2 {
+				t.Errorf("summary counts %+v", s)
+			}
+			if len(s.RunningSources) != 1 || !reflect.DeepEqual(s.RunningSources[0], deployment("r")) {
+				t.Errorf("running sources %+v", s.RunningSources)
+			}
+			if s.AvgRounds != 3 || s.AvgDurationSeconds != 20*60 {
+				t.Errorf("averages: rounds %v, duration %v; want 3 and 1200", s.AvgRounds, s.AvgDurationSeconds)
+			}
+			// The model is that of the run updated last.
+			if s.ModelCalls != 4 || s.InputTokens != 150 || s.OutputTokens != 15 || s.Model != "m2" {
+				t.Errorf("model usage %+v", s)
+			}
+		})
 	}
 }
 
@@ -428,6 +724,11 @@ func (d interrogationDB) seedItems(t *testing.T, id string, seqs ...int64) {
 	}
 	d.exec(t, `INSERT INTO adk.events (id, app_name, user_id, session_id, author, "timestamp", custom_metadata)
 		VALUES ($1, 'interrogation', $2, $2, 'interrogation', now(), $3::jsonb)`, rand.Text(), id, string(b))
+}
+
+// item is one API event as the workflow stores it.
+func item(seq int64) map[string]any {
+	return map[string]any{"seq": seq, "type": "node.finished", "time": time.Now().UTC(), "round": 1, "message": fmt.Sprint("event ", seq), "payload": map[string]any{}}
 }
 
 func eventSeqs(page repo.InterrogationEvents) []int64 {
@@ -522,6 +823,23 @@ func TestListInterrogationEvents(t *testing.T) {
 	d.seedRun(t, "stopped", "s", closedQueuedRun, now)
 	if page, _, _ := d.repo.ListInterrogationEvents(ctx, "stopped", 0, 10); len(page.Items) != 0 || !page.Complete {
 		t.Errorf("run closed while queued: %+v, want an empty page that is complete", page)
+	}
+
+	d.start(t, ctx, "closed", "c")
+	if ok, err := d.sessions.CloseQueued(ctx, "closed", interrogation.Closed{Reason: "stopped_by_user", At: now}); !ok || err != nil {
+		t.Fatalf("close queued: %v %v", ok, err)
+	}
+	if page, _, _ := d.repo.ListInterrogationEvents(ctx, "closed", 0, 10); len(page.Items) != 0 || !page.Complete {
+		t.Errorf("run closed while queued by the session store: %+v, want an empty page that is complete", page)
+	}
+
+	d.start(t, ctx, "overdue", "o")
+	d.appendRun(t, "overdue", map[string]any{"run": map[string]any{"started_at": now, "seq": 2}}, item(1), item(2))
+	if err := d.sessions.CloseOverdue(ctx, "overdue", interrogation.Closed{Reason: "interrupted", At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if page, _, _ := d.repo.ListInterrogationEvents(ctx, "overdue", 0, 10); !slices.Equal(eventSeqs(page), []int64{1, 2}) || !page.Complete {
+		t.Errorf("run closed without the workflow: %v complete %v", eventSeqs(page), page.Complete)
 	}
 
 	if _, ok, err := d.repo.ListInterrogationEvents(ctx, "unknown", 0, 10); ok || err != nil {

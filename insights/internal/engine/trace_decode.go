@@ -22,6 +22,9 @@ type Span struct {
 	Kind         tracepb.Span_SpanKind
 	StartUnix    uint64
 	EndUnix      uint64
+	StatusCode   tracepb.Status_StatusCode
+	// StatusMessage is the span's status message; it is application text.
+	StatusMessage string
 	// SpanAttrs holds the span's own attributes. ResourceAttrs is the resource
 	// (service, k8s pod, ...) the span came from, shared read-only by every span
 	// of that resource in the batch. Read both through Attr.
@@ -207,6 +210,8 @@ func decodeTraceTrees(req *tracepb.TracesData, sourceIdentity SourceIdentityFunc
 					Kind:           sp.GetKind(),
 					StartUnix:      sp.GetStartTimeUnixNano(),
 					EndUnix:        sp.GetEndTimeUnixNano(),
+					StatusCode:     sp.GetStatus().GetCode(),
+					StatusMessage:  stripNUL(sp.GetStatus().GetMessage()),
 					ScopeName:      scopeName,
 					ScopeVersion:   scopeVer,
 					SpanAttrs:      flattenAttrs(sp.GetAttributes()),
@@ -287,6 +292,8 @@ const zeroSpanID = "0000000000000000"
 
 // flattenAttrs converts OTLP KeyValues into a string map. Lossy for
 // array/kvlist/bytes values (rare) - the scorers only need scalar attributes.
+// The interrogation lists are the exception: they are kept whole (see
+// semconv.InterrogationIDs).
 func flattenAttrs(kvs []*commonpb.KeyValue) map[string]string {
 	if len(kvs) == 0 {
 		return nil
@@ -296,11 +303,31 @@ func flattenAttrs(kvs []*commonpb.KeyValue) map[string]string {
 		if kv == nil || kv.Value == nil {
 			continue
 		}
-		if s := anyToString(kv.Value); s != "" {
+		var s string
+		if kv.Key == semconv.InterrogationIDs || kv.Key == semconv.InterrogationRounds {
+			s = anyListToString(kv.Value)
+		} else {
+			s = anyToString(kv.Value)
+		}
+		if s != "" {
 			out[kv.Key] = s
 		}
 	}
 	return out
+}
+
+// anyListToString joins every element of an array value with
+// semconv.InterrogationListSeparator. A scalar is its own one-element list.
+func anyListToString(v *commonpb.AnyValue) string {
+	arr, ok := v.GetValue().(*commonpb.AnyValue_ArrayValue)
+	if !ok {
+		return anyToString(v)
+	}
+	parts := make([]string, 0, len(arr.ArrayValue.GetValues()))
+	for _, el := range arr.ArrayValue.GetValues() {
+		parts = append(parts, anyToString(el))
+	}
+	return strings.Join(parts, semconv.InterrogationListSeparator)
 }
 
 func anyToString(v *commonpb.AnyValue) string {

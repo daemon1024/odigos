@@ -1,8 +1,10 @@
-// Package schema holds the custom probes interrogations recommend, as the
-// model returns them, and maps them onto InstrumentationRule custom probes.
+// Package schema holds the parts of the model's request and reply that the
+// interrogation workflow and its blocks share, and maps the custom probes the
+// model recommends onto InstrumentationRule custom probes.
 package schema
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -20,6 +22,42 @@ const (
 	LangPHP  = "php"
 	LangCpp  = "cpp"
 )
+
+// Version is the only schemaVersion a reply may carry.
+const Version = "1"
+
+// MaxPerCategory is how many recommendations of one category a reply may hold.
+const MaxPerCategory = 5
+
+// AnalysisResponse is the probes part of the model's reply.
+type AnalysisResponse struct {
+	SchemaVersion string `json:"schemaVersion" jsonschema:"required,enum=1"`
+	TransactionID string `json:"transactionId" jsonschema:"required"`
+	// maxItems=15 is the per-category cap (5×3); Validate enforces it as well.
+	Recommendations []Recommendation `json:"recommendations" jsonschema:"required,maxItems=15"`
+}
+
+// Validate checks the version, the recommendations and their per-category
+// cap.
+func (r *AnalysisResponse) Validate() error {
+	if r.SchemaVersion != Version {
+		return fmt.Errorf("unsupported schemaVersion %q (want %q)", r.SchemaVersion, Version)
+	}
+	if strings.TrimSpace(r.TransactionID) == "" {
+		return errors.New("transactionId is required")
+	}
+	counts := map[string]int{}
+	for i, rec := range r.Recommendations {
+		if err := rec.validate(); err != nil {
+			return fmt.Errorf("recommendations[%d]: %w", i, err)
+		}
+		counts[rec.Category]++
+		if counts[rec.Category] > MaxPerCategory {
+			return fmt.Errorf("more than %d recommendations for category %q", MaxPerCategory, rec.Category)
+		}
+	}
+	return nil
+}
 
 // Recommendation is one custom-probe suggestion.
 type Recommendation struct {
@@ -41,6 +79,34 @@ type Probe struct {
 	ReceiverName       string `json:"receiverName" jsonschema:"required"`
 	ReceiverMethodName string `json:"receiverMethodName" jsonschema:"required"`
 	Signature          string `json:"signature" jsonschema:"required"`
+}
+
+// validate checks the category, the required text and the probe's shape.
+func (r Recommendation) validate() error {
+	switch r.Category {
+	case CategoryObservability, CategorySecurity, CategoryPerformance:
+	default:
+		return fmt.Errorf("unknown category %q", r.Category)
+	}
+	if strings.TrimSpace(r.Function) == "" {
+		return fmt.Errorf("function is required")
+	}
+	if strings.TrimSpace(r.Why) == "" {
+		return fmt.Errorf("why is required")
+	}
+	ci, err := r.ToCustomInstrumentationsAt(time.Now())
+	if err != nil {
+		return err
+	}
+	if err := ci.Verify(); err != nil {
+		return err
+	}
+	if r.Language == LangCpp {
+		if err := ci.Cpp[0].Verify(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ToCustomInstrumentationsAt maps one recommendation onto the rule probe

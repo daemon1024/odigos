@@ -73,6 +73,11 @@ type Engine struct {
 	// stacks and merges call trees into Redis (when interrogation is enabled).
 	interrogation *interrogation.Client
 
+	// interrogations are the open interrogations, reloaded on every replica
+	// (when interrogation is enabled). See interrogations.go.
+	interrogations       activeInterrogations
+	interrogationTraffic interrogationTraffic
+
 	// versions knows each source's recent versions. See version_tracker.go.
 	versions *versionTracker
 
@@ -180,9 +185,13 @@ func (e *Engine) Process(ctx context.Context, t *Trace) {
 	var invocations []interrogation.ServiceInvocation
 	for _, sub := range subs {
 		tx, ok := e.processOne(ctx, sub, t, claims)
+		if !ok {
+			continue
+		}
+		e.recordInterrogationTraffic(ctx, sub, tx)
 		// Only identities processOne resolved and the per-service cap admitted
 		// get a call tree; see recordInterrogation.
-		if !ok || e.interrogation == nil {
+		if e.interrogation == nil {
 			continue
 		}
 		if invocation, ok := interrogationServiceInvocation(sub, tx); ok {
