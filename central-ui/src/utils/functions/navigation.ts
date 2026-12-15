@@ -31,7 +31,7 @@ const getPayloadForIcon = (router: AppRouterInstance, currentPath: string, targe
 // Kubernetes lists every page Odigos UI has except Insights, which Central doesn't serve, so pages gated off in the
 // cluster still show why; a gated item (`gatedFeature`) is marked "Turned off" while its feature is. Cloud connectors
 // add Collectors only — the page renders managed collectors there, and the Kubernetes pipeline view otherwise.
-// VM agents stay on Overview. `Navbar` lists items under their group's label, with Settings at the bottom.
+// VM agents add Profiling only, for now. `Navbar` lists items under their group's label, with Settings at the bottom.
 export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, proxyID?: string, platformType?: PlatformType) => {
   const navIcons: NavbarProps['icons'] = [];
   const add = (path: string, label: string, icon: SVG, place: { group?: string; bottom?: boolean; gatedFeature?: GatedFeature } = {}) =>
@@ -51,6 +51,8 @@ export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, p
       add(ROUTES.SETTINGS, 'Settings', SettingsIcon, { bottom: true });
     } else if (platformType === PlatformType.Connector) {
       add(ROUTES.COLLECTORS, 'Collectors', PipelineCollectorIcon, { group: 'Pipeline' });
+    } else if (platformType === PlatformType.Vm) {
+      add(ROUTES.PROFILING, 'Profiling', ProfilingIcon, { group: 'Observe' });
     }
   } else {
     add(ROUTES.CONNECTIONS, 'Connections', ConnectionsIcon);

@@ -1,4 +1,4 @@
-import type { EnableProfilingResult, HotFunctionsResult, ProfilingSlots, SourceProfilingResult, WorkloadId } from '@odigos/ui-kit/types';
+import type { DisableProfilingResult, EnableProfilingResult, HotFunctionsResult, ProfilingSlots, SourceProfilingResult, WorkloadId } from '@odigos/ui-kit/types';
 
 type VmHotFunctionsEnvelope = {
   profileHotFunctions?: HotFunctionsResult | null;
@@ -60,4 +60,9 @@ export const mapVmSourceProfile = (data: unknown): SourceProfilingResult | undef
 export const mapVmEnableSourceProfiling = (data: unknown): EnableProfilingResult | undefined => {
   const env = data as { enableSourceProfiling?: EnableProfilingResult | null } | null | undefined;
   return env?.enableSourceProfiling ?? undefined;
+};
+
+export const mapVmDisableSourceProfiling = (data: unknown): DisableProfilingResult | undefined => {
+  const env = data as { disableSourceProfiling?: DisableProfilingResult | null } | null | undefined;
+  return env?.disableSourceProfiling ?? undefined;
 };

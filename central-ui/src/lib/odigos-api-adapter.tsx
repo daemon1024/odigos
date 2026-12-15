@@ -65,7 +65,7 @@ import { mapVmInstrumentationInstructions, vmInstrumentationInstructionsVariable
 import { PlatformType, Tier, type Action, type CloudConnectorCreateResult, type CloudConnectorProvider, type Connection } from '@odigos/ui-kit/types';
 import { mapVmOverviewMetrics } from '@/graphql/remote/vm-overview-metrics';
 import { mapVmOnPremLicense, mapVmUpdateOnPremLicense } from '@/graphql/remote/vm-license';
-import { mapVmClearProfileCache, mapVmEnableSourceProfiling, mapVmHotFunctions, mapVmProfilingSlots, mapVmSourceProfile, vmProfilingService } from '@/graphql/remote/vm-profiling';
+import { mapVmClearProfileCache, mapVmDisableSourceProfiling, mapVmEnableSourceProfiling, mapVmHotFunctions, mapVmProfilingSlots, mapVmSourceProfile, vmProfilingService } from '@/graphql/remote/vm-profiling';
 import { mapVmActions, patchVmActionsQuery, vmCreateActionResult, vmCreateActionVariables, vmDeleteActionResult, vmDeleteActionVariables, vmUpdateActionResult, vmUpdateActionVariables } from '@/graphql/remote/vm-actions';
 import {
   buildVmPersistSources,
@@ -1586,9 +1586,14 @@ const operations: OdigosApiOperations = withSourceMutationWorkloadsRefresh(
         transformResult: (data) => mapVmEnableSourceProfiling(data),
       }),
     ),
-    // K8s only: the profiling page's per-source removal (v1.25) and slot TTL (v1.33).
+    // The profiling page's per-source removal (K8s v1.25; VM keys it by service name like enable). The slot TTL
+    // below is K8s only (v1.33).
     DISABLE_SOURCE_PROFILING: blockWhenReadonly(
-      wrapVersioned<DisableProfilingResult, SourceProfilingVars>(DISABLE_SOURCE_PROFILING, (d) => (d as { disableSourceProfiling?: DisableProfilingResult })?.disableSourceProfiling),
+      wrapVersioned<DisableProfilingResult, SourceProfilingVars>(DISABLE_SOURCE_PROFILING, (d) => (d as { disableSourceProfiling?: DisableProfilingResult })?.disableSourceProfiling, undefined, {
+        select: (d) => d.DisableSourceProfilingDocument,
+        transformVariables: (vars) => ({ service: vmProfilingService(vars) }),
+        transformResult: (data) => mapVmDisableSourceProfiling(data),
+      }),
     ),
     CONFIGURE_PROFILING_CACHE: blockWhenReadonly(
       wrapVersioned<ProfilingSlots, ConfigureProfilingCacheVars>(CONFIGURE_PROFILING_CACHE, (d) => (d as { configureProfilingCache?: ProfilingSlots })?.configureProfilingCache),
