@@ -276,8 +276,7 @@ Controls how the VM Agent writes logs to stdout and to a rotated log file on dis
 
 <Accordion title="Network" icon="network-wired" defaultOpen="false">
 
-Port assignments for the VM Agent process and the OpenTelemetry Collector. Changing collector receiver
-ports restarts the collector and re-instruments affected workloads.
+Port assignments for the VM Agent process and the OpenTelemetry Collector.
 
 **Vmagent** subsection:
 
@@ -299,8 +298,19 @@ ports restarts the collector and re-instruments affected workloads.
 
 | Field | Description |
 |-------|-------------|
-| **OTLP gRPC port** | Port for the OTLP gRPC receiver. Changing this restarts instrumented sources. |
-| **OTLP HTTP port** | Port for the OTLP HTTP receiver. Changing this restarts instrumented sources. |
+| **OTLP gRPC port** | Port for the OTLP gRPC receiver. Restart the agent after changing it. |
+| **OTLP HTTP port** | Port for the OTLP HTTP receiver. Restart the agent after changing it. |
+
+<Warning>
+  After changing either collector receiver port, restart the agent:
+
+  ```bash
+  sudo systemctl restart odigos-vmagent
+  ```
+
+  The collector moves to the new port on its own, but some instrumented sources keep sending
+  telemetry to the old port until the agent restarts, and that telemetry is lost.
+</Warning>
 
 </Accordion>
 
