@@ -1,10 +1,10 @@
-package autopilot
+package interrogation
 
 import (
 	"strconv"
 	"strings"
 
-	"github.com/odigos-io/odigos/common/interrogation"
+	commoninterrogation "github.com/odigos-io/odigos/common/interrogation"
 	"github.com/odigos-io/odigos/frontend/graph/model"
 	"github.com/odigos-io/odigos/frontend/services/insights"
 )
@@ -17,19 +17,19 @@ const (
 
 // Libraries classify as application code. Odigos agent frames are dropped at
 // ingest, and are shown as runtime if any remain.
-var frameKindToModel = map[interrogation.FrameKind]model.AutopilotFrameKind{
-	interrogation.FrameKindApp:             model.AutopilotFrameKindApp,
-	interrogation.FrameKindRuntime:         model.AutopilotFrameKindRuntime,
-	interrogation.FrameKindInstrumentation: model.AutopilotFrameKindRuntime,
+var frameKindToModel = map[commoninterrogation.FrameKind]model.InterrogationFrameKind{
+	commoninterrogation.FrameKindApp:             model.InterrogationFrameKindApp,
+	commoninterrogation.FrameKindRuntime:         model.InterrogationFrameKindRuntime,
+	commoninterrogation.FrameKindInstrumentation: model.InterrogationFrameKindRuntime,
 }
 
 // classifyFrame returns the frame's kind. Non-JVM frames are treated as application
 // code, as they were before classification.
-func classifyFrame(name, frameType string) model.AutopilotFrameKind {
+func classifyFrame(name, frameType string) model.InterrogationFrameKind {
 	if frameType != frameTypeJVM && frameType != frameTypeHotspot {
-		return model.AutopilotFrameKindApp
+		return model.InterrogationFrameKindApp
 	}
-	return frameKindToModel[interrogation.ClassifyFrame(name)]
+	return frameKindToModel[commoninterrogation.ClassifyFrame(name)]
 }
 
 // TransactionIDs parses GraphQL transaction ids for the insights API. Ids that
@@ -46,10 +46,10 @@ func TransactionIDs(ids []string) (parsed []int64, ok bool) {
 
 // TransactionsToModel converts insights' call tree transactions to GraphQL
 // models, keeping their order.
-func TransactionsToModel(txs []insights.InterrogationCallTreeTransaction) []*model.AutopilotTransaction {
-	out := make([]*model.AutopilotTransaction, 0, len(txs))
+func TransactionsToModel(txs []insights.InterrogationCallTreeTransaction) []*model.InterrogationTransaction {
+	out := make([]*model.InterrogationTransaction, 0, len(txs))
 	for _, tx := range txs {
-		out = append(out, &model.AutopilotTransaction{
+		out = append(out, &model.InterrogationTransaction{
 			ID:                 strconv.FormatInt(tx.TransactionID, 10),
 			OperationName:      optionalString(tx.OperationName),
 			IdentityDimensions: insights.TransactionIdentityValuesToModel(tx.IdentityDimensions),
@@ -60,10 +60,10 @@ func TransactionsToModel(txs []insights.InterrogationCallTreeTransaction) []*mod
 	return out
 }
 
-func callTreeToModel(nodes []insights.InterrogationCallTreeNode) []*model.AutopilotCallTreeNode {
-	out := make([]*model.AutopilotCallTreeNode, 0, len(nodes))
+func callTreeToModel(nodes []insights.InterrogationCallTreeNode) []*model.InterrogationCallTreeNode {
+	out := make([]*model.InterrogationCallTreeNode, 0, len(nodes))
 	for _, n := range nodes {
-		out = append(out, &model.AutopilotCallTreeNode{
+		out = append(out, &model.InterrogationCallTreeNode{
 			ID:         n.ID,
 			ParentID:   optionalString(n.ParentID),
 			Name:       n.FunctionName,

@@ -70,7 +70,7 @@ func TestBuildConfigResponseInsightsEnabled(t *testing.T) {
 	}
 }
 
-func TestBuildConfigResponseAutopilotEnabled(t *testing.T) {
+func TestBuildConfigResponseInterrogationEnabled(t *testing.T) {
 	tests := []struct {
 		name       string
 		configYAML string
@@ -117,7 +117,7 @@ func TestBuildConfigResponseAutopilotEnabled(t *testing.T) {
 				k8sconsts.OdigosDeploymentConfigMapInstallationStatusKey: string(Finished),
 			})
 
-			assert.Equal(t, tt.want, config.AutopilotEnabled)
+			assert.Equal(t, tt.want, config.InterrogationEnabled)
 		})
 	}
 }

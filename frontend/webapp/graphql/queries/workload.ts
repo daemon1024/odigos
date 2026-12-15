@@ -409,9 +409,9 @@ export const GET_NAMESPACES_WITH_WORKLOADS = gql`
   }
 `;
 
-// Autopilot transactions with their call trees, for the Profiling page's By transaction view.
-export const GET_AUTOPILOT_TRANSACTIONS = gql`
-  query GetAutopilotTransactions($ids: [K8sWorkloadIdInput!]!) {
+// Interrogation transactions with their call trees, for the Profiling page's By transaction view.
+export const GET_INTERROGATION_TRANSACTIONS = gql`
+  query GetInterrogationTransactions($ids: [K8sWorkloadIdInput!]!) {
     workloadsByIds(ids: $ids) {
       id {
         namespace
@@ -420,7 +420,7 @@ export const GET_AUTOPILOT_TRANSACTIONS = gql`
       }
       containers {
         containerName
-        autopilotTransactions {
+        interrogationTransactions {
           id
           operationName
           identityDimensions {

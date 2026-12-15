@@ -1,4 +1,4 @@
-package autopilot
+package interrogation
 
 import (
 	"testing"
@@ -71,18 +71,18 @@ func TestTransactionsToModelClassifiesFrames(t *testing.T) {
 		},
 	}})
 	require.Len(t, txs, 1)
-	kinds := map[string]model.AutopilotFrameKind{}
+	kinds := map[string]model.InterrogationFrameKind{}
 	for _, n := range txs[0].CallTree {
 		kinds[n.ID] = n.FrameKind
 	}
-	assert.Equal(t, model.AutopilotFrameKindApp, kinds["n1"])
+	assert.Equal(t, model.InterrogationFrameKindApp, kinds["n1"])
 	// Libraries classify as application code.
-	assert.Equal(t, model.AutopilotFrameKindApp, kinds["n2"])
-	assert.Equal(t, model.AutopilotFrameKindRuntime, kinds["n3"])
+	assert.Equal(t, model.InterrogationFrameKindApp, kinds["n2"])
+	assert.Equal(t, model.InterrogationFrameKindRuntime, kinds["n3"])
 	// Non-JVM frames are not classified.
-	assert.Equal(t, model.AutopilotFrameKindApp, kinds["n4"])
+	assert.Equal(t, model.InterrogationFrameKindApp, kinds["n4"])
 	// Odigos agent frames are shown as runtime.
-	assert.Equal(t, model.AutopilotFrameKindRuntime, kinds["n5"])
+	assert.Equal(t, model.InterrogationFrameKindRuntime, kinds["n5"])
 }
 
 func TestTransactionIDs(t *testing.T) {

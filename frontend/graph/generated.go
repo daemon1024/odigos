@@ -142,23 +142,6 @@ type ComplexityRoot struct {
 		StabilityWindowTime func(childComplexity int) int
 	}
 
-	AutopilotCallTreeNode struct {
-		FrameKind  func(childComplexity int) int
-		FrameType  func(childComplexity int) int
-		ID         func(childComplexity int) int
-		Name       func(childComplexity int) int
-		ParentID   func(childComplexity int) int
-		SampleType func(childComplexity int) int
-	}
-
-	AutopilotTransaction struct {
-		CallTree           func(childComplexity int) int
-		ID                 func(childComplexity int) int
-		IdentityDimensions func(childComplexity int) int
-		Kind               func(childComplexity int) int
-		OperationName      func(childComplexity int) int
-	}
-
 	CardinalityControlConfig struct {
 		URLTemplatization func(childComplexity int) int
 	}
@@ -287,11 +270,11 @@ type ComplexityRoot struct {
 	}
 
 	Config struct {
-		AutopilotEnabled      func(childComplexity int) int
 		ClusterName           func(childComplexity int) int
 		InsightsEnabled       func(childComplexity int) int
 		InstallationMethod    func(childComplexity int) int
 		InstallationStatus    func(childComplexity int) int
+		InterrogationEnabled  func(childComplexity int) int
 		IsCentralProxyRunning func(childComplexity int) int
 		OdigosVersion         func(childComplexity int) int
 		PlatformType          func(childComplexity int) int
@@ -1667,6 +1650,23 @@ type ComplexityRoot struct {
 		MountMethod                      func(childComplexity int) int
 	}
 
+	InterrogationCallTreeNode struct {
+		FrameKind  func(childComplexity int) int
+		FrameType  func(childComplexity int) int
+		ID         func(childComplexity int) int
+		Name       func(childComplexity int) int
+		ParentID   func(childComplexity int) int
+		SampleType func(childComplexity int) int
+	}
+
+	InterrogationTransaction struct {
+		CallTree           func(childComplexity int) int
+		ID                 func(childComplexity int) int
+		IdentityDimensions func(childComplexity int) int
+		Kind               func(childComplexity int) int
+		OperationName      func(childComplexity int) int
+	}
+
 	JavaCustomProbe struct {
 		AddedAt    func(childComplexity int) int
 		Category   func(childComplexity int) int
@@ -1793,15 +1793,15 @@ type ComplexityRoot struct {
 	}
 
 	K8sWorkloadContainer struct {
-		AgentConfig           func(childComplexity int) int
-		AgentEnabled          func(childComplexity int) int
-		AutopilotTransactions func(childComplexity int, ids []string, search *string, limit *int, offset *int) int
-		CollectorConfig       func(childComplexity int) int
-		ContainerName         func(childComplexity int) int
-		Instrumentations      func(childComplexity int) int
-		Overrides             func(childComplexity int) int
-		RuntimeInfo           func(childComplexity int) int
-		URLTemplatization     func(childComplexity int) int
+		AgentConfig               func(childComplexity int) int
+		AgentEnabled              func(childComplexity int) int
+		CollectorConfig           func(childComplexity int) int
+		ContainerName             func(childComplexity int) int
+		Instrumentations          func(childComplexity int) int
+		InterrogationTransactions func(childComplexity int, ids []string, search *string, limit *int, offset *int) int
+		Overrides                 func(childComplexity int) int
+		RuntimeInfo               func(childComplexity int) int
+		URLTemplatization         func(childComplexity int) int
 	}
 
 	K8sWorkloadContainerAgentConfig struct {
@@ -2778,7 +2778,7 @@ type K8sWorkloadResolver interface {
 }
 type K8sWorkloadContainerResolver interface {
 	URLTemplatization(ctx context.Context, obj *model.K8sWorkloadContainer) (*model.K8sWorkloadContainerURLTemplatization, error)
-	AutopilotTransactions(ctx context.Context, obj *model.K8sWorkloadContainer, ids []string, search *string, limit *int, offset *int) ([]*model.AutopilotTransaction, error)
+	InterrogationTransactions(ctx context.Context, obj *model.K8sWorkloadContainer, ids []string, search *string, limit *int, offset *int) ([]*model.InterrogationTransaction, error)
 }
 type K8sWorkloadContainerUrlTemplatizationResolver interface {
 	LiveTrafficLearning(ctx context.Context, obj *model.K8sWorkloadContainerURLTemplatization) (*model.K8sWorkloadContainerLiveTrafficLearning, error)
@@ -3339,83 +3339,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.AutoRollbackConfig.StabilityWindowTime(childComplexity), true
-
-	case "AutopilotCallTreeNode.frameKind":
-		if e.complexity.AutopilotCallTreeNode.FrameKind == nil {
-			break
-		}
-
-		return e.complexity.AutopilotCallTreeNode.FrameKind(childComplexity), true
-
-	case "AutopilotCallTreeNode.frameType":
-		if e.complexity.AutopilotCallTreeNode.FrameType == nil {
-			break
-		}
-
-		return e.complexity.AutopilotCallTreeNode.FrameType(childComplexity), true
-
-	case "AutopilotCallTreeNode.id":
-		if e.complexity.AutopilotCallTreeNode.ID == nil {
-			break
-		}
-
-		return e.complexity.AutopilotCallTreeNode.ID(childComplexity), true
-
-	case "AutopilotCallTreeNode.name":
-		if e.complexity.AutopilotCallTreeNode.Name == nil {
-			break
-		}
-
-		return e.complexity.AutopilotCallTreeNode.Name(childComplexity), true
-
-	case "AutopilotCallTreeNode.parentId":
-		if e.complexity.AutopilotCallTreeNode.ParentID == nil {
-			break
-		}
-
-		return e.complexity.AutopilotCallTreeNode.ParentID(childComplexity), true
-
-	case "AutopilotCallTreeNode.sampleType":
-		if e.complexity.AutopilotCallTreeNode.SampleType == nil {
-			break
-		}
-
-		return e.complexity.AutopilotCallTreeNode.SampleType(childComplexity), true
-
-	case "AutopilotTransaction.callTree":
-		if e.complexity.AutopilotTransaction.CallTree == nil {
-			break
-		}
-
-		return e.complexity.AutopilotTransaction.CallTree(childComplexity), true
-
-	case "AutopilotTransaction.id":
-		if e.complexity.AutopilotTransaction.ID == nil {
-			break
-		}
-
-		return e.complexity.AutopilotTransaction.ID(childComplexity), true
-
-	case "AutopilotTransaction.identityDimensions":
-		if e.complexity.AutopilotTransaction.IdentityDimensions == nil {
-			break
-		}
-
-		return e.complexity.AutopilotTransaction.IdentityDimensions(childComplexity), true
-
-	case "AutopilotTransaction.kind":
-		if e.complexity.AutopilotTransaction.Kind == nil {
-			break
-		}
-
-		return e.complexity.AutopilotTransaction.Kind(childComplexity), true
-
-	case "AutopilotTransaction.operationName":
-		if e.complexity.AutopilotTransaction.OperationName == nil {
-			break
-		}
-
-		return e.complexity.AutopilotTransaction.OperationName(childComplexity), true
 
 	case "CardinalityControlConfig.urlTemplatization":
 		if e.complexity.CardinalityControlConfig.URLTemplatization == nil {
@@ -4043,13 +3966,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Condition.Type(childComplexity), true
 
-	case "Config.autopilotEnabled":
-		if e.complexity.Config.AutopilotEnabled == nil {
-			break
-		}
-
-		return e.complexity.Config.AutopilotEnabled(childComplexity), true
-
 	case "Config.clusterName":
 		if e.complexity.Config.ClusterName == nil {
 			break
@@ -4077,6 +3993,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.Config.InstallationStatus(childComplexity), true
+
+	case "Config.interrogationEnabled":
+		if e.complexity.Config.InterrogationEnabled == nil {
+			break
+		}
+
+		return e.complexity.Config.InterrogationEnabled(childComplexity), true
 
 	case "Config.isCentralProxyRunning":
 		if e.complexity.Config.IsCentralProxyRunning == nil {
@@ -10618,6 +10541,83 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InstrumentorConfig.MountMethod(childComplexity), true
 
+	case "InterrogationCallTreeNode.frameKind":
+		if e.complexity.InterrogationCallTreeNode.FrameKind == nil {
+			break
+		}
+
+		return e.complexity.InterrogationCallTreeNode.FrameKind(childComplexity), true
+
+	case "InterrogationCallTreeNode.frameType":
+		if e.complexity.InterrogationCallTreeNode.FrameType == nil {
+			break
+		}
+
+		return e.complexity.InterrogationCallTreeNode.FrameType(childComplexity), true
+
+	case "InterrogationCallTreeNode.id":
+		if e.complexity.InterrogationCallTreeNode.ID == nil {
+			break
+		}
+
+		return e.complexity.InterrogationCallTreeNode.ID(childComplexity), true
+
+	case "InterrogationCallTreeNode.name":
+		if e.complexity.InterrogationCallTreeNode.Name == nil {
+			break
+		}
+
+		return e.complexity.InterrogationCallTreeNode.Name(childComplexity), true
+
+	case "InterrogationCallTreeNode.parentId":
+		if e.complexity.InterrogationCallTreeNode.ParentID == nil {
+			break
+		}
+
+		return e.complexity.InterrogationCallTreeNode.ParentID(childComplexity), true
+
+	case "InterrogationCallTreeNode.sampleType":
+		if e.complexity.InterrogationCallTreeNode.SampleType == nil {
+			break
+		}
+
+		return e.complexity.InterrogationCallTreeNode.SampleType(childComplexity), true
+
+	case "InterrogationTransaction.callTree":
+		if e.complexity.InterrogationTransaction.CallTree == nil {
+			break
+		}
+
+		return e.complexity.InterrogationTransaction.CallTree(childComplexity), true
+
+	case "InterrogationTransaction.id":
+		if e.complexity.InterrogationTransaction.ID == nil {
+			break
+		}
+
+		return e.complexity.InterrogationTransaction.ID(childComplexity), true
+
+	case "InterrogationTransaction.identityDimensions":
+		if e.complexity.InterrogationTransaction.IdentityDimensions == nil {
+			break
+		}
+
+		return e.complexity.InterrogationTransaction.IdentityDimensions(childComplexity), true
+
+	case "InterrogationTransaction.kind":
+		if e.complexity.InterrogationTransaction.Kind == nil {
+			break
+		}
+
+		return e.complexity.InterrogationTransaction.Kind(childComplexity), true
+
+	case "InterrogationTransaction.operationName":
+		if e.complexity.InterrogationTransaction.OperationName == nil {
+			break
+		}
+
+		return e.complexity.InterrogationTransaction.OperationName(childComplexity), true
+
 	case "JavaCustomProbe.addedAt":
 		if e.complexity.JavaCustomProbe.AddedAt == nil {
 			break
@@ -11197,18 +11197,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.K8sWorkloadContainer.AgentEnabled(childComplexity), true
 
-	case "K8sWorkloadContainer.autopilotTransactions":
-		if e.complexity.K8sWorkloadContainer.AutopilotTransactions == nil {
-			break
-		}
-
-		args, err := ec.field_K8sWorkloadContainer_autopilotTransactions_args(context.TODO(), rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.K8sWorkloadContainer.AutopilotTransactions(childComplexity, args["ids"].([]string), args["search"].(*string), args["limit"].(*int), args["offset"].(*int)), true
-
 	case "K8sWorkloadContainer.collectorConfig":
 		if e.complexity.K8sWorkloadContainer.CollectorConfig == nil {
 			break
@@ -11229,6 +11217,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.K8sWorkloadContainer.Instrumentations(childComplexity), true
+
+	case "K8sWorkloadContainer.interrogationTransactions":
+		if e.complexity.K8sWorkloadContainer.InterrogationTransactions == nil {
+			break
+		}
+
+		args, err := ec.field_K8sWorkloadContainer_interrogationTransactions_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.K8sWorkloadContainer.InterrogationTransactions(childComplexity, args["ids"].([]string), args["search"].(*string), args["limit"].(*int), args["offset"].(*int)), true
 
 	case "K8sWorkloadContainer.overrides":
 		if e.complexity.K8sWorkloadContainer.Overrides == nil {
@@ -17097,32 +17097,32 @@ func (ec *executionContext) field_K8sActualSource_profiling_argsSampleType(
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_K8sWorkloadContainer_interrogationTransactions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
-	arg0, err := ec.field_K8sWorkloadContainer_autopilotTransactions_argsIds(ctx, rawArgs)
+	arg0, err := ec.field_K8sWorkloadContainer_interrogationTransactions_argsIds(ctx, rawArgs)
 	if err != nil {
 		return nil, err
 	}
 	args["ids"] = arg0
-	arg1, err := ec.field_K8sWorkloadContainer_autopilotTransactions_argsSearch(ctx, rawArgs)
+	arg1, err := ec.field_K8sWorkloadContainer_interrogationTransactions_argsSearch(ctx, rawArgs)
 	if err != nil {
 		return nil, err
 	}
 	args["search"] = arg1
-	arg2, err := ec.field_K8sWorkloadContainer_autopilotTransactions_argsLimit(ctx, rawArgs)
+	arg2, err := ec.field_K8sWorkloadContainer_interrogationTransactions_argsLimit(ctx, rawArgs)
 	if err != nil {
 		return nil, err
 	}
 	args["limit"] = arg2
-	arg3, err := ec.field_K8sWorkloadContainer_autopilotTransactions_argsOffset(ctx, rawArgs)
+	arg3, err := ec.field_K8sWorkloadContainer_interrogationTransactions_argsOffset(ctx, rawArgs)
 	if err != nil {
 		return nil, err
 	}
 	args["offset"] = arg3
 	return args, nil
 }
-func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_argsIds(
+func (ec *executionContext) field_K8sWorkloadContainer_interrogationTransactions_argsIds(
 	ctx context.Context,
 	rawArgs map[string]any,
 ) ([]string, error) {
@@ -17140,7 +17140,7 @@ func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_arg
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_argsSearch(
+func (ec *executionContext) field_K8sWorkloadContainer_interrogationTransactions_argsSearch(
 	ctx context.Context,
 	rawArgs map[string]any,
 ) (*string, error) {
@@ -17158,7 +17158,7 @@ func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_arg
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_argsLimit(
+func (ec *executionContext) field_K8sWorkloadContainer_interrogationTransactions_argsLimit(
 	ctx context.Context,
 	rawArgs map[string]any,
 ) (*int, error) {
@@ -17176,7 +17176,7 @@ func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_arg
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_K8sWorkloadContainer_autopilotTransactions_argsOffset(
+func (ec *executionContext) field_K8sWorkloadContainer_interrogationTransactions_argsOffset(
 	ctx context.Context,
 	rawArgs map[string]any,
 ) (*int, error) {
@@ -23736,501 +23736,6 @@ func (ec *executionContext) fieldContext_AutoRollbackConfig_stabilityWindowTime(
 	return fc, nil
 }
 
-func (ec *executionContext) _AutopilotCallTreeNode_id(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotCallTreeNode) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotCallTreeNode_id(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ID, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotCallTreeNode_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotCallTreeNode",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotCallTreeNode_parentId(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotCallTreeNode) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotCallTreeNode_parentId(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ParentID, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotCallTreeNode_parentId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotCallTreeNode",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotCallTreeNode_name(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotCallTreeNode) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotCallTreeNode_name(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Name, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotCallTreeNode_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotCallTreeNode",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotCallTreeNode_frameType(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotCallTreeNode) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotCallTreeNode_frameType(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.FrameType, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotCallTreeNode_frameType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotCallTreeNode",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotCallTreeNode_frameKind(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotCallTreeNode) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotCallTreeNode_frameKind(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.FrameKind, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(model.AutopilotFrameKind)
-	fc.Result = res
-	return ec.marshalNAutopilotFrameKind2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotFrameKind(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotCallTreeNode_frameKind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotCallTreeNode",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type AutopilotFrameKind does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotCallTreeNode_sampleType(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotCallTreeNode) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotCallTreeNode_sampleType(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.SampleType, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotCallTreeNode_sampleType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotCallTreeNode",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotTransaction_id(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotTransaction) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotTransaction_id(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ID, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotTransaction_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotTransaction",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotTransaction_operationName(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotTransaction) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotTransaction_operationName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.OperationName, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotTransaction_operationName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotTransaction",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotTransaction_identityDimensions(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotTransaction) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotTransaction_identityDimensions(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.IdentityDimensions, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]*model.InsightsTransactionIdentityValue)
-	fc.Result = res
-	return ec.marshalNInsightsTransactionIdentityValue2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsTransactionIdentityValueᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotTransaction_identityDimensions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotTransaction",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "key":
-				return ec.fieldContext_InsightsTransactionIdentityValue_key(ctx, field)
-			case "value":
-				return ec.fieldContext_InsightsTransactionIdentityValue_value(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type InsightsTransactionIdentityValue", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotTransaction_kind(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotTransaction) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotTransaction_kind(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Kind, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotTransaction_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotTransaction",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _AutopilotTransaction_callTree(ctx context.Context, field graphql.CollectedField, obj *model.AutopilotTransaction) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_AutopilotTransaction_callTree(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.CallTree, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]*model.AutopilotCallTreeNode)
-	fc.Result = res
-	return ec.marshalNAutopilotCallTreeNode2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotCallTreeNodeᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_AutopilotTransaction_callTree(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "AutopilotTransaction",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "id":
-				return ec.fieldContext_AutopilotCallTreeNode_id(ctx, field)
-			case "parentId":
-				return ec.fieldContext_AutopilotCallTreeNode_parentId(ctx, field)
-			case "name":
-				return ec.fieldContext_AutopilotCallTreeNode_name(ctx, field)
-			case "frameType":
-				return ec.fieldContext_AutopilotCallTreeNode_frameType(ctx, field)
-			case "frameKind":
-				return ec.fieldContext_AutopilotCallTreeNode_frameKind(ctx, field)
-			case "sampleType":
-				return ec.fieldContext_AutopilotCallTreeNode_sampleType(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type AutopilotCallTreeNode", field.Name)
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _CardinalityControlConfig_urlTemplatization(ctx context.Context, field graphql.CollectedField, obj *model.CardinalityControlConfig) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_CardinalityControlConfig_urlTemplatization(ctx, field)
 	if err != nil {
@@ -28669,8 +28174,8 @@ func (ec *executionContext) fieldContext_Config_insightsEnabled(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _Config_autopilotEnabled(ctx context.Context, field graphql.CollectedField, obj *model.Config) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Config_autopilotEnabled(ctx, field)
+func (ec *executionContext) _Config_interrogationEnabled(ctx context.Context, field graphql.CollectedField, obj *model.Config) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Config_interrogationEnabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -28683,7 +28188,7 @@ func (ec *executionContext) _Config_autopilotEnabled(ctx context.Context, field 
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.AutopilotEnabled, nil
+		return obj.InterrogationEnabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -28700,7 +28205,7 @@ func (ec *executionContext) _Config_autopilotEnabled(ctx context.Context, field 
 	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_Config_autopilotEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Config_interrogationEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Config",
 		Field:      field,
@@ -70830,6 +70335,501 @@ func (ec *executionContext) fieldContext_InstrumentorConfig_checkDeviceHealthBef
 	return fc, nil
 }
 
+func (ec *executionContext) _InterrogationCallTreeNode_id(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationCallTreeNode) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationCallTreeNode_id(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationCallTreeNode_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationCallTreeNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationCallTreeNode_parentId(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationCallTreeNode) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationCallTreeNode_parentId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ParentID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationCallTreeNode_parentId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationCallTreeNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationCallTreeNode_name(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationCallTreeNode) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationCallTreeNode_name(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Name, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationCallTreeNode_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationCallTreeNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationCallTreeNode_frameType(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationCallTreeNode) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationCallTreeNode_frameType(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FrameType, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationCallTreeNode_frameType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationCallTreeNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationCallTreeNode_frameKind(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationCallTreeNode) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationCallTreeNode_frameKind(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FrameKind, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(model.InterrogationFrameKind)
+	fc.Result = res
+	return ec.marshalNInterrogationFrameKind2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationFrameKind(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationCallTreeNode_frameKind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationCallTreeNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type InterrogationFrameKind does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationCallTreeNode_sampleType(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationCallTreeNode) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationCallTreeNode_sampleType(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.SampleType, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationCallTreeNode_sampleType(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationCallTreeNode",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationTransaction_id(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationTransaction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationTransaction_id(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationTransaction_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationTransaction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationTransaction_operationName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationTransaction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationTransaction_operationName(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.OperationName, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationTransaction_operationName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationTransaction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationTransaction_identityDimensions(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationTransaction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationTransaction_identityDimensions(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.IdentityDimensions, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InsightsTransactionIdentityValue)
+	fc.Result = res
+	return ec.marshalNInsightsTransactionIdentityValue2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInsightsTransactionIdentityValueᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationTransaction_identityDimensions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationTransaction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "key":
+				return ec.fieldContext_InsightsTransactionIdentityValue_key(ctx, field)
+			case "value":
+				return ec.fieldContext_InsightsTransactionIdentityValue_value(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InsightsTransactionIdentityValue", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationTransaction_kind(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationTransaction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationTransaction_kind(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Kind, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationTransaction_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationTransaction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationTransaction_callTree(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationTransaction) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationTransaction_callTree(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CallTree, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.InterrogationCallTreeNode)
+	fc.Result = res
+	return ec.marshalNInterrogationCallTreeNode2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationCallTreeNodeᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationTransaction_callTree(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationTransaction",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_InterrogationCallTreeNode_id(ctx, field)
+			case "parentId":
+				return ec.fieldContext_InterrogationCallTreeNode_parentId(ctx, field)
+			case "name":
+				return ec.fieldContext_InterrogationCallTreeNode_name(ctx, field)
+			case "frameType":
+				return ec.fieldContext_InterrogationCallTreeNode_frameType(ctx, field)
+			case "frameKind":
+				return ec.fieldContext_InterrogationCallTreeNode_frameKind(ctx, field)
+			case "sampleType":
+				return ec.fieldContext_InterrogationCallTreeNode_sampleType(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InterrogationCallTreeNode", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _JavaCustomProbe_className(ctx context.Context, field graphql.CollectedField, obj *model.JavaCustomProbe) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_JavaCustomProbe_className(ctx, field)
 	if err != nil {
@@ -72938,8 +72938,8 @@ func (ec *executionContext) fieldContext_K8sWorkload_containers(_ context.Contex
 				return ec.fieldContext_K8sWorkloadContainer_instrumentations(ctx, field)
 			case "urlTemplatization":
 				return ec.fieldContext_K8sWorkloadContainer_urlTemplatization(ctx, field)
-			case "autopilotTransactions":
-				return ec.fieldContext_K8sWorkloadContainer_autopilotTransactions(ctx, field)
+			case "interrogationTransactions":
+				return ec.fieldContext_K8sWorkloadContainer_interrogationTransactions(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type K8sWorkloadContainer", field.Name)
 		},
@@ -75101,8 +75101,8 @@ func (ec *executionContext) fieldContext_K8sWorkloadContainer_urlTemplatization(
 	return fc, nil
 }
 
-func (ec *executionContext) _K8sWorkloadContainer_autopilotTransactions(ctx context.Context, field graphql.CollectedField, obj *model.K8sWorkloadContainer) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_K8sWorkloadContainer_autopilotTransactions(ctx, field)
+func (ec *executionContext) _K8sWorkloadContainer_interrogationTransactions(ctx context.Context, field graphql.CollectedField, obj *model.K8sWorkloadContainer) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_K8sWorkloadContainer_interrogationTransactions(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -75115,7 +75115,7 @@ func (ec *executionContext) _K8sWorkloadContainer_autopilotTransactions(ctx cont
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.K8sWorkloadContainer().AutopilotTransactions(rctx, obj, fc.Args["ids"].([]string), fc.Args["search"].(*string), fc.Args["limit"].(*int), fc.Args["offset"].(*int))
+		return ec.resolvers.K8sWorkloadContainer().InterrogationTransactions(rctx, obj, fc.Args["ids"].([]string), fc.Args["search"].(*string), fc.Args["limit"].(*int), fc.Args["offset"].(*int))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -75127,12 +75127,12 @@ func (ec *executionContext) _K8sWorkloadContainer_autopilotTransactions(ctx cont
 		}
 		return graphql.Null
 	}
-	res := resTmp.([]*model.AutopilotTransaction)
+	res := resTmp.([]*model.InterrogationTransaction)
 	fc.Result = res
-	return ec.marshalNAutopilotTransaction2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotTransactionᚄ(ctx, field.Selections, res)
+	return ec.marshalNInterrogationTransaction2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationTransactionᚄ(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_K8sWorkloadContainer_autopilotTransactions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_K8sWorkloadContainer_interrogationTransactions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "K8sWorkloadContainer",
 		Field:      field,
@@ -75141,17 +75141,17 @@ func (ec *executionContext) fieldContext_K8sWorkloadContainer_autopilotTransacti
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
 			case "id":
-				return ec.fieldContext_AutopilotTransaction_id(ctx, field)
+				return ec.fieldContext_InterrogationTransaction_id(ctx, field)
 			case "operationName":
-				return ec.fieldContext_AutopilotTransaction_operationName(ctx, field)
+				return ec.fieldContext_InterrogationTransaction_operationName(ctx, field)
 			case "identityDimensions":
-				return ec.fieldContext_AutopilotTransaction_identityDimensions(ctx, field)
+				return ec.fieldContext_InterrogationTransaction_identityDimensions(ctx, field)
 			case "kind":
-				return ec.fieldContext_AutopilotTransaction_kind(ctx, field)
+				return ec.fieldContext_InterrogationTransaction_kind(ctx, field)
 			case "callTree":
-				return ec.fieldContext_AutopilotTransaction_callTree(ctx, field)
+				return ec.fieldContext_InterrogationTransaction_callTree(ctx, field)
 			}
-			return nil, fmt.Errorf("no field named %q was found under type AutopilotTransaction", field.Name)
+			return nil, fmt.Errorf("no field named %q was found under type InterrogationTransaction", field.Name)
 		},
 	}
 	defer func() {
@@ -75161,7 +75161,7 @@ func (ec *executionContext) fieldContext_K8sWorkloadContainer_autopilotTransacti
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_K8sWorkloadContainer_autopilotTransactions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_K8sWorkloadContainer_interrogationTransactions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -93438,8 +93438,8 @@ func (ec *executionContext) fieldContext_Query_config(_ context.Context, field g
 				return ec.fieldContext_Config_isCentralProxyRunning(ctx, field)
 			case "insightsEnabled":
 				return ec.fieldContext_Config_insightsEnabled(ctx, field)
-			case "autopilotEnabled":
-				return ec.fieldContext_Config_autopilotEnabled(ctx, field)
+			case "interrogationEnabled":
+				return ec.fieldContext_Config_interrogationEnabled(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Config", field.Name)
 		},
@@ -108943,120 +108943,6 @@ func (ec *executionContext) _AutoRollbackConfig(ctx context.Context, sel ast.Sel
 	return out
 }
 
-var autopilotCallTreeNodeImplementors = []string{"AutopilotCallTreeNode"}
-
-func (ec *executionContext) _AutopilotCallTreeNode(ctx context.Context, sel ast.SelectionSet, obj *model.AutopilotCallTreeNode) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, autopilotCallTreeNodeImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("AutopilotCallTreeNode")
-		case "id":
-			out.Values[i] = ec._AutopilotCallTreeNode_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "parentId":
-			out.Values[i] = ec._AutopilotCallTreeNode_parentId(ctx, field, obj)
-		case "name":
-			out.Values[i] = ec._AutopilotCallTreeNode_name(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "frameType":
-			out.Values[i] = ec._AutopilotCallTreeNode_frameType(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "frameKind":
-			out.Values[i] = ec._AutopilotCallTreeNode_frameKind(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "sampleType":
-			out.Values[i] = ec._AutopilotCallTreeNode_sampleType(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var autopilotTransactionImplementors = []string{"AutopilotTransaction"}
-
-func (ec *executionContext) _AutopilotTransaction(ctx context.Context, sel ast.SelectionSet, obj *model.AutopilotTransaction) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, autopilotTransactionImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("AutopilotTransaction")
-		case "id":
-			out.Values[i] = ec._AutopilotTransaction_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "operationName":
-			out.Values[i] = ec._AutopilotTransaction_operationName(ctx, field, obj)
-		case "identityDimensions":
-			out.Values[i] = ec._AutopilotTransaction_identityDimensions(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "kind":
-			out.Values[i] = ec._AutopilotTransaction_kind(ctx, field, obj)
-		case "callTree":
-			out.Values[i] = ec._AutopilotTransaction_callTree(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
 var cardinalityControlConfigImplementors = []string{"CardinalityControlConfig"}
 
 func (ec *executionContext) _CardinalityControlConfig(ctx context.Context, sel ast.SelectionSet, obj *model.CardinalityControlConfig) graphql.Marshaler {
@@ -110125,8 +110011,8 @@ func (ec *executionContext) _Config(ctx context.Context, sel ast.SelectionSet, o
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "autopilotEnabled":
-			out.Values[i] = ec._Config_autopilotEnabled(ctx, field, obj)
+		case "interrogationEnabled":
+			out.Values[i] = ec._Config_interrogationEnabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -119973,6 +119859,120 @@ func (ec *executionContext) _InstrumentorConfig(ctx context.Context, sel ast.Sel
 	return out
 }
 
+var interrogationCallTreeNodeImplementors = []string{"InterrogationCallTreeNode"}
+
+func (ec *executionContext) _InterrogationCallTreeNode(ctx context.Context, sel ast.SelectionSet, obj *model.InterrogationCallTreeNode) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, interrogationCallTreeNodeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InterrogationCallTreeNode")
+		case "id":
+			out.Values[i] = ec._InterrogationCallTreeNode_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "parentId":
+			out.Values[i] = ec._InterrogationCallTreeNode_parentId(ctx, field, obj)
+		case "name":
+			out.Values[i] = ec._InterrogationCallTreeNode_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "frameType":
+			out.Values[i] = ec._InterrogationCallTreeNode_frameType(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "frameKind":
+			out.Values[i] = ec._InterrogationCallTreeNode_frameKind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sampleType":
+			out.Values[i] = ec._InterrogationCallTreeNode_sampleType(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var interrogationTransactionImplementors = []string{"InterrogationTransaction"}
+
+func (ec *executionContext) _InterrogationTransaction(ctx context.Context, sel ast.SelectionSet, obj *model.InterrogationTransaction) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, interrogationTransactionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("InterrogationTransaction")
+		case "id":
+			out.Values[i] = ec._InterrogationTransaction_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "operationName":
+			out.Values[i] = ec._InterrogationTransaction_operationName(ctx, field, obj)
+		case "identityDimensions":
+			out.Values[i] = ec._InterrogationTransaction_identityDimensions(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kind":
+			out.Values[i] = ec._InterrogationTransaction_kind(ctx, field, obj)
+		case "callTree":
+			out.Values[i] = ec._InterrogationTransaction_callTree(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var javaCustomProbeImplementors = []string{"JavaCustomProbe"}
 
 func (ec *executionContext) _JavaCustomProbe(ctx context.Context, sel ast.SelectionSet, obj *model.JavaCustomProbe) graphql.Marshaler {
@@ -121559,7 +121559,7 @@ func (ec *executionContext) _K8sWorkloadContainer(ctx context.Context, sel ast.S
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-		case "autopilotTransactions":
+		case "interrogationTransactions":
 			field := field
 
 			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
@@ -121568,7 +121568,7 @@ func (ec *executionContext) _K8sWorkloadContainer(ctx context.Context, sel ast.S
 						ec.Error(ctx, ec.Recover(ctx, r))
 					}
 				}()
-				res = ec._K8sWorkloadContainer_autopilotTransactions(ctx, field, obj)
+				res = ec._K8sWorkloadContainer_interrogationTransactions(ctx, field, obj)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -129257,124 +129257,6 @@ func (ec *executionContext) marshalNApiToken2ᚕᚖgithubᚗcomᚋodigosᚑioᚋ
 	return ret
 }
 
-func (ec *executionContext) marshalNAutopilotCallTreeNode2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotCallTreeNodeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.AutopilotCallTreeNode) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNAutopilotCallTreeNode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotCallTreeNode(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) marshalNAutopilotCallTreeNode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotCallTreeNode(ctx context.Context, sel ast.SelectionSet, v *model.AutopilotCallTreeNode) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._AutopilotCallTreeNode(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNAutopilotFrameKind2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotFrameKind(ctx context.Context, v any) (model.AutopilotFrameKind, error) {
-	var res model.AutopilotFrameKind
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNAutopilotFrameKind2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotFrameKind(ctx context.Context, sel ast.SelectionSet, v model.AutopilotFrameKind) graphql.Marshaler {
-	return v
-}
-
-func (ec *executionContext) marshalNAutopilotTransaction2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotTransactionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.AutopilotTransaction) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNAutopilotTransaction2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotTransaction(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) marshalNAutopilotTransaction2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐAutopilotTransaction(ctx context.Context, sel ast.SelectionSet, v *model.AutopilotTransaction) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._AutopilotTransaction(ctx, sel, v)
-}
-
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v any) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -134593,6 +134475,124 @@ func (ec *executionContext) marshalNInt2int(ctx context.Context, sel ast.Selecti
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNInterrogationCallTreeNode2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationCallTreeNodeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InterrogationCallTreeNode) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInterrogationCallTreeNode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationCallTreeNode(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInterrogationCallTreeNode2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationCallTreeNode(ctx context.Context, sel ast.SelectionSet, v *model.InterrogationCallTreeNode) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InterrogationCallTreeNode(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNInterrogationFrameKind2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationFrameKind(ctx context.Context, v any) (model.InterrogationFrameKind, error) {
+	var res model.InterrogationFrameKind
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNInterrogationFrameKind2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationFrameKind(ctx context.Context, sel ast.SelectionSet, v model.InterrogationFrameKind) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNInterrogationTransaction2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationTransactionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.InterrogationTransaction) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNInterrogationTransaction2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationTransaction(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNInterrogationTransaction2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationTransaction(ctx context.Context, sel ast.SelectionSet, v *model.InterrogationTransaction) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._InterrogationTransaction(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNK8sActualNamespace2ᚕᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐK8sActualNamespace(ctx context.Context, sel ast.SelectionSet, v []*model.K8sActualNamespace) graphql.Marshaler {

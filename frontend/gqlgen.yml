@@ -114,7 +114,7 @@ models:
     fields:
       urlTemplatization:
         resolver: true
-      autopilotTransactions:
+      interrogationTransactions:
         resolver: true
 
   K8sWorkloadContainerUrlTemplatization:

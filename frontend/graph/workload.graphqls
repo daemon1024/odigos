@@ -387,13 +387,13 @@ type K8sWorkloadContainer {
   urlTemplatization: K8sWorkloadContainerUrlTemplatization
 
   """
-  Autopilot: the transactions of this container with their call trees, which
-  insights builds per transaction. Empty when autopilot or insights is disabled,
+  Interrogation: the transactions of this container with their call trees, which
+  insights builds per transaction. Empty when interrogation or insights is disabled,
   or nothing has been stored yet. Ordered by the number of CPU-sample call paths,
   most first, then id. Each transaction carries its whole call tree, so page with
   limit on busy containers.
   """
-  autopilotTransactions(
+  interrogationTransactions(
     """
     Only return these transaction ids. An empty list returns nothing.
     """
@@ -410,13 +410,13 @@ type K8sWorkloadContainer {
     Number of matching transactions to skip (in result order), for paging.
     """
     offset: Int
-  ): [AutopilotTransaction!]!
+  ): [InterrogationTransaction!]!
 }
 
 """
 What a call tree frame belongs to. Classified when read, from the JVM frame name.
 """
-enum AutopilotFrameKind {
+enum InterrogationFrameKind {
   """
   Customer code and the libraries it calls: probe candidates.
   """
@@ -430,7 +430,7 @@ enum AutopilotFrameKind {
 """
 One node in a transaction's call tree (flat list; assemble the tree via parentId).
 """
-type AutopilotCallTreeNode {
+type InterrogationCallTreeNode {
   """
   Unique within the transaction: the stored node id prefixed with its sample type
   ("samples:<id>"). Each sample type has its own tree, and a call path has the
@@ -446,7 +446,7 @@ type AutopilotCallTreeNode {
   profile.frame.type (e.g. jvm, hotspot).
   """
   frameType: String!
-  frameKind: AutopilotFrameKind!
+  frameKind: InterrogationFrameKind!
   """
   Profile sample type: events (probe) or samples (periodic CPU).
   """
@@ -456,7 +456,7 @@ type AutopilotCallTreeNode {
 """
 One transaction observed for a workload container, with its call tree.
 """
-type AutopilotTransaction {
+type InterrogationTransaction {
   """
   The insights transaction id (a signed 64-bit integer, as a string).
   """
@@ -482,7 +482,7 @@ type AutopilotTransaction {
   Flat call tree nodes of every sample type. Build the trees in the client via
   id/parentId.
   """
-  callTree: [AutopilotCallTreeNode!]!
+  callTree: [InterrogationCallTreeNode!]!
 }
 
 # describes a single attribute of a process.

@@ -19,9 +19,9 @@ import (
 	"github.com/odigos-io/odigos/frontend/graph/model"
 	"github.com/odigos-io/odigos/frontend/graph/status"
 	"github.com/odigos-io/odigos/frontend/services"
-	"github.com/odigos-io/odigos/frontend/services/autopilot"
 	frontendcommon "github.com/odigos-io/odigos/frontend/services/common"
 	"github.com/odigos-io/odigos/frontend/services/insights"
+	"github.com/odigos-io/odigos/frontend/services/interrogation"
 	sourceutils "github.com/odigos-io/odigos/k8sutils/pkg/source"
 )
 
@@ -804,23 +804,23 @@ func (r *k8sWorkloadContainerResolver) URLTemplatization(ctx context.Context, ob
 	}, nil
 }
 
-// AutopilotTransactions is the resolver for the autopilotTransactions field.
-func (r *k8sWorkloadContainerResolver) AutopilotTransactions(ctx context.Context, obj *model.K8sWorkloadContainer, ids []string, search *string, limit *int, offset *int) ([]*model.AutopilotTransaction, error) {
+// InterrogationTransactions is the resolver for the interrogationTransactions field.
+func (r *k8sWorkloadContainerResolver) InterrogationTransactions(ctx context.Context, obj *model.K8sWorkloadContainer, ids []string, search *string, limit *int, offset *int) ([]*model.InterrogationTransaction, error) {
 	if obj == nil || obj.ContainerName == "" {
-		return []*model.AutopilotTransaction{}, nil
+		return []*model.InterrogationTransaction{}, nil
 	}
 
 	// The call trees are built and served by insights; with either feature off there are none.
-	autopilotOn, err := autopilot.IsEnabled(ctx, r.K8sCacheClient)
+	interrogationOn, err := interrogation.IsEnabled(ctx, r.K8sCacheClient)
 	if err != nil {
-		return nil, fmt.Errorf("reading effective config for autopilot: %w", err)
+		return nil, fmt.Errorf("reading effective config for interrogation: %w", err)
 	}
 	insightsOn, err := insights.IsEnabled(ctx, r.K8sCacheClient)
 	if err != nil {
 		return nil, fmt.Errorf("reading effective config for insights: %w", err)
 	}
-	if !autopilotOn || !insightsOn {
-		return []*model.AutopilotTransaction{}, nil
+	if !interrogationOn || !insightsOn {
+		return []*model.InterrogationTransaction{}, nil
 	}
 	client, err := r.insightsClient(ctx)
 	if err != nil {
@@ -839,9 +839,9 @@ func (r *k8sWorkloadContainerResolver) AutopilotTransactions(ctx context.Context
 		ContainerName: obj.ContainerName,
 	}
 	if ids != nil {
-		parsed, ok := autopilot.TransactionIDs(ids)
+		parsed, ok := interrogation.TransactionIDs(ids)
 		if !ok {
-			return []*model.AutopilotTransaction{}, nil
+			return []*model.InterrogationTransaction{}, nil
 		}
 		params.TransactionIDs = parsed
 	}
@@ -865,7 +865,7 @@ func (r *k8sWorkloadContainerResolver) AutopilotTransactions(ctx context.Context
 	if err != nil {
 		return nil, insights.GraphQLError(ctx, err)
 	}
-	return autopilot.TransactionsToModel(txs), nil
+	return interrogation.TransactionsToModel(txs), nil
 }
 
 // Processes is the resolver for the processes field.

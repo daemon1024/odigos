@@ -15,7 +15,7 @@ import (
 )
 
 // parentWorkloadID walks GraphQL field context to the parent K8sWorkload id.
-// Field path for list items: autopilotTransactions -> container ->
+// Field path for list items: interrogationTransactions -> container ->
 // containers -> workload.
 func parentWorkloadID(ctx context.Context) (model.K8sWorkloadID, error) {
 	fc := graphql.GetFieldContext(ctx)
