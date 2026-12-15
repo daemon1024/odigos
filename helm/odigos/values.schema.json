@@ -1020,13 +1020,199 @@
         },
         "interrogation": {
           "additionalProperties": false,
-          "description": "Interrogation (off by default). When enabled and profiling.enabled is true,\nthe cluster gateway writes profile stacks linked to traces into the shared\ncache (cacheDb), keyed by trace id, for later trace-profile correlation.\nEnabling it also deploys the shared cache (cacheDb).",
+          "description": "Interrogation (off by default) answers questions about how your services'\nrequests behave. Requires insights.enabled=true.\nThe profiling signal is optional. Set profiling.enabled=true so\ninterrogations can add custom probes to your services.\nAn LLM model is optional. Configure one under model. Without an LLM\nmodel, interrogation adds no probes and answers only the questions Odigos\ncan answer on its own.\nTurning it on adds the insights profile when profiles is unset, which\ncollects full payloads (HTTP, database and messaging). A profiles list\nwithout \"insights\" fails the install.",
           "properties": {
             "enabled": {
               "default": "false",
-              "description": "When true, enables interrogation. Requires profiling.enabled=true to write profile stacks.",
+              "description": "When true, turns on interrogation. Requires insights.enabled=true.",
               "required": [],
               "title": "enabled"
+            },
+            "litellm": {
+              "additionalProperties": false,
+              "description": "Bundled LiteLLM proxy (odigos-litellm) that interrogations call the model through.",
+              "properties": {
+                "affinity": {
+                  "additionalProperties": true,
+                  "required": [],
+                  "title": "affinity"
+                },
+                "image": {
+                  "additionalProperties": false,
+                  "description": "LiteLLM proxy image (third-party). Override repository/tag for private mirrors.",
+                  "properties": {
+                    "pullPolicy": {
+                      "default": "IfNotPresent",
+                      "title": "pullPolicy",
+                      "type": "string"
+                    },
+                    "repository": {
+                      "default": "ghcr.io/berriai/litellm",
+                      "title": "repository",
+                      "type": "string"
+                    },
+                    "tag": {
+                      "default": "v1.101.0",
+                      "title": "tag",
+                      "type": "string"
+                    }
+                  },
+                  "required": [],
+                  "title": "image"
+                },
+                "masterKey": {
+                  "additionalProperties": false,
+                  "description": "Key insights uses to call odigos-litellm. The chart generates one and\nkeeps it across helm upgrade. helm template and ArgoCD generate a new\none on every render, which restarts insights and LiteLLM. Set\nexistingSecret to avoid that.",
+                  "properties": {
+                    "existingSecret": {
+                      "default": "",
+                      "description": "Name of an existing Secret in the release namespace that holds the master key.",
+                      "required": [],
+                      "title": "existingSecret"
+                    },
+                    "existingSecretKey": {
+                      "default": "master-key",
+                      "description": "Key in existingSecret that holds the master key.",
+                      "required": [],
+                      "title": "existingSecretKey"
+                    }
+                  },
+                  "required": [],
+                  "title": "masterKey"
+                },
+                "nodeSelector": {
+                  "default": "",
+                  "description": "Override the global nodeSelector (values.nodeSelector) for this component",
+                  "required": [],
+                  "title": "nodeSelector"
+                },
+                "priorityClassName": {
+                  "default": "",
+                  "description": "Priority class name. Set to use your existing cluster priority classes.",
+                  "required": [],
+                  "title": "priorityClassName"
+                },
+                "resources": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "limits": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cpu": {
+                          "default": "500m",
+                          "title": "cpu",
+                          "type": "string"
+                        },
+                        "memory": {
+                          "default": "512Mi",
+                          "title": "memory",
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "title": "limits",
+                      "type": "object"
+                    },
+                    "requests": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "cpu": {
+                          "default": "50m",
+                          "title": "cpu",
+                          "type": "string"
+                        },
+                        "memory": {
+                          "default": "256Mi",
+                          "title": "memory",
+                          "type": "string"
+                        }
+                      },
+                      "required": [],
+                      "title": "requests",
+                      "type": "object"
+                    }
+                  },
+                  "required": [],
+                  "title": "resources",
+                  "type": "object"
+                },
+                "tolerations": {
+                  "items": {
+                    "description": "A Kubernetes Toleration. See https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/\nCommon fields: key, operator, value, effect, tolerationSeconds.",
+                    "properties": {
+                      "effect": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
+                  },
+                  "required": [],
+                  "title": "tolerations"
+                }
+              },
+              "required": [],
+              "title": "litellm"
+            },
+            "maxProbesPerWorkload": {
+              "default": 20,
+              "description": "Maximum number of custom function probes that may apply to a single\nworkload (across all InstrumentationRules that affect it). An\ninterrogation cannot add a probe past this cap.",
+              "minimum": 1,
+              "title": "maxProbesPerWorkload",
+              "type": "integer"
+            },
+            "model": {
+              "additionalProperties": false,
+              "description": "The LLM model interrogations use. Interrogations send it trace data,\nincluding payloads and attributes.",
+              "properties": {
+                "apiBase": {
+                  "default": "",
+                  "description": "Optional OpenAI-compatible api_base for LiteLLM (BYO inference). When set,\nLiteLLM uses this endpoint with model.provider/name.\nRequires model.name. Example: http://my-vllm.ml.svc:8000/v1",
+                  "required": [],
+                  "title": "apiBase"
+                },
+                "apiKey": {
+                  "default": "",
+                  "description": "Provider API key. Stored in Secret odigos-litellm. Without apiBase,\nlater upgrades that omit it keep the stored key. Prefer existingSecret.",
+                  "required": [],
+                  "title": "apiKey"
+                },
+                "existingSecret": {
+                  "default": "",
+                  "description": "Name of an existing Secret in the release namespace that holds the provider API key. Takes precedence over apiKey.",
+                  "required": [],
+                  "title": "existingSecret"
+                },
+                "existingSecretKey": {
+                  "default": "api-key",
+                  "description": "Key in existingSecret that holds the provider API key.",
+                  "required": [],
+                  "title": "existingSecretKey"
+                },
+                "name": {
+                  "default": "",
+                  "description": "Model name at that provider. Defaults to gpt-5.4-mini with openai; required with other providers and with apiBase.",
+                  "required": [],
+                  "title": "name"
+                },
+                "provider": {
+                  "default": "",
+                  "description": "LiteLLM provider prefix (openai, gemini, anthropic, hosted_vllm, etc.). Defaults to openai.",
+                  "required": [],
+                  "title": "provider"
+                }
+              },
+              "required": [],
+              "title": "model"
             }
           },
           "required": [],
@@ -2294,7 +2480,7 @@
       "title": "pdb"
     },
     "profiles": {
-      "description": "List of profile names (array). Example (YAML): profiles: [PROFILE_NAME] | (CLI): --set profiles={PROFILE_NAME}",
+      "description": "List of profile names (array). Example (YAML): profiles: [PROFILE_NAME] |\n(CLI): --set profiles={PROFILE_NAME}. When insights.interrogation.enabled\nis true and this is empty, the chart adds \"insights\". A non-empty list\nthat omits \"insights\" fails the install.",
       "items": {
         "required": []
       },
@@ -2307,7 +2493,7 @@
       "properties": {
         "enabled": {
           "default": "false",
-          "description": "When true, enables profiling pipelines on the node collector and cluster gateway.",
+          "description": "When true, Odigos collects profiles from the sources it instruments.",
           "required": [],
           "title": "enabled"
         },

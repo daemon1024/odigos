@@ -238,7 +238,8 @@ logLevel: "info"
 # @schema
 profiling:
   # @schema
-  # description: When true, enables profiling pipelines on the node collector and cluster gateway.
+  # description: |-
+  #   When true, Odigos collects profiles from the sources it instruments.
   # @schema
   enabled: false
   # @schema
@@ -1452,16 +1453,138 @@ insights:
 
   # @schema
   # description: |-
-  #   Interrogation (off by default). When enabled and profiling.enabled is true,
-  #   the cluster gateway writes profile stacks linked to traces into the shared
-  #   cache (cacheDb), keyed by trace id, for later trace-profile correlation.
-  #   Enabling it also deploys the shared cache (cacheDb).
+  #   Interrogation (off by default) answers questions about how your services'
+  #   requests behave. Requires insights.enabled=true.
+  #   The profiling signal is optional. Set profiling.enabled=true so
+  #   interrogations can add custom probes to your services.
+  #   An LLM model is optional. Configure one under model. Without an LLM
+  #   model, interrogation adds no probes and answers only the questions Odigos
+  #   can answer on its own.
+  #   Turning it on adds the insights profile when profiles is unset, which
+  #   collects full payloads (HTTP, database and messaging). A profiles list
+  #   without "insights" fails the install.
   # @schema
   interrogation:
     # @schema
-    # description: When true, enables interrogation. Requires profiling.enabled=true to write profile stacks.
+    # description: |-
+    #   When true, turns on interrogation. Requires insights.enabled=true.
     # @schema
     enabled: false
+
+    # @schema
+    # description: |-
+    #   The LLM model interrogations use. Interrogations send it trace data,
+    #   including payloads and attributes.
+    # @schema
+    model:
+      # @schema
+      # description: LiteLLM provider prefix (openai, gemini, anthropic, hosted_vllm, etc.). Defaults to openai.
+      # @schema
+      provider:
+      # @schema
+      # description: Model name at that provider. Defaults to gpt-5.4-mini with openai; required with other providers and with apiBase.
+      # @schema
+      name:
+      # @schema
+      # description: |-
+      #   Provider API key. Stored in Secret odigos-litellm. Without apiBase,
+      #   later upgrades that omit it keep the stored key. Prefer existingSecret.
+      # @schema
+      apiKey:
+      # @schema
+      # description: Name of an existing Secret in the release namespace that holds the provider API key. Takes precedence over apiKey.
+      # @schema
+      existingSecret: ""
+      # @schema
+      # description: Key in existingSecret that holds the provider API key.
+      # @schema
+      existingSecretKey: api-key
+      # @schema
+      # description: |-
+      #   Optional OpenAI-compatible api_base for LiteLLM (BYO inference). When set,
+      #   LiteLLM uses this endpoint with model.provider/name.
+      #   Requires model.name. Example: http://my-vllm.ml.svc:8000/v1
+      # @schema
+      apiBase:
+
+    # @schema
+    # type: integer
+    # minimum: 1
+    # description: |-
+    #   Maximum number of custom function probes that may apply to a single
+    #   workload (across all InstrumentationRules that affect it). An
+    #   interrogation cannot add a probe past this cap.
+    # @schema
+    maxProbesPerWorkload: 20
+
+    # @schema
+    # description: Bundled LiteLLM proxy (odigos-litellm) that interrogations call the model through.
+    # @schema
+    litellm:
+      # @schema
+      # description: LiteLLM proxy image (third-party). Override repository/tag for private mirrors.
+      # @schema
+      image:
+        repository: ghcr.io/berriai/litellm
+        tag: "v1.101.0"
+        pullPolicy: IfNotPresent
+      resources:
+        requests:
+          cpu: 50m
+          memory: 256Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+
+      # @schema
+      # description: |-
+      #   Key insights uses to call odigos-litellm. The chart generates one and
+      #   keeps it across helm upgrade. helm template and ArgoCD generate a new
+      #   one on every render, which restarts insights and LiteLLM. Set
+      #   existingSecret to avoid that.
+      # @schema
+      masterKey:
+        # @schema
+        # description: Name of an existing Secret in the release namespace that holds the master key.
+        # @schema
+        existingSecret: ""
+        # @schema
+        # description: Key in existingSecret that holds the master key.
+        # @schema
+        existingSecretKey: master-key
+
+      # @schema
+      # description: Override the global nodeSelector (values.nodeSelector) for this component
+      # @schema
+      # nodeSelector:
+      #   kubernetes.io/os: linux
+
+      # @schema
+      # items:
+      #   description: |-
+      #     A Kubernetes Toleration. See https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/
+      #     Common fields: key, operator, value, effect, tolerationSeconds.
+      #   type: object
+      #   properties:
+      #     key:
+      #       type: string
+      #     operator:
+      #       type: string
+      #     value:
+      #       type: string
+      #     effect:
+      #       type: string
+      # @schema
+      tolerations: []
+      # @schema
+      # additionalProperties: true
+      # @schema
+      affinity: {}
+
+      # @schema
+      # description: Priority class name. Set to use your existing cluster priority classes.
+      # @schema
+      # priorityClassName: ''
 
   # @schema
   # description: |-
@@ -1781,7 +1904,11 @@ resourceDetectors:
     enabled: true
 
 # @schema
-# description: "List of profile names (array). Example (YAML): profiles: [PROFILE_NAME] | (CLI): --set profiles={PROFILE_NAME}"
+# description: |-
+#   List of profile names (array). Example (YAML): profiles: [PROFILE_NAME] |
+#   (CLI): --set profiles={PROFILE_NAME}. When insights.interrogation.enabled
+#   is true and this is empty, the chart adds "insights". A non-empty list
+#   that omits "insights" fails the install.
 # @schema
 profiles: []
 

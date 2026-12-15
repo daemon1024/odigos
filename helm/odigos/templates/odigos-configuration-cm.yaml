@@ -63,6 +63,15 @@ data:
     {{- if include "odigos.interrogationEnabled" . }}
     interrogation:
       enabled: true
+      {{- if include "odigos.litellmEnabled" . }}
+      {{- $apiBase := include "odigos.interrogationApiBase" . }}
+      model:
+        provider: {{ include "odigos.interrogationModelProvider" . | quote }}
+        name: {{ include "odigos.interrogationModelName" . | quote }}
+        {{- if $apiBase }}
+        apiBase: {{ $apiBase | quote }}
+        {{- end }}
+      {{- end }}
     {{- end }}
     {{- if include "cardinalityControl.urlTemplatization.liveTrafficLearning.enabled" . | eq "true" }}
     {{- $ltl := .Values.cardinalityControl.urlTemplatization.liveTrafficLearning }}
@@ -261,6 +270,9 @@ data:
         {{- fail "Invalid 'profiles' value: must be a list. Example (YAML): profiles: [PROFILE_NAME]  |  CLI: --set profiles={PROFILE_NAME}" }}
       {{- end }}
       {{- $profiles = .Values.profiles }}
+    {{- end }}
+    {{- if and (include "odigos.interrogationEnabled" .) (not (has "insights" $profiles)) }}
+      {{- $profiles = prepend $profiles "insights" }}
     {{- end }}
     {{- if and (eq (toString .Values.instrumentationVersion) "v2") (not (has "instrumentation-v2" $profiles)) }}
       {{- $profiles = append $profiles "instrumentation-v2" }}

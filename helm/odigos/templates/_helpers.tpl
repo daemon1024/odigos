@@ -261,6 +261,124 @@ true
 {{- end -}}
 {{- end -}}
 
+{{/*
+  Fail install/upgrade when interrogation is on and insights is not enabled,
+  or when profiles explicitly omits "insights". Unset profiles get "insights"
+  added in odigos-configuration-cm.yaml.
+*/}}
+{{- define "odigos.validateInterrogationDeps" -}}
+{{- if include "odigos.interrogationEnabled" . -}}
+{{- if not .Values.insights.enabled -}}
+{{- fail "insights.interrogation.enabled=true requires insights, but insights.enabled is not true. Set insights.enabled=true, or disable interrogation." -}}
+{{- end -}}
+{{- $profiles := .Values.profiles -}}
+{{- if and (kindIs "slice" $profiles) $profiles (not (has "insights" $profiles)) -}}
+{{- fail (printf "insights.interrogation.enabled=true requires the insights profile. profiles is set to %v, which does not include \"insights\". Omit profiles (defaults to [insights]) or add \"insights\" to the list." $profiles) -}}
+{{- end -}}
+{{- $model := .Values.insights.interrogation.model -}}
+{{- /* The default model name is an OpenAI model. */ -}}
+{{- if and $model.provider (ne $model.provider "openai") (not $model.name) -}}
+{{- fail (printf "insights.interrogation.model.provider=%s requires insights.interrogation.model.name." $model.provider) -}}
+{{- end -}}
+{{- if and $model.apiBase (not $model.name) -}}
+{{- fail "insights.interrogation.model.apiBase requires insights.interrogation.model.name, the model that endpoint serves." -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+  Provider API key the chart stores in Secret odigos-litellm: model.apiKey,
+  else, for a provider (no apiBase, which must not get a provider's key),
+  the key an earlier install stored. Empty with model.existingSecret.
+*/}}
+{{- define "odigos.interrogationStoredApiKey" -}}
+{{- $model := .Values.insights.interrogation.model -}}
+{{- if not $model.existingSecret -}}
+{{- if $model.apiKey -}}
+{{- $model.apiKey -}}
+{{- else if not $model.apiBase -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace "odigos-litellm" -}}
+{{- if and $existing $existing.data (index $existing.data "upstream-api-key") -}}
+{{- index $existing.data "upstream-api-key" | b64dec -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+  Interrogation has a model when the chart is given a provider key or a BYO
+  endpoint, or an earlier install stored a provider key.
+*/}}
+{{- define "odigos.interrogationModelConfigured" -}}
+{{- $model := .Values.insights.interrogation.model -}}
+{{- if or $model.existingSecret $model.apiBase (include "odigos.interrogationStoredApiKey" .) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+  Returns true when the bundled LiteLLM (odigos-litellm) is deployed: with
+  interrogation and a model. Without one interrogation calls no model.
+*/}}
+{{- define "odigos.litellmEnabled" -}}
+{{- if and (include "odigos.interrogationEnabled" .) (include "odigos.interrogationModelConfigured" .) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
+  Master key insights uses to call odigos-litellm, when the chart generates
+  it. Same lifecycle as the insights database password
+  (insights/database/secret.yaml): generated on first install, reused from
+  the live Secret on upgrade, and regenerated on every `helm template` render,
+  where lookup returns empty.
+*/}}
+{{- define "odigos.litellmGeneratedMasterKey" -}}
+{{- $litellm := .Values.insights.interrogation.litellm -}}
+{{- /* Kept in .Values so the Secret and the checksum annotations of one render agree. */ -}}
+{{- if not (hasKey $litellm "generatedMasterKey") -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace "odigos-litellm" -}}
+{{- if and $existing $existing.data (index $existing.data "master-key") -}}
+{{- $_ := set $litellm "generatedMasterKey" (index $existing.data "master-key" | b64dec) -}}
+{{- else -}}
+{{- $_ := set $litellm "generatedMasterKey" (randAlphaNum 24) -}}
+{{- end -}}
+{{- end -}}
+{{- $litellm.generatedMasterKey -}}
+{{- end -}}
+
+{{/*
+  Secret name and key holding the LiteLLM master key.
+*/}}
+{{- define "odigos.litellmMasterKeySecretName" -}}
+{{- .Values.insights.interrogation.litellm.masterKey.existingSecret | default "odigos-litellm" -}}
+{{- end -}}
+
+{{- define "odigos.litellmMasterKeySecretKey" -}}
+{{- if .Values.insights.interrogation.litellm.masterKey.existingSecret -}}
+{{- .Values.insights.interrogation.litellm.masterKey.existingSecretKey | default "master-key" -}}
+{{- else -}}
+master-key
+{{- end -}}
+{{- end -}}
+
+{{/* LiteLLM upstream provider: model.provider. */}}
+{{- define "odigos.interrogationModelProvider" -}}
+{{- .Values.insights.interrogation.model.provider | default "openai" -}}
+{{- end -}}
+
+{{/* LiteLLM upstream model name: model.name. */}}
+{{- define "odigos.interrogationModelName" -}}
+{{- .Values.insights.interrogation.model.name | default "gpt-5.4-mini" -}}
+{{- end -}}
+
+{{/* Optional LiteLLM api_base: model.apiBase. */}}
+{{- define "odigos.interrogationApiBase" -}}
+{{- if .Values.insights.interrogation.model.apiBase -}}
+{{- .Values.insights.interrogation.model.apiBase | trimSuffix "/" -}}
+{{- end -}}
+{{- end -}}
+
 {{/* Returns true when the shared cache DB should be deployed (any consuming feature enabled). */}}
 {{- define "cacheDb.enabled" -}}
 {{- $ltl := eq (include "cardinalityControl.urlTemplatization.liveTrafficLearning.enabled" .) "true" -}}

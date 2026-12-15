@@ -19,6 +19,11 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: odigos-insights
+      {{- if and (include "odigos.litellmEnabled" .) (not .Values.insights.interrogation.litellm.masterKey.existingSecret) }}
+      annotations:
+        # Restart with odigos-litellm when the generated master key changes.
+        checksum/litellm-master-key: {{ include "odigos.litellmGeneratedMasterKey" . | sha256sum }}
+      {{- end }}
     spec:
       serviceAccountName: odigos-insights
       {{- if .Values.insights.nodeSelector }}
@@ -75,6 +80,17 @@ spec:
             # stacks in odigos-cache into interrogation call trees.
             - name: INTERROGATION_ENABLED
               value: "true"
+            {{- if include "odigos.litellmEnabled" . }}
+            # Unset without a model: interrogations then answer only the cases
+            # code answers.
+            - name: INTERROGATION_LITELLM_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "odigos.litellmMasterKeySecretName" . }}
+                  key: {{ include "odigos.litellmMasterKeySecretKey" . }}
+            {{- end }}
+            - name: INTERROGATION_MAX_PROBES_PER_WORKLOAD
+              value: {{ .Values.insights.interrogation.maxProbesPerWorkload | default 20 | quote }}
             {{- end }}
           livenessProbe:
             httpGet:

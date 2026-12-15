@@ -12,6 +12,13 @@ rules:
   - apiGroups: [""]
     resources: ["configmaps"]
     verbs: ["get"]
+  {{- if include "odigos.interrogationEnabled" . }}
+  # Interrogation caches InstrumentationRules and applies its requested probes
+  # as InstrumentationRules.
+  - apiGroups: ["odigos.io"]
+    resources: ["instrumentationrules"]
+    verbs: ["get", "list", "watch", "create", "update", "delete"]
+  {{- end }}
   # Singleton jobs (findings notifier, recommendation sweeps) run on exactly one
   # replica, elected through a Lease (odigos-insights-leader).
   - apiGroups: ["coordination.k8s.io"]
