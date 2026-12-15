@@ -83,6 +83,34 @@ export const createCSRFHeaders = (token: string | null): Record<string, string> 
   return headers;
 };
 
+export const CSRF_HEADER = 'X-CSRF-Token';
+
+// The token GraphQL requests send. It lives outside React state because the
+// kit builds its Apollo client once and calls `csrfHeader` on every request,
+// so the header has to read the latest token when the request goes out.
+let currentToken: string | null = null;
+let pendingRefresh: Promise<{ token: string | null; error: string | null }> | null = null;
+
+export const getCurrentCSRFToken = (): string | null => currentToken;
+
+/**
+ * Get a token from the server and make it the one requests send.
+ * Callers that arrive while a fetch is in flight share it.
+ */
+export const refreshCSRFToken = (): Promise<{ token: string | null; error: string | null }> => {
+  if (!pendingRefresh) {
+    pendingRefresh = getCSRFTokenFromServer()
+      .then((result) => {
+        if (result.token) currentToken = result.token;
+        return result;
+      })
+      .finally(() => {
+        pendingRefresh = null;
+      });
+  }
+  return pendingRefresh;
+};
+
 /**
  * Hook to manage CSRF tokens for secure requests
  *
@@ -111,7 +139,7 @@ export const useCSRF = (): UseCSRF => {
     // All setState calls happen after `await`, never synchronously inside the
     // effect body, so this doesn't trigger the cascading-render lint rule.
     const fetchAndApply = async () => {
-      const serverToken = await getCSRFTokenFromServer();
+      const serverToken = await refreshCSRFToken();
       if (cancelled) return;
       setToken(serverToken.token);
       setError(serverToken.error);

@@ -6,7 +6,8 @@
  *
  * Owns:
  *   1. CSRF token bootstrap (renders a `<Loader />` until ready, then
- *      injects the token via `apolloConfig.csrfHeader`).
+ *      injects the token via `apolloConfig.csrfHeader`, and gets a new one
+ *      when the server rejects it — see `csrf-retry-link.ts`).
  *   2. GraphQL operation map — every kit operation maps to a `gql` document
  *      from `@/graphql`. No `transformVariables` / `transformResult` needed
  *      because the standalone backend already returns the kit's expected shape.
@@ -18,7 +19,8 @@
 
 import type { DocumentNode } from '@apollo/client';
 import React, { type FC, type PropsWithChildren, useCallback, useEffect, useMemo, useState } from 'react';
-import { useConfig, useCSRF } from '@/hooks';
+import { csrfRetryLink } from './csrf-retry-link';
+import { CSRF_HEADER, getCurrentCSRFToken, useConfig, useCSRF } from '@/hooks';
 import { CenterThis, Loader } from '@odigos/ui-kit/components';
 import { API, INITIAL_CONTEXT, IS_LOCAL, toPlatformType } from '@/utils';
 import { normalizeActionForWire, parseRenamesString } from './action-form-normalization';
@@ -907,7 +909,7 @@ const ConfigSync: FC<{ onChange: (ctx: OperationContext) => void }> = ({ onChang
 };
 
 const OdigosApiAdapter: FC<AdapterProps> = ({ children }) => {
-  const { token, isLoading } = useCSRF();
+  const { isLoading } = useCSRF();
 
   // In local dev, CSRF is disabled — proceed without a token.
   // In production we wait for the bootstrap fetch to complete before
@@ -925,8 +927,14 @@ const OdigosApiAdapter: FC<AdapterProps> = ({ children }) => {
     () => ({
       httpUrl: API.GRAPHQL,
       credentials: (IS_LOCAL ? 'same-origin' : 'include') as 'same-origin' | 'include',
-      // Synchronously read the cached token (resolved before this provider mounts).
-      csrfHeader: (): Record<string, string> => (token ? { 'X-CSRF-Token': token } : {}),
+      // Read the token per request: the kit builds its Apollo client once, so a
+      // token captured here would never change after a refresh.
+      csrfHeader: (): Record<string, string> => {
+        const token = getCurrentCSRFToken();
+        return token ? { [CSRF_HEADER]: token } : {};
+      },
+      // In local dev, CSRF is off, so there is nothing to retry.
+      additionalLinks: IS_LOCAL ? undefined : [csrfRetryLink],
       addTypename: false,
       defaultFetchPolicies: {
         watchQuery: 'cache-and-network' as const,
@@ -934,7 +942,7 @@ const OdigosApiAdapter: FC<AdapterProps> = ({ children }) => {
         mutate: 'network-only' as const,
       },
     }),
-    [token],
+    [],
   );
 
   if (!ready) {
