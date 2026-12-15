@@ -149,7 +149,20 @@ data:
         virtualNodePeerAttributes:
           {{- toYaml .Values.collectorGateway.serviceGraphVirtualNodePeerAttributes | nindent 10 }}
         {{- end }}
-      clusterMetricsEnabled: {{ .Values.collectorGateway.clusterMetricsEnabled }}
+      {{- /* clusterMetricsEnabled is read by an older instrumentor that runs during an upgrade. */}}
+      clusterMetricsEnabled: {{ include "odigos.k8sClusterMetrics.enabled" . }}
+      k8sClusterMetrics:
+        enabled: {{ include "odigos.k8sClusterMetrics.enabled" . }}
+        {{- with .Values.collectorGateway.k8sClusterMetrics }}
+        {{- with .metrics }}
+        metrics:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .resourceAttributes }}
+        resourceAttributes:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- end }}
       {{- with .Values.collectorGateway.httpsProxyAddress }}
       httpsProxyAddress: {{ . }}
       {{- end }}

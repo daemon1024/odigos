@@ -398,6 +398,11 @@ func (in *CollectorsGroupSpec) DeepCopyInto(out *CollectorsGroupSpec) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.K8sClusterMetrics != nil {
+		in, out := &in.K8sClusterMetrics, &out.K8sClusterMetrics
+		*out = new(common.K8sClusterMetricsConfiguration)
+		(*in).DeepCopyInto(*out)
+	}
 	if in.HttpsProxyAddress != nil {
 		in, out := &in.HttpsProxyAddress, &out.HttpsProxyAddress
 		*out = new(string)

@@ -163,13 +163,18 @@ func syncConfigMap(enabledDests *odigosv1.DestinationList, allProcessors *odigos
 	processors := pipeline.FilterAndSortProcessorsByOrderHint(allProcessors, odigosv1.CollectorsGroupRoleClusterGateway)
 
 	odigosConfigExtensionName := k8sconsts.OdigosConfigK8sExtensionType
+	k8sClusterMetrics := gateway.Spec.K8sClusterMetrics
+	if k8sClusterMetrics == nil {
+		// CollectorsGroup written by an older instrumentor, which only sets the deprecated field.
+		k8sClusterMetrics = &odigoscommon.K8sClusterMetricsConfiguration{Enabled: gateway.Spec.ClusterMetricsEnabled}
+	}
 	gatewayOptions := pipelinegen.GatewayConfigOptions{
 		ServiceGraph: odigoscommon.ServiceGraphOptions{
 			Disabled:                  gateway.Spec.ServiceGraphDisabled,
 			ExtraDimensions:           gateway.Spec.ServiceGraphExtraDimensions,
 			VirtualNodePeerAttributes: gateway.Spec.ServiceGraphVirtualNodePeerAttributes,
 		},
-		ClusterMetricsEnabled:     gateway.Spec.ClusterMetricsEnabled,
+		K8sClusterMetrics:         k8sClusterMetrics,
 		OdigosNamespace:           env.GetCurrentNamespace(),
 		OdigosConfigExtensionName: &odigosConfigExtensionName,
 		SamplingSpanAttributes:    gateway.Spec.SpanSamplingAttributes,

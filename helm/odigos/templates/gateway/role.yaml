@@ -16,7 +16,7 @@ rules:
       - get
       - list
       - watch
-{{- if .Values.collectorGateway.clusterMetricsEnabled }}
+{{- if eq (include "odigos.k8sClusterMetrics.enabled" .) "true" }}
   - apiGroups:
     - coordination.k8s.io
     resources:

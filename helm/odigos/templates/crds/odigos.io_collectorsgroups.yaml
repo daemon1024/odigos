@@ -43,8 +43,8 @@ spec:
             properties:
               clusterMetricsEnabled:
                 description: |-
-                  ClusterMetricsEnabled is a feature that allows you to enable the cluster metrics.
-                  It is disabled by default and can be enabled by setting the enabled flag to true.
+                  Deprecated: use K8sClusterMetrics.Enabled.
+                  Still written with the same value, for an older instrumentor that runs during an upgrade.
                 type: boolean
               collectorOwnMetricsPort:
                 description: |-
@@ -68,6 +68,27 @@ spec:
                   for destinations that uses https for exporting data, this value can be used to set the address for an https proxy.
                   when unset or empty, no proxy will be used.
                 type: string
+              k8sClusterMetrics:
+                description: K8sClusterMetrics holds the cluster metrics settings.
+                properties:
+                  enabled:
+                    description: |-
+                      Enabled collects cluster metrics with the k8s_cluster receiver. Disabled by default.
+                      Only takes effect when a metrics destination is configured.
+                    type: boolean
+                  metrics:
+                    additionalProperties:
+                      type: boolean
+                    description: |-
+                      Metrics and ResourceAttributes turn the receiver's metrics and resource attributes on or off by name.
+                      Names not listed keep the receiver's default. A name the receiver doesn't know makes the gateway collector reject its configuration.
+                      https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/receiver/k8sclusterreceiver/documentation.md
+                    type: object
+                  resourceAttributes:
+                    additionalProperties:
+                      type: boolean
+                    type: object
+                type: object
               metrics:
                 description: |-
                   configuration for metrics handling in this collectors group

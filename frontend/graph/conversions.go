@@ -671,10 +671,8 @@ func convertCollectorGatewayToModel(gw *common.CollectorGatewayConfiguration, pc
 	result.MemoryLimiterSpikeLimitMiB = setInt(gw.MemoryLimiterSpikeLimitMiB, "memoryLimiterSpikeLimitMiB")
 	result.GoMemLimitMiB = setInt(gw.GoMemLimitMib, "goMemLimitMiB")
 
-	if gw.ClusterMetricsEnabled != nil {
-		result.ClusterMetricsEnabled = gw.ClusterMetricsEnabled
-		pc.record(p("clusterMetricsEnabled"))
-	}
+	result.ClusterMetricsEnabled = ptrBool(gw.IsK8sClusterMetricsEnabled())
+	pc.record(p("k8sClusterMetrics.enabled"))
 	if gw.HttpsProxyAddress != nil {
 		result.HTTPSProxyAddress = gw.HttpsProxyAddress
 		pc.record(p("httpsProxyAddress"))

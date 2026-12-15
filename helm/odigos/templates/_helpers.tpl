@@ -237,6 +237,16 @@ imagePullSecrets:
 {{- end }}
 {{- end }}
 
+{{/* Returns "true" when k8sClusterMetrics.enabled or the deprecated clusterMetricsEnabled is true, "false" otherwise. */}}
+{{- define "odigos.k8sClusterMetrics.enabled" -}}
+{{- $k8sClusterMetrics := .Values.collectorGateway.k8sClusterMetrics | default dict -}}
+{{- if or $k8sClusterMetrics.enabled .Values.collectorGateway.clusterMetricsEnabled -}}
+true
+{{- else -}}
+false
+{{- end -}}
+{{- end }}
+
 {{/* Returns true when URL templatization live traffic learning is enabled. */}}
 {{- define "cardinalityControl.urlTemplatization.liveTrafficLearning.enabled" -}}
 {{- and .Values.cardinalityControl .Values.cardinalityControl.urlTemplatization .Values.cardinalityControl.urlTemplatization.liveTrafficLearning .Values.cardinalityControl.urlTemplatization.liveTrafficLearning.enabled -}}

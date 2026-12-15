@@ -548,12 +548,39 @@ collectorGateway:
 
   # @schema
   # description: |-
-  #   Cluster Metrics settings
-  #   Cluster Metrics is a feature that allows you to enable the cluster metrics.
-  #   [https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/k8sclusterreceiver]
-  #   It is disabled by default and can be enabled by setting the enabled flag to true.
+  #   Deprecated: use k8sClusterMetrics.enabled instead. Kept for backwards compatibility.
+  #   Cluster metrics are enabled when either this or k8sClusterMetrics.enabled is true.
   # @schema
-  clusterMetricsEnabled: false
+  # clusterMetricsEnabled: false
+
+  # @schema
+  # description: |-
+  #   Cluster metrics collected by the k8s_cluster receiver.
+  #   [https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/receiver/k8sclusterreceiver/documentation.md]
+  # @schema
+  k8sClusterMetrics:
+    # @schema
+    # description: Collect cluster metrics. Requires a metrics destination.
+    # @schema
+    enabled: false
+
+    # @schema
+    # additionalProperties: true
+    # description: |-
+    #   Turn resource attributes on or off by name, for example `k8s.container.status.last_terminated_reason: true`.
+    #   Names not listed keep the receiver's default.
+    #   WARNING: a name the receiver doesn't know makes the gateway collector reject its configuration and fail to start.
+    # @schema
+    resourceAttributes: {}
+
+    # @schema
+    # additionalProperties: true
+    # description: |-
+    #   Turn metrics on or off by name, for example `k8s.container.status.reason: true`.
+    #   Names not listed keep the receiver's default.
+    #   WARNING: a name the receiver doesn't know makes the gateway collector reject its configuration and fail to start.
+    # @schema
+    metrics: {}
 
   # @schema
   # description: |-

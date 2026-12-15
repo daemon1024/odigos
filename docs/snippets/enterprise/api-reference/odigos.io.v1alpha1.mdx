@@ -1146,8 +1146,19 @@ on the node collector's resourcedetection processor.</p>
 <code>bool</code>
 </td>
 <td>
-   <p>ClusterMetricsEnabled is a feature that allows you to enable the cluster metrics.
-It is disabled by default and can be enabled by setting the enabled flag to true.</p>
+   <p>Deprecated: use K8sClusterMetrics.Enabled.
+Still written with the same value, for an older instrumentor that runs during an upgrade.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>k8sClusterMetrics</code> <B>[Required]</B>
+</td>
+<td>
+<a href="https://pkg.go.dev/github.com/odigos-io/odigos/common#K8sClusterMetricsConfiguration"><code>common.K8sClusterMetricsConfiguration</code></a>
+</td>
+<td>
+   <p>K8sClusterMetrics holds the cluster metrics settings.</p>
 </td>
 </tr>
 <tr>

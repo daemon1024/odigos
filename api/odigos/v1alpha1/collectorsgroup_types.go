@@ -187,9 +187,12 @@ type CollectorsGroupSpec struct {
 	// on the node collector's resourcedetection processor.
 	ResourceDetectors *common.ResourceDetectorsConfiguration `json:"resourceDetectors,omitempty"`
 
-	// ClusterMetricsEnabled is a feature that allows you to enable the cluster metrics.
-	// It is disabled by default and can be enabled by setting the enabled flag to true.
+	// Deprecated: use K8sClusterMetrics.Enabled.
+	// Still written with the same value, for an older instrumentor that runs during an upgrade.
 	ClusterMetricsEnabled *bool `json:"clusterMetricsEnabled,omitempty"`
+
+	// K8sClusterMetrics holds the cluster metrics settings.
+	K8sClusterMetrics *common.K8sClusterMetricsConfiguration `json:"k8sClusterMetrics,omitempty"`
 
 	// for destinations that uses https for exporting data, this value can be used to set the address for an https proxy.
 	// when unset or empty, no proxy will be used.

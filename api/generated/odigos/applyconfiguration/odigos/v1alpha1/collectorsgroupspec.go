@@ -58,9 +58,11 @@ type CollectorsGroupSpecApplyConfiguration struct {
 	// ResourceDetectors controls which OpenTelemetry resource detectors are enabled
 	// on the node collector's resourcedetection processor.
 	ResourceDetectors *common.ResourceDetectorsConfiguration `json:"resourceDetectors,omitempty"`
-	// ClusterMetricsEnabled is a feature that allows you to enable the cluster metrics.
-	// It is disabled by default and can be enabled by setting the enabled flag to true.
+	// Deprecated: use K8sClusterMetrics.Enabled.
+	// Still written with the same value, for an older instrumentor that runs during an upgrade.
 	ClusterMetricsEnabled *bool `json:"clusterMetricsEnabled,omitempty"`
+	// K8sClusterMetrics holds the cluster metrics settings.
+	K8sClusterMetrics *common.K8sClusterMetricsConfiguration `json:"k8sClusterMetrics,omitempty"`
 	// for destinations that uses https for exporting data, this value can be used to set the address for an https proxy.
 	// when unset or empty, no proxy will be used.
 	HttpsProxyAddress *string `json:"httpsProxyAddress,omitempty"`
@@ -190,6 +192,14 @@ func (b *CollectorsGroupSpecApplyConfiguration) WithResourceDetectors(value comm
 // If called multiple times, the ClusterMetricsEnabled field is set to the value of the last call.
 func (b *CollectorsGroupSpecApplyConfiguration) WithClusterMetricsEnabled(value bool) *CollectorsGroupSpecApplyConfiguration {
 	b.ClusterMetricsEnabled = &value
+	return b
+}
+
+// WithK8sClusterMetrics sets the K8sClusterMetrics field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the K8sClusterMetrics field is set to the value of the last call.
+func (b *CollectorsGroupSpecApplyConfiguration) WithK8sClusterMetrics(value common.K8sClusterMetricsConfiguration) *CollectorsGroupSpecApplyConfiguration {
+	b.K8sClusterMetrics = &value
 	return b
 }
 

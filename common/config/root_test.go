@@ -223,8 +223,7 @@ func TestCalculateMinimal(t *testing.T) {
 	want := openTestData(t, "testdata/minimal.yaml")
 
 	gatewayOptions := pipelinegen.GatewayConfigOptions{
-		ClusterMetricsEnabled: nil,
-		OdigosNamespace:       "odigos-system",
+		OdigosNamespace: "odigos-system",
 	}
 	config, err, statuses, signals := pipelinegen.GetGatewayConfig(
 		make([]config.ExporterConfigurer, 0),
@@ -243,8 +242,7 @@ func TestCalculate(t *testing.T) {
 	want := openTestData(t, "testdata/debugexporter.yaml")
 
 	gatewayOptions := pipelinegen.GatewayConfigOptions{
-		ClusterMetricsEnabled: nil,
-		OdigosNamespace:       "odigos-system",
+		OdigosNamespace: "odigos-system",
 	}
 	config, err, statuses, signals := pipelinegen.GetGatewayConfig(
 		[]config.ExporterConfigurer{
@@ -267,8 +265,7 @@ func TestCalculate(t *testing.T) {
 func TestCalculateDataStreamAndDestinations(t *testing.T) {
 	want := openTestData(t, "testdata/withdatastream.yaml")
 	gatewayOptions := pipelinegen.GatewayConfigOptions{
-		ClusterMetricsEnabled: nil,
-		OdigosNamespace:       "odigos-system",
+		OdigosNamespace: "odigos-system",
 	}
 	dummyDest := DummyDestination{
 		ID: "dummy",
@@ -307,8 +304,7 @@ func TestCalculateDataStreamMissingSources(t *testing.T) {
 	want := openTestData(t, "testdata/destnosources.yaml")
 
 	gatewayOptions := pipelinegen.GatewayConfigOptions{
-		ClusterMetricsEnabled: nil,
-		OdigosNamespace:       "odigos-system",
+		OdigosNamespace: "odigos-system",
 	}
 	dummyDest := DummyDestination{
 		ID: "dummy",
@@ -629,8 +625,7 @@ func TestCalculateDataStreamMissingDestinatin(t *testing.T) {
 	want := openTestData(t, "testdata/sourcesnodest.yaml")
 
 	gatewayOptions := pipelinegen.GatewayConfigOptions{
-		ClusterMetricsEnabled: nil,
-		OdigosNamespace:       "odigos-system",
+		OdigosNamespace: "odigos-system",
 	}
 	dummyProcessors := []config.ProcessorConfigurer{
 		DummyProcessor{

@@ -345,7 +345,7 @@
       "properties": {
         "clusterMetricsEnabled": {
           "default": "false",
-          "description": "Cluster Metrics settings\nCluster Metrics is a feature that allows you to enable the cluster metrics.\n[https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/k8sclusterreceiver]\nIt is disabled by default and can be enabled by setting the enabled flag to true.",
+          "description": "Deprecated: use k8sClusterMetrics.enabled instead. Kept for backwards compatibility.\nCluster metrics are enabled when either this or k8sClusterMetrics.enabled is true.",
           "required": [],
           "title": "clusterMetricsEnabled"
         },
@@ -366,6 +366,32 @@
           "description": "for destinations that uses https for exporting data, this value can be used to set the address for an https proxy.\nwhen unset or empty, no proxy will be used.\ncan also be set in the Odigos UI (Settings) or from Odigos Central, which take precedence over this value.",
           "required": [],
           "title": "httpsProxyAddress"
+        },
+        "k8sClusterMetrics": {
+          "additionalProperties": false,
+          "description": "Cluster metrics collected by the k8s_cluster receiver.\n[https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/receiver/k8sclusterreceiver/documentation.md]",
+          "properties": {
+            "enabled": {
+              "default": "false",
+              "description": "Collect cluster metrics. Requires a metrics destination.",
+              "required": [],
+              "title": "enabled"
+            },
+            "metrics": {
+              "additionalProperties": true,
+              "description": "Turn metrics on or off by name, for example `k8s.container.status.reason: true`.\nNames not listed keep the receiver's default.\nWARNING: a name the receiver doesn't know makes the gateway collector reject its configuration and fail to start.",
+              "required": [],
+              "title": "metrics"
+            },
+            "resourceAttributes": {
+              "additionalProperties": true,
+              "description": "Turn resource attributes on or off by name, for example `k8s.container.status.last_terminated_reason: true`.\nNames not listed keep the receiver's default.\nWARNING: a name the receiver doesn't know makes the gateway collector reject its configuration and fail to start.",
+              "required": [],
+              "title": "resourceAttributes"
+            }
+          },
+          "required": [],
+          "title": "k8sClusterMetrics"
         },
         "limitCPUm": {
           "default": "1000",

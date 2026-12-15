@@ -16,6 +16,12 @@ Use collectorGateway.traceAggregation.syncWait and collectorGateway.traceAggrega
 Their defaults apply while they are unset.
 {{- end }}{{- end }}{{- end }}
 
+{{- if hasKey .Values.collectorGateway "clusterMetricsEnabled" }}
+
+DEPRECATION: collectorGateway.clusterMetricsEnabled is deprecated.
+Use collectorGateway.k8sClusterMetrics.enabled instead.
+{{- end }}
+
 {{ if and .Values.insights.enabled (include "insights.database.bundled" .) (eq .Values.insights.database.storage.persistence false) }}
 {{- $existingPVC := lookup "v1" "PersistentVolumeClaim" .Release.Namespace "odigos-insights-db" }}
 

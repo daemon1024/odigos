@@ -35,7 +35,7 @@ rules:
       - get
       - list
       - watch
-{{- if .Values.collectorGateway.clusterMetricsEnabled }}
+{{- if eq (include "odigos.k8sClusterMetrics.enabled" .) "true" }}
   # Cluster metrics (k8s_cluster receiver, leader elector)
   - apiGroups:
       - ""

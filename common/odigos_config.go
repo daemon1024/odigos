@@ -261,11 +261,13 @@ type CollectorGatewayConfiguration struct {
 	// ServiceGraph holds all configuration for the service graph connector.
 	ServiceGraph *ServiceGraphOptions `json:"serviceGraph,omitempty"`
 
-	// ClusterMetricsEnabled is a feature that allows you to enable the cluster metrics.
-	// https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/k8sclusterreceiver
-	// It is disabled by default and can be enabled by setting the enabled flag to true.
-	// This feature is only available when metrics destination is configured.
+	// Deprecated: use K8sClusterMetrics.Enabled, and read the value with IsK8sClusterMetricsEnabled.
+	// Still honored when K8sClusterMetrics.Enabled is unset, for configurations written by older charts.
 	ClusterMetricsEnabled *bool `json:"clusterMetricsEnabled,omitempty"`
+
+	// K8sClusterMetrics holds the cluster metrics settings.
+	// https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/receiver/k8sclusterreceiver
+	K8sClusterMetrics *K8sClusterMetricsConfiguration `json:"k8sClusterMetrics,omitempty"`
 
 	// for destinations that uses https for exporting data, this value can be used to set the value for the https proxy.
 	// An empty value means no proxy (it overrides one set in a lower layer, e.g. Helm, when set from the UI or Central).
@@ -290,6 +292,30 @@ type CollectorGatewayConfiguration struct {
 	// TraceAggregation controls how the gateway groups spans into whole traces
 	// before tail sampling and Insights. Unset fields use the processor defaults.
 	TraceAggregation *TraceAggregationConfiguration `json:"traceAggregation,omitempty"`
+}
+
+// +kubebuilder:object:generate=true
+type K8sClusterMetricsConfiguration struct {
+	// Enabled collects cluster metrics with the k8s_cluster receiver. Disabled by default.
+	// Only takes effect when a metrics destination is configured.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Metrics and ResourceAttributes turn the receiver's metrics and resource attributes on or off by name.
+	// Names not listed keep the receiver's default. A name the receiver doesn't know makes the gateway collector reject its configuration.
+	// https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.166.0/receiver/k8sclusterreceiver/documentation.md
+	Metrics            map[string]bool `json:"metrics,omitempty"`
+	ResourceAttributes map[string]bool `json:"resourceAttributes,omitempty"`
+}
+
+// IsK8sClusterMetricsEnabled reports whether cluster metrics are enabled, falling back to the deprecated ClusterMetricsEnabled.
+func (c *CollectorGatewayConfiguration) IsK8sClusterMetricsEnabled() bool {
+	if c == nil {
+		return false
+	}
+	if c.K8sClusterMetrics != nil && c.K8sClusterMetrics.Enabled != nil {
+		return *c.K8sClusterMetrics.Enabled
+	}
+	return c.ClusterMetricsEnabled != nil && *c.ClusterMetricsEnabled
 }
 
 // TraceAggregationConfiguration tunes the gateway's odigosgroupbytrace processor.

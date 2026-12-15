@@ -62,7 +62,7 @@ func getOwnMetricsConfig(odigosConfiguration *common.OdigosConfiguration, allDes
 }
 
 func newClusterCollectorGroup(namespace string, resourcesSettings *odigosv1.CollectorsGroupResourcesSettings,
-	serviceGraph common.ServiceGraphOptions, clusterMetricsEnabled *bool,
+	serviceGraph common.ServiceGraphOptions, k8sClusterMetrics *common.K8sClusterMetricsConfiguration,
 	httpsProxyAddress *string, noProxy []string, nodeSelector *map[string]string, deploymentName string,
 	metricsConfig *odigosv1.CollectorsGroupMetricsCollectionSettings, tailSampling *sampling.TailSamplingConfiguration,
 	dryRun *bool, spanSamplingAttributes *sampling.SpanSamplingAttributesConfiguration,
@@ -83,7 +83,8 @@ func newClusterCollectorGroup(namespace string, resourcesSettings *odigosv1.Coll
 			ServiceGraphDisabled:                  serviceGraph.Disabled,
 			ServiceGraphExtraDimensions:           serviceGraph.ExtraDimensions,
 			ServiceGraphVirtualNodePeerAttributes: serviceGraph.VirtualNodePeerAttributes,
-			ClusterMetricsEnabled:                 clusterMetricsEnabled,
+			ClusterMetricsEnabled:                 k8sClusterMetrics.Enabled,
+			K8sClusterMetrics:                     k8sClusterMetrics,
 			HttpsProxyAddress:                     httpsProxyAddress,
 			NoProxy:                               noProxy,
 			NodeSelector:                          nodeSelector,
@@ -115,11 +116,11 @@ func sync(ctx context.Context, c client.Client, scheme *runtime.Scheme) error {
 		serviceGraph.Disabled = &disabled
 	}
 
-	// default cluster metrics is disabled (clusterMetricsEnabled to false)
-	clusterMetricsEnabled := odigosConfiguration.CollectorGateway.ClusterMetricsEnabled
-	if clusterMetricsEnabled == nil {
-		result := false
-		clusterMetricsEnabled = &result
+	k8sClusterMetricsEnabled := odigosConfiguration.CollectorGateway.IsK8sClusterMetricsEnabled()
+	k8sClusterMetrics := &common.K8sClusterMetricsConfiguration{Enabled: &k8sClusterMetricsEnabled}
+	if cm := odigosConfiguration.CollectorGateway.K8sClusterMetrics; cm != nil {
+		k8sClusterMetrics.Metrics = cm.Metrics
+		k8sClusterMetrics.ResourceAttributes = cm.ResourceAttributes
 	}
 
 	nodeSelector := odigosConfiguration.CollectorGateway.NodeSelector
@@ -154,7 +155,7 @@ func sync(ctx context.Context, c client.Client, scheme *runtime.Scheme) error {
 	// in the future we might want to support a deployment of instrumentations only and allow user
 	// to setup their own collectors, then we would avoid adding the cluster collector by default.
 	clusterCollectorGroup := newClusterCollectorGroup(namespace, resourceSettings,
-		*serviceGraph, clusterMetricsEnabled, odigosConfiguration.CollectorGateway.HttpsProxyAddress,
+		*serviceGraph, k8sClusterMetrics, odigosConfiguration.CollectorGateway.HttpsProxyAddress,
 		noProxy, nodeSelector, deploymentName, ownMetricsConfig, tailSampling, dryRun, spanSamplingAttributes,
 		resolveTraceAggregation(k8slogger.FromContext(ctx), &odigosConfiguration), odigosConfiguration.Profiling.WithoutUi())
 	err = utils.SetOwnerControllerToInstrumentorDeployment(ctx, c, clusterCollectorGroup, scheme)
