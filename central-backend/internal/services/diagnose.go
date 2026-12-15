@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/gin-gonic/gin"
 	"github.com/odigos-io/odigos/central-backend/graph/model"
+	"github.com/odigos-io/odigos/central-backend/internal/consts"
+	websocketserver "github.com/odigos-io/odigos/central-backend/internal/websocket"
 )
 
 // Single diagnose output — replaced on each new prepare (same model as OSS frontend).
@@ -51,18 +55,58 @@ type agentDiagnoseEnvelope struct {
 	} `json:"errors"`
 }
 
+// Odigos UI GraphQL mutation (frontend generateDiagnoseBundle) for Kubernetes
+// clusters. central-proxy gives this operation name a longer timeout than
+// other requests, so keep the name in step with it.
+const generateK8sDiagnoseBundleQuery = `
+mutation GenerateDiagnoseBundle($input: DiagnoseInput, $maxBytes: Int) {
+  generateDiagnoseBundle(input: $input, maxBytes: $maxBytes) {
+    stats {
+      fileCount
+      totalSizeBytes
+      totalSizeHuman
+    }
+    filename
+    contentBase64
+  }
+}
+`
+
+type k8sDiagnoseBundle struct {
+	Stats *struct {
+		FileCount      int    `json:"fileCount"`
+		TotalSizeBytes int    `json:"totalSizeBytes"`
+		TotalSizeHuman string `json:"totalSizeHuman"`
+	} `json:"stats"`
+	Filename      string `json:"filename"`
+	ContentBase64 string `json:"contentBase64"`
+}
+
+// central-proxy answers with the GraphQL data fields and adds the response's
+// errors under data.errors.
+type k8sDiagnoseEnvelope struct {
+	Data *struct {
+		GenerateDiagnoseBundle *k8sDiagnoseBundle `json:"generateDiagnoseBundle"`
+		Errors                 []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	} `json:"data"`
+}
+
 // RemoteFetchFunc matches graph.Query.RemoteFetch for server-side agent calls.
 type RemoteFetchFunc func(ctx context.Context, proxyID string, query string, variables map[string]any) (string, error)
 
-// DiagnoseGraphQL prepares a VM-agent diagnose archive via remoteFetch, caches
-// the bytes for DiagnoseDownload, and returns kit-compatible stats. contentBase64
-// never leaves Central Backend.
+// DiagnoseGraphQL prepares a diagnose archive via remoteFetch, caches the bytes
+// for DiagnoseDownload, and returns kit-compatible stats. contentBase64 never
+// leaves Central Backend. Kubernetes clusters get the Odigos UI's
+// generateDiagnoseBundle; any other platform gets the VM agent's.
 func DiagnoseGraphQL(
 	ctx context.Context,
 	proxyID string,
 	input *model.DiagnoseInput,
 	dryRun *bool,
 	remoteFetch RemoteFetchFunc,
+	platformType consts.PlatformType,
 ) (*model.DiagnoseResponse, error) {
 	includeProfiles := true
 	includeMetrics := true
@@ -101,6 +145,9 @@ func DiagnoseGraphQL(
 	}
 	if remoteFetch == nil {
 		return nil, fmt.Errorf("remote fetch is not configured")
+	}
+	if platformType == consts.PlatformTypeK8s {
+		return diagnoseK8s(ctx, proxyID, input, resp, remoteFetch)
 	}
 
 	raw, err := remoteFetch(ctx, proxyID, generateDiagnoseBundleQuery, map[string]any{
@@ -155,6 +202,92 @@ func DiagnoseGraphQL(
 		TotalSizeHuman: formatDiagnoseBytes(sizeBytes),
 	}
 	return resp, nil
+}
+
+// diagnoseK8s asks a Kubernetes cluster's Odigos UI for the archive inline and
+// caches it like the VM path does.
+func diagnoseK8s(
+	ctx context.Context,
+	proxyID string,
+	input *model.DiagnoseInput,
+	resp *model.DiagnoseResponse,
+	remoteFetch RemoteFetchFunc,
+) (*model.DiagnoseResponse, error) {
+	raw, err := remoteFetch(ctx, proxyID, generateK8sDiagnoseBundleQuery, map[string]any{
+		"input":    input,
+		"maxBytes": diagnoseBundleMaxBytes(websocketserver.MaxMessageSize),
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	var envelope k8sDiagnoseEnvelope
+	if err := json.Unmarshal([]byte(raw), &envelope); err != nil {
+		return nil, fmt.Errorf("failed to parse cluster diagnose response: %w", err)
+	}
+	if envelope.Data != nil && len(envelope.Data.Errors) > 0 {
+		return nil, k8sDiagnoseError(envelope.Data.Errors[0].Message)
+	}
+	if envelope.Data == nil || envelope.Data.GenerateDiagnoseBundle == nil {
+		return nil, fmt.Errorf("cluster returned no diagnose bundle")
+	}
+	bundle := envelope.Data.GenerateDiagnoseBundle
+
+	content, err := base64.StdEncoding.DecodeString(bundle.ContentBase64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid diagnose content encoding: %w", err)
+	}
+	if len(content) == 0 {
+		return nil, fmt.Errorf("empty diagnose bundle")
+	}
+
+	filename := "odigos-diagnose.tar.gz"
+	if base := baseName(bundle.Filename); base != "" {
+		filename = base
+	}
+	storeDiagnoseBundle(content, filename)
+
+	// The cluster reports the uncompressed output, as the in-cluster UI does.
+	resp.Stats = &model.DiagnoseStats{
+		FileCount:      1,
+		TotalSizeBytes: int32(len(content)),
+		TotalSizeHuman: formatDiagnoseBytes(len(content)),
+	}
+	if bundle.Stats != nil && bundle.Stats.FileCount > 0 {
+		resp.Stats = &model.DiagnoseStats{
+			FileCount:      int32(bundle.Stats.FileCount),
+			TotalSizeBytes: int32(bundle.Stats.TotalSizeBytes),
+			TotalSizeHuman: bundle.Stats.TotalSizeHuman,
+		}
+	}
+	return resp, nil
+}
+
+// diagnoseBundleEnvelopeBytes leaves room for the JSON around the archive in
+// the cluster's response message.
+const diagnoseBundleEnvelopeBytes = 64 << 10
+
+// diagnoseBundleMaxBytes is the largest archive a cluster may send back. The
+// archive arrives base64 encoded (4 bytes for every 3) inside one websocket
+// message, and Central drops the cluster's connection on a message over
+// maxMessageSize. So the cluster must refuse a larger archive instead.
+func diagnoseBundleMaxBytes(maxMessageSize int) int {
+	return max((maxMessageSize-diagnoseBundleEnvelopeBytes)/4*3, 1)
+}
+
+// k8sDiagnoseError turns the cluster's error into one the user can act on.
+func k8sDiagnoseError(message string) error {
+	switch {
+	case strings.Contains(message, `Cannot query field "generateDiagnoseBundle"`),
+		strings.Contains(message, `Unknown type "DiagnoseInput"`):
+		return errors.New("this cluster's Odigos version can't send diagnose bundles to Central. Upgrade Odigos in the cluster, or run `odigos diagnose` with the CLI")
+	case strings.Contains(message, "readonly mode"):
+		return errors.New("the cluster's UI is in read-only mode, which blocks diagnose for your role")
+	case strings.Contains(message, "context deadline exceeded"):
+		return errors.New("the cluster didn't finish collecting diagnose data in time. Turn off profiles, or run `odigos diagnose` with the CLI")
+	default:
+		return errors.New(message)
+	}
 }
 
 // DiagnoseDownload streams the last prepared diagnose archive (OSS-compatible).

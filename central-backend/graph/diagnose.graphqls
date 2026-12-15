@@ -1,6 +1,7 @@
 # =====================
 # Diagnose
-# On-demand collection of diagnostic data from a connected proxy (VM agent).
+# On-demand collection of diagnostic data from a connected proxy (a VM agent,
+# or a Kubernetes cluster's Odigos UI through central-proxy).
 # Mirrors the OSS frontend GraphQL diagnose + GET /diagnose/download flow:
 # this query prepares/caches the archive on Central Backend; the browser then
 # downloads via GET /diagnose/download (no Next.js API routes, no base64 in UI).
@@ -28,7 +29,7 @@ type DiagnoseResponse {
 }
 
 extend type Query {
-  # Prepare a diagnose bundle for the given proxy (VM agent via remoteFetch).
+  # Prepare a diagnose bundle for the given proxy via remoteFetch.
   # dryRun skips generation and returns empty stats. On success the archive is
   # cached for GET /diagnose/download.
   diagnose(proxyID: String!, input: DiagnoseInput, dryRun: Boolean): DiagnoseResponse!

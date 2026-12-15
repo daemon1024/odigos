@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/odigos-io/odigos/central-proxy/internal/logger"
 	"github.com/odigos-io/odigos/api/k8sconsts"
@@ -159,5 +160,26 @@ func TestWarnsAgainAfterRecovery(t *testing.T) {
 	captureHeaders(t, c, true) // missing again -> warn
 	if n := strings.Count(logs.String(), `"level":"WARN"`); n != 2 {
 		t.Errorf("warnings = %d, want 2", n)
+	}
+}
+
+func TestRequestTimeoutByOperation(t *testing.T) {
+	cases := []struct {
+		name  string
+		query string
+		want  time.Duration
+	}{
+		{"diagnose mutation", "\nmutation GenerateDiagnoseBundle($input: DiagnoseInput) { generateDiagnoseBundle(input: $input) { filename } }", diagnoseRequestTimeout},
+		{"other mutation", "mutation UpdateToken($token: String!) { updateApiToken(token: $token) }", defaultRequestTimeout},
+		{"named query", "query GetConfig { config { readonly } }", defaultRequestTimeout},
+		{"anonymous query naming the field", "{ generateDiagnoseBundle { filename } }", defaultRequestTimeout},
+		{"operation whose name starts the same", "mutation GenerateDiagnoseBundleV2 { x }", defaultRequestTimeout},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := requestTimeout(tc.query); got != tc.want {
+				t.Errorf("requestTimeout = %s, want %s", got, tc.want)
+			}
+		})
 	}
 }

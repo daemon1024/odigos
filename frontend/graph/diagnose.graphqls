@@ -33,3 +33,20 @@ extend type Query {
   # If dryRun is false, generates the file and returns a download URL
   diagnose(input: DiagnoseInput, dryRun: Boolean): DiagnoseResponse!
 }
+
+# A diagnose archive returned in the response itself, for callers that can't
+# reach GET /diagnose/download (Odigos Central, through central-proxy).
+type DiagnoseBundle {
+  stats: DiagnoseStats!
+  # The archive's file name, e.g. odigos_debug_<timestamp>.tar.gz
+  filename: String!
+  # The tar.gz archive, base64 encoded
+  contentBase64: String!
+}
+
+extend type Mutation {
+  # Collects the same data as `diagnose` into a directory of its own and
+  # returns the tar.gz archive inline. maxBytes caps the compressed archive;
+  # a larger archive fails with an error instead of being returned.
+  generateDiagnoseBundle(input: DiagnoseInput, maxBytes: Int): DiagnoseBundle!
+}

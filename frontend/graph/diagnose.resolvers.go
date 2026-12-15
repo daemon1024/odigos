@@ -11,6 +11,11 @@ import (
 	"github.com/odigos-io/odigos/frontend/services"
 )
 
+// GenerateDiagnoseBundle is the resolver for the generateDiagnoseBundle field.
+func (r *mutationResolver) GenerateDiagnoseBundle(ctx context.Context, input *model.DiagnoseInput, maxBytes *int) (*model.DiagnoseBundle, error) {
+	return services.GenerateDiagnoseBundle(ctx, input, maxBytes)
+}
+
 // Diagnose is the resolver for the diagnose field.
 func (r *queryResolver) Diagnose(ctx context.Context, input *model.DiagnoseInput, dryRun *bool) (*model.DiagnoseResponse, error) {
 	return services.DiagnoseGraphQL(ctx, input, dryRun)

@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/odigos-io/odigos/central-backend/graph/model"
+	"github.com/odigos-io/odigos/central-backend/internal/consts"
 	"github.com/odigos-io/odigos/central-backend/internal/services"
 	"github.com/odigos-io/odigos/central-backend/internal/utils"
 )
@@ -18,5 +19,10 @@ func (r *queryResolver) Diagnose(ctx context.Context, proxyID string, input *mod
 	if err := utils.RequireAuth(ctx); err != nil {
 		return nil, err
 	}
-	return services.DiagnoseGraphQL(ctx, proxyID, input, dryRun, r.RemoteFetch)
+	// Unknown (e.g. not connected) keeps the VM agent's mutation, as before.
+	var platformType consts.PlatformType
+	if r.WebSocketServer != nil {
+		platformType, _ = r.WebSocketServer.GetPlatformType(proxyID)
+	}
+	return services.DiagnoseGraphQL(ctx, proxyID, input, dryRun, r.RemoteFetch, platformType)
 }

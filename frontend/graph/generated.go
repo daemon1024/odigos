@@ -434,6 +434,12 @@ type ComplexityRoot struct {
 		Name        func(childComplexity int) int
 	}
 
+	DiagnoseBundle struct {
+		ContentBase64 func(childComplexity int) int
+		Filename      func(childComplexity int) int
+		Stats         func(childComplexity int) int
+	}
+
 	DiagnoseResponse struct {
 		IncludeMetrics           func(childComplexity int) int
 		IncludeProfiles          func(childComplexity int) int
@@ -2512,6 +2518,7 @@ type ComplexityRoot struct {
 		EnableSourceProfiling               func(childComplexity int, namespace string, kind string, name string) int
 		ExtendInterrogation                 func(childComplexity int, id string, seconds int) int
 		ForcePromoteInsightsService         func(childComplexity int, namespace string, service string) int
+		GenerateDiagnoseBundle              func(childComplexity int, input *model.DiagnoseInput, maxBytes *int) int
 		InterrogationChangeAction           func(childComplexity int, changeID string, action string) int
 		PauseOdigos                         func(childComplexity int) int
 		PersistK8sNamespaces                func(childComplexity int, namespaces []*model.PersistNamespaceItemInput) int
@@ -3165,6 +3172,7 @@ type MutationResolver interface {
 	UpdateDestination(ctx context.Context, id string, destination model.DestinationInput) (*model.Destination, error)
 	DeleteDestination(ctx context.Context, id string, currentStreamName string) (bool, error)
 	TestConnectionForDestination(ctx context.Context, destination model.DestinationInput) (*model.TestConnectionResponse, error)
+	GenerateDiagnoseBundle(ctx context.Context, input *model.DiagnoseInput, maxBytes *int) (*model.DiagnoseBundle, error)
 	UpdateGoOffsets(ctx context.Context, content string) (bool, error)
 	CheckGoOffsetsUpdates(ctx context.Context, content string) (*model.GoOffsetsUpdateCheck, error)
 	PromoteInsightsBaselineClass(ctx context.Context, transactionID string, class model.InsightsDeviationClass) (*model.InsightsPromoteResult, error)
@@ -5042,6 +5050,27 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.DestinationsCategory.Name(childComplexity), true
+
+	case "DiagnoseBundle.contentBase64":
+		if e.complexity.DiagnoseBundle.ContentBase64 == nil {
+			break
+		}
+
+		return e.complexity.DiagnoseBundle.ContentBase64(childComplexity), true
+
+	case "DiagnoseBundle.filename":
+		if e.complexity.DiagnoseBundle.Filename == nil {
+			break
+		}
+
+		return e.complexity.DiagnoseBundle.Filename(childComplexity), true
+
+	case "DiagnoseBundle.stats":
+		if e.complexity.DiagnoseBundle.Stats == nil {
+			break
+		}
+
+		return e.complexity.DiagnoseBundle.Stats(childComplexity), true
 
 	case "DiagnoseResponse.includeMetrics":
 		if e.complexity.DiagnoseResponse.IncludeMetrics == nil {
@@ -14941,6 +14970,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Mutation.ForcePromoteInsightsService(childComplexity, args["namespace"].(string), args["service"].(string)), true
 
+	case "Mutation.generateDiagnoseBundle":
+		if e.complexity.Mutation.GenerateDiagnoseBundle == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_generateDiagnoseBundle_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.GenerateDiagnoseBundle(childComplexity, args["input"].(*model.DiagnoseInput), args["maxBytes"].(*int)), true
+
 	case "Mutation.interrogationChangeAction":
 		if e.complexity.Mutation.InterrogationChangeAction == nil {
 			break
@@ -21090,6 +21131,57 @@ func (ec *executionContext) field_Mutation_forcePromoteInsightsService_argsServi
 	}
 
 	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_generateDiagnoseBundle_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_generateDiagnoseBundle_argsInput(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	arg1, err := ec.field_Mutation_generateDiagnoseBundle_argsMaxBytes(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["maxBytes"] = arg1
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_generateDiagnoseBundle_argsInput(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*model.DiagnoseInput, error) {
+	if _, ok := rawArgs["input"]; !ok {
+		var zeroVal *model.DiagnoseInput
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("input"))
+	if tmp, ok := rawArgs["input"]; ok {
+		return ec.unmarshalODiagnoseInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐDiagnoseInput(ctx, tmp)
+	}
+
+	var zeroVal *model.DiagnoseInput
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_generateDiagnoseBundle_argsMaxBytes(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*int, error) {
+	if _, ok := rawArgs["maxBytes"]; !ok {
+		var zeroVal *int
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("maxBytes"))
+	if tmp, ok := rawArgs["maxBytes"]; ok {
+		return ec.unmarshalOInt2ᚖint(ctx, tmp)
+	}
+
+	var zeroVal *int
 	return zeroVal, nil
 }
 
@@ -34893,6 +34985,146 @@ func (ec *executionContext) fieldContext_DestinationsCategory_items(_ context.Co
 				return ec.fieldContext_DestinationTypesCategoryItem_fields(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type DestinationTypesCategoryItem", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiagnoseBundle_stats(ctx context.Context, field graphql.CollectedField, obj *model.DiagnoseBundle) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiagnoseBundle_stats(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Stats, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.DiagnoseStats)
+	fc.Result = res
+	return ec.marshalNDiagnoseStats2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐDiagnoseStats(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiagnoseBundle_stats(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiagnoseBundle",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "fileCount":
+				return ec.fieldContext_DiagnoseStats_fileCount(ctx, field)
+			case "totalSizeBytes":
+				return ec.fieldContext_DiagnoseStats_totalSizeBytes(ctx, field)
+			case "totalSizeHuman":
+				return ec.fieldContext_DiagnoseStats_totalSizeHuman(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type DiagnoseStats", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiagnoseBundle_filename(ctx context.Context, field graphql.CollectedField, obj *model.DiagnoseBundle) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiagnoseBundle_filename(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Filename, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiagnoseBundle_filename(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiagnoseBundle",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiagnoseBundle_contentBase64(ctx context.Context, field graphql.CollectedField, obj *model.DiagnoseBundle) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiagnoseBundle_contentBase64(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ContentBase64, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiagnoseBundle_contentBase64(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiagnoseBundle",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -97256,6 +97488,69 @@ func (ec *executionContext) fieldContext_Mutation_testConnectionForDestination(c
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_generateDiagnoseBundle(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_generateDiagnoseBundle(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().GenerateDiagnoseBundle(rctx, fc.Args["input"].(*model.DiagnoseInput), fc.Args["maxBytes"].(*int))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.DiagnoseBundle)
+	fc.Result = res
+	return ec.marshalNDiagnoseBundle2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐDiagnoseBundle(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_generateDiagnoseBundle(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "stats":
+				return ec.fieldContext_DiagnoseBundle_stats(ctx, field)
+			case "filename":
+				return ec.fieldContext_DiagnoseBundle_filename(ctx, field)
+			case "contentBase64":
+				return ec.fieldContext_DiagnoseBundle_contentBase64(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type DiagnoseBundle", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_generateDiagnoseBundle_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_updateGoOffsets(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Mutation_updateGoOffsets(ctx, field)
 	if err != nil {
@@ -125037,6 +125332,55 @@ func (ec *executionContext) _DestinationsCategory(ctx context.Context, sel ast.S
 	return out
 }
 
+var diagnoseBundleImplementors = []string{"DiagnoseBundle"}
+
+func (ec *executionContext) _DiagnoseBundle(ctx context.Context, sel ast.SelectionSet, obj *model.DiagnoseBundle) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, diagnoseBundleImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DiagnoseBundle")
+		case "stats":
+			out.Values[i] = ec._DiagnoseBundle_stats(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "filename":
+			out.Values[i] = ec._DiagnoseBundle_filename(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "contentBase64":
+			out.Values[i] = ec._DiagnoseBundle_contentBase64(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var diagnoseResponseImplementors = []string{"DiagnoseResponse"}
 
 func (ec *executionContext) _DiagnoseResponse(ctx context.Context, sel ast.SelectionSet, obj *model.DiagnoseResponse) graphql.Marshaler {
@@ -140494,6 +140838,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "generateDiagnoseBundle":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_generateDiagnoseBundle(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "updateGoOffsets":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_updateGoOffsets(ctx, field)
@@ -146704,6 +147055,20 @@ func (ec *executionContext) marshalNDestinationsCategory2ᚖgithubᚗcomᚋodigo
 		return graphql.Null
 	}
 	return ec._DestinationsCategory(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNDiagnoseBundle2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐDiagnoseBundle(ctx context.Context, sel ast.SelectionSet, v model.DiagnoseBundle) graphql.Marshaler {
+	return ec._DiagnoseBundle(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNDiagnoseBundle2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐDiagnoseBundle(ctx context.Context, sel ast.SelectionSet, v *model.DiagnoseBundle) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._DiagnoseBundle(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNDiagnoseResponse2githubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐDiagnoseResponse(ctx context.Context, sel ast.SelectionSet, v model.DiagnoseResponse) graphql.Marshaler {

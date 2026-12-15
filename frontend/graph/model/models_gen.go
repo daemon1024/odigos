@@ -480,6 +480,12 @@ type DestinationsCategory struct {
 	Items       []*DestinationTypesCategoryItem `json:"items"`
 }
 
+type DiagnoseBundle struct {
+	Stats         *DiagnoseStats `json:"stats"`
+	Filename      string         `json:"filename"`
+	ContentBase64 string         `json:"contentBase64"`
+}
+
 type DiagnoseInput struct {
 	IncludeProfiles          *bool    `json:"includeProfiles,omitempty"`
 	IncludeMetrics           *bool    `json:"includeMetrics,omitempty"`

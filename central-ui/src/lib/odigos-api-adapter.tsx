@@ -1486,12 +1486,13 @@ const operations: OdigosApiOperations = withSourceMutationWorkloadsRefresh(
     // describe
     GET_DESCRIBE_ODIGOS: wrapVersioned<DescribeOdigosData, undefined>(GET_DESCRIBE_ODIGOS),
     GET_DESCRIBE_SOURCE: wrapVersioned<DescribeSourceData, WorkloadId>(GET_DESCRIBE_SOURCE),
-    // VM diagnose via Central Backend GraphQL `diagnose` (server-side remoteFetch +
+    // Diagnose via Central Backend GraphQL `diagnose` (server-side remoteFetch +
     // cache). Kit then GETs /diagnose/download (rewritten to central-backend).
-    // K8s through Central is not wired yet.
+    // Central Backend picks the agent's or the cluster UI's mutation, and returns
+    // an "upgrade Odigos" error for clusters too old to send the archive.
     GET_DIAGNOSE: {
       document: DOWNLOAD_DIAGNOSE as DocumentNode,
-      canRun: (ctx) => ctx.platformType === PlatformType.Vm && !!resolveProxyID(ctx),
+      canRun: (ctx) => (ctx.platformType === PlatformType.Vm || ctx.platformType === PlatformType.K8s) && !!resolveProxyID(ctx),
       transformVariables: (vars, ctx) => ({
         proxyID: resolveProxyID(ctx),
         input: vars?.input ?? {},

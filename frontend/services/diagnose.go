@@ -2,9 +2,12 @@ package services
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,38 +39,11 @@ func DiagnoseGraphQL(
 	input *model.DiagnoseInput,
 	dryRun *bool,
 ) (*model.DiagnoseResponse, error) {
-	ns := env.GetCurrentNamespace()
-
-	// Parse options from input
-	includeProfiles := true
-	includeMetrics := true
-	includeSourceWorkloads := false
-	var sourceWorkloadNamespaces []string
-
-	if input != nil {
-		if input.IncludeProfiles != nil {
-			includeProfiles = *input.IncludeProfiles
-		}
-		if input.IncludeMetrics != nil {
-			includeMetrics = *input.IncludeMetrics
-		}
-		if input.IncludeSourceWorkloads != nil {
-			includeSourceWorkloads = *input.IncludeSourceWorkloads
-		}
-		sourceWorkloadNamespaces = input.SourceWorkloadNamespaces
-		if len(sourceWorkloadNamespaces) > 0 {
-			// If specific namespaces were selected, include source workloads from those namespaces
-			includeSourceWorkloads = true
-		}
-	}
-
-	// Configure options matching the CLI diagnose behavior
-	opts := diagnose.DefaultOptions()
-	opts.OdigosNamespace = ns
-	opts.IncludeProfiles = includeProfiles
-	opts.IncludeMetrics = includeMetrics
-	opts.IncludeSourceWorkloads = includeSourceWorkloads
-	opts.SourceWorkloadNamespaces = sourceWorkloadNamespaces
+	opts := diagnoseOptions(input)
+	includeProfiles := opts.IncludeProfiles
+	includeMetrics := opts.IncludeMetrics
+	includeSourceWorkloads := opts.IncludeSourceWorkloads
+	sourceWorkloadNamespaces := opts.SourceWorkloadNamespaces
 
 	// Generate root directory name
 	rootDir := diagnose.GetRootDir()
@@ -135,7 +111,126 @@ func DiagnoseGraphQL(
 		return nil, fmt.Errorf("failed to create builder root directory: %w", err)
 	}
 
-	// Create diagnose builder (writes to temp directory)
+	if err := collectDiagnose(collectCtx, opts, builderRootDir); err != nil {
+		os.RemoveAll(mainTempDir)
+		return nil, err
+	}
+
+	// Get file stats
+	fileCount, totalSize := countFilesAndSize(mainTempDir)
+
+	return &model.DiagnoseResponse{
+		Stats: &model.DiagnoseStats{
+			FileCount:      fileCount,
+			TotalSizeBytes: int(totalSize),
+			TotalSizeHuman: diagnose.FormatBytes(totalSize),
+		},
+		IncludeProfiles:          includeProfiles,
+		IncludeMetrics:           includeMetrics,
+		IncludeSourceWorkloads:   includeSourceWorkloads,
+		SourceWorkloadNamespaces: sourceWorkloadNamespaces,
+	}, nil
+}
+
+// defaultDiagnoseBundleMaxBytes caps GenerateDiagnoseBundle when the caller
+// doesn't pass maxBytes. Base64 grows the archive by a third, so 24MiB keeps
+// the response under the 32MiB default message limit between central-proxy
+// and Central.
+const defaultDiagnoseBundleMaxBytes = 24 << 20
+
+var errDiagnoseBundleTooLarge = errors.New("diagnose archive is over the size limit")
+
+// GenerateDiagnoseBundle is the GraphQL resolver for generateDiagnoseBundle.
+// It collects the same data as DiagnoseGraphQL, but into a temp directory of
+// its own that it removes when done, and returns the tar.gz archive inline.
+// Callers that can't reach GET /diagnose/download (Central, through
+// central-proxy) use it. It leaves the output that GET /diagnose/download
+// serves untouched, so the two flows don't overwrite each other.
+func GenerateDiagnoseBundle(
+	ctx context.Context,
+	input *model.DiagnoseInput,
+	maxBytes *int,
+) (*model.DiagnoseBundle, error) {
+	limit := defaultDiagnoseBundleMaxBytes
+	if maxBytes != nil && *maxBytes > 0 {
+		limit = *maxBytes
+	}
+	opts := diagnoseOptions(input)
+
+	// Detached from the request for the same reason as DiagnoseGraphQL.
+	collectCtx, collectCancel := diagnose.CollectionContext(ctx)
+	defer collectCancel()
+
+	tempDir, err := os.MkdirTemp("", "odigos-diagnose-bundle")
+	if err != nil {
+		return nil, fmt.Errorf("failed to create temp directory: %w", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	rootDir := diagnose.GetRootDir()
+	builderRootDir := filepath.Join(tempDir, rootDir)
+	if err := os.MkdirAll(builderRootDir, os.ModePerm); err != nil {
+		return nil, fmt.Errorf("failed to create builder root directory: %w", err)
+	}
+
+	if err := collectDiagnose(collectCtx, opts, builderRootDir); err != nil {
+		return nil, err
+	}
+
+	fileCount, totalSize := countFilesAndSize(tempDir)
+
+	var archive bytes.Buffer
+	if err := writeTarGzToWriter(tempDir, &cappedWriter{w: &archive, remaining: limit}); err != nil {
+		if errors.Is(err, errDiagnoseBundleTooLarge) {
+			return nil, fmt.Errorf("the diagnose archive is over the %s limit for this download. Turn off profiles or metrics, select fewer namespaces, or run `odigos diagnose` with the CLI", diagnose.FormatBytes(int64(limit)))
+		}
+		return nil, fmt.Errorf("failed to archive diagnose output: %w", err)
+	}
+
+	return &model.DiagnoseBundle{
+		Stats: &model.DiagnoseStats{
+			FileCount:      fileCount,
+			TotalSizeBytes: int(totalSize),
+			TotalSizeHuman: diagnose.FormatBytes(totalSize),
+		},
+		Filename:      rootDir + ".tar.gz",
+		ContentBase64: base64.StdEncoding.EncodeToString(archive.Bytes()),
+	}, nil
+}
+
+// diagnoseOptions turns the GraphQL input into collection options that match
+// the CLI diagnose behavior.
+func diagnoseOptions(input *model.DiagnoseInput) diagnose.Options {
+	opts := diagnose.DefaultOptions()
+	opts.OdigosNamespace = env.GetCurrentNamespace()
+	opts.IncludeProfiles = true
+	opts.IncludeMetrics = true
+	opts.IncludeSourceWorkloads = false
+	opts.SourceWorkloadNamespaces = nil
+
+	if input == nil {
+		return opts
+	}
+	if input.IncludeProfiles != nil {
+		opts.IncludeProfiles = *input.IncludeProfiles
+	}
+	if input.IncludeMetrics != nil {
+		opts.IncludeMetrics = *input.IncludeMetrics
+	}
+	if input.IncludeSourceWorkloads != nil {
+		opts.IncludeSourceWorkloads = *input.IncludeSourceWorkloads
+	}
+	opts.SourceWorkloadNamespaces = input.SourceWorkloadNamespaces
+	if len(opts.SourceWorkloadNamespaces) > 0 {
+		// If specific namespaces were selected, include source workloads from those namespaces
+		opts.IncludeSourceWorkloads = true
+	}
+	return opts
+}
+
+// collectDiagnose writes the diagnose output under rootDir and reports each
+// stage over SSE for the progress UI.
+func collectDiagnose(ctx context.Context, opts diagnose.Options, rootDir string) error {
 	builder := diagnose.NewBuilder()
 
 	// Send initial SSE with the list of stages that will run (for progress UI).
@@ -171,39 +266,38 @@ func DiagnoseGraphQL(
 	}()
 
 	// Run the diagnose collection
-	if err := diagnose.RunDiagnose(
-		collectCtx,
+	err := diagnose.RunDiagnose(
+		ctx,
 		kube.DefaultClient,
 		kube.DefaultClient.DynamicClient,
 		kube.DefaultClient.Discovery(),
 		kube.DefaultClient.OdigosClient,
 		builder,
-		builderRootDir,
+		rootDir,
 		opts,
 		stageCh,
-	); err != nil {
-		os.RemoveAll(mainTempDir)
-		close(stageCh)
-		<-done
-		return nil, fmt.Errorf("failed to run diagnose: %w", err)
-	}
+	)
 	close(stageCh)
 	<-done
+	if err != nil {
+		return fmt.Errorf("failed to run diagnose: %w", err)
+	}
+	return nil
+}
 
-	// Get file stats
-	fileCount, totalSize := countFilesAndSize(mainTempDir)
+// cappedWriter fails with errDiagnoseBundleTooLarge once more than remaining
+// bytes are written, so an oversized archive is never held in memory in full.
+type cappedWriter struct {
+	w         io.Writer
+	remaining int
+}
 
-	return &model.DiagnoseResponse{
-		Stats: &model.DiagnoseStats{
-			FileCount:      fileCount,
-			TotalSizeBytes: int(totalSize),
-			TotalSizeHuman: diagnose.FormatBytes(totalSize),
-		},
-		IncludeProfiles:          includeProfiles,
-		IncludeMetrics:           includeMetrics,
-		IncludeSourceWorkloads:   includeSourceWorkloads,
-		SourceWorkloadNamespaces: sourceWorkloadNamespaces,
-	}, nil
+func (c *cappedWriter) Write(p []byte) (int, error) {
+	if len(p) > c.remaining {
+		return 0, errDiagnoseBundleTooLarge
+	}
+	c.remaining -= len(p)
+	return c.w.Write(p)
 }
 
 // DiagnoseDownload handles the download of the current diagnose output
@@ -255,14 +349,26 @@ func countFilesAndSize(dir string) (int, int64) {
 	return count, size
 }
 
-// writeTarGzToWriter creates a tar.gz archive from sourceDir and writes it to w
+// writeTarGzToWriter creates a tar.gz archive from sourceDir and writes it to w.
+// It returns the errors of closing the tar and gzip writers too: they flush the
+// archive's last bytes, so a failed close means a truncated archive.
 func writeTarGzToWriter(sourceDir string, w io.Writer) error {
 	gzipWriter := gzip.NewWriter(w)
-	defer gzipWriter.Close()
-
 	tarWriter := tar.NewWriter(gzipWriter)
-	defer tarWriter.Close()
 
+	if err := addDirToTar(sourceDir, tarWriter); err != nil {
+		tarWriter.Close()
+		gzipWriter.Close()
+		return err
+	}
+	if err := tarWriter.Close(); err != nil {
+		gzipWriter.Close()
+		return err
+	}
+	return gzipWriter.Close()
+}
+
+func addDirToTar(sourceDir string, tarWriter *tar.Writer) error {
 	return filepath.Walk(sourceDir, func(file string, fi os.FileInfo, err error) error {
 		if err != nil {
 			return err

@@ -8,16 +8,40 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/odigos-io/odigos/api/k8sconsts"
 	"github.com/odigos-io/odigos/central-proxy/internal/config"
 	"github.com/odigos-io/odigos/central-proxy/internal/logger"
-	"github.com/odigos-io/odigos/api/k8sconsts"
 )
 
 const tokenPathEnvVar = "ODIGOS_UI_TOKEN_PATH"
+
+const (
+	// defaultRequestTimeout bounds a request forwarded to the in-cluster UI.
+	defaultRequestTimeout = 30 * time.Second
+
+	// diagnoseRequestTimeout bounds GenerateDiagnoseBundle, which captures CPU
+	// profiles (10s each) from every Odigos pod and archives the result. It
+	// stays under Central Backend's 2 minute remoteFetch wait, so Central gets
+	// this proxy's error instead of a bare timeout.
+	diagnoseRequestTimeout  = 110 * time.Second
+	diagnoseBundleOperation = "GenerateDiagnoseBundle"
+)
+
+var operationNameRe = regexp.MustCompile(`^\s*(?:query|mutation|subscription)\s+([_A-Za-z][_0-9A-Za-z]*)`)
+
+// requestTimeout picks the deadline for a forwarded document by its operation
+// name: diagnose gets a longer one, everything else the default.
+func requestTimeout(query string) time.Duration {
+	if m := operationNameRe.FindStringSubmatch(query); m != nil && m[1] == diagnoseBundleOperation {
+		return diagnoseRequestTimeout
+	}
+	return defaultRequestTimeout
+}
 
 type GraphQLClient struct {
 	httpClient   *http.Client
@@ -51,8 +75,9 @@ func (g *GraphQLClient) proxyToken() string {
 
 func NewGraphQLClient() *GraphQLClient {
 	return &GraphQLClient{
+		// No client-wide Timeout: ForwardGraphQLRequest sets a deadline per
+		// request (see requestTimeout).
 		httpClient: &http.Client{
-			Timeout: 30 * time.Second,
 			// Never follow redirects: Go would replay the custom admin and token
 			// headers to the redirect target.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -89,6 +114,9 @@ func (g *GraphQLClient) ForwardGraphQLRequest(ctx context.Context, requestId str
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal GraphQL request: %w", err)
 	}
+
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout(query))
+	defer cancel()
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, config.FrontendGraphQLURL(), bytes.NewReader(body))
 	if err != nil {
