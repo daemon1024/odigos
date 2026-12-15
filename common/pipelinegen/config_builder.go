@@ -40,6 +40,7 @@ var defaultServiceGraphPeerAttributes = []string{
 type GatewayConfigOptions struct {
 	ServiceGraph      common.ServiceGraphOptions
 	K8sClusterMetrics *common.K8sClusterMetricsConfiguration
+	K8sEvents         *common.K8sEventsConfiguration
 	OdigosNamespace   string
 
 	// the name of the extension for accessing odigos configurations.
@@ -257,11 +258,15 @@ func CalculateGatewayConfig(
 	// Defaults:
 	// - ServiceGraph.Disabled: assume false (enabled) if nil
 	// - K8sClusterMetrics.Enabled: assume false (disabled) if nil
+	// - K8sEvents.Enabled: assume false (disabled) if nil
 	if tracesEnabled && (gatewayOptions.ServiceGraph.Disabled == nil || !*gatewayOptions.ServiceGraph.Disabled) {
 		insertServiceGraphPipeline(currentConfig, gatewayOptions)
 	}
 	if cm := gatewayOptions.K8sClusterMetrics; metricsEnabled && cm != nil && cm.Enabled != nil && *cm.Enabled {
 		insertK8sClusterMetricsResources(currentConfig, gatewayOptions.OdigosNamespace, gatewayOptions.K8sClusterMetrics)
+	}
+	if ke := gatewayOptions.K8sEvents; logsEnabled && ke != nil && ke.Enabled != nil && *ke.Enabled {
+		insertK8sEventsResources(currentConfig, gatewayOptions.OdigosNamespace)
 	}
 
 	// add the odigos config extension to the config if it is set
@@ -619,15 +624,20 @@ func AddServiceGraphScrapeConfig(c *config.Config) error {
 	return nil
 }
 
-func insertK8sClusterMetricsResources(currentConfig *config.Config, odigosNs string, k8sClusterMetrics *common.K8sClusterMetricsConfiguration) {
-	// setup the leader elector extension, this is to avoid all gateways instances to scrape the cluster metrics at the same time
+func ensureLeaderElector(currentConfig *config.Config, odigosNs string) {
+	if _, exists := currentConfig.Extensions["k8s_leader_elector"]; exists {
+		return
+	}
+	// setup the leader elector extension, this is to avoid all gateways instances to collect cluster-wide data at the same time
 	currentConfig.Extensions["k8s_leader_elector"] = config.GenericMap{
 		"lease_name":      "odigos-gateway-leader",
 		"lease_namespace": odigosNs,
 	}
-
-	// add this to the service.extensions
 	currentConfig.Service.Extensions = append(currentConfig.Service.Extensions, "k8s_leader_elector")
+}
+
+func insertK8sClusterMetricsResources(currentConfig *config.Config, odigosNs string, k8sClusterMetrics *common.K8sClusterMetricsConfiguration) {
+	ensureLeaderElector(currentConfig, odigosNs)
 
 	// setup the k8s_cluster_receiver
 	clusterReceiver := config.GenericMap{
@@ -651,6 +661,23 @@ func insertK8sClusterMetricsResources(currentConfig *config.Config, odigosNs str
 	}
 
 	pipeline.Receivers = append(pipeline.Receivers, "k8s_cluster")
+	currentConfig.Service.Pipelines[rootPipelineName] = pipeline
+}
+
+func insertK8sEventsResources(currentConfig *config.Config, odigosNs string) {
+	ensureLeaderElector(currentConfig, odigosNs)
+
+	currentConfig.Receivers["k8s_events"] = config.GenericMap{
+		"k8s_leader_elector": "k8s_leader_elector",
+	}
+
+	rootPipelineName := GetTelemetryRootPipelineName(common.LogsObservabilitySignal)
+	pipeline, exists := currentConfig.Service.Pipelines[rootPipelineName]
+	if !exists {
+		return
+	}
+
+	pipeline.Receivers = append(pipeline.Receivers, "k8s_events")
 	currentConfig.Service.Pipelines[rootPipelineName] = pipeline
 }
 

@@ -89,6 +89,16 @@ spec:
                       type: boolean
                     type: object
                 type: object
+              k8sEvents:
+                description: K8sEvents holds the Kubernetes Events collection settings.
+                properties:
+                  enabled:
+                    description: |-
+                      Enabled collects Kubernetes Events from all namespaces with the k8s_events receiver and sends them as logs.
+                      Disabled by default. Only takes effect when a logs destination is configured.
+                      https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/receiver/k8seventsreceiver
+                    type: boolean
+                type: object
               metrics:
                 description: |-
                   configuration for metrics handling in this collectors group

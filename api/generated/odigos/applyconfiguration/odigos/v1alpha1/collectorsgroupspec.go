@@ -63,6 +63,8 @@ type CollectorsGroupSpecApplyConfiguration struct {
 	ClusterMetricsEnabled *bool `json:"clusterMetricsEnabled,omitempty"`
 	// K8sClusterMetrics holds the cluster metrics settings.
 	K8sClusterMetrics *common.K8sClusterMetricsConfiguration `json:"k8sClusterMetrics,omitempty"`
+	// K8sEvents holds the Kubernetes Events collection settings.
+	K8sEvents *common.K8sEventsConfiguration `json:"k8sEvents,omitempty"`
 	// for destinations that uses https for exporting data, this value can be used to set the address for an https proxy.
 	// when unset or empty, no proxy will be used.
 	HttpsProxyAddress *string `json:"httpsProxyAddress,omitempty"`
@@ -200,6 +202,14 @@ func (b *CollectorsGroupSpecApplyConfiguration) WithClusterMetricsEnabled(value 
 // If called multiple times, the K8sClusterMetrics field is set to the value of the last call.
 func (b *CollectorsGroupSpecApplyConfiguration) WithK8sClusterMetrics(value common.K8sClusterMetricsConfiguration) *CollectorsGroupSpecApplyConfiguration {
 	b.K8sClusterMetrics = &value
+	return b
+}
+
+// WithK8sEvents sets the K8sEvents field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the K8sEvents field is set to the value of the last call.
+func (b *CollectorsGroupSpecApplyConfiguration) WithK8sEvents(value common.K8sEventsConfiguration) *CollectorsGroupSpecApplyConfiguration {
+	b.K8sEvents = &value
 	return b
 }
 

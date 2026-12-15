@@ -1153,6 +1153,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/internal/healthcheck v
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/healthcheck v0.166.0/go.mod h1:5igmrh4ucZfazeYlCvDOEDoGE2WNBgLQYh/q4DcjFMg=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sconfig v0.166.0 h1:hZC+/unXwkCCep5LwC6f4tS7NxLaJy8PH4RdIDoYnLs=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sconfig v0.166.0/go.mod h1:xy4S7fAV2DXynh3dKD/LcVUXLvKYjKlWqJGQ0StnVAo=
+github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sinventory v0.166.0 h1:jWcWDIwSmGyjOeoC9P6IJSuYI60PRu4hHud3tCIIbWQ=
+github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sinventory v0.166.0/go.mod h1:h3Zm7/l+PQisBbZZDwkMAOIePnHn7bgaVy2pHKySGgA=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sleaderelectortest v0.166.0 h1:h+2LW2jA3f4BMfMxByLhx0LEjax329fLCv+Nm3uZTLE=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/k8sleaderelectortest v0.166.0/go.mod h1:6JPr/E9ykbkQ1KzTreUnmJnEITWEpicEUH4qO6KNwnU=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/kafka v0.166.0 h1:j5qWwkRFfObEnrd6Si5ghlkAoop4Jw8giytV3H8GKL4=
@@ -1267,6 +1269,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/receiver/journaldrecei
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/journaldreceiver v0.166.0/go.mod h1:p85ocvVPXwWQXgBN7B74FRlNFfCR5LC2CRy/VHNs6oE=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/k8sclusterreceiver v0.166.0 h1:nU4PPwCvyfNmO2yGUZC2XXd8Ogs6qMzZu1buq+Y0RJU=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/k8sclusterreceiver v0.166.0/go.mod h1:uhOyePFaA5hFaTR9DCuvKX3nlgLp1LlJkduvNUH4ldQ=
+github.com/open-telemetry/opentelemetry-collector-contrib/receiver/k8seventsreceiver v0.166.0 h1:OE+BLivNYpB+KHAexruvXmfbn3U9UcF+GufwYYzRR4Y=
+github.com/open-telemetry/opentelemetry-collector-contrib/receiver/k8seventsreceiver v0.166.0/go.mod h1:u3EQtLg5TAYoHHAgKgBpKgKvqw7AoHrXl8gjUNYokSo=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kubeletstatsreceiver v0.166.0 h1:JdjNqH0QmbVxodWBXa+5l/0QWcb/WLLq4+Cn9c2HClw=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/kubeletstatsreceiver v0.166.0/go.mod h1:h9/UpCrpQzGWv2CLZv8UYEh8X93PaKCcJiG5cuvMMBk=
 github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver v0.166.0 h1:vqKzeaYiqtkJlquCC7r0t1tfV54gBU0YPbzMme8rSBM=

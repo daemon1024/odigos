@@ -175,6 +175,7 @@ func syncConfigMap(enabledDests *odigosv1.DestinationList, allProcessors *odigos
 			VirtualNodePeerAttributes: gateway.Spec.ServiceGraphVirtualNodePeerAttributes,
 		},
 		K8sClusterMetrics:         k8sClusterMetrics,
+		K8sEvents:                 gateway.Spec.K8sEvents,
 		OdigosNamespace:           env.GetCurrentNamespace(),
 		OdigosConfigExtensionName: &odigosConfigExtensionName,
 		SamplingSpanAttributes:    gateway.Spec.SpanSamplingAttributes,

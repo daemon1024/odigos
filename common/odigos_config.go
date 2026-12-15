@@ -560,6 +560,20 @@ type MetricsSourceConfiguration struct {
 	AgentMetrics *MetricsSourceAgentMetricsConfiguration `json:"agentMetrics,omitempty"`
 }
 
+// +kubebuilder:object:generate=true
+type LogsSourceConfiguration struct {
+	// K8sEvents holds the Kubernetes Events collection settings.
+	K8sEvents *K8sEventsConfiguration `json:"k8sEvents,omitempty"`
+}
+
+// +kubebuilder:object:generate=true
+type K8sEventsConfiguration struct {
+	// Enabled collects Kubernetes Events from all namespaces with the k8s_events receiver and sends them as logs.
+	// Disabled by default. Only takes effect when a logs destination is configured.
+	// https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/receiver/k8seventsreceiver
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
 type OdigosOwnTelemetryConfiguration struct {
 	// if set to true, odigos will not deploy victoriametrics as own metrics store and will not send own metrics to it.
 	MetricsStoreDisabled *bool `json:"metricsStoreDisabled,omitempty"`
@@ -841,6 +855,7 @@ type OdigosConfiguration struct {
 	CheckDeviceHealthBeforeInjection  *bool                       `json:"checkDeviceHealthBeforeInjection,omitempty"`
 	ResourceSizePreset                string                      `json:"resourceSizePreset,omitempty" yaml:"resourceSizePreset"`
 	MetricsSources                    *MetricsSourceConfiguration `json:"metricsSources,omitempty" yaml:"metricsSources"`
+	LogsSources                       *LogsSourceConfiguration    `json:"logsSources,omitempty" yaml:"logsSources"`
 
 	//nolint:lll // AgentsInitContainerResources line is long due to struct tag requirements
 	AgentsInitContainerResources *AgentsInitContainerResources `json:"agentsInitContainerResources,omitempty" yaml:"agentsInitContainerResources"`

@@ -1539,6 +1539,28 @@
       "required": [],
       "title": "logLevel"
     },
+    "logsSources": {
+      "additionalProperties": false,
+      "description": "Logs collected from sources other than instrumented workloads.",
+      "properties": {
+        "k8sEvents": {
+          "additionalProperties": false,
+          "description": "Kubernetes Events (for example failed probes, container kills and back-offs), collected by the gateway with the k8s_events receiver and sent as logs.\n[https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/receiver/k8seventsreceiver]",
+          "properties": {
+            "enabled": {
+              "default": "false",
+              "description": "Collect Kubernetes Events from all namespaces. Requires a logs destination.",
+              "required": [],
+              "title": "enabled"
+            }
+          },
+          "required": [],
+          "title": "k8sEvents"
+        }
+      },
+      "required": [],
+      "title": "logsSources"
+    },
     "metricsSources": {
       "additionalProperties": false,
       "description": "configuration for metrics sources (where odigos collects metrics from)\nonly relevant when a metrics destination is enabled",

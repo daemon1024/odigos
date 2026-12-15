@@ -16,7 +16,7 @@ rules:
       - get
       - list
       - watch
-{{- if eq (include "odigos.k8sClusterMetrics.enabled" .) "true" }}
+{{- if or (eq (include "odigos.k8sClusterMetrics.enabled" .) "true") .Values.logsSources.k8sEvents.enabled }}
   - apiGroups:
     - coordination.k8s.io
     resources:

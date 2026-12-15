@@ -2224,6 +2224,21 @@ metricsSources:
         # @schema
 
 # @schema
+# description: Logs collected from sources other than instrumented workloads.
+# @schema
+logsSources:
+  # @schema
+  # description: |-
+  #   Kubernetes Events (for example failed probes, container kills and back-offs), collected by the gateway with the k8s_events receiver and sent as logs.
+  #   [https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.166.0/receiver/k8seventsreceiver]
+  # @schema
+  k8sEvents:
+    # @schema
+    # description: Collect Kubernetes Events from all namespaces. Requires a logs destination.
+    # @schema
+    enabled: false
+
+# @schema
 # description: |-
 #   Enable automatic Go library offsets updates.
 #   See https://docs.odigos.io/pipeline/golang/ebpf#go-auto-offsets for more details.

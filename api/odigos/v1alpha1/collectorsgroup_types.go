@@ -194,6 +194,9 @@ type CollectorsGroupSpec struct {
 	// K8sClusterMetrics holds the cluster metrics settings.
 	K8sClusterMetrics *common.K8sClusterMetricsConfiguration `json:"k8sClusterMetrics,omitempty"`
 
+	// K8sEvents holds the Kubernetes Events collection settings.
+	K8sEvents *common.K8sEventsConfiguration `json:"k8sEvents,omitempty"`
+
 	// for destinations that uses https for exporting data, this value can be used to set the address for an https proxy.
 	// when unset or empty, no proxy will be used.
 	HttpsProxyAddress *string `json:"httpsProxyAddress,omitempty"`

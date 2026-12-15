@@ -94,3 +94,13 @@ rules:
       - list
       - watch
 {{- end }}
+{{- if .Values.logsSources.k8sEvents.enabled }}
+  # Kubernetes Events (k8s_events receiver)
+  - apiGroups:
+      - ""
+    resources:
+      - events
+    verbs:
+      - list
+      - watch
+{{- end }}
