@@ -28,6 +28,9 @@ type API struct {
 	// registry is the integrations backend catalog (SetIntegrationRegistry);
 	// integration endpoints return 503 until it is wired.
 	registry atomic.Pointer[notify.Registry]
+	// interrogations is set by SetInterrogations; interrogation endpoints
+	// return 503 until it is.
+	interrogations atomic.Pointer[InterrogationsConfig]
 }
 
 // parseTransactionID reads `:transaction_id` from the URL. On a parse error it
@@ -134,7 +137,7 @@ func writeError(c *gin.Context, status int, err error) {
 // switch on, independent of the human message.
 func errorCode(status int) apitypes.ErrorBodyCode {
 	switch status {
-	case http.StatusBadRequest:
+	case http.StatusBadRequest, http.StatusRequestEntityTooLarge:
 		return apitypes.ErrorBodyCodeBadRequest
 	case http.StatusNotFound:
 		return apitypes.ErrorBodyCodeNotFound

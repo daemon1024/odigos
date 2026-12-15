@@ -101,7 +101,7 @@ replicas never migrate and stay not-ready (`SchemaReady`) until the Job has
 finished. Locally, run it yourself before starting the service:
 
 ```sh
-go run ./cmd migrate   # apply migrations
+go run ./cmd migrate   # apply migrations, including the interrogation tables
 go run ./cmd           # start the service
 ```
 

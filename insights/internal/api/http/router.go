@@ -146,6 +146,27 @@ func NewRouter(r repo.Repository, log *commonlogger.OdigosLogger) (*gin.Engine, 
 		v1.POST("/integrations/:integration_id/deliveries/retry", api.retryIntegrationDeliveries)
 		v1.GET("/integrations/:integration_id/attempts", api.listIntegrationAttempts)
 		v1.GET("/findings/deliveries", api.getFindingDeliveries)
+
+		// On-demand interrogations: start a run on a source, follow it, stop
+		// or extend it; the changes runs made to the cluster, across runs.
+		v1.GET("/interrogations", api.listInterrogations)
+		v1.POST("/interrogations", limitInterrogationBody, api.startInterrogation)
+		v1.GET("/interrogations/summary", api.getInterrogationSummary)
+		v1.GET("/interrogations/options", api.getInterrogationOptions)
+		v1.GET("/interrogations/sources", api.listInterrogationSources)
+		v1.GET("/interrogations/sources/transactions", api.listInterrogationSourceTransactions)
+		v1.GET("/interrogations/:interrogation_id", api.getInterrogation)
+		v1.GET("/interrogations/:interrogation_id/events", api.listInterrogationEvents)
+		v1.POST("/interrogations/:interrogation_id/stop", limitInterrogationBody, api.stopInterrogation)
+		v1.POST("/interrogations/:interrogation_id/extend", limitInterrogationBody, api.extendInterrogation)
+		v1.GET("/interrogations/:interrogation_id/changes", api.listInterrogationRunChanges)
+		v1.GET("/interrogation-changes", api.listInterrogationChanges)
+		v1.GET("/interrogation-changes/summary", api.getInterrogationChangesSummary)
+		v1.POST("/interrogation-changes/revert-all", limitInterrogationBody, api.revertAllInterrogationChanges)
+		v1.GET("/interrogation-changes/:change_id", api.getInterrogationChange)
+		v1.POST("/interrogation-changes/:change_id/keep", limitInterrogationBody, api.interrogationChangeAction(repo.ChangeKeep))
+		v1.POST("/interrogation-changes/:change_id/revert", limitInterrogationBody, api.interrogationChangeAction(repo.ChangeRevert))
+		v1.POST("/interrogation-changes/:change_id/remove", limitInterrogationBody, api.interrogationChangeAction(repo.ChangeRemove))
 	}
 
 	return engine, api

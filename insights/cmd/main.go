@@ -1,7 +1,7 @@
 // Command insights is the entrypoint for the odigos-enterprise-insights
 // service. It boots the HTTP API (consumed by the UI) and the OTLP gRPC
 // receiver (fed by the Odigos gateway), both backed by Postgres, and
-// optionally the interrogation call-tree writer (see internal/interrogation).
+// optionally the interrogation feature (see internal/interrogation).
 package main
 
 import (
@@ -14,7 +14,11 @@ import (
 	_ "net/http/pprof"
 	"os"
 	"os/signal"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -29,6 +33,7 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/migrate"
 	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/interrogation"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/runner"
 	"github.com/odigos-io/odigos/insights/internal/leader"
 	"github.com/odigos-io/odigos/insights/internal/metrics"
 	"github.com/odigos-io/odigos/insights/internal/notify"
@@ -59,15 +64,19 @@ const (
 	// quantity such as 8Gi), so the Storage page can report how full it is.
 	envPostgresVolumeSize = "POSTGRES_VOLUME_SIZE"
 
-	// envInterrogationEnabled, when set to any value, turns on the interrogation
-	// call-tree writer, which reads profile stacks from odigos-cache in the
-	// insights namespace. The Helm chart sets it only when
-	// insights.interrogation.enabled is true.
-	envInterrogationEnabled = "INTERROGATION_ENABLED"
-
-	// leaderLease elects the one replica that runs the singleton jobs (findings
-	// notifier, recommendation sweeps, retention). The chart grants leases get/create/update.
+	// leaderLease elects the one replica that runs the singleton jobs: the
+	// findings notifier, recommendation sweeps, retention, and, when enabled,
+	// the interrogation loop. The chart grants leases get/create/update.
 	leaderLease = "odigos-insights-leader"
+
+	// Interrogation feature. The Helm chart sets these only when
+	// insights.interrogation.enabled is true. INTERROGATION_ENABLED, set to any
+	// value, turns on the call-tree writer, which reads profile stacks from
+	// odigos-cache in the insights namespace, the interrogation endpoints and
+	// the leader's interrogation loop and supervisor.
+	envInterrogationEnabled              = "INTERROGATION_ENABLED"
+	envInterrogationLiteLLMMasterKey     = "INTERROGATION_LITELLM_MASTER_KEY"
+	envInterrogationMaxProbesPerWorkload = "INTERROGATION_MAX_PROBES_PER_WORKLOAD"
 )
 
 // getLogLevel reads ODIGOS_LOG_LEVEL, defaulting to "info" when unset.
@@ -99,6 +108,7 @@ func main() {
 		log.Error("missing required env var", "var", envPostgresDSN)
 		os.Exit(1)
 	}
+	icfg := interrogationFromEnv()
 
 	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -132,6 +142,44 @@ func main() {
 	// (see runNotifier below, after the schema is ready).
 	integrationRegistry := sinks.NewRegistry(notify.DefaultDeps())
 	apiHandle.SetIntegrationRegistry(integrationRegistry)
+
+	// Interrogations follow interrogation. Any replica takes a start, stop or
+	// extend, so every replica opens the session store; the writes answer
+	// 503 until it is open. The leader's supervisor uses the same store, and
+	// it is closed on shutdown after the HTTP server.
+	var sessions atomic.Pointer[interrogation.Sessions]
+	// Every replica keeps the open runs in memory, whichever replica started
+	// them, for the trace path to read.
+	var activeInterrogations interrogation.ActiveInterrogations
+	if icfg.enabled {
+		cfg := apihttp.InterrogationsConfig{
+			Enabled:              true,
+			ModelConfigured:      icfg.liteLLMMasterKey != "",
+			MaxProbesPerWorkload: icfg.maxProbesPerWorkload,
+		}
+		apiHandle.SetInterrogations(cfg)
+		go openInterrogationSessions(rootCtx, log, dsn, &sessions, func(s *interrogation.Sessions) {
+			cfg.Sessions = s
+			apiHandle.SetInterrogations(cfg)
+			reloadActive := func(ctx context.Context) error {
+				before := activeInterrogations.IDs()
+				if err := activeInterrogations.Reload(ctx, s); err != nil {
+					return err
+				}
+				if after := activeInterrogations.IDs(); !slices.Equal(before, after) {
+					log.Info("active interrogations changed", "ids", after)
+				}
+				return nil
+			}
+			if err := reloadActive(rootCtx); err != nil {
+				log.Warn("failed to load active interrogations; retrying on the next reload", "error", err)
+			}
+			startSnapshotReloaders(rootCtx, log,
+				snapshotReload{name: "active interrogations", interval: interrogation.ActiveReloadInterval, reload: reloadActive})
+		})
+	} else {
+		apiHandle.SetInterrogations(apihttp.InterrogationsConfig{})
+	}
 
 	httpSrv := &stdhttp.Server{
 		Addr:              httpAddr,
@@ -169,8 +217,9 @@ func main() {
 	}
 
 	eng := engine.New(r, log, learningCfg, alertCfg)
+	eng.SetActiveInterrogations(&activeInterrogations)
 
-	if _, ok := os.LookupEnv(envInterrogationEnabled); ok {
+	if icfg.enabled {
 		redisEndpoint := k8sconsts.OdigosCacheEndpoint(env.GetCurrentNamespace())
 		ic, err := interrogation.Open(redisEndpoint, pg, log)
 		if err != nil {
@@ -205,12 +254,12 @@ func main() {
 		log.Warn("failed to load source versions; until the next reload every source's first tag here counts as its first version", "error", err)
 	}
 
-	go runSnapshotReloader(rootCtx, log,
-		snapshotReload{"learning policies", func(ctx context.Context) error { return learningCfg.Reload(ctx, r) }},
-		snapshotReload{"alert policies", eng.ReloadAlertConfig},
-		snapshotReload{"service guardrails", eng.ReloadGuardrailConfig},
-		snapshotReload{"system settings", eng.ReloadSystemConfig},
-		snapshotReload{"source versions", eng.ReloadVersions},
+	startSnapshotReloaders(rootCtx, log,
+		snapshotReload{name: "learning policies", interval: snapshotReloadInterval, reload: func(ctx context.Context) error { return learningCfg.Reload(ctx, r) }},
+		snapshotReload{name: "alert policies", interval: snapshotReloadInterval, reload: eng.ReloadAlertConfig},
+		snapshotReload{name: "service guardrails", interval: snapshotReloadInterval, reload: eng.ReloadGuardrailConfig},
+		snapshotReload{name: "system settings", interval: snapshotReloadInterval, reload: eng.ReloadSystemConfig},
+		snapshotReload{name: "source versions", interval: snapshotReloadInterval, reload: eng.ReloadVersions},
 	)
 
 	// Engine-backed admin for REST writes.
@@ -234,16 +283,25 @@ func main() {
 		close(sampleWriterDone)
 	}()
 	// Singleton jobs run only on the replica holding the Lease: the findings
-	// notifier (delivering a finding twice is wrong), the recommendation miner
-	// (one miner serves the queued requests and the periodic sweeps; requests
-	// handled on a follower are picked up by the leader's next sweep), and the
-	// retention job that expires old samples and delivery attempts.
-	go runLeaderJobs(rootCtx, log, r, pg, integrationRegistry, eng)
+	// notifier (delivering a finding twice is wrong), the recommendation
+	// miner (one miner serves the queued requests and the periodic sweeps;
+	// requests handled on a follower are picked up by the leader's next sweep),
+	// the retention job that expires old samples and delivery attempts, and the
+	// interrogation loop when that feature is enabled. One campaign covers all of
+	// them. Shutdown waits on leaderDone so the elector releases the lease
+	// before the process exits.
+	leaderDone := make(chan struct{})
+	go func() {
+		defer close(leaderDone)
+		runLeaderJobs(rootCtx, log, r, pg, dsn, icfg, integrationRegistry, eng, sessions.Load)
+	}()
 
 	otlpSrv := otlp.NewServer(otlpAddr, eng, log)
 	otlpErrCh, err := otlpSrv.Start()
 	if err != nil {
 		log.Error("failed to start OTLP server", "error", err)
+		stop()
+		<-leaderDone
 		shutdownHTTP(httpSrv, log)
 		os.Exit(1)
 	}
@@ -271,10 +329,49 @@ func main() {
 	// of both RunBaselineFlusher and RunSampleWriter).
 	otlpSrv.Stop()
 	stopFlusher()
+	// Cancelling the root context stops the leader jobs and releases the lease
+	// so another replica can take over without waiting for it to expire.
+	stop()
 	<-flusherDone
 	<-sampleWriterDone
+	<-leaderDone
 	shutdownHTTP(httpSrv, log)
+	if s := sessions.Load(); s != nil {
+		s.Close()
+	}
 	log.Info("insights service exited")
+}
+
+// interrogationConfig is the interrogation feature's environment, read once
+// at startup.
+type interrogationConfig struct {
+	enabled          bool
+	liteLLMMasterKey string
+	// maxProbesPerWorkload is zero when unset or invalid: the loop's default.
+	maxProbesPerWorkload int
+}
+
+func interrogationFromEnv() interrogationConfig {
+	_, enabled := os.LookupEnv(envInterrogationEnabled)
+	return interrogationConfig{
+		enabled:              enabled,
+		liteLLMMasterKey:     strings.TrimSpace(os.Getenv(envInterrogationLiteLLMMasterKey)),
+		maxProbesPerWorkload: envPositiveInt(os.Getenv(envInterrogationMaxProbesPerWorkload)),
+	}
+}
+
+// envPositiveInt parses v as an int > 0. Empty or invalid values return 0 so
+// callers can fall back to their own default.
+func envPositiveInt(v string) int {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 {
+		return 0
+	}
+	return n
 }
 
 // DB connection retry policy. The backoff grows by dbRetryStep each failed
@@ -362,6 +459,34 @@ func waitForSchemaReady(
 	}
 }
 
+// openInterrogationSessions opens the interrogation session store, retrying
+// with the repository's backoff, stores it in sessions and passes it to
+// opened.
+func openInterrogationSessions(ctx context.Context, log *commonlogger.OdigosLogger, dsn string, sessions *atomic.Pointer[interrogation.Sessions], opened func(*interrogation.Sessions)) {
+	delay := dbRetryInitial
+	var lastLog time.Time
+	for {
+		openCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		s, err := interrogation.OpenSessions(openCtx, dsn)
+		cancel()
+		if err == nil {
+			sessions.Store(s)
+			opened(s)
+			return
+		}
+		if now := time.Now(); lastLog.IsZero() || now.Sub(lastLog) >= dbRetryLogEvery {
+			log.Warn("interrogation session store unavailable", "retry_in", delay.String(), "error", err)
+			lastLog = now
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+		delay = min(delay+dbRetryStep, dbRetryMax)
+	}
+}
+
 // runMigrate applies pending schema migrations and returns a process exit code.
 // It backs the `insights migrate` entrypoint, run once per rollout by the Helm
 // migration Job. Postgres may still be starting, so it retries with the
@@ -409,24 +534,37 @@ func runMigrate() int {
 	}
 }
 
+// snapshotReload is one in-memory snapshot of database state, reloaded every
+// interval.
 type snapshotReload struct {
-	name   string
-	reload func(context.Context) error
+	name     string
+	interval time.Duration
+	reload   func(context.Context) error
 }
 
-// A failed reload keeps that snapshot's previous state.
-func runSnapshotReloader(ctx context.Context, log *commonlogger.OdigosLogger, reloads ...snapshotReload) {
-	ticker := time.NewTicker(30 * time.Second)
+// snapshotReloadInterval is how often the engine's policy snapshots reload.
+const snapshotReloadInterval = 30 * time.Second
+
+// startSnapshotReloaders reloads each snapshot on its own ticker, in its own
+// goroutine, until ctx is done, so a slow snapshot does not delay the others.
+func startSnapshotReloaders(ctx context.Context, log *commonlogger.OdigosLogger, reloads ...snapshotReload) {
+	for _, s := range reloads {
+		go runSnapshotReloader(ctx, log, s)
+	}
+}
+
+// runSnapshotReloader reloads one snapshot every s.interval. A failed reload
+// keeps the snapshot's previous state.
+func runSnapshotReloader(ctx context.Context, log *commonlogger.OdigosLogger, s snapshotReload) {
+	ticker := time.NewTicker(s.interval)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			for _, s := range reloads {
-				if err := s.reload(ctx); err != nil {
-					log.Warn("failed to reload "+s.name+"; keeping previous snapshot", "error", err)
-				}
+			if err := s.reload(ctx); err != nil {
+				log.Warn("failed to reload "+s.name+"; keeping previous snapshot", "error", err)
 			}
 		}
 	}
@@ -434,14 +572,31 @@ func runSnapshotReloader(ctx context.Context, log *commonlogger.OdigosLogger, re
 
 // runLeaderJobs runs the singleton jobs on the replica holding the leader
 // Lease, each in its own goroutine so a long mining sweep never delays a
-// notifier tick. Losing the lease cancels them all. Outside a cluster (no
-// in-cluster credentials) they run unconditionally, which is the local
-// single-process case.
-func runLeaderJobs(ctx context.Context, log *commonlogger.OdigosLogger, r repo.Repository, pg *postgres.Repo, reg *notify.Registry, eng *engine.Engine) {
+// notifier tick or the interrogation loop. Losing the lease cancels them
+// all. Outside a cluster (no in-cluster credentials) they run
+// unconditionally, which is the local single-process case. Interrogation
+// joins the slice when it is enabled. Its call trees, runs and requested
+// probes are stored in the same Postgres as insights.
+func runLeaderJobs(ctx context.Context, log *commonlogger.OdigosLogger, r repo.Repository, pg *postgres.Repo, dsn string, icfg interrogationConfig,
+	reg *notify.Registry, eng *engine.Engine, sessions func() *interrogation.Sessions) {
 	dispatcher := notify.NewDispatcher(r, reg, slog.New(commonlogger.NewSlogHandler("notifier")), leader.Identity(), notify.PollInterval, notify.DefaultOverlap)
 	retentionLog := slog.New(commonlogger.NewSlogHandler("retention"))
 	retention := func(ctx context.Context) { pg.RunRetention(ctx, retentionLog) }
 	jobs := []func(context.Context){dispatcher.Run, eng.RunRecommendationMiner, retention}
+	if icfg.enabled {
+		opts := runner.Options{
+			Log:                  log,
+			PostgresDSN:          dsn,
+			RedisEndpoint:        k8sconsts.OdigosCacheEndpoint(env.GetCurrentNamespace()),
+			CallTreeStore:        pg,
+			LiteLLMMasterKey:     icfg.liteLLMMasterKey,
+			MaxProbesPerWorkload: icfg.maxProbesPerWorkload,
+			Repo:                 r,
+			Sessions:             sessions,
+			Samples:              engine.NewInterrogationSamples(r),
+		}
+		jobs = append(jobs, func(ctx context.Context) { runInterrogationRunner(ctx, log, opts) })
+	}
 	run := func(ctx context.Context) {
 		var wg sync.WaitGroup
 		for _, job := range jobs {
@@ -464,6 +619,26 @@ func runLeaderJobs(ctx context.Context, log *commonlogger.OdigosLogger, r repo.R
 		run(ctx)
 	default:
 		log.Error("leader jobs disabled: leader election unavailable", "error", err)
+	}
+}
+
+// runInterrogationRunner runs the interrogation loop and supervisor until ctx
+// is done, restarting them with the repository's backoff when they stop, so
+// queued runs are not left until the next leadership term.
+func runInterrogationRunner(ctx context.Context, log *commonlogger.OdigosLogger, opts runner.Options) {
+	delay := dbRetryInitial
+	for {
+		err := runner.Run(ctx, opts)
+		if ctx.Err() != nil {
+			return
+		}
+		log.Error("interrogation loop stopped; restarting", "error", err, "retry_in", delay.String())
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(delay):
+		}
+		delay = min(delay+dbRetryStep, dbRetryMax)
 	}
 }
 
