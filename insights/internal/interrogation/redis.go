@@ -348,3 +348,27 @@ func (r *tracesRedis) loadCallTreeStructureNodes(ctx context.Context, key string
 	}
 	return out, nil
 }
+
+// scanCallTreeKeys lists all Redis call tree hash keys via SCAN.
+func (r *tracesRedis) scanCallTreeKeys(ctx context.Context) ([]string, error) {
+	if r == nil || r.rdb == nil {
+		return nil, nil
+	}
+	var (
+		cursor uint64
+		out    []string
+	)
+	match := redisCallTreeKeyPrefix + "*"
+	for {
+		keys, next, err := r.rdb.Scan(ctx, cursor, match, 100).Result()
+		if err != nil {
+			return nil, fmt.Errorf("scan call tree keys: %w", err)
+		}
+		out = append(out, keys...)
+		cursor = next
+		if cursor == 0 {
+			break
+		}
+	}
+	return out, nil
+}
