@@ -52,6 +52,7 @@ import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { mapManagedCollectorInstructions, mapManagedCollectorReport } from '@/graphql/remote/managed-collector';
 import { REVOKE_MANAGED_COLLECTOR_CREDENTIAL } from '@/graphql/remote/managed-collector-credentials';
 import { reportsVmSampling, vmQuery, type VmSelect } from '@/graphql/remote/vm-dialect';
+import { applyVmSettings, mapVmEffectiveConfig, PROFILE_STORE_DESTINATION, resetVmSettings, vmConfigYamls, withProfilingChain, type ProfilingChange } from '@/graphql/remote/vm-settings';
 import { mapVmSamplingRules, planVmNoisyCreate, planVmNoisyDelete, planVmNoisyUpdate, vmSamplingRulesOf, type VmSamplingRule, type VmSamplingWrite } from '@/graphql/remote/vm-sampling';
 import { safeJsonParse, trimVersion } from '@odigos/ui-kit/functions';
 import { isParseableAgentsApiVersion, supportsWorkloadReportRegion } from '@/graphql/remote/utils';
@@ -976,6 +977,99 @@ const wrapVersioned = <TData, TVars>(
 };
 
 // ---------------------------------------------------------------------------
+// VM agent settings.
+//
+// The agent serves its config.yaml as one JSON document and takes it back whole
+// (`updateConfig` merges what it gets, and a boolean it isn't sent turns false),
+// so the Settings page's writes read the config, change it and send it all back,
+// as odictl does. The page's schema is kept in vm-settings. Cloud connectors
+// serve the same documents with a different config and have no Settings page.
+// ---------------------------------------------------------------------------
+
+type VmConfigData = { config?: unknown } | null | undefined;
+
+const vmConfigRead = wrapRemote<VmConfigData, undefined>({}, undefined, { select: (d) => d.GetConfigDocument });
+const vmConfigDefaultsRead = wrapRemote<{ configDefaults?: unknown } | null, undefined>({}, undefined, { select: (d) => d.GetConfigDefaultsDocument });
+const vmConfigUpdate = wrapRemote<unknown, { input: { config: unknown } }>({}, undefined, { select: (d) => d.UpdateConfigDocument });
+const vmDestinationsRead = wrapRemote<{ destinations?: { name: string; type: string }[] } | null, undefined>({}, undefined, { select: (d) => d.GetDestinationsDocument });
+const vmDestinationCreate = wrapRemote<unknown, { input: { name: string; type: string; signals: string[] } }>({}, undefined, { select: (d) => d.CreateDestinationDocument });
+const vmDestinationDelete = wrapRemote<unknown, { input: { name: string } }>({}, undefined, { select: (d) => d.DeleteDestinationDocument });
+const vmProfileCacheClear = wrapRemote<unknown, undefined>({}, undefined, { select: (d) => d.ClearProfileCacheDocument });
+
+// Settings slots run on Kubernetes and on VM agents; a cloud connector has no Settings page.
+const withVmSettings = <TData, TVars>(
+  op: Operation<TData, TVars>,
+  vmRun?: (client: ApolloClient, vars: TVars, ctx: OperationContext) => Promise<{ data?: TData; error?: string }>,
+): Operation<TData, TVars> => ({
+  ...op,
+  canRun: (ctx) => {
+    if (ctx.platformType === PlatformType.Connector) return false;
+    if (ctx.platformType === PlatformType.Vm && vmRun) return !!resolveProxyID(ctx);
+    return op.canRun ? op.canRun(ctx) : true;
+  },
+  ...(vmRun
+    ? {
+        run: async (client: ApolloClient, vars: TVars | undefined, ctx: OperationContext) => {
+          try {
+            if (ctx.platformType === PlatformType.Vm) return await vmRun(client, vars as TVars, ctx);
+            return await runRemoteSingle(client, op, vars, ctx);
+          } catch (err) {
+            return { error: err instanceof Error ? err.message : String(err) };
+          }
+        },
+      }
+    : {}),
+});
+
+const readVmConfig = async (client: ApolloClient, ctx: OperationContext): Promise<unknown> => {
+  const read = await runRemoteSingle(client, vmConfigRead, undefined, ctx);
+  if (read.error || !read.data?.config) throw new Error(read.error ?? 'Could not read the settings from the agent.');
+  return read.data.config;
+};
+
+// Turning profiling on adds the agent's local profile store, which the Profiling page reads, unless it has one; turning
+// it off removes the store and clears its cache. Both as odictl does them.
+const syncVmProfileStore = async (client: ApolloClient, ctx: OperationContext, change: ProfilingChange): Promise<void> => {
+  if (!change) return;
+  const read = await runRemoteSingle(client, vmDestinationsRead, undefined, ctx);
+  if (read.error) throw new Error(`Profiling was saved, but its profile store could not be checked: ${read.error}`);
+  const stores = (read.data?.destinations ?? []).filter((destination) => destination.type === PROFILE_STORE_DESTINATION.type);
+  if (change === 'enabled') {
+    if (stores.length) return;
+    const created = await runRemoteSingle(client, vmDestinationCreate, { input: { ...PROFILE_STORE_DESTINATION, signals: ['PROFILES'] } }, ctx);
+    if (created.error) throw new Error(`Profiling was turned on, but its profile store could not be added: ${created.error}`);
+    return;
+  }
+  for (const store of stores) {
+    const deleted = await runRemoteSingle(client, vmDestinationDelete, { input: { name: store.name } }, ctx);
+    if (deleted.error) throw new Error(`Profiling was turned off, but its profile store could not be removed: ${deleted.error}`);
+  }
+  await runRemoteSingle(client, vmProfileCacheClear, undefined, ctx);
+};
+
+const writeVmConfig = async (client: ApolloClient, ctx: OperationContext, before: unknown, next: Record<string, unknown>, changes: unknown): Promise<void> => {
+  const { config, profiling } = withProfilingChain(before, next, changes);
+  const sent = await runRemoteSingle(client, vmConfigUpdate, { input: { config } }, ctx);
+  if (sent.error) throw new Error(sent.error);
+  await syncVmProfileStore(client, ctx, profiling);
+};
+
+const runVmSettingsUpdate = async (client: ApolloClient, vars: UpdateLocalUiConfigVars, ctx: OperationContext): Promise<{ data?: UpdateLocalUiConfigResult; error?: string }> => {
+  const config = await readVmConfig(client, ctx);
+  await writeVmConfig(client, ctx, config, applyVmSettings(config, vars.config), vars.config);
+  return { data: { updateLocalUiConfig: true } };
+};
+
+const runVmSettingsReset = async (client: ApolloClient, ctx: OperationContext): Promise<{ data?: ResetLocalUiConfigResult; error?: string }> => {
+  const config = await readVmConfig(client, ctx);
+  const defaults = await runRemoteSingle(client, vmConfigDefaultsRead, undefined, ctx);
+  if (defaults.error || !defaults.data?.configDefaults) throw new Error(defaults.error ?? "Could not read the agent's default settings.");
+  const next = resetVmSettings(config, defaults.data.configDefaults);
+  await writeVmConfig(client, ctx, config, next, next);
+  return { data: { resetLocalUiConfigToFactoryDefaults: true } };
+};
+
+// ---------------------------------------------------------------------------
 // VM noisy-operation sampling (agents-api v0.33.0+).
 //
 // A VM agent keeps sampling as `Sampling` instrumentation rules and has no
@@ -1560,16 +1654,29 @@ const operations: OdigosApiOperations = withSourceMutationWorkloadsRefresh(
     }),
     // Wire returns `{ effectiveConfig: { … } }`; the kit's slot is the
     // bare `EffectiveConfig`. Walk the envelope here.
-    GET_EFFECTIVE_CONFIG: wrapVersioned<EffectiveConfig, { id?: string }>(
-      GET_EFFECTIVE_CONFIG,
-      (d) =>
-        (d as { effectiveConfig?: EffectiveConfig; computePlatform?: { effectiveConfig?: EffectiveConfig } })?.effectiveConfig ??
-        (d as { computePlatform?: { effectiveConfig?: EffectiveConfig } })?.computePlatform?.effectiveConfig,
+    // VM: the agent's config.yaml, and the schema of the settings Central may change (see vm-settings).
+    GET_EFFECTIVE_CONFIG: withVmSettings(
+      wrapVersioned<EffectiveConfig, { id?: string }>(
+        GET_EFFECTIVE_CONFIG,
+        (d) =>
+          (d as { effectiveConfig?: EffectiveConfig; computePlatform?: { effectiveConfig?: EffectiveConfig } })?.effectiveConfig ??
+          (d as { computePlatform?: { effectiveConfig?: EffectiveConfig } })?.computePlatform?.effectiveConfig,
+        undefined,
+        { select: (d) => d.GetConfigDocument, transformVariables: () => ({}), transformResult: (data) => mapVmEffectiveConfig((data as VmConfigData)?.config) },
+      ),
     ),
-    GET_CONFIG_YAMLS: wrapVersioned<GetConfigYamlsData, undefined>(GET_CONFIG_YAMLS),
+    GET_CONFIG_YAMLS: withVmSettings(
+      wrapVersioned<GetConfigYamlsData, undefined>(GET_CONFIG_YAMLS, undefined, undefined, {
+        select: (d) => d.GetConfigDocument,
+        transformResult: (data) => ({ configYamls: vmConfigYamls((data as VmConfigData)?.config) }),
+      }),
+    ),
     UPDATE_REMOTE_CONFIG: withRemoteConfigVars(wrapVersioned<UpdateRemoteConfigResult, UpdateRemoteConfigVars>(UPDATE_REMOTE_CONFIG)),
-    UPDATE_LOCAL_UI_CONFIG: wrapVersioned<UpdateLocalUiConfigResult, UpdateLocalUiConfigVars>(UPDATE_LOCAL_UI_CONFIG),
-    RESET_LOCAL_UI_CONFIG_TO_FACTORY_DEFAULTS: wrapVersioned<ResetLocalUiConfigResult, ResetLocalUiConfigVars>(RESET_LOCAL_UI_CONFIG_TO_FACTORY_DEFAULTS),
+    // VM: written to the agent's config.yaml, whole (see runVmSettingsUpdate).
+    UPDATE_LOCAL_UI_CONFIG: withVmSettings(wrapVersioned<UpdateLocalUiConfigResult, UpdateLocalUiConfigVars>(UPDATE_LOCAL_UI_CONFIG), runVmSettingsUpdate),
+    RESET_LOCAL_UI_CONFIG_TO_FACTORY_DEFAULTS: withVmSettings(wrapVersioned<ResetLocalUiConfigResult, ResetLocalUiConfigVars>(RESET_LOCAL_UI_CONFIG_TO_FACTORY_DEFAULTS), (client, _vars, ctx) =>
+      runVmSettingsReset(client, ctx),
+    ),
 
     // describe
     GET_DESCRIBE_ODIGOS: wrapVersioned<DescribeOdigosData, undefined>(GET_DESCRIBE_ODIGOS),

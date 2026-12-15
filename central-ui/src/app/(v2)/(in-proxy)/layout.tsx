@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import styled from 'styled-components';
 import { getNavbarContext, getNavbarIcons } from '@/utils';
 import { CentralHeader } from '@/components';
+import { PlatformType } from '@odigos/ui-kit/types';
 import { reportsVmSampling } from '@/graphql/remote/vm-dialect';
 import { Navbar } from '@odigos/ui-kit/components';
 import { useProxy, useSSE, useTokenTracker } from '@/hooks';
@@ -34,6 +35,8 @@ function Layout({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const { proxyID, proxyName, platformType, odigosVersion, graphqlSchemaVersion } = useProxy();
   const vmSampling = reportsVmSampling(graphqlSchemaVersion, odigosVersion);
+  // A VM agent's settings are read and written through agents-api, which agents that report no schema version predate.
+  const vmSettings = platformType === PlatformType.Vm && !!graphqlSchemaVersion;
 
   return (
     <ErrorBoundary>
@@ -41,7 +44,7 @@ function Layout({ children }: PropsWithChildren) {
       <ViewportColumn $gap={0}>
         <CentralHeader />
         <ContentRow $gap={0}>
-          <Navbar height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname, proxyID, platformType, { vmSampling })} context={getNavbarContext(router, proxyName, platformType)} />
+          <Navbar height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname, proxyID, platformType, { vmSampling, vmSettings })} context={getNavbarContext(router, proxyName, platformType)} />
           {children}
         </ContentRow>
       </ViewportColumn>
