@@ -179,6 +179,11 @@ type Repository interface {
 	// under the TTL). Backs compare / accept / view-trace paths.
 	GetObservationByTrace(ctx context.Context, transactionID int64, traceID string) (Observation, bool, error)
 
+	// GetObservationByReasonAndTrace returns the stored trace including raw
+	// OTLP for a (transaction, sample_reason, trace); ok=false when none is
+	// stored. Lets a reader of many large traces fetch them one at a time.
+	GetObservationByReasonAndTrace(ctx context.Context, transactionID int64, sampleReason, traceID string) (Observation, bool, error)
+
 	// GetLatestObservationByReason returns the newest observation with the given
 	// sample_reason across all transactions; ok=false when none was retained.
 	// Backs guardrail investigate evidence (see GuardrailEvidenceReason).
@@ -404,6 +409,89 @@ type Repository interface {
 
 	// SetNotificationCursor records the notifier's progress. Leader only.
 	SetNotificationCursor(ctx context.Context, cursor NotificationCursor) error
+
+	// ---------- interrogations ----------
+	//
+	// A run is stored as ADK sessions, written by the session store in
+	// internal/interrogation; these are the reads of them and the writes of
+	// the probes a run requested. Any replica may call them unless noted.
+	// Methods that compare with the clock take now from the caller.
+
+	// GetInterrogation returns one run with its change counts at now; ok=false
+	// when unknown.
+	GetInterrogation(ctx context.Context, id string, now time.Time) (Interrogation, bool, error)
+
+	// ListInterrogations returns runs newest first, at most limit, starting
+	// after the run with id before when it is set. An unknown before gives an
+	// empty page.
+	ListInterrogations(ctx context.Context, before string, limit int, now time.Time) ([]Interrogation, error)
+
+	// InterrogationSummary counts the runs open now and sums up every run
+	// kept.
+	InterrogationSummary(ctx context.Context) (InterrogationSummary, error)
+
+	// InterrogationWorkloadHolder returns the open run of a workload
+	// (InterrogationSource.Workload) with its ID, CreatedAt and Started set;
+	// ok=false when it has none.
+	InterrogationWorkloadHolder(ctx context.Context, workload string) (Interrogation, bool, error)
+
+	// ListOpenInterrogations returns every open run with its control session,
+	// oldest first. The leader's supervisor polls it.
+	ListOpenInterrogations(ctx context.Context) ([]OpenInterrogation, error)
+
+	// ListInterrogationEvents returns up to limit items of a run's event log
+	// with a sequence after after; ok=false when the run is unknown.
+	ListInterrogationEvents(ctx context.Context, id string, after int64, limit int) (InterrogationEvents, bool, error)
+
+	// ListInterrogationSources returns the workloads with call-graph evidence,
+	// with their open run and live changes at now.
+	ListInterrogationSources(ctx context.Context, limit int, now time.Time) ([]InterrogationSourceStat, error)
+
+	// ListInterrogationSourceTransactions returns a workload's transactions
+	// that have a call graph, busiest first.
+	ListInterrogationSourceTransactions(ctx context.Context, source InterrogationSource, limit int) ([]InterrogationTransaction, error)
+
+	// GetInterrogationChange returns one stored change with its run; ok=false
+	// when unknown.
+	GetInterrogationChange(ctx context.Context, changeID string) (InterrogationChange, bool, error)
+
+	// ListInterrogationChanges returns every stored change of one run, oldest
+	// first.
+	ListInterrogationChanges(ctx context.Context, interrogationID string) ([]InterrogationChange, error)
+
+	// ListClusterInterrogationChanges returns the changes live at now or still
+	// in a rule, with their runs, soonest expiry first and kept ones last.
+	ListClusterInterrogationChanges(ctx context.Context, limit int, now time.Time) ([]InterrogationChange, error)
+
+	// InterrogationChangesSummary counts the changes live at now.
+	InterrogationChangesSummary(ctx context.Context, now time.Time) (InterrogationChangesSummary, error)
+
+	// KeepInterrogationChange makes a temporary change live at now permanent
+	// and returns it. ok=false when it changed nothing.
+	KeepInterrogationChange(ctx context.Context, changeID, actor string, now time.Time) (InterrogationChange, bool, error)
+
+	// RevertInterrogationChange reverts a temporary change live at now (from
+	// ChangeApproved) or removes a kept one (from ChangeKept), with reason as
+	// its end reason, and returns it. ok=false when it changed nothing.
+	RevertInterrogationChange(ctx context.Context, changeID string, from ChangeDesired, reason ChangeAction, now time.Time) (InterrogationChange, bool, error)
+
+	// RevertAllInterrogationChanges reverts every temporary change live at
+	// now, of one workload unless source is the zero value, and returns how
+	// many.
+	RevertAllInterrogationChanges(ctx context.Context, source InterrogationSource, now time.Time) (int64, error)
+
+	// EndInterrogationChange ends an approved change that never took effect,
+	// with reason as its end reason. An ended change is left as it is.
+	EndInterrogationChange(ctx context.Context, changeID, reason string, now time.Time) error
+
+	// RevertInterrogationProbes reverts one run's changes live at now: a stop
+	// with revert.
+	RevertInterrogationProbes(ctx context.Context, interrogationID string, now time.Time) error
+
+	// RevertStoppedInterrogationProbes reverts the changes live at now of
+	// every closed run whose stop asked for a revert. The leader runs it on
+	// every poll; a repeat changes nothing.
+	RevertStoppedInterrogationProbes(ctx context.Context, now time.Time) (int64, error)
 
 	// ---------- storage health ----------
 

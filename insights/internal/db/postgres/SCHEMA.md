@@ -77,6 +77,16 @@ A flush writes all three tables in one transaction.
 | Table | Key | Merge on write |
 |---|---|---|
 | `interrogation_call_tree_nodes` | `(source_id, transaction_id, sample_type, node_id)` | Insert-if-missing. One row per function node of a transaction's call tree, synced from Redis by each replica as the tree gains nodes. No foreign keys: a tree usually syncs before the baseline flush writes its source and transaction. |
+| `interrogation_requested_probes` | `change_id` | Insert-if-missing, then updated in place. One row per probe a run asked for. The run and the API write the desired state (`state`, `expires_at`, `end_reason`, `kept_by`, `kept_at`); only the leader's reconciler writes what it observed in the rule (`in_rule`, `being_placed`, `being_placed_at`, `place_gen`, `applied_at`, `removed_at`, `block_reason`). `place_gen` fences a reconciler that lost the lease. |
+
+A run has no table of its own: it is two ADK sessions in schema `adk`
+(`adk.sessions`, `adk.events`, plus ADK's `app_states` and `user_states`),
+app `interrogation` for the run and `interrogation.ctl` for its control
+session, both keyed by the run's id. ADK owns the shape of these tables and
+writes them through its session service; the DDL in `000001_initial_schema` is
+what its AutoMigrate creates. Our additions are the indexes: `interrogation_open_workload_idx` (unique, one open run per workload),
+`interrogation_created_idx` (the list, newest first) and
+`events_session_timestamp_idx` (a session's events).
 
 ## Notifications
 
@@ -91,9 +101,11 @@ A flush writes all three tables in one transaction.
 
 The leader runs an hourly retention job instead of per-table TTLs. It deletes
 `relation` samples after 14 days, other samples after
-`system_settings.observation_retention_days`, and delivery attempts after 30
-days, and trims `source_versions` to the 3 newest per source, then records the
-outcome in `maintenance_runs` for the Storage page.
+`system_settings.observation_retention_days`, delivery attempts after 30
+days, and ended interrogations with their ended probes after 30 days (an hour
+for a run closed before it started), and trims `source_versions` to the 3
+newest per source, then records the outcome in `maintenance_runs` for the
+Storage page.
 
 Unset timestamps are stored as the Unix epoch rather than NULL, so the
 GREATEST/LEAST merges and the Go side treat "never" uniformly.

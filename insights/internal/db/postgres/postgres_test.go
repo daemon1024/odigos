@@ -405,6 +405,13 @@ func TestObservationsAndPolicies(t *testing.T) {
 	if string(full.RawOTLP) != "rawbytes" {
 		t.Fatalf("raw_otlp round-trip failed: %q", full.RawOTLP)
 	}
+	byReason, ok, err := r.GetObservationByReasonAndTrace(ctx, txID, "example", obs.TraceID)
+	if err != nil || !ok || string(byReason.RawOTLP) != "rawbytes" {
+		t.Fatalf("get observation by reason and trace: %q ok=%v err=%v", byReason.RawOTLP, ok, err)
+	}
+	if _, ok, err := r.GetObservationByReasonAndTrace(ctx, txID, "relation", obs.TraceID); err != nil || ok {
+		t.Fatalf("get observation of another reason: ok=%v err=%v; want none", ok, err)
+	}
 
 	// Seeded policies present.
 	policies, err := r.ListEnabledPolicies(ctx)

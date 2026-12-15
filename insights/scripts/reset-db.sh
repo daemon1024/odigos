@@ -2,11 +2,12 @@
 #
 # Reset the Odigos Insights service and its bundled Postgres database from scratch.
 #
-# It drops every table in the insights database, re-applies the schema
-# migrations straight from source (internal/db/postgres/migrate/migrations),
-# records the applied version so the Helm migrate Job stays a no-op, and rolls
-# the service. Nothing survives: baselines, observations, anomalies,
-# transactions and the seeded policies are all recreated fresh.
+# It drops every table in the insights database, including the adk schema that
+# holds interrogation sessions, re-applies the schema migrations straight from
+# source (internal/db/postgres/migrate/migrations), records the applied version
+# so the Helm migrate Job stays a no-op, and rolls the service. Nothing
+# survives: baselines, observations, anomalies, transactions, interrogations
+# and the seeded policies are all recreated fresh.
 #
 # Usage:
 #   insights/scripts/reset-db.sh
@@ -41,6 +42,7 @@ kubectl rollout status deploy/"$INSIGHTS_DEPLOY" -n "$NS" --timeout=90s >/dev/nu
 
 echo ">> [2/5] Dropping every table in '$DB'"
 pg <<'SQL'
+DROP SCHEMA IF EXISTS adk CASCADE;
 DO $$
 DECLARE t text;
 BEGIN

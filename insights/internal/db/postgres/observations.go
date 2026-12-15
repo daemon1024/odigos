@@ -110,6 +110,16 @@ func (r *Repo) GetObservationByTrace(ctx context.Context, transactionID int64, t
 		scanObservation, transactionID, traceID)
 }
 
+// GetObservationByReasonAndTrace returns the trace stored for (transaction,
+// sample_reason, trace), raw OTLP included, ok=false when none is. Lets a
+// reader of many large traces fetch them one at a time.
+func (r *Repo) GetObservationByReasonAndTrace(ctx context.Context, transactionID int64, sampleReason, traceID string) (repo.Observation, bool, error) {
+	return queryRow(ctx, r.pool, "get observation by reason and trace",
+		`SELECT `+observationCols+` FROM trace_observations
+		 WHERE transaction_id = $1 AND sample_reason = $2 AND trace_id = $3`,
+		scanObservation, transactionID, sampleReason, traceID)
+}
+
 // GetLatestObservationByReason returns the newest stored observation for a
 // sample_reason across all transactions, ok=false when none was retained. Backs
 // the guardrail evidence view.

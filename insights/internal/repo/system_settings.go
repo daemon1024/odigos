@@ -48,6 +48,11 @@ const (
 	// Fixed evidence caps: one stored trace is enough; occurrences carry the count.
 	AnomalyEvidenceSamplesPerIssue = 1
 	GuardrailEvidenceSamples       = 1
+
+	// InterrogationSamplesPerRound caps the traces kept in one round of an
+	// interrogation, split evenly between the transactions it covers (see
+	// InterrogationSampleReason).
+	InterrogationSamplesPerRound = 100
 )
 
 // TransactionIdentityDimension is one low-cardinality attribute (or built-in
