@@ -336,6 +336,9 @@ jobs:
     needs:
       - resolve-kubernetes-versions
       - build-depot-images
+    # Dependabot PR runs do not receive repository Actions secrets (ODIGOS_E2E_TESTS_API_KEY,
+    # DEPOT_PULL_TOKEN_TEST_IMAGES), so E2E cannot succeed there; merge_group runs full E2E before merge.
+    if: ${{ github.event_name != 'pull_request' || github.actor != 'dependabot[bot]' }}
     # On 4 CPUs, Odigos and the test apps start slowly enough to fail probes and asserts.
     runs-on: depot-ubuntu-24.04-8
     strategy:
@@ -729,8 +732,13 @@ jobs:
       - name: Check platform job results
         env:
           NEEDS: ${{ toJSON(needs) }}
+          DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' }}
         run: |
-          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ "$DEPENDABOT_PR" = "true" ]; then
+            failed=$(jq -r 'to_entries[] | select((.key == "e2e" and .value.result == "skipped") | not) | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          else
+            failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          fi
           if [ -n "$failed" ]; then
             echo "::error::Platform jobs did not succeed:"
             echo "$failed"
