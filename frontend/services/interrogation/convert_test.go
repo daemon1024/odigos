@@ -95,3 +95,17 @@ func TestTransactionIDs(t *testing.T) {
 	_, ok = TransactionIDs([]string{})
 	assert.False(t, ok)
 }
+
+func TestSourcesToModel(t *testing.T) {
+	got := SourcesToModel([]insights.InterrogationPickerSource{
+		{Namespace: "claims-demo", Kind: "Deployment", Name: "claims-intake", Transactions: 6},
+		// Not a K8sResourceKind, so the enum couldn't serialize it.
+		{Namespace: "ns", Kind: "NotAKind", Name: "p", Transactions: 1},
+	})
+	require.Len(t, got, 1)
+	assert.Equal(t, model.K8sWorkloadID{Namespace: "claims-demo", Kind: model.K8sResourceKindDeployment, Name: "claims-intake"}, *got[0].ID)
+	assert.Empty(t, got[0].ContainerName)
+	assert.Equal(t, 6, got[0].TransactionCount)
+
+	assert.NotNil(t, SourcesToModel(nil))
+}

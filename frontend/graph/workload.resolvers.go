@@ -1078,6 +1078,32 @@ func (r *queryResolver) Namespaces(ctx context.Context) ([]*model.K8sNamespace, 
 	return gqlNss, nil
 }
 
+// InterrogationSources is the resolver for the interrogationSources field.
+func (r *queryResolver) InterrogationSources(ctx context.Context) ([]*model.InterrogationSource, error) {
+	// The call trees are built and served by insights; with either feature off there are none.
+	interrogationOn, err := interrogation.IsEnabled(ctx, r.K8sCacheClient)
+	if err != nil {
+		return nil, fmt.Errorf("reading effective config for interrogation: %w", err)
+	}
+	insightsOn, err := insights.IsEnabled(ctx, r.K8sCacheClient)
+	if err != nil {
+		return nil, fmt.Errorf("reading effective config for insights: %w", err)
+	}
+	if !interrogationOn || !insightsOn {
+		return []*model.InterrogationSource{}, nil
+	}
+	client, err := r.insightsClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	sources, err := client.ListInterrogationSources(ctx)
+	if err != nil {
+		return nil, insights.GraphQLError(ctx, err)
+	}
+	return interrogation.SourcesToModel(sources), nil
+}
+
 // K8sNamespace returns K8sNamespaceResolver implementation.
 func (r *Resolver) K8sNamespace() K8sNamespaceResolver { return &k8sNamespaceResolver{r} }
 

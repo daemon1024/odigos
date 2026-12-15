@@ -278,3 +278,17 @@ models:
         resolver: true
       findingDeliveries:
         resolver: true
+      interrogations:
+        resolver: true
+      interrogation:
+        resolver: true
+      interrogationRunChanges:
+        resolver: true
+      interrogationSummary:
+        resolver: true
+      interrogationOptions:
+        resolver: true
+      interrogationChanges:
+        resolver: true
+      interrogationChangesSummary:
+        resolver: true

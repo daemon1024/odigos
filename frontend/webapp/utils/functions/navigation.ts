@@ -3,19 +3,34 @@ import { SVG } from '@odigos/ui-kit/types';
 import { GatedFeature } from '@odigos/ui-kit/constants';
 import { NavbarProps } from '@odigos/ui-kit/components';
 import { AppRouterInstance } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import { InsightsIcon, OverviewIcon, PipelineCollectorIcon, ProfilingIcon, SamplingIcon, ServiceMapIcon, SettingsIcon, UrlTemplatizationIcon } from '@odigos/ui-kit/icons';
+import {
+  InsightsIcon,
+  OverviewIcon,
+  PipelineCollectorIcon,
+  ProfilingIcon,
+  SamplingIcon,
+  SearchIcon,
+  ServiceMapIcon,
+  SettingsIcon,
+  UrlTemplatizationIcon,
+} from '@odigos/ui-kit/icons';
+
+// Pages without their own entry keep their parent's entry selected.
+const SELECTED_ALSO_ON: Record<string, string[]> = {
+  [ROUTES.INTERROGATIONS]: [ROUTES.INTERROGATION_CHANGES],
+};
 
 const getPayloadForIcon = (router: AppRouterInstance, currentPath: string, targetPath: string, label: string, icon: SVG): NavbarProps['icons'][number] => {
   return {
     id: targetPath,
     label,
     icon,
-    selected: currentPath === targetPath,
+    selected: currentPath === targetPath || (SELECTED_ALSO_ON[targetPath] ?? []).includes(currentPath),
     onClick: () => router.push(targetPath),
   };
 };
 
-export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, isEnterprise: boolean) => {
+export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, isEnterprise: boolean, interrogationEnabled?: boolean) => {
   const navIcons: NavbarProps['icons'] = [];
   const add = (path: string, label: string, icon: SVG, place: { group?: string; bottom?: boolean; gatedFeature?: GatedFeature } = {}) =>
     navIcons.push({ ...getPayloadForIcon(router, currentPath, path, label, icon), ...place });
@@ -30,6 +45,10 @@ export const getNavbarIcons = (router: AppRouterInstance, currentPath: string, i
   if (isEnterprise) {
     add(ROUTES.INSIGHTS, 'Insights', InsightsIcon, { group: 'Observe', gatedFeature: GatedFeature.Insights });
     add(ROUTES.PROFILING, 'Profiling', ProfilingIcon, { group: 'Observe', gatedFeature: GatedFeature.Profiling });
+  }
+  // Interrogations have no gated-feature entry yet, so they stay hidden until enabled.
+  if (interrogationEnabled) {
+    add(ROUTES.INTERROGATIONS, 'Interrogations', SearchIcon, { group: 'Observe' });
   }
 
   add(ROUTES.COLLECTORS, 'Collectors', PipelineCollectorIcon, { group: 'Pipeline' });

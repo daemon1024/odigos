@@ -9,6 +9,10 @@ export const ROUTES = {
   SAMPLING: '/sampling',
   PROFILING: '/profiling',
   URL_TEMPLATIZATION: '/url-templatization',
+  INTERROGATIONS: '/interrogations',
+  // Top level, not /interrogations/changes: the static export would put an `interrogations/` directory next to
+  // interrogations.html, and the server would serve the directory for /interrogations.
+  INTERROGATION_CHANGES: '/interrogation-changes',
 
   // legacy routes
   CHOOSE_STREAM: '/choose-stream',

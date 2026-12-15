@@ -13,3 +13,4 @@ export * from './recommendation';
 export * from './token';
 
 export * from './insights-integrations';
+export * from './interrogations';

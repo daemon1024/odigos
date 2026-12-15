@@ -22,3 +22,4 @@ export * from './insights';
 export * from './workload';
 
 export * from './insights-integrations';
+export * from './interrogations';

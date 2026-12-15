@@ -141,6 +141,35 @@ func GraphQLError(ctx context.Context, err error) error {
 	}
 }
 
+// GraphQLErrorWithReason is GraphQLError for an API whose error details carry a
+// typed reason (the interrogations API). The message is the API's own text, and
+// the extensions add `reason` and the whole `details` object, so the UI can act
+// on the reason (link to the run that holds a source, say) without parsing text.
+func GraphQLErrorWithReason(ctx context.Context, err error) error {
+	if err == nil {
+		return nil
+	}
+	extensions := map[string]any{"code": errorCode(err)}
+	message := err.Error()
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		message = apiErr.Message
+		var details map[string]any
+		if len(apiErr.Details) > 0 && json.Unmarshal(apiErr.Details, &details) == nil && len(details) > 0 {
+			if reason, ok := details["reason"].(string); ok && reason != "" {
+				extensions["reason"] = reason
+			}
+			extensions["details"] = details
+		}
+	}
+	return &gqlerror.Error{
+		Err:        err,
+		Message:    message,
+		Path:       graphql.GetPath(ctx),
+		Extensions: extensions,
+	}
+}
+
 func errorCode(err error) string {
 	switch {
 	case errors.Is(err, ErrNotEnabled):

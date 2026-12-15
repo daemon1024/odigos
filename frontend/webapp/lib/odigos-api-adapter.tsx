@@ -79,6 +79,11 @@ import type {
   InsightsTransaction,
   InsightsTransactionStat,
   InstrumentationAgent,
+  Interrogation,
+  InterrogationChange,
+  InterrogationChangesSummary,
+  InterrogationOptions,
+  InterrogationSummary,
   Namespace,
   NodeCollectoInfo,
   PodInfo,
@@ -125,6 +130,19 @@ import {
   GET_WORKLOADS_BY_IDS,
   GET_WORKLOADS_BY_IDS_SLIM,
   GET_INTERROGATION_TRANSACTIONS,
+  GET_INTERROGATION_SOURCES,
+  GET_INTERROGATIONS,
+  GET_INTERROGATION,
+  GET_INTERROGATION_RUN_CHANGES,
+  GET_INTERROGATION_SUMMARY,
+  GET_INTERROGATION_OPTIONS,
+  GET_INTERROGATION_CHANGES,
+  GET_INTERROGATION_CHANGES_SUMMARY,
+  START_INTERROGATION,
+  STOP_INTERROGATION,
+  EXTEND_INTERROGATION,
+  APPLY_INTERROGATION_CHANGE_ACTION,
+  REVERT_ALL_INTERROGATION_CHANGES,
   GET_GATEWAY_INFO,
   GET_GATEWAY_PODS,
   GET_NODE_COLLECTOR_INFO,
@@ -275,12 +293,44 @@ const sanitizeDestinationsResult = (raw: GetDestinationsData | null | undefined)
 // Stable operations map — referentially constant so the kit's runner doesn't
 // rebuild memoized callbacks on every render.
 // PERSIST_SOURCES_AND_NAMESPACES is not in the pinned @odigos/ui-kit types yet; drop the intersection once the kit is bumped.
+// The insights queries answer under a nullable `insights` root.
+const fromInsights = <T,>(raw: unknown, field: string): T | undefined => ((raw as { insights?: Record<string, unknown> | null } | null | undefined)?.insights?.[field] as T | undefined) ?? undefined;
+
 const operations: OdigosApiOperations & { PERSIST_SOURCES_AND_NAMESPACES: { document: DocumentNode } } = {
   // sources / workloads
   GET_WORKLOADS: { document: GET_WORKLOADS },
   GET_WORKLOADS_BY_IDS: { document: GET_WORKLOADS_BY_IDS },
   GET_WORKLOADS_BY_IDS_SLIM: { document: GET_WORKLOADS_BY_IDS_SLIM },
   GET_INTERROGATION_TRANSACTIONS: { document: GET_INTERROGATION_TRANSACTIONS },
+  GET_INTERROGATION_SOURCES: { document: GET_INTERROGATION_SOURCES },
+  // interrogations (the Insights interrogations API) — bare-shape slots; unwrap `insights { … }` and the mutation roots.
+  GET_INTERROGATIONS: { document: GET_INTERROGATIONS, transformResult: (raw: unknown) => fromInsights<Interrogation[]>(raw, 'interrogations') ?? [] },
+  GET_INTERROGATION: { document: GET_INTERROGATION, transformResult: (raw: unknown) => fromInsights<Interrogation | null>(raw, 'interrogation') ?? null },
+  GET_INTERROGATION_RUN_CHANGES: {
+    document: GET_INTERROGATION_RUN_CHANGES,
+    transformResult: (raw: unknown) => fromInsights<InterrogationChange[]>(raw, 'interrogationRunChanges') ?? [],
+  },
+  GET_INTERROGATION_SUMMARY: { document: GET_INTERROGATION_SUMMARY, transformResult: (raw: unknown) => fromInsights<InterrogationSummary>(raw, 'interrogationSummary') },
+  GET_INTERROGATION_OPTIONS: { document: GET_INTERROGATION_OPTIONS, transformResult: (raw: unknown) => fromInsights<InterrogationOptions>(raw, 'interrogationOptions') },
+  GET_INTERROGATION_CHANGES: {
+    document: GET_INTERROGATION_CHANGES,
+    transformResult: (raw: unknown) => fromInsights<InterrogationChange[]>(raw, 'interrogationChanges') ?? [],
+  },
+  GET_INTERROGATION_CHANGES_SUMMARY: {
+    document: GET_INTERROGATION_CHANGES_SUMMARY,
+    transformResult: (raw: unknown) => fromInsights<InterrogationChangesSummary>(raw, 'interrogationChangesSummary'),
+  },
+  START_INTERROGATION: { document: START_INTERROGATION, transformResult: (raw: unknown) => (raw as { startInterrogation?: Interrogation } | null | undefined)?.startInterrogation },
+  STOP_INTERROGATION: { document: STOP_INTERROGATION, transformResult: (raw: unknown) => (raw as { stopInterrogation?: Interrogation } | null | undefined)?.stopInterrogation },
+  EXTEND_INTERROGATION: { document: EXTEND_INTERROGATION, transformResult: (raw: unknown) => (raw as { extendInterrogation?: Interrogation } | null | undefined)?.extendInterrogation },
+  APPLY_INTERROGATION_CHANGE_ACTION: {
+    document: APPLY_INTERROGATION_CHANGE_ACTION,
+    transformResult: (raw: unknown) => (raw as { interrogationChangeAction?: InterrogationChange } | null | undefined)?.interrogationChangeAction,
+  },
+  REVERT_ALL_INTERROGATION_CHANGES: {
+    document: REVERT_ALL_INTERROGATION_CHANGES,
+    transformResult: (raw: unknown) => (raw as { revertAllInterrogationChanges?: number } | null | undefined)?.revertAllInterrogationChanges,
+  },
   GET_SOURCE: { document: GET_SOURCE },
   GET_SOURCE_LIBRARIES: { document: GET_SOURCE_LIBRARIES },
   GET_PEER_SOURCES: { document: GET_PEER_SOURCES },

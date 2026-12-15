@@ -1,0 +1,451 @@
+# On-demand interrogations: the Insights interrogations API (/api/v1/interrogations
+# and /api/v1/interrogation-changes), in the shapes the ui-kit reads.
+#
+# The API's enums are open sets (it may add values without a version bump), so
+# they are Strings here; the kit keeps the known values with a fallback. 64-bit
+# ids (transaction ids) are Strings as well. Every field is a passthrough of the
+# REST field of the same name in camelCase.
+
+type InterrogationBudget {
+  maxProbes: Int!
+  "As requested; extensions are in Interrogation.extendedSeconds."
+  timeLimitSeconds: Int!
+  maxRounds: Int!
+}
+
+type InterrogationTrigger {
+  kind: String!
+  "Who started it, for display; absent when empty."
+  actor: String
+}
+
+type InterrogationStop {
+  requestedAt: String!
+  "keep or revert."
+  changes: String!
+  actor: String
+}
+
+type InterrogationScopeTransaction {
+  transactionId: String!
+  operation: String!
+  kind: String!
+  selectedBy: String!
+}
+
+type InterrogationWait {
+  reason: String!
+  since: String!
+  deadlineAt: String
+}
+
+type InterrogationProgress {
+  "Current round, 1-based; 0 before the first."
+  round: Int!
+  maxRounds: Int!
+  "The node the run is in; absent before the leader picked it up and after the end."
+  node: String
+  wait: InterrogationWait
+}
+
+type InterrogationAnswer {
+  "What the summary and reasons don't say, mostly caveats; the whole answer when there's no summary. May be empty."
+  text: String!
+  "The conclusion in one sentence. Absent when the model gave none."
+  summary: String
+  "What the summary rests on, at most 5, most important first. Absent when the model gave none."
+  reasons: [InterrogationAnswerReason!]
+  "0..100, the model's own number."
+  certainty: Int!
+  final: Boolean!
+  round: Int!
+  updatedAt: String!
+}
+
+type InterrogationChangeCounts {
+  total: Int!
+  live: Int!
+  reverting: Int!
+  reverted: Int!
+  expired: Int!
+  failed: Int!
+  denied: Int!
+  nextExpiryAt: String
+}
+
+type InterrogationUsage {
+  rounds: Int!
+  durationSeconds: Int!
+  probesUsed: Int!
+  maxProbes: Int!
+  modelCalls: Int!
+  inputTokens: Int!
+  outputTokens: Int!
+  model: String
+}
+
+type InterrogationRoundNode {
+  name: String!
+  state: String!
+  visits: Int!
+  enteredAt: String!
+  leftAt: String
+}
+
+"What a reading of the call graphs in scope found."
+type InterrogationCallGraphReading {
+  transactions: Int!
+  functions: Int!
+  edges: Int!
+  newEdges: Int!
+}
+
+type InterrogationAnswerReason {
+  text: String!
+  "measured: rests on what the probes or the entry spans measured. inferred: the model's reasoning from the call graph or elimination."
+  basis: String!
+  "The run's changes on the functions it cites (ids of Interrogation.changes)."
+  changeIds: [String!]!
+  "The scope's transactions whose timings it cites."
+  transactionIds: [String!]!
+}
+
+type InterrogationModelReply {
+  text: String!
+  summary: String
+  reasons: [InterrogationAnswerReason!]
+  certainty: Int!
+  done: Boolean!
+}
+
+type InterrogationRound {
+  round: Int!
+  state: String!
+  outcome: String
+  final: Boolean!
+  startedAt: String!
+  endedAt: String
+  nodes: [InterrogationRoundNode!]!
+  observed: InterrogationCallGraphReading
+  reply: InterrogationModelReply
+  "Change ids proposed this round, accepted or denied."
+  proposed: [String!]!
+  "Change ids that reached the cluster this round."
+  applied: [String!]!
+  observedAfter: InterrogationCallGraphReading
+  """
+  The entry timings of the scope's transactions that had requests, from the
+  traces stored for the round. Absent when nothing was measured.
+  """
+  timings: [InterrogationTransactionTimings!]
+}
+
+"What the entry spans of a transaction measured in a window. Times are milliseconds."
+type InterrogationTransactionTimings {
+  transactionId: String!
+  windowSeconds: Int!
+  requests: Int!
+  "Requests whose entry span errored or answered 5xx."
+  errors: Int!
+  avgMs: Float!
+  "An upper bound within a factor of 2. Absent below 20 requests."
+  p95Ms: Float
+  maxMs: Float!
+  "Mean spans of the application in a request."
+  avgSpans: Float!
+  "Mean time in a request outside every probed function."
+  uncoveredAvgMs: Float!
+}
+
+type InterrogationErrorCount {
+  message: String!
+  count: Int!
+}
+
+"What a probe's spans measured in the transactions in scope. Times are milliseconds."
+type InterrogationChangeMeasured {
+  "From the round's first applied probe to measuredAt."
+  windowSeconds: Int!
+  measuredAt: String!
+  "Of the sampled requests: 0 when none of them called the function."
+  spans: Int!
+  "Spans with status error."
+  errors: Int!
+  avgMs: Float!
+  "An upper bound within a factor of 2. Absent below 20 spans."
+  p95Ms: Float
+  maxMs: Float!
+  "Mean time outside probed callees."
+  selfAvgMs: Float!
+  "Up to 3 status messages of the errored spans, as the application wrote them."
+  topErrors: [InterrogationErrorCount!]!
+}
+
+"""
+A change as its run reports it, with what it measured. Its actions and who
+kept it come from interrogationRunChanges.
+"""
+type InterrogationRunChange {
+  id: String!
+  "Absent until observe read the change's spans, and when none could be read."
+  measured: InterrogationChangeMeasured
+}
+
+type Interrogation {
+  id: String!
+  "INT- and the first 8 hex characters of the id; a label, not a key."
+  displayId: String!
+  title: String!
+  source: K8sWorkloadId!
+  goal: String!
+  question: String!
+  transactionIds: [String!]!
+  "Empty is a read-only run."
+  allowChanges: [String!]!
+  budget: InterrogationBudget!
+  trigger: InterrogationTrigger!
+  status: String!
+  "Empty while the run is open."
+  endReason: String!
+  error: String
+  createdAt: String!
+  startedAt: String
+  deadlineAt: String
+  extendedSeconds: Int
+  endedAt: String
+  stop: InterrogationStop
+  scope: [InterrogationScopeTransaction!]!
+  progress: InterrogationProgress!
+  certainty: Int
+  changeCounts: InterrogationChangeCounts!
+  usage: InterrogationUsage!
+  lastSequence: Int!
+  "Absent in the list."
+  answer: InterrogationAnswer
+  "Absent in the list."
+  rounds: [InterrogationRound!]
+  "Absent in the list. The run's changes, denied proposals included, with what each measured."
+  changes: [InterrogationRunChange!]
+}
+
+type InterrogationProbe {
+  language: String!
+  className: String
+  methodName: String
+  packageName: String
+  functionName: String
+  receiverName: String
+  receiverMethodName: String
+  signature: String
+}
+
+"The interrogation that made a change, enough for a row. Absent once the run aged out."
+type InterrogationChangeRef {
+  id: String!
+  displayId: String!
+  title: String!
+  status: String!
+  round: Int!
+  trigger: InterrogationTrigger!
+}
+
+type InterrogationChange {
+  id: String!
+  interrogationId: String!
+  interrogation: InterrogationChangeRef
+  source: K8sWorkloadId!
+  round: Int!
+  target: String!
+  probe: InterrogationProbe
+  state: String!
+  lifetime: String!
+  reason: String!
+  category: String
+  checks: [String!]!
+  denyReason: String
+  blockReason: String
+  "The actions valid right now: keep, revert, remove, undo."
+  actions: [String!]!
+  proposedAt: String!
+  appliedAt: String
+  expiresAt: String
+  keptAt: String
+  keptBy: String
+  endedAt: String
+  endReason: String
+}
+
+type InterrogationChangesByKind {
+  kind: String!
+  live: Int!
+}
+
+type InterrogationChangesBySource {
+  source: K8sWorkloadId!
+  language: String!
+  live: Int!
+  "Live interrogation changes on the workload."
+  probes: Int!
+  "The per-workload cap over every rule."
+  maxProbes: Int!
+}
+
+type InterrogationChangesSummary {
+  live: Int!
+  temporary: Int!
+  permanent: Int!
+  byKind: [InterrogationChangesByKind!]!
+  nextExpiryAt: String
+  nextExpiryChangeId: String
+  bySource: [InterrogationChangesBySource!]!
+}
+
+type InterrogationModelUsage {
+  calls: Int!
+  inputTokens: Int!
+  outputTokens: Int!
+  model: String!
+  gateway: String!
+}
+
+type InterrogationSummary {
+  queued: Int!
+  "Running and stopping."
+  running: Int!
+  runningSources: [K8sWorkloadId!]!
+  total: Int!
+  concluded: Int!
+  avgRounds: Float
+  avgDurationSeconds: Int
+  changes: InterrogationChangesSummary!
+  modelUsage: InterrogationModelUsage!
+}
+
+type InterrogationOption {
+  value: String!
+  "False: the API rejects it as not supported yet."
+  supported: Boolean!
+  default: Boolean!
+}
+
+"A question of a goal that code answers."
+type InterrogationCase {
+  "Send it as `case` when starting a run."
+  id: String!
+  goal: String!
+  "The case in the user's words."
+  question: String!
+}
+
+"A rule a run can pick its transactions by when none is selected."
+type InterrogationScopeByOption {
+  "Send it as `scopeBy` when starting a run: `slowest` or `call_graph`."
+  value: String!
+  "Preselect it when the run starts with a case."
+  defaultWithCase: Boolean!
+  "Preselect it when the run starts with a typed question."
+  defaultWithQuestion: Boolean!
+}
+
+type InterrogationBudgetOption {
+  supported: Boolean!
+  default: Int
+  min: Int
+  max: Int
+  choices: [Int!]!
+}
+
+type InterrogationBudgetOptions {
+  maxProbes: InterrogationBudgetOption!
+  maxAddedSpansPerMin: InterrogationBudgetOption!
+  timeLimitSeconds: InterrogationBudgetOption!
+}
+
+type InterrogationExtendOptions {
+  defaultSeconds: Int!
+  "The ceiling for the time limit plus extensions."
+  maxTotalSeconds: Int!
+}
+
+type InterrogationOptions {
+  "False: every other interrogation operation answers not enabled."
+  enabled: Boolean!
+  "False: no model is configured. A run must name a case, so the free-text question is disabled."
+  modelConfigured: Boolean!
+  goals: [InterrogationOption!]!
+  "The questions code answers, to offer as presets."
+  cases: [InterrogationCase!]!
+  changeKinds: [InterrogationOption!]!
+  "Empty from an Insights that predates the rules: hide the control."
+  scopeBy: [InterrogationScopeByOption!]!
+  budget: InterrogationBudgetOptions!
+  maxRounds: Int!
+  extend: InterrogationExtendOptions!
+  maxOpen: Int!
+  maxTransactionIds: Int!
+}
+
+extend type Insights {
+  """
+  Interrogations, newest first, without answer and rounds. The server keeps 30
+  days. For the next page pass `before` = the id of the last one; a page shorter
+  than `limit` (default 50, at most 200) is the last.
+  """
+  interrogations(limit: Int, before: String): [Interrogation!]!
+  "One interrogation with its answer and rounds. Safe to poll every 2-3 s while it is open."
+  interrogation(id: String!): Interrogation
+  "Every change of one run in any state, oldest first, denied proposals included."
+  interrogationRunChanges(id: String!): [InterrogationChange!]!
+  "Counters for the list page and the nav badge."
+  interrogationSummary: InterrogationSummary!
+  "The start form's option sets, defaults and limits, and whether interrogations are enabled."
+  interrogationOptions: InterrogationOptions!
+  """
+  The changes in the cluster now (requested, blocked, active, reverting) across
+  runs: soonest expiry first, permanent ones last.
+  """
+  interrogationChanges(limit: Int): [InterrogationChange!]!
+  "Totals of the live changes, by kind and by source."
+  interrogationChangesSummary: InterrogationChangesSummary!
+}
+
+input InterrogationBudgetInput {
+  maxProbes: Int
+  timeLimitSeconds: Int
+}
+
+input StartInterrogationInput {
+  source: K8sWorkloadIdInput!
+  goal: String
+  "One of the options' cases. Such a run is not routed and calls no model unless the case cannot be answered."
+  case: String
+  "Empty: the goal's default question."
+  question: String
+  "From the source's transactions; empty lets the run pick."
+  transactionIds: [String!]
+  "One of the options' scopeBy values: how the run picks its transactions. Ignored when transactionIds names any."
+  scopeBy: String
+  "Kinds of change the run may make; empty or absent is a read-only run."
+  allowChanges: [String!]
+  budget: InterrogationBudgetInput
+}
+
+extend type Mutation {
+  """
+  Start an interrogation; it comes back queued. Errors carry the API's reason in
+  extensions.reason (source_busy, at_capacity, no_evidence, not_supported_yet,
+  invalid_argument, not_enabled, not_ready) and its details in extensions.details.
+  """
+  startInterrogation(input: StartInterrogationInput!): Interrogation!
+  """
+  Stop a run. With revertChanges its temporary changes are removed now; otherwise
+  they stay until they expire. On an ended run, revertChanges still reverts them.
+  """
+  stopInterrogation(id: String!, revertChanges: Boolean): Interrogation!
+  "Move a run's deadline, and its temporary changes' expiry, later by `seconds`."
+  extendInterrogation(id: String!, seconds: Int!): Interrogation!
+  "Run one of a change's actions (keep, revert, remove, undo); its `actions` says which are valid."
+  interrogationChangeAction(changeId: String!, action: String!): InterrogationChange!
+  "End every live temporary change, on one source or across the cluster. Returns how many ended."
+  revertAllInterrogationChanges(source: K8sWorkloadIdInput): Int!
+}

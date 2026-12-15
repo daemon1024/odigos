@@ -81,3 +81,22 @@ func optionalString(value string) *string {
 	}
 	return &value
 }
+
+// SourcesToModel converts insights' workloads with call trees to GraphQL models.
+// Insights counts transactions per workload, so ContainerName is empty. Rows
+// whose kind is not a known K8sResourceKind are dropped, since the enum could
+// not be serialized.
+func SourcesToModel(sources []insights.InterrogationPickerSource) []*model.InterrogationSource {
+	out := make([]*model.InterrogationSource, 0, len(sources))
+	for _, s := range sources {
+		kind := model.K8sResourceKind(s.Kind)
+		if !kind.IsValid() {
+			continue
+		}
+		out = append(out, &model.InterrogationSource{
+			ID:               &model.K8sWorkloadID{Namespace: s.Namespace, Kind: kind, Name: s.Name},
+			TransactionCount: s.Transactions,
+		})
+	}
+	return out
+}

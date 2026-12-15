@@ -81,6 +81,16 @@ func OidcMiddleware(ctx context.Context) gin.HandlerFunc {
 			return
 		}
 		c.Set("uid", idToken.Subject)
+		var claims struct {
+			Email             string `json:"email"`
+			PreferredUsername string `json:"preferred_username"`
+			Name              string `json:"name"`
+		}
+		// A token whose claims don't decode still signs the user in; it only
+		// leaves the actor as the subject.
+		_ = idToken.Claims(&claims)
+		actor := services.OidcActor(claims.Email, claims.PreferredUsername, claims.Name, idToken.Subject)
+		c.Request = c.Request.WithContext(services.WithActor(c.Request.Context(), actor))
 		c.Next()
 	}
 }

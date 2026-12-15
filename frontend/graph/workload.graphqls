@@ -760,8 +760,28 @@ type K8sNamespace {
   workloads: [K8sWorkload!]!
 }
 
+"""
+A workload that has interrogation call trees.
+"""
+type InterrogationSource {
+  id: K8sWorkloadId!
+  """
+  Empty: insights counts transactions per workload, across its containers.
+  """
+  containerName: String!
+  """
+  Distinct transactions with a call tree in this workload.
+  """
+  transactionCount: Int!
+}
+
 extend type Query {
   workloads(filter: WorkloadFilter): [K8sWorkload!]!
   workloadsByIds(ids: [K8sWorkloadIdInput!]!): [K8sWorkload!]!
   namespaces: [K8sNamespace!]!
+  """
+  Workloads that have interrogation call trees, from insights. Empty when interrogation
+  or insights is disabled.
+  """
+  interrogationSources: [InterrogationSource!]!
 }
