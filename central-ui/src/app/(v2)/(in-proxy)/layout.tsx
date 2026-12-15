@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import styled from 'styled-components';
 import { getNavbarContext, getNavbarIcons } from '@/utils';
 import { CentralHeader } from '@/components';
+import { reportsVmSampling } from '@/graphql/remote/vm-dialect';
 import { Navbar } from '@odigos/ui-kit/components';
 import { useProxy, useSSE, useTokenTracker } from '@/hooks';
 import { ErrorBoundary, FlexColumn, FlexRow } from '@odigos/ui-kit/components';
@@ -31,7 +32,8 @@ const ContentRow = styled(FlexRow)`
 function Layout({ children }: PropsWithChildren) {
   const router = useRouter();
   const pathname = usePathname();
-  const { proxyID, proxyName, platformType } = useProxy();
+  const { proxyID, proxyName, platformType, odigosVersion, graphqlSchemaVersion } = useProxy();
+  const vmSampling = reportsVmSampling(graphqlSchemaVersion, odigosVersion);
 
   return (
     <ErrorBoundary>
@@ -39,7 +41,7 @@ function Layout({ children }: PropsWithChildren) {
       <ViewportColumn $gap={0}>
         <CentralHeader />
         <ContentRow $gap={0}>
-          <Navbar height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname, proxyID, platformType)} context={getNavbarContext(router, proxyName, platformType)} />
+          <Navbar height='calc(100vh - 60px)' icons={getNavbarIcons(router, pathname, proxyID, platformType, { vmSampling })} context={getNavbarContext(router, proxyName, platformType)} />
           {children}
         </ContentRow>
       </ViewportColumn>

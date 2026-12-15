@@ -1,7 +1,7 @@
 import { print, type DocumentNode } from 'graphql';
 import { LATEST_DIALECT_VERSION, resolveDialect } from '@odigos/vmagent-api-apollo-client/registry';
 import type { OperationContext } from '@odigos/ui-kit/contexts';
-import { isParseableAgentsApiVersion, supportsTypedActionsAndRules } from '@/graphql/remote/utils';
+import { isParseableAgentsApiVersion, supportsSamplingRules, supportsTypedActionsAndRules } from '@/graphql/remote/utils';
 
 // VM dialect resolution for the central-ui REMOTE_FETCH path.
 //
@@ -67,4 +67,12 @@ export const LEGACY_AGENT_UPGRADE_MESSAGE = 'This VM agent is too old to create,
 
 export const assertAgentCanWriteActionsAndRules = (ctx: OperationContext | undefined): void => {
   if (ctx && isLegacyActionsAndRulesSchema(ctx)) throw new Error(LEGACY_AGENT_UPGRADE_MESSAGE);
+};
+
+// Whether a VM agent has the Sampling page: its schema version (or, on agents that predate one, its agent version)
+// reaches agents-api v0.33.0. Local builds that report no parseable version get the newest dialect, which has it.
+export const reportsVmSampling = (schemaVersion: string | undefined, version: string | undefined): boolean => {
+  const reported = schemaVersion ?? version;
+  if (!reported) return false;
+  return supportsSamplingRules(isParseableAgentsApiVersion(reported) ? reported : LATEST_DIALECT_VERSION);
 };

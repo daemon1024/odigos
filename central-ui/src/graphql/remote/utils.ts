@@ -72,6 +72,9 @@ export const supportsDestinationDisabled = (schemaVersion: string): boolean =>
 export const supportsDestinationTestConnection = (schemaVersion: string): boolean =>
   isParseableAgentsApiVersion(schemaVersion) && atLeastMinor(schemaVersion, 37);
 
+// Noisy-operation sampling (instrumentation rules of type `Sampling`) landed in agents-api v0.33.0 (vm-agent v0.1.116).
+export const supportsSamplingRules = (schemaVersion: string): boolean => atLeastMinor(schemaVersion, 33);
+
 // Region side-channel.
 //
 // Cloud connectors key source identity on name+kind+REGION and reject a create

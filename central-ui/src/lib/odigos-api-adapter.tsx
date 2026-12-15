@@ -51,7 +51,8 @@ import { buildProxyVersions, targetProxyContext, type ProxyVersion, type Targeta
 import { GraphQLWsLink } from '@apollo/client/link/subscriptions';
 import { mapManagedCollectorInstructions, mapManagedCollectorReport } from '@/graphql/remote/managed-collector';
 import { REVOKE_MANAGED_COLLECTOR_CREDENTIAL } from '@/graphql/remote/managed-collector-credentials';
-import { vmQuery, type VmSelect } from '@/graphql/remote/vm-dialect';
+import { reportsVmSampling, vmQuery, type VmSelect } from '@/graphql/remote/vm-dialect';
+import { mapVmSamplingRules, planVmNoisyCreate, planVmNoisyDelete, planVmNoisyUpdate, vmSamplingRulesOf, type VmSamplingRule, type VmSamplingWrite } from '@/graphql/remote/vm-sampling';
 import { safeJsonParse, trimVersion } from '@odigos/ui-kit/functions';
 import { isParseableAgentsApiVersion, supportsWorkloadReportRegion } from '@/graphql/remote/utils';
 import { mapVmRuleTypesToOptions } from '@/graphql/remote/vm-rule-types';
@@ -104,12 +105,14 @@ import {
 } from '@/graphql/remote/vm-instrumentation-rules';
 import type {
   CreateActionMutation,
+  CreateInstrumentationRuleInput,
   CreateInstrumentationRuleMutation,
   CreateManagedCollectorDestinationMutation,
   CreateManagedCollectorMutation,
   DeleteActionMutation,
   DeleteInstrumentationRuleMutation,
   DestroyManagedCollectorDestinationMutation,
+  GetInstrumentationRulesQuery,
   GetManagedCollectorDestinationTypesQuery,
   GetManagedCollectorInstructionsQuery,
   GetManagedCollectorMetricsQuery,
@@ -118,6 +121,7 @@ import type {
   ListManagedCollectorDestinationsQuery,
   TeardownManagedCollectorMutation,
   UpdateActionMutation,
+  UpdateInstrumentationRuleInput,
   UpdateInstrumentationRuleMutation,
   UpdateManagedCollectorDestinationMutation,
   UpdateManagedCollectorMutation,
@@ -257,6 +261,7 @@ import type {
   HighlyRelevantOperationRuleInput,
   HotFunctionsResult,
   NodeCollectoInfo,
+  NoisyOperationRule,
   NoisyOperationRuleInput,
   PeerSources,
   GetActionTypesResult,
@@ -969,6 +974,89 @@ const wrapVersioned = <TData, TVars>(
 
   return op;
 };
+
+// ---------------------------------------------------------------------------
+// VM noisy-operation sampling (agents-api v0.33.0+).
+//
+// A VM agent keeps sampling as `Sampling` instrumentation rules and has no
+// per-operation mutation, so the kit's noisy slots read the agent's rules and
+// write one whole rule back (planned in vm-sampling). Kubernetes keeps its own
+// documents. Cloud connectors serve the same schema but have no Sampling page.
+// ---------------------------------------------------------------------------
+
+const VM_SAMPLING_UNSUPPORTED = 'This VM agent is too old for sampling rules. Upgrade it to vm-agent v0.1.116 or newer.';
+
+const vmSamplingAvailable = (ctx: OperationContext): boolean => ctx.platformType === PlatformType.Vm && reportsVmSampling((ctx as ProxyOperationContext).schemaVersion, ctx.version);
+
+// Sampling slots run on Kubernetes, and on a VM agent only when it has sampling rules.
+const gateVmSampling = <TData, TVars>(op: Operation<TData, TVars>): Operation<TData, TVars> => ({
+  ...op,
+  canRun: (ctx) => (ctx.platformType === PlatformType.K8s || vmSamplingAvailable(ctx)) && (op.canRun ? op.canRun(ctx) : true),
+});
+
+const vmInstrumentationRulesRead = wrapRemote<GetInstrumentationRulesQuery, undefined>(GET_INSTRUMENTATION_RULES, undefined, { select: (d) => d.GetInstrumentationRulesDocument });
+const vmSamplingRuleCreate = wrapRemote<CreateInstrumentationRuleMutation, { input: CreateInstrumentationRuleInput }>(CREATE_INSTRUMENTATION_RULE, undefined, {
+  select: (d) => d.CreateInstrumentationRuleDocument,
+});
+const vmSamplingRuleUpdate = wrapRemote<UpdateInstrumentationRuleMutation, { input: UpdateInstrumentationRuleInput }>(UPDATE_INSTURMENTATION_RULE, undefined, {
+  select: (d) => d.UpdateInstrumentationRuleDocument,
+});
+const vmSamplingRuleDelete = wrapRemote<DeleteInstrumentationRuleMutation, { input: { name: string } }>(DELETE_INSTURMENTATION_RULE, undefined, {
+  select: (d) => d.DeleteInstrumentationRuleDocument,
+});
+
+const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+// The operation a create or update plan wrote; the kit refetches the list after a write, so this is only its echo.
+const plannedOperation = (write: VmSamplingWrite): NoisyOperationRule => {
+  if (write.kind === 'delete' || !write.operation) throw new Error('No noisy operation was written.');
+  return write.operation;
+};
+
+// Reads the agent's sampling rules, plans one rule write from them and sends it. The read is fresh each time: the
+// kit runs bulk changes one after another, and each must see the rule the previous one wrote.
+const runVmSamplingWrite = async <TData, TVars>(
+  client: ApolloClient,
+  vars: TVars,
+  ctx: OperationContext,
+  plan: (rules: VmSamplingRule[], vars: TVars) => VmSamplingWrite,
+  toResult: (write: VmSamplingWrite) => TData,
+): Promise<{ data?: TData; error?: string }> => {
+  try {
+    if (!vmSamplingAvailable(ctx)) return { error: VM_SAMPLING_UNSUPPORTED };
+    const read = await runRemoteSingle(client, vmInstrumentationRulesRead, undefined, ctx);
+    if (read.error || !read.data) return { error: read.error ?? 'Could not read the sampling rules from the agent.' };
+    const write = plan(vmSamplingRulesOf(read.data), vars);
+    const sent =
+      write.kind === 'delete'
+        ? await runRemoteSingle(client, vmSamplingRuleDelete, { input: { name: write.ruleName } }, ctx)
+        : write.kind === 'create'
+          ? await runRemoteSingle(client, vmSamplingRuleCreate, { input: write.input }, ctx)
+          : await runRemoteSingle(client, vmSamplingRuleUpdate, { input: write.input }, ctx);
+    if (sent.error) return { error: sent.error };
+    return { data: toResult(write) };
+  } catch (err) {
+    return { error: errorMessage(err) };
+  }
+};
+
+// A noisy-operation slot: Kubernetes sends the slot's own document, a VM agent runs `vmRun`.
+const withVmNoisyWrite = <TData, TVars>(
+  op: Operation<TData, TVars>,
+  vmRun: (client: ApolloClient, vars: TVars, ctx: OperationContext) => Promise<{ data?: TData; error?: string }>,
+): Operation<TData, TVars> =>
+  gateVmSampling({
+    ...op,
+    canRun: (ctx) => (ctx.platformType === PlatformType.Vm ? !!resolveProxyID(ctx) : op.canRun ? op.canRun(ctx) : true),
+    run: async (client, vars, ctx) => {
+      if (ctx.platformType === PlatformType.Vm) return vmRun(client, vars as TVars, ctx);
+      try {
+        return await runRemoteSingle(client, op, vars, ctx);
+      } catch (err) {
+        return { error: errorMessage(err) };
+      }
+    },
+  });
 
 // @deprecated-legacy-api(v1.20) — merge the legacy `workloads(filter)`
 // agent-injection / health rows into a list of mapped `Workload`s (by id).
@@ -1720,24 +1808,44 @@ const operations: OdigosApiOperations = withSourceMutationWorkloadsRefresh(
     // k8sHealthProbesSampling: { enabled, keepPercentage } } } } }`.
     // Flatten to the kit's bare `{ samplingRules, k8sHealthProbesConfig }`
     // shape so consumers don't have to walk the nested envelope.
-    GET_SAMPLING_RULES: wrapVersioned<GetSamplingRulesData, undefined>(GET_SAMPLING_RULES, (d): GetSamplingRulesData => {
-      const env = d as
-        | {
-            sampling?: {
-              rules?: SamplingRules[];
-              configs?: { effective?: { k8sHealthProbesSampling?: SamplingRulesK8sHealthConfig } };
-            };
-          }
-        | null
-        | undefined;
-      return {
-        samplingRules: env?.sampling?.rules ?? [],
-        k8sHealthProbesConfig: env?.sampling?.configs?.effective?.k8sHealthProbesSampling ?? undefined,
-      };
-    }),
-    CREATE_NOISY_OPERATION_RULE: wrapVersioned<CreateNoisyOperationRuleResult, SamplingRuleCreateVars<NoisyOperationRuleInput>>(CREATE_NOISY_OPERATION_RULE),
-    UPDATE_NOISY_OPERATION_RULE: wrapVersioned<UpdateNoisyOperationRuleResult, SamplingRuleUpdateVars<NoisyOperationRuleInput>>(UPDATE_NOISY_OPERATION_RULE),
-    DELETE_NOISY_OPERATION_RULE: wrapVersioned<DeleteNoisyOperationRuleResult, SamplingRuleDeleteVars>(DELETE_NOISY_OPERATION_RULE),
+    // VM: the agent's `Sampling` instrumentation rules, as noisy-operation groups (see vm-sampling).
+    GET_SAMPLING_RULES: gateVmSampling(
+      wrapVersioned<GetSamplingRulesData, undefined>(
+        GET_SAMPLING_RULES,
+        (d): GetSamplingRulesData => {
+          const env = d as
+            | {
+                sampling?: {
+                  rules?: SamplingRules[];
+                  configs?: { effective?: { k8sHealthProbesSampling?: SamplingRulesK8sHealthConfig } };
+                };
+              }
+            | null
+            | undefined;
+          return {
+            samplingRules: env?.sampling?.rules ?? [],
+            k8sHealthProbesConfig: env?.sampling?.configs?.effective?.k8sHealthProbesSampling ?? undefined,
+          };
+        },
+        undefined,
+        {
+          select: (d) => d.GetInstrumentationRulesDocument,
+          transformResult: (data) => mapVmSamplingRules(data as GetInstrumentationRulesQuery),
+        },
+      ),
+    ),
+    CREATE_NOISY_OPERATION_RULE: withVmNoisyWrite(
+      wrapVersioned<CreateNoisyOperationRuleResult, SamplingRuleCreateVars<NoisyOperationRuleInput>>(CREATE_NOISY_OPERATION_RULE),
+      (client, vars, ctx) => runVmSamplingWrite(client, vars, ctx, planVmNoisyCreate, (write) => ({ createNoisyOperationRule: plannedOperation(write) })),
+    ),
+    UPDATE_NOISY_OPERATION_RULE: withVmNoisyWrite(
+      wrapVersioned<UpdateNoisyOperationRuleResult, SamplingRuleUpdateVars<NoisyOperationRuleInput>>(UPDATE_NOISY_OPERATION_RULE),
+      (client, vars, ctx) => runVmSamplingWrite(client, vars, ctx, planVmNoisyUpdate, (write) => ({ updateNoisyOperationRule: plannedOperation(write) })),
+    ),
+    DELETE_NOISY_OPERATION_RULE: withVmNoisyWrite(
+      wrapVersioned<DeleteNoisyOperationRuleResult, SamplingRuleDeleteVars>(DELETE_NOISY_OPERATION_RULE),
+      (client, vars, ctx) => runVmSamplingWrite(client, vars, ctx, planVmNoisyDelete, () => ({ deleteNoisyOperationRule: true })),
+    ),
     CREATE_HIGHLY_RELEVANT_OPERATION_RULE: wrapVersioned<CreateHighlyRelevantOperationRuleResult, SamplingRuleCreateVars<HighlyRelevantOperationRuleInput>>(CREATE_HIGHLY_RELEVANT_OPERATION_RULE),
     UPDATE_HIGHLY_RELEVANT_OPERATION_RULE: wrapVersioned<UpdateHighlyRelevantOperationRuleResult, SamplingRuleUpdateVars<HighlyRelevantOperationRuleInput>>(UPDATE_HIGHLY_RELEVANT_OPERATION_RULE),
     DELETE_HIGHLY_RELEVANT_OPERATION_RULE: wrapVersioned<DeleteHighlyRelevantOperationRuleResult, SamplingRuleDeleteVars>(DELETE_HIGHLY_RELEVANT_OPERATION_RULE),
