@@ -53,7 +53,7 @@ Several Helm values are named `centralBackendURL`. They are **not interchangeabl
 
 | Value | Chart | Who uses it | When to set |
 | --- | --- | --- | --- |
-| `centralProxy.centralBackendURL` | `odigos` (each **remote** cluster) | Central Proxy WebSocket to `/ws/proxy` | **Required** to connect a remote cluster. See [Connecting Remote Clusters](/central/adding-connections/remote-clusters). |
+| `centralProxy.centralBackendURL` | `odigos` (each **remote** cluster) | Central Proxy WebSocket to `/ws/proxy` | **Required** to connect a remote cluster. Use `host:port`, for example `central.example.com:443`. See [Connecting Remote Clusters](/central/adding-connections/remote-clusters). |
 | `centralUI.centralBackendURL` | `odigos-central` | Central UI → backend HTTP | Optional. Default is in-cluster `http://central-backend.<namespace>:8081`. |
 | `auth.externalUrl` | `odigos-central` | Browser SSO redirects (Keycloak issuer / proxy URLs) | Set to the **browser-accessible** Central Backend URL (ingress hostname). See [Authentication](/central/authentication). |
 

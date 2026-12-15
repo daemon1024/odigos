@@ -1367,7 +1367,9 @@ odiglet:
 centralProxy:
 
   # @schema
-  # description: Central backend URL where this proxy will forward data
+  # description: |-
+  #   Central backend address this proxy connects to, as host:port (for example central.example.com:443).
+  #   Port 443 connects with wss, any other port with ws. From v1.41.0, a URL with https://, wss://, http:// or ws:// also works.
   # @schema
   centralBackendURL: ''
 

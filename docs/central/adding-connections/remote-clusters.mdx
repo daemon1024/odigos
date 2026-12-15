@@ -6,7 +6,16 @@ sidebarTitle: 'Remote Clusters'
 
 Once Odigos Central is running, you need to configure your remote clusters to connect to it. This is done by installing Odigos in each remote cluster with the Central Proxy configuration.
 
-Set **`centralProxy.centralBackendURL`** (and **`clusterName`**). That URL is what the Central Proxy uses to open a WebSocket to Central at `/ws/proxy`. It must be reachable **from the remote cluster**, include a scheme (`https://` in production), and match the hostname you expose for `central-backend`. If UI and backend share one ingress host, use that host — and make sure `/ws/proxy` is routed to `central-backend`, not `central-ui`. See [Authentication](/central/authentication#production-ingress-configuration) and [Architecture](/central/architecture#backend-urls-helm-values).
+Set **`centralProxy.centralBackendURL`** (and **`clusterName`**). That URL is what the Central Proxy uses to open a WebSocket to Central at `/ws/proxy`. It must be reachable **from the remote cluster** and match the hostname you expose for `central-backend`. If UI and backend share one ingress host, use that host — and make sure `/ws/proxy` is routed to `central-backend`, not `central-ui`. See [Authentication](/central/authentication#production-ingress-configuration) and [Architecture](/central/architecture#backend-urls-helm-values).
+
+<Warning>
+  Write `centralBackendURL` as `host:port`, without `https://`. The Central Proxy connects with `wss` (TLS) when the port is `443`, and with `ws` (no TLS) on any other port. If you leave out the port, it connects with `ws` on port 80, which an HTTPS-only ingress or load balancer rejects.
+
+  - Central behind an HTTPS ingress or load balancer: `central.example.com:443`
+  - Plain connection to `central-backend` inside your network: `central-backend.example.com:8081`
+
+  From Odigos v1.41.0, the Central Proxy also accepts a URL with a scheme: `https://` and `wss://` connect with TLS (port 443 unless you set one), and `http://` and `ws://` connect without TLS. Older versions can't connect when the value includes a scheme, so use `host:port` if any remote cluster runs an older version.
+</Warning>
 
 <Note>
   To connect VM hosts, see [VM Agent](/central/adding-connections/vmagent).
@@ -34,7 +43,7 @@ Set **`centralProxy.centralBackendURL`** (and **`clusterName`**). That URL is wh
     ```bash
     odigos install \
       --onprem-token <token> \
-      --set centralProxy.centralBackendURL=https://central-backend.example.com:8081 \
+      --set centralProxy.centralBackendURL=central.example.com:443 \
       --set clusterName=production-east-1
     ```
   </Tab>
@@ -46,7 +55,7 @@ Set **`centralProxy.centralBackendURL`** (and **`clusterName`**). That URL is wh
     clusterName: 'production-east-1'
 
     centralProxy:
-      centralBackendURL: 'https://central-backend.example.com:8081'
+      centralBackendURL: 'central.example.com:443'
     ```
 
     Then install:
@@ -62,11 +71,11 @@ Set **`centralProxy.centralBackendURL`** (and **`clusterName`**). That URL is wh
 
 ## TLS Configuration
 
-For production deployments, configure TLS for secure communication between the Central Proxy and Central Backend:
+For production deployments, configure TLS for secure communication between the Central Proxy and Central Backend. The Central Proxy uses TLS when the URL ends with `:443` (or, from v1.41.0, starts with `https://` or `wss://`):
 
 ```yaml
 centralProxy:
-  centralBackendURL: 'https://central-backend.example.com:8081'
+  centralBackendURL: 'central.example.com:443'
   tls:
     # Skip certificate verification (for testing/self-signed certificates only)
     skipVerify: false
@@ -95,7 +104,7 @@ kubectl create secret generic central-client-cert \
   -n odigos-system
 ```
 
-The proxy connects to **`/ws/proxy`** (not `/wss/proxy`). It uses the `wss` scheme when the backend URL host ends with `:443`. Verify the connection with:
+The proxy connects to **`/ws/proxy`** (not `/wss/proxy`). It uses the `wss` scheme when the backend URL ends with `:443` (or, from v1.41.0, starts with `https://` or `wss://`). Verify the connection with:
 
 ```bash
 kubectl logs deploy/central-proxy -n odigos-system --tail=20

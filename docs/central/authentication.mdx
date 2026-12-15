@@ -143,7 +143,7 @@ Example routing (single hostname, path-based):
 | `/realms/*` | `central-backend` | 8081 | Keycloak OIDC/SAML (proxied) |
 
 <Warning>
-  The WebSocket path is `/ws/proxy`, not `/wss/proxy`. `wss` is the TLS **scheme**. Central Proxy uses `wss` when the backend URL host ends with `:443`; otherwise it uses `ws`. Enable WebSocket upgrades (HTTP `Upgrade`) on this path.
+  The WebSocket path is `/ws/proxy`, not `/wss/proxy`. `wss` is the TLS **scheme**. Central Proxy uses `wss` when `centralProxy.centralBackendURL` ends with `:443` (or, from v1.41.0, starts with `https://` or `wss://`); otherwise it uses `ws`. See [URL format](/central/adding-connections/remote-clusters). Enable WebSocket upgrades (HTTP `Upgrade`) on this path.
 </Warning>
 
 Set `auth.externalUrl` (and `auth.externalUIUrl` if the UI origin differs) to the public HTTPS URL of this hostname. Remote clusters should set `centralProxy.centralBackendURL` to the same reachable backend URL. See [Architecture](/central/architecture#backend-urls-helm-values) and [Connecting Remote Clusters](/central/adding-connections/remote-clusters).

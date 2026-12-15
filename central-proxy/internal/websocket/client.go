@@ -5,14 +5,11 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/coder/websocket"
 
 	"github.com/odigos-io/odigos/central-proxy/internal/config"
-	"github.com/odigos-io/odigos/central-proxy/internal/consts"
 	"github.com/odigos-io/odigos/central-proxy/internal/graphql"
 	"github.com/odigos-io/odigos/central-proxy/internal/logger"
 	"github.com/odigos-io/odigos/central-proxy/kube"
@@ -40,18 +37,14 @@ func NewWebSocketClient(ctx context.Context, client *kube.Client, wsURL string, 
 		return nil, err
 	}
 
-	scheme := "ws"
-	if strings.HasSuffix(wsURL, ":443") {
+	u, err := buildProxyURL(wsURL, proxyQuery(proxyID, clusterName, odigosVersion))
+	if err != nil {
+		return nil, err
+	}
+	if u.Scheme == "wss" {
 		logger.Log.Info("Using wss scheme", "wsURL", wsURL)
-		scheme = "wss"
 	}
 
-	u := url.URL{
-		Scheme:   scheme,
-		Host:     wsURL,
-		Path:     "/ws/proxy",
-		RawQuery: fmt.Sprintf("proxyID=%s&platformName=%s&version=%s&platformType=%s", proxyID, clusterName, odigosVersion, consts.PlatformTypeK8sString),
-	}
 	dialer := websocket.DialOptions{
 		HTTPClient:           newHTTPClient(tlsConfig),
 		CompressionMode:      websocket.CompressionContextTakeover,
@@ -60,7 +53,7 @@ func NewWebSocketClient(ctx context.Context, client *kube.Client, wsURL string, 
 
 	conn, _, err := websocket.Dial(ctx, u.String(), &dialer)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("dial %s: %w", u.String(), err)
 	}
 
 	// Increase WebSocket Read Limit (default 32 KB is too low)
@@ -352,23 +345,22 @@ func (w *WebSocketClient) handleReconnect(kubeClient *kube.Client) *websocket.Co
 			w.clusterName = clusterName
 			w.version = odigosVersion
 
-			scheme := "ws"
-			if strings.HasSuffix(w.url, ":443") {
-				scheme = "wss"
-			}
-
-			u := url.URL{
-				Scheme:   scheme,
-				Host:     w.url,
-				Path:     "/ws/proxy",
-				RawQuery: fmt.Sprintf("proxyID=%s&platformName=%s&version=%s&platformType=%s", proxyID, clusterName, odigosVersion, consts.PlatformTypeK8sString),
-			}
-
 			// Linear backoff (2s×attempt) capped at 30s -
 			// starts fast for quick recovery, then steady for persistent outages
 			delay := baseDelay * time.Duration(attempt)
 			if delay > maxDelay {
 				delay = maxDelay
+			}
+
+			u, err := buildProxyURL(w.url, proxyQuery(proxyID, clusterName, odigosVersion))
+			if err != nil {
+				// Keep the backoff so a bad URL doesn't spin this loop.
+				logger.Log.Error("Invalid central backend URL during reconnect",
+					"error", err,
+					"attempt", attempt,
+					"delay", delay.String())
+				time.Sleep(delay)
+				continue
 			}
 
 			logger.Log.Info("Attempting WebSocket reconnect",

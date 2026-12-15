@@ -78,6 +78,8 @@ Keycloak often shows only `couldNotSendAuthenticationRequestMessage` for network
 
 ## Remote cluster cannot connect (WebSocket)
 
-Remote proxies, VM agents, and cloud connectors connect to `central-backend` at **`/ws/proxy`** (not `/wss/proxy`). `wss` is the TLS scheme when the backend URL host ends with `:443`.
+Remote proxies, VM agents, and cloud connectors connect to `central-backend` at **`/ws/proxy`** (not `/wss/proxy`). `wss` is the TLS scheme when the backend URL ends with `:443`.
+
+If the `central-proxy` logs `WebSocket connection failed, supervisor will retry` every few seconds, check the format of `centralProxy.centralBackendURL`. Before v1.41.0 it must be `host:port` with no scheme, for example `central.example.com:443`. A value such as `https://central.example.com` never connects, and the warning doesn't say why. From v1.41.0 a scheme is accepted and the warning includes the error. See [Connecting Remote Clusters](/central/adding-connections/remote-clusters).
 
 If your ingress sends `/` to `central-ui`, you must add an explicit `/ws/proxy` rule to `central-backend` and enable WebSocket upgrades. See [Authentication](/central/authentication#production-ingress-configuration).

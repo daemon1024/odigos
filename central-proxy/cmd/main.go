@@ -107,6 +107,7 @@ func superviseWebSocketConnection(ctx context.Context, client *kube.Client, igno
 
 			if err != nil {
 				logger.Log.Warn("WebSocket connection failed, supervisor will retry",
+					"error", err,
 					"delay", supervisorRestartDelay.String())
 
 				select {

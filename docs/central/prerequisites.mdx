@@ -25,7 +25,7 @@ Ensure the following network connectivity:
 | Central Backend | Redis | 6379 | TCP |
 | Central Backend | Keycloak | 8080 | HTTP (in-cluster) |
 | Keycloak | Identity provider (e.g. Azure) | 443 | HTTPS (`login.microsoftonline.com`, `graph.microsoft.com` for Entra ID) |
-| Remote cluster proxies, VM agents, cloud connectors | Central Backend | 443: `/ws/proxy` | WebSocket (`wss` when the URL host ends with `:443`) |
+| Remote cluster proxies, VM agents, cloud connectors | Central Backend | 443: `/ws/proxy` | WebSocket (`wss` when the URL ends with `:443`) |
 
 <Warning>
   Odigos Central requires a valid on-prem token.
