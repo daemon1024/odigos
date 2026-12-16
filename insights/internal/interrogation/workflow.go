@@ -46,12 +46,19 @@ import (
 // waiting or recorded as a step requires bumping GraphVersion.
 
 const (
-	// baselineWait is how long round 1 waits for its scope's traces, also
+	// baselineMinWait is the least round 1 waits for its scope's traces, also
 	// traffic time to reach the call trees, which every replica syncs into
 	// Postgres a few seconds after they change.
-	baselineWait = 30 * time.Second
-	applyPoll    = 5 * time.Second
-	applyTimeout = 60 * time.Second
+	baselineMinWait = 30 * time.Second
+	// baselineMaxWait is the most round 1 waits for a scope with little
+	// traffic to reach baselineMinTransactionTraces.
+	baselineMaxWait = 2 * time.Minute
+	// baselineMinTransactionTraces is how many traces each scoped transaction
+	// needs before round 1 stops waiting early: as many requests as a block
+	// needs to measure a transaction.
+	baselineMinTransactionTraces = MinMeasuredSpans
+	applyPoll                    = 5 * time.Second
+	applyTimeout                 = 60 * time.Second
 	// observeMin is the 11 s to the first processed span and the 1 s sample
 	// flush, with a margin. observe then polls until every probe has
 	// observeSpans spans, the round stored all the traces it keeps, or
@@ -498,7 +505,9 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 
 	// observe, the first step of every round: wait until the round's traces
 	// are stored, as confirm waits for the rule. Round 1 waits for its
-	// baseline until every scoped transaction has all the traces it keeps.
+	// baseline between baselineMinWait and baselineMaxWait, until every
+	// scoped transaction has baselineMinTransactionTraces traces or all the
+	// traces it keeps.
 	// Later rounds wait until each probe the previous round applied has
 	// observeSpans spans, then note on each probe what it measured; the round's
 	// gather reads the same traces for the model. Without Samples there is
@@ -538,19 +547,19 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 			}
 		}
 		limit := observeTimeout
+		waiting := !full && short > 0 && (tm != nil || readErr != nil)
 		if baseline {
-			limit = baselineWait
+			limit = baselineMaxWait
+			few := !full && (readErr != nil || tm != nil && !st.scopeHasTraces(tm, baselineMinTransactionTraces))
+			waiting = few || t.Before(st.ObserveStarted.Add(baselineMinWait))
 		}
-		waiting := !full && (baseline || short > 0 && (tm != nil || readErr != nil))
 		late := !t.Before(st.ObserveStarted.Add(limit)) || !t.Before(st.DeadlineAt)
 		if waiting && !late {
 			st.WakeAt = t.Add(observePoll)
 			return emit(ctx, st, t, "", "wait", evs...), nil
 		}
-		// The baseline is whatever traffic came in its time; a later round
-		// waited for spans of its probes.
 		outcome := WaitSatisfied
-		if waiting && (!baseline || readErr != nil) {
+		if waiting {
 			outcome = WaitTimedOut
 		}
 		for i, p := range probes {
@@ -747,6 +756,9 @@ func park(name, step string, reason WaitReason, finish bool, now func() time.Tim
 // have been stored.
 func startObserve(st *State, t time.Time) Event {
 	st.ObserveStarted, st.WakeAt = t, t.Add(observeMin)
+	if st.Round == 1 {
+		st.WakeAt = t.Add(baselineMinWait)
+	}
 	return waitStarted(st, WaitObserve, minTime(st.WakeAt, st.DeadlineAt), t)
 }
 

@@ -832,9 +832,10 @@ func TestRun_TwoRounds(t *testing.T) {
 	}
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
-	// Round 1's baseline polls its traces until 30s; round 2 observes and
-	// reads the traces labelled with the probe applied in round 1.
-	if want := []int{1, 1, 1, 1, 2, 2}; !slices.Equal(h.samples.reads, want) {
+	// Round 1's baseline reads its traces at baselineMinWait, already enough;
+	// round 2 observes and reads the traces labelled with the probe applied
+	// in round 1.
+	if want := []int{1, 1, 2, 2}; !slices.Equal(h.samples.reads, want) {
 		t.Errorf("read rounds %v, want %v", h.samples.reads, want)
 	}
 	if slices.ContainsFunc(h.samples.scopes, func(ids []int64) bool { return !slices.Equal(ids, []int64{8841}) }) {
@@ -1067,7 +1068,7 @@ func TestRun_ObserveNoTraffic(t *testing.T) {
 	}
 }
 
-// Without Samples a run reads no timings: round 1 waits its baseline, later
+// Without Samples a run reads no timings: round 1 waits baselineMinWait, later
 // rounds do not wait for spans, and no probe is measured.
 func TestRun_WithoutSamples(t *testing.T) {
 	h := newHarness(t, func(_ *harness, _ *repo.InterrogationRequest, dp *Deps) { dp.Samples = nil })
@@ -1078,8 +1079,8 @@ func TestRun_WithoutSamples(t *testing.T) {
 		t.Errorf("%d reads, measured %+v, round 1 timings %+v; want none", len(h.samples.reads), st.Probes[0].Measured, st.Rounds[0].Timings)
 	}
 	w := h.eventsOf(EventWaitFinished)
-	if len(w) == 0 || !w[0].Time.Equal(testStart.Add(baselineWait)) {
-		t.Errorf("baseline wait finished %+v, want after %v", w, baselineWait)
+	if len(w) == 0 || !w[0].Time.Equal(testStart.Add(baselineMinWait)) {
+		t.Errorf("baseline wait finished %+v, want after %v", w, baselineMinWait)
 	}
 }
 
@@ -1349,25 +1350,32 @@ func TestRun_RevertedBetweenRounds(t *testing.T) {
 	}
 }
 
-// Round 1 waits for its baseline until the scope holds all the traces it
-// keeps, or baselineWait.
+// Round 1 waits at least baselineMinWait for its baseline, then until every
+// scoped transaction has baselineMinTransactionTraces traces or the scope
+// holds all the traces it keeps, and at most baselineMaxWait.
 func TestRun_BaselineWait(t *testing.T) {
-	for _, full := range []bool{false, true} {
-		t.Run(fmt.Sprintf("full %v", full), func(t *testing.T) {
+	tests := []struct {
+		name    string
+		traces  int
+		full    bool
+		wait    time.Duration
+		outcome string
+	}{
+		{name: "enough traces", traces: baselineMinTransactionTraces, wait: baselineMinWait, outcome: WaitSatisfied},
+		{name: "too few, round full", traces: 1, full: true, wait: baselineMinWait, outcome: WaitSatisfied},
+		{name: "too few", traces: baselineMinTransactionTraces - 1, wait: baselineMaxWait, outcome: WaitTimedOut},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
-			h.samples.requests, h.samples.full = probeSamples(1), full
+			h.samples.requests, h.samples.full = probeSamples(tt.traces), tt.full
 			h.reply(replyJSON(t, done(70)))
 			st := h.runUntil(parkedInRound("wait_observe", 1))
 			started := st.ObserveStarted
 			h.checkEnded(h.run(), StatusCompleted, EndDone)
-			wait := baselineWait
-			if full {
-				wait = observeMin
-			}
-			// The baseline is the traffic of its time, however much came.
 			w := h.eventsOf(EventWaitFinished)
-			if len(w) == 0 || w[0].Payload["outcome"] != WaitSatisfied || !w[0].Time.Equal(started.Add(wait)) {
-				t.Fatalf("baseline wait finished %+v, want satisfied after %v", w, wait)
+			if len(w) == 0 || w[0].Payload["outcome"] != tt.outcome || !w[0].Time.Equal(started.Add(tt.wait)) {
+				t.Fatalf("baseline wait finished %+v, want %s after %v", w, tt.outcome, tt.wait)
 			}
 			if reads := h.samples.reads; len(reads) == 0 || slices.ContainsFunc(reads, func(r int) bool { return r != 1 }) {
 				t.Errorf("read rounds %v, want only round 1", reads)
@@ -1537,7 +1545,7 @@ func TestRun_NoEvidence(t *testing.T) {
 	if n := len(h.model.calls()); n != 0 {
 		t.Fatalf("model called %d times without evidence", n)
 	}
-	if !st.EndedAt.Equal(testStart.Add(baselineWait)) {
+	if !st.EndedAt.Equal(testStart.Add(baselineMinWait)) {
 		t.Errorf("ended at %v, want after the baseline wait", st.EndedAt)
 	}
 	if e := h.eventsOf(EventEvidence); len(e) != 1 || e[0].Payload["transactions"] != 0.0 {

@@ -673,7 +673,7 @@ func TestStop_FromOtherReplica(t *testing.T) {
 				return errors.New("the step was not cancelled")
 			}
 		}
-		h.clock.Advance(baselineWait)
+		h.clock.Advance(baselineMinWait)
 		ctx, cancel := context.WithCancel(h.ctx)
 		done := make(chan struct{})
 		go func() {

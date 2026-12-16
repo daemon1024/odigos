@@ -107,6 +107,18 @@ func (st *State) scopeIDs() []int64 {
 	return ids
 }
 
+// scopeHasTraces is whether every transaction of the scope has at least n
+// requests in tm.
+func (st *State) scopeHasTraces(tm measure.Timings, n int) bool {
+	for _, id := range st.scopeIDs() {
+		tx := tm[strconv.FormatInt(id, 10)]
+		if tx == nil || tx.Entry.N < int64(n) {
+			return false
+		}
+	}
+	return true
+}
+
 // evidenceRound is the round whose stored traces ran with the probes in
 // effect, and when those applied. The rule labels the spans with the round
 // after the newest one that has a probe applied; with none, round 1's traces
