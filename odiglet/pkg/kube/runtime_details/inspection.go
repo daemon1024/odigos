@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/odigos-io/odigos/procdiscovery/pkg/libc"
@@ -202,6 +203,7 @@ func inspectContainerProcesses(ctx context.Context, logger *commonlogger.OdigosL
 
 	envs := make([]odigosv1.EnvVar, 0)
 	var detectedAgents []odigosv1.OtherAgent
+	var detectedLibraries []odigosv1.DetectedLibrary
 	var libcType *common.LibCType
 	var secureExecutionMode *bool
 	var inspectProc *procdiscovery.Details
@@ -221,13 +223,14 @@ func inspectContainerProcesses(ctx context.Context, logger *commonlogger.OdigosL
 			envs = append(envs, odigosv1.EnvVar{Name: envName, Value: envValue})
 		}
 
-		// Detect other instrumentation agents already running in this process.
-		agentCtx := procdiscovery.NewProcessContext(*inspectProc)
-		for _, a := range otheragent.DetectAll(agentCtx, langDetails.Language) {
+		// Detect other instrumentation agents already running in this process, and the libraries it uses.
+		procCtx := procdiscovery.NewProcessContext(*inspectProc)
+		for _, a := range otheragent.DetectAll(procCtx, langDetails.Language) {
 			detectedAgents = append(detectedAgents, odigosv1.OtherAgent{Name: a.Name})
 		}
-		if err := agentCtx.CloseFiles(); err != nil {
-			logger.Error("error closing process files after other-agent detection",
+		detectedLibraries = sortedDetectedLibraries(inspectors.DetectLibraries(procCtx, langDetails.Language))
+		if err := procCtx.CloseFiles(); err != nil {
+			logger.Error("error closing process files after other-agent and libraries detection",
 				"err", err, "pod", pod.Name, "container", container.Name, "namespace", pod.Namespace)
 		}
 
@@ -252,6 +255,7 @@ func inspectContainerProcesses(ctx context.Context, logger *commonlogger.OdigosL
 		OtherAgents:         detectedAgents,
 		LibCType:            libcType,
 		SecureExecutionMode: secureExecutionMode,
+		DetectedLibraries:   detectedLibraries,
 	}
 
 	if inspectProc != nil {
@@ -464,7 +468,28 @@ func mergeRuntimeDetails(existing *odigosv1.RuntimeDetailsByContainer, new odigo
 		updated = true
 	}
 
+	// 7. Replace DetectedLibraries when they changed, e.g. a new version of the application.
+	// A pod whose libraries could not be detected keeps the ones already recorded.
+	if len(new.DetectedLibraries) > 0 && !slices.Equal(existing.DetectedLibraries, new.DetectedLibraries) {
+		existing.DetectedLibraries = new.DetectedLibraries
+		updated = true
+	}
+
 	return updated
+}
+
+// sortedDetectedLibraries converts the libraries detected in a process to a list sorted by name,
+// so the same libraries detected in another pod compare equal.
+func sortedDetectedLibraries(libraries map[string]string) []odigosv1.DetectedLibrary {
+	if len(libraries) == 0 {
+		return nil
+	}
+	detected := make([]odigosv1.DetectedLibrary, 0, len(libraries))
+	for name, version := range libraries {
+		detected = append(detected, odigosv1.DetectedLibrary{Name: name, Version: version})
+	}
+	slices.SortFunc(detected, func(a, b odigosv1.DetectedLibrary) int { return strings.Compare(a.Name, b.Name) })
+	return detected
 }
 
 // sameOtherAgents reports whether two detected-agent lists are equal (order-sensitive;

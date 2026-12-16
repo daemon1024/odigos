@@ -973,6 +973,27 @@ spec:
                             - Actual CRI check failed
                             - The observed environment variables might come from container runtime
                           type: string
+                        detectedLibraries:
+                          description: |-
+                            All libraries detected in the process, whether instrumented or not, including the
+                            language runtime under the reserved name "std".
+                            Only detected for languages whose runtime inspection can list them (currently Go).
+                          items:
+                            description: DetectedLibrary is a library found in the
+                              inspected process.
+                            properties:
+                              name:
+                                description: the module path, for example "github.com/gin-gonic/gin",
+                                  or "std" for the language runtime.
+                                minLength: 1
+                                type: string
+                              version:
+                                description: empty when the version can't be detected.
+                                type: string
+                            required:
+                            - name
+                            type: object
+                          type: array
                         envFromContainerRuntime:
                           description: Holds the environment variables retrieved from
                             the container runtime.
@@ -1590,6 +1611,27 @@ spec:
                         - Actual CRI check failed
                         - The observed environment variables might come from container runtime
                       type: string
+                    detectedLibraries:
+                      description: |-
+                        All libraries detected in the process, whether instrumented or not, including the
+                        language runtime under the reserved name "std".
+                        Only detected for languages whose runtime inspection can list them (currently Go).
+                      items:
+                        description: DetectedLibrary is a library found in the inspected
+                          process.
+                        properties:
+                          name:
+                            description: the module path, for example "github.com/gin-gonic/gin",
+                              or "std" for the language runtime.
+                            minLength: 1
+                            type: string
+                          version:
+                            description: empty when the version can't be detected.
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      type: array
                     envFromContainerRuntime:
                       description: Holds the environment variables retrieved from
                         the container runtime.

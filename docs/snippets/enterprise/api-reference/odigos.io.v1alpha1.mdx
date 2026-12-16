@@ -1912,6 +1912,45 @@ If not specified, defaults to &quot;all&quot;.</p>
 </tbody>
 </table>
 
+## `DetectedLibrary` <a id="odigos-io-v1alpha1-DetectedLibrary"></a>
+
+
+**Appears in:**
+
+- [RuntimeDetailsByContainer](#odigos-io-v1alpha1-RuntimeDetailsByContainer)
+
+<p>DetectedLibrary is a library found in the inspected process.</p>
+
+<table class="table">
+<thead><tr><th width="30%">Field</th><th>Type</th><th>Description</th></tr></thead>
+<tbody>
+
+
+<tr>
+<td>
+<code>name</code> <B>[Required]</B>
+</td>
+<td>
+<code>string</code>
+</td>
+<td>
+   <p>the module path, for example &quot;github.com/gin-gonic/gin&quot;, or &quot;std&quot; for the language runtime.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>version</code> <B>[Required]</B>
+</td>
+<td>
+<code>string</code>
+</td>
+<td>
+   <p>empty when the version can't be detected.</p>
+</td>
+</tr>
+</tbody>
+</table>
+
 ## `EnvVar` <a id="odigos-io-v1alpha1-EnvVar"></a>
 
 
@@ -3396,6 +3435,19 @@ Thus, this field is set only when there is:</p>
 </td>
 <td>
    <p>Holds the environment variables retrieved from the container runtime.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>detectedLibraries</code> <B>[Required]</B>
+</td>
+<td>
+<a href="#odigos-io-v1alpha1-DetectedLibrary"><code>[]DetectedLibrary</code></a>
+</td>
+<td>
+   <p>All libraries detected in the process, whether instrumented or not, including the
+language runtime under the reserved name &quot;std&quot;.
+Only detected for languages whose runtime inspection can list them (currently Go).</p>
 </td>
 </tr>
 </tbody>

@@ -43,6 +43,10 @@ type RuntimeDetailsByContainerApplyConfiguration struct {
 	CriErrorMessage *string `json:"criErrorMessage,omitempty"`
 	// Holds the environment variables retrieved from the container runtime.
 	EnvFromContainerRuntime []EnvVarApplyConfiguration `json:"envFromContainerRuntime,omitempty"`
+	// All libraries detected in the process, whether instrumented or not, including the
+	// language runtime under the reserved name "std".
+	// Only detected for languages whose runtime inspection can list them (currently Go).
+	DetectedLibraries []DetectedLibraryApplyConfiguration `json:"detectedLibraries,omitempty"`
 }
 
 // RuntimeDetailsByContainerApplyConfiguration constructs a declarative configuration of the RuntimeDetailsByContainer type for use with
@@ -134,6 +138,19 @@ func (b *RuntimeDetailsByContainerApplyConfiguration) WithEnvFromContainerRuntim
 			panic("nil value passed to WithEnvFromContainerRuntime")
 		}
 		b.EnvFromContainerRuntime = append(b.EnvFromContainerRuntime, *values[i])
+	}
+	return b
+}
+
+// WithDetectedLibraries adds the given value to the DetectedLibraries field in the declarative configuration
+// and returns the receiver, so that objects can be build by chaining "With" function invocations.
+// If called multiple times, values provided by each call will be appended to the DetectedLibraries field.
+func (b *RuntimeDetailsByContainerApplyConfiguration) WithDetectedLibraries(values ...*DetectedLibraryApplyConfiguration) *RuntimeDetailsByContainerApplyConfiguration {
+	for i := range values {
+		if values[i] == nil {
+			panic("nil value passed to WithDetectedLibraries")
+		}
+		b.DetectedLibraries = append(b.DetectedLibraries, *values[i])
 	}
 	return b
 }

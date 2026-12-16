@@ -218,6 +218,21 @@ type RuntimeDetailsByContainer struct {
 	CriErrorMessage *string `json:"criErrorMessage,omitempty"`
 	// Holds the environment variables retrieved from the container runtime.
 	EnvFromContainerRuntime []EnvVar `json:"envFromContainerRuntime,omitempty"`
+	// All libraries detected in the process, whether instrumented or not, including the
+	// language runtime under the reserved name "std".
+	// Only detected for languages whose runtime inspection can list them (currently Go).
+	DetectedLibraries []DetectedLibrary `json:"detectedLibraries,omitempty"`
+}
+
+// DetectedLibrary is a library found in the inspected process.
+type DetectedLibrary struct {
+	// the module path, for example "github.com/gin-gonic/gin", or "std" for the language runtime.
+	// +required
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+	// empty when the version can't be detected.
+	Version string `json:"version,omitempty"`
 }
 
 // represents the status of odigos MANIFEST injection to existing pods template.

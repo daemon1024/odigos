@@ -3,6 +3,7 @@ package golang
 import (
 	"debug/buildinfo"
 	"regexp"
+	"runtime/debug"
 	"strings"
 
 	"github.com/odigos-io/odigos/common"
@@ -57,6 +58,40 @@ func (g *GolangInspector) GetRuntimeVersion(pcx *process.ProcessContext) string 
 	if err != nil || buildInfo == nil {
 		return ""
 	}
+	return runtimeVersion(buildInfo)
+}
+
+// GetLibraries returns the modules the binary was built with, and the Go runtime under "std".
+func (g *GolangInspector) GetLibraries(pcx *process.ProcessContext) map[string]string {
+	exeFile, err := pcx.GetExeFile()
+	if err != nil {
+		return nil
+	}
+	buildInfo, err := buildinfo.Read(exeFile)
+	if err != nil || buildInfo == nil {
+		return nil
+	}
+	return librariesFromBuildInfo(buildInfo)
+}
+
+func librariesFromBuildInfo(buildInfo *debug.BuildInfo) map[string]string {
+	libraries := make(map[string]string, len(buildInfo.Deps)+1)
+	for _, dep := range buildInfo.Deps {
+		version := dep.Version
+		// a replacement by another version of the same module is the code linked into the binary.
+		// a replacement by another module (a fork or a local directory) keeps the required version, as the Go SDK does.
+		if dep.Replace != nil && dep.Replace.Path == dep.Path {
+			version = dep.Replace.Version
+		}
+		libraries[dep.Path] = version
+	}
+	if version := runtimeVersion(buildInfo); version != "" {
+		libraries["std"] = version
+	}
+	return libraries
+}
+
+func runtimeVersion(buildInfo *debug.BuildInfo) string {
 	// versionRegex matches "go1.21.3" and captures "1.21.3" in match[1]
 	// match[0] contains the full match including "go" prefix
 	// match[1] contains just the version number we want to extract

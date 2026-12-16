@@ -43,6 +43,22 @@ type VersionInspector interface {
 	GetRuntimeVersion(pcx *process.ProcessContext) string
 }
 
+// LibrariesInspector is implemented by inspectors that can list the libraries a process uses.
+type LibrariesInspector interface {
+	// GetLibraries maps each library detected in the process to its version, empty when unknown.
+	GetLibraries(pcx *process.ProcessContext) map[string]string
+}
+
+// DetectLibraries returns the libraries detected in a process of the given language,
+// or nil when the language's inspector can't list them.
+func DetectLibraries(pcx *process.ProcessContext, lang common.ProgrammingLanguage) map[string]string {
+	librariesInspector, ok := inspectorsByLanguage[lang].(LibrariesInspector)
+	if !ok {
+		return nil
+	}
+	return librariesInspector.GetLibraries(pcx)
+}
+
 var inspectorsByLanguage = map[common.ProgrammingLanguage]Inspector{
 	common.JavaProgrammingLanguage:       &java.JavaInspector{},
 	common.DotNetProgrammingLanguage:     &dotnet.DotnetInspector{},
