@@ -24,7 +24,9 @@ import (
 // SourceSpecApplyConfiguration represents a declarative configuration of the SourceSpec type for use
 // with apply.
 type SourceSpecApplyConfiguration struct {
-	// Workload represents the workload or namespace to be instrumented.
+	// Workload represents the workload, namespace or cluster to be instrumented.
+	// A Source of kind Cluster instruments every namespace that is not in the ignoredNamespaces configuration.
+	// It is named after the cluster and must be created in the Odigos namespace.
 	// This field is required upon creation and cannot be modified.
 	Workload *k8sconsts.PodWorkload `json:"workload,omitempty"`
 	// DisableInstrumentation excludes this workload from auto-instrumentation.

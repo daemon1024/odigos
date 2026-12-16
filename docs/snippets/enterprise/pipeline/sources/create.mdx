@@ -98,3 +98,40 @@ spec:
 ```
 
 In this example, all workloads in the `default` namespace will be instrumented except for the `frontend` Deployment. If `example-source` is deleted (or `disableInstrumentation` is set to `false`), the `frontend` Deployment will be instrumented.
+
+### Cluster Source
+
+The following Source object enables instrumentation for all the workloads in the cluster, including workloads in namespaces created later:
+
+```yaml
+apiVersion: odigos.io/v1alpha1
+kind: Source
+metadata:
+  name: cluster-source
+  namespace: odigos-system
+spec:
+  workload:
+    name: my-cluster
+    namespace: odigos-system
+    kind: Cluster
+```
+
+Cluster Sources must have the following fields:<br />
+- `metadata.namespace` and `spec.workload.namespace` set to the namespace Odigos is installed in
+- `spec.workload.name` set to the name of the cluster
+- `spec.workload.kind: Cluster`
+
+More than one cluster Source can exist. The cluster is instrumented as long as at least one of them does not have `disableInstrumentation: true`.
+
+<Warning>
+  Creating a cluster Source restarts the workloads of every namespace it covers, to inject the agents.
+  Consider setting the `rollout.maxConcurrentRollouts` Helm value to limit how many workloads restart at once.
+</Warning>
+
+A cluster Source does not instrument:
+- The namespaces in the `ignoredNamespaces` Helm value. Add the namespaces of your platform components to it, for example `cert-manager` or `monitoring`.
+- The namespace Odigos is installed in, `kube-system`, `kube-public` and `kube-node-lease`.
+- A namespace that has a namespace Source with `disableInstrumentation: true`.
+- A workload that has a workload Source with `disableInstrumentation: true`.
+
+A workload or namespace Source that enables instrumentation still instruments a workload in a namespace the cluster Source does not cover.

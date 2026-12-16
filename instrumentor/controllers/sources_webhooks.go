@@ -25,6 +25,7 @@ import (
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	"github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	"github.com/odigos-io/odigos/common/consts"
+	"github.com/odigos-io/odigos/k8sutils/pkg/env"
 	"github.com/odigos-io/odigos/k8sutils/pkg/workload"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -256,12 +257,28 @@ func (s *SourcesValidator) validateSourceFields(ctx context.Context, source *v1a
 		))
 	}
 
-	validKind := workload.IsValidWorkloadKind(source.Spec.Workload.Kind)
+	isClusterSource := source.Spec.Workload.Kind == k8sconsts.WorkloadKindCluster
+	if isClusterSource && source.GetNamespace() != env.GetCurrentNamespace() {
+		allErrs = append(allErrs, field.Invalid(
+			field.NewPath("metadata").Child("namespace"),
+			source.GetNamespace(),
+			fmt.Sprintf("cluster Source must be created in the Odigos namespace '%s'", env.GetCurrentNamespace()),
+		))
+	}
+	if isClusterSource && len(source.Spec.ContainerOverrides) > 0 {
+		allErrs = append(allErrs, field.Invalid(
+			field.NewPath("spec").Child("containerOverrides"),
+			source.Spec.ContainerOverrides,
+			"Container overrides are not valid for Cluster sources, only valid for Workload Sources",
+		))
+	}
+
+	validKind := workload.IsValidWorkloadKind(source.Spec.Workload.Kind) || isClusterSource
 	if !validKind {
 		allErrs = append(allErrs, field.Invalid(
 			field.NewPath("spec").Child("workload").Child("kind"),
 			source.Spec.Workload.Kind,
-			"workload kind must be one of (Deployment, DaemonSet, StatefulSet, Namespace, Rollout)",
+			"workload kind must be one of (Deployment, DaemonSet, StatefulSet, Namespace, Rollout, Cluster)",
 		))
 	}
 
@@ -273,20 +290,20 @@ func (s *SourcesValidator) validateSourceFields(ctx context.Context, source *v1a
 		))
 	}
 
-	if source.Spec.Workload.Kind == k8sconsts.WorkloadKindNamespace && source.Spec.OtelServiceName != "" {
+	if (source.Spec.Workload.Kind == k8sconsts.WorkloadKindNamespace || isClusterSource) && source.Spec.OtelServiceName != "" {
 		allErrs = append(allErrs, field.Invalid(
 			field.NewPath("spec").Child("otelServiceName"),
 			source.Spec.OtelServiceName,
-			"Service name is not valid for Namespace sources, only valid for Workload Sources",
+			"Service name is not valid for Namespace and Cluster sources, only valid for Workload Sources",
 		))
 	}
 
-	// MatchWorkloadNameAsRegex is not valid for namespace sources
-	if source.Spec.Workload.Kind == k8sconsts.WorkloadKindNamespace && source.Spec.MatchWorkloadNameAsRegex {
+	// MatchWorkloadNameAsRegex is not valid for namespace and cluster sources
+	if (source.Spec.Workload.Kind == k8sconsts.WorkloadKindNamespace || isClusterSource) && source.Spec.MatchWorkloadNameAsRegex {
 		allErrs = append(allErrs, field.Invalid(
 			field.NewPath("spec").Child("MatchWorkloadNameAsRegex"),
 			source.Spec.MatchWorkloadNameAsRegex,
-			"MatchWorkloadNameAsRegex is not valid for Namespace sources, only valid for Workload Sources",
+			"MatchWorkloadNameAsRegex is not valid for Namespace and Cluster sources, only valid for Workload Sources",
 		))
 	}
 

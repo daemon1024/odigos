@@ -3631,7 +3631,9 @@ This means the destination will receive data only from sources labeled with &quo
 <a href="https://pkg.go.dev/github.com/odigos-io/odigos/api/k8sconsts#PodWorkload"><code>k8sconsts.PodWorkload</code></a>
 </td>
 <td>
-   <p>Workload represents the workload or namespace to be instrumented.
+   <p>Workload represents the workload, namespace or cluster to be instrumented.
+A Source of kind Cluster instruments every namespace that is not in the ignoredNamespaces configuration.
+It is named after the cluster and must be created in the Odigos namespace.
 This field is required upon creation and cannot be modified.</p>
 </td>
 </tr>

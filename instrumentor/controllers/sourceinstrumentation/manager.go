@@ -10,6 +10,7 @@ import (
 
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 
 	argorolloutsv1alpha1 "github.com/argoproj/argo-rollouts/pkg/apis/rollouts/v1alpha1"
 	"github.com/odigos-io/odigos/api/k8sconsts"
@@ -35,14 +36,20 @@ func isDeploymentConfigAvailable(mgr ctrl.Manager) bool {
 }
 
 func SetupWithManager(mgr ctrl.Manager, k8sVersion *version.Version) error {
+	sourceReconciler := &SourceReconciler{
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
+	}
 	err := builder.
 		ControllerManagedBy(mgr).
 		Named("sourceinstrumentation-source").
 		For(&v1alpha1.Source{}).
-		Complete(&SourceReconciler{
-			Client: mgr.GetClient(),
-			Scheme: mgr.GetScheme(),
-		})
+		Watches(
+			&v1.ConfigMap{},
+			handler.EnqueueRequestsFromMapFunc(sourceReconciler.clusterSourcesRequests),
+			builder.WithPredicates(odigospredicate.OdigosEffectiveConfigMapPredicate),
+		).
+		Complete(sourceReconciler)
 	if err != nil {
 		return err
 	}

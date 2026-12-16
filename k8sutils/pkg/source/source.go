@@ -18,7 +18,9 @@ import (
 // 1) Is the object actively included by a workload Source: true
 // 2) Is the object instrumentation disabled on the workload Source (overrides namespace instrumentation): false
 // 3) Is the object actively included by a namespace Source: true
-// 4) False
+// 4) Is the namespace instrumentation disabled on the namespace Source (overrides cluster instrumentation): false
+// 5) Is the object actively included by a cluster Source: true
+// 6) False
 func IsObjectInstrumentedBySource(ctx context.Context, sources *odigosv1.WorkloadSources, err error) (bool, metav1.Condition, error) {
 	// Check if a Source object exists for this object
 	if err != nil {
@@ -69,6 +71,30 @@ func IsObjectInstrumentedBySource(ctx context.Context, sources *odigosv1.Workloa
 		return true, condition, nil
 	}
 
+	if sources.Cluster != nil && !odigosv1.IsDisabledSource(sources.Cluster) && !k8sutils.IsTerminating(sources.Cluster) {
+		if sources.Namespace != nil && odigosv1.IsDisabledSource(sources.Namespace) && !k8sutils.IsTerminating(sources.Namespace) {
+			message := fmt.Sprintf("workload marked to disable instrumentation by namespace source CR '%s' in namespace '%s'",
+				sources.Namespace.Name, sources.Namespace.Namespace)
+			condition := metav1.Condition{
+				Type:    odigosv1.MarkedForInstrumentationStatusConditionType,
+				Status:  metav1.ConditionFalse,
+				Reason:  string(odigosv1.MarkedForInstrumentationReasonNamespaceSourceDisabled),
+				Message: message,
+			}
+			return false, condition, nil
+		}
+
+		message := fmt.Sprintf("workload marked for automatic instrumentation by cluster source CR '%s' in namespace '%s'",
+			sources.Cluster.Name, sources.Cluster.Namespace)
+		condition := metav1.Condition{
+			Type:    odigosv1.MarkedForInstrumentationStatusConditionType,
+			Status:  metav1.ConditionTrue,
+			Reason:  string(odigosv1.MarkedForInstrumentationReasonClusterSource),
+			Message: message,
+		}
+		return true, condition, nil
+	}
+
 	condition := metav1.Condition{
 		Type:    odigosv1.MarkedForInstrumentationStatusConditionType,
 		Status:  metav1.ConditionFalse,
@@ -81,11 +107,15 @@ func IsObjectInstrumentedBySource(ctx context.Context, sources *odigosv1.Workloa
 func CalculateDataStreamsLabels(workloadSources *odigosv1.WorkloadSources) map[string]string {
 	workloadLabels := getSourceDataStreamsLabels(workloadSources.Workload)
 	namespaceLabels := getSourceDataStreamsLabels(workloadSources.Namespace)
+	clusterLabels := getSourceDataStreamsLabels(workloadSources.Cluster)
 
 	// Start merging logic:
 	mergedLabels := make(map[string]string)
 
-	// Start from namespace labels (if any)
+	// Start from cluster labels (if any)
+	maps.Copy(mergedLabels, clusterLabels)
+
+	// Add any namespace, override cluster labels
 	maps.Copy(mergedLabels, namespaceLabels)
 
 	// Add any workload, override namespace labels

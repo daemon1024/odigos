@@ -32,6 +32,29 @@ import (
 	"github.com/odigos-io/odigos/k8sutils/pkg/workload"
 )
 
+// syncClusterWorkloads syncs the workloads of every namespace, including the namespaces that
+// cluster Sources do not instrument, which may have been instrumented by one until now.
+func syncClusterWorkloads(ctx context.Context, k8sClient client.Client, runtimeScheme *runtime.Scheme) (ctrl.Result, error) {
+	namespaces := &corev1.NamespaceList{}
+	if err := k8sClient.List(ctx, namespaces); err != nil {
+		return ctrl.Result{}, err
+	}
+
+	collectiveRes := ctrl.Result{}
+	var errs error
+	for i := range namespaces.Items {
+		res, err := syncNamespaceWorkloads(ctx, k8sClient, runtimeScheme, namespaces.Items[i].Name)
+		if err != nil {
+			errs = errors.Join(errs, err)
+		}
+		if !res.IsZero() {
+			collectiveRes = res
+		}
+	}
+
+	return collectiveRes, errs
+}
+
 func syncNamespaceWorkloads(
 	ctx context.Context,
 	k8sClient client.Client,
@@ -278,7 +301,7 @@ func syncWorkload(ctx context.Context, k8sClient client.Client, scheme *runtime.
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	sources, err := odigosv1.GetSources(ctx, k8sClient, pw)
+	sources, err := sourceutils.GetSourcesForWorkload(ctx, k8sClient, pw)
 	enabled, markedForInstrumentationCondition, err := sourceutils.IsObjectInstrumentedBySource(ctx, sources, err)
 	if err != nil {
 		return ctrl.Result{}, err

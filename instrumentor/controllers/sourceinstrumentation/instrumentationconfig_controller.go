@@ -63,7 +63,7 @@ func (r *InstrumentationConfigReconciler) Reconcile(ctx context.Context, req ctr
 		return ctrl.Result{}, err
 	}
 
-	sources, err := odigosv1.GetSources(ctx, r.Client, pw)
+	sources, err := sourceutils.GetSourcesForWorkload(ctx, r.Client, pw)
 	enabled, _, err := sourceutils.IsObjectInstrumentedBySource(ctx, sources, err)
 	if err != nil {
 		return ctrl.Result{}, err

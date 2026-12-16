@@ -539,7 +539,7 @@ func workloadHasOdigosAgents(ctx context.Context, c client.Client, obj client.Ob
 }
 
 func workloadStillMarkedForInstrumentation(ctx context.Context, c client.Client, pw k8sconsts.PodWorkload) (bool, error) {
-	sources, err := odigosv1alpha1.GetSources(ctx, c, pw)
+	sources, err := sourceutils.GetSourcesForWorkload(ctx, c, pw)
 	if err != nil {
 		return false, err
 	}

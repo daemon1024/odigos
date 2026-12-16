@@ -71,7 +71,9 @@ type ContainerOverride struct {
 }
 
 type SourceSpec struct {
-	// Workload represents the workload or namespace to be instrumented.
+	// Workload represents the workload, namespace or cluster to be instrumented.
+	// A Source of kind Cluster instruments every namespace that is not in the ignoredNamespaces configuration.
+	// It is named after the cluster and must be created in the Odigos namespace.
 	// This field is required upon creation and cannot be modified.
 	// +kubebuilder:validation:Required
 	Workload k8sconsts.PodWorkload `json:"workload"`
@@ -126,6 +128,8 @@ type SourceList struct {
 type WorkloadSources struct {
 	Workload  *Source
 	Namespace *Source
+	// Cluster is not set by GetSources, which does not know the Odigos namespace or configuration.
+	Cluster *Source
 }
 
 // GetSources returns a WorkloadSources listing the Workload and Namespace Source

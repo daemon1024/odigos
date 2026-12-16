@@ -35,7 +35,7 @@ const (
 	WorkloadRolloutStatusConditionType = "WorkloadRollout"
 )
 
-// +kubebuilder:validation:Enum=WorkloadSource;NamespaceSource;WorkloadSourceDisabled;NoSource;RetirableError
+// +kubebuilder:validation:Enum=WorkloadSource;NamespaceSource;ClusterSource;WorkloadSourceDisabled;NamespaceSourceDisabled;NoSource;RetirableError
 type MarkedForInstrumentationReason string
 
 const (
@@ -47,8 +47,15 @@ const (
 	// so the workload is instrumented as inherited from the namespace.
 	MarkedForInstrumentationReasonNamespaceSource MarkedForInstrumentationReason = "NamespaceSource"
 
+	// denotes that neither the workload nor its namespace has a source CR, but a cluster source CR exists,
+	// so the workload is instrumented as inherited from the cluster.
+	MarkedForInstrumentationReasonClusterSource MarkedForInstrumentationReason = "ClusterSource"
+
 	// the source object for workload exists, and it is disabled, thus uninstrumented.
 	MarkedForInstrumentationReasonWorkloadSourceDisabled MarkedForInstrumentationReason = "WorkloadSourceDisabled"
+
+	// a cluster source CR exists, but the source object for the namespace is disabled, thus uninstrumented.
+	MarkedForInstrumentationReasonNamespaceSourceDisabled MarkedForInstrumentationReason = "NamespaceSourceDisabled"
 
 	// this workload is not instrumented because no source CR exists for it or its namespace.
 	MarkedForInstrumentationReasonNoSource MarkedForInstrumentationReason = "NoSource"

@@ -63,6 +63,9 @@ func WorkloadKindLowerCaseFromKind(pascalCase k8sconsts.WorkloadKind) k8sconsts.
 		return k8sconsts.WorkloadKindLowerCaseDeploymentConfig
 	case k8sconsts.WorkloadKindArgoRollout:
 		return k8sconsts.WorkloadKindLowerCaseArgoRollout
+	case k8sconsts.WorkloadKindCluster:
+		// A cluster has no runtime object, so it has no lower case representation.
+		return ""
 	}
 	return ""
 }

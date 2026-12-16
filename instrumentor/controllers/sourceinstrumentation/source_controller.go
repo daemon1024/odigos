@@ -8,10 +8,12 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	"github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	k8slogger "github.com/odigos-io/odigos/k8sutils/pkg/logger"
+	sourceutils "github.com/odigos-io/odigos/k8sutils/pkg/source"
 	k8sutils "github.com/odigos-io/odigos/k8sutils/pkg/utils"
 )
 
@@ -31,7 +33,9 @@ func (r *SourceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	logger.Info("Reconciling Source object", "name", req.Name, "namespace", req.Namespace, "workload-kind", source.Spec.Workload.Kind, "workload-name", source.Spec.Workload.Name)
 
 	var result ctrl.Result
-	if source.Spec.Workload.Kind == k8sconsts.WorkloadKindNamespace {
+	if source.Spec.Workload.Kind == k8sconsts.WorkloadKindCluster {
+		result, err = syncClusterWorkloads(ctx, r.Client, r.Scheme)
+	} else if source.Spec.Workload.Kind == k8sconsts.WorkloadKindNamespace {
 		result, err = syncNamespaceWorkloads(ctx, r.Client, r.Scheme, source.Spec.Workload.Namespace)
 	} else if source.Spec.MatchWorkloadNameAsRegex {
 		// For regex sources, sync all matching workloads
@@ -67,4 +71,20 @@ func (r *SourceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctr
 	}
 
 	return ctrl.Result{}, nil
+}
+
+// clusterSourcesRequests maps a change of the effective config to the cluster Sources,
+// because the namespaces they instrument depend on its ignoredNamespaces.
+func (r *SourceReconciler) clusterSourcesRequests(ctx context.Context, _ client.Object) []reconcile.Request {
+	clusterSources, err := sourceutils.ListClusterSources(ctx, r.Client)
+	if err != nil {
+		k8slogger.FromContext(ctx).Error(err, "Failed to list cluster Sources after the effective config changed")
+		return nil
+	}
+
+	requests := make([]reconcile.Request, 0, len(clusterSources.Items))
+	for i := range clusterSources.Items {
+		requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&clusterSources.Items[i])})
+	}
+	return requests
 }

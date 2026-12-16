@@ -35,6 +35,8 @@ const (
 	//   kind: Rollout
 	// We use "ArgoRollout" in the variable name to distinguish it from other rollout concepts.
 	WorkloadKindArgoRollout WorkloadKind = "Rollout"
+	// Not a Kubernetes kind: a Source of this kind instruments every namespace in the cluster.
+	WorkloadKindCluster WorkloadKind = "Cluster"
 )
 
 // 2. the lower case representation of the workload kind
