@@ -87,11 +87,11 @@ func NewPythonEbpfInstrumentationFactoryEnterprise(tracesConsumer consumer.Trace
 // were already running keep the old agent. They switch when they restart.
 var ErrRunsOtherPythonAgent = errors.New("the process runs another Python distro's agent; python-ebpf takes over when the pod restarts")
 
-// otherPythonAgent reports the distro the webhook stamped on the process's pod when it is not
-// python-ebpf. A process with no stamp started before its workload was instrumented, so it runs no
-// agent. A process whose environment can't be read is let through: that is no evidence of a second
-// agent, and python-ebpf's own attach fails cleanly if the process is gone.
-func otherPythonAgent(procDir string, pid int) (string, bool) {
+// otherAgent reports the distro the webhook stamped on the process's pod when it is not self. A
+// process with no stamp started before its workload was instrumented, so it runs no agent. A process
+// whose environment can't be read is let through: that is no evidence of a second agent, and the
+// agent's own attach fails cleanly if the process is gone.
+func otherAgent(procDir string, pid int, self string) (string, bool) {
 	environ, err := os.ReadFile(filepath.Join(procDir, strconv.Itoa(pid), "environ"))
 	if err != nil {
 		return "", false
@@ -99,7 +99,7 @@ func otherPythonAgent(procDir string, pid int) (string, bool) {
 	prefix := []byte(odigosDistroNameEnv + "=")
 	for _, kv := range bytes.Split(environ, []byte{0}) {
 		if name, ok := bytes.CutPrefix(kv, prefix); ok {
-			if d := string(name); d != "" && d != pythonEbpfDistroName {
+			if d := string(name); d != "" && d != self {
 				return d, true
 			}
 			return "", false
@@ -109,7 +109,7 @@ func otherPythonAgent(procDir string, pid int) (string, bool) {
 }
 
 func (f *PythonEbpfInstrumentationFactoryEnterprise) CreateInstrumentation(ctx context.Context, pid int, settings instrumentation.Settings) (instrumentation.Instrumentation, error) {
-	if d, ok := otherPythonAgent(f.procDir, pid); ok {
+	if d, ok := otherAgent(f.procDir, pid, pythonEbpfDistroName); ok {
 		return nil, fmt.Errorf("pid %d (%s=%s): %w", pid, odigosDistroNameEnv, d, ErrRunsOtherPythonAgent)
 	}
 	initialConfig, err := pythonEbpfConfig(settings.InitialConfig)

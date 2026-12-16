@@ -294,6 +294,13 @@ func (o *Odiglet) runnables() []runnable {
 				return sdks.WatchGoOffsets(ctx, o.instrumentationRequests, commonlogger.LoggerCompat().With("subsystem", "ebpfgosdk"))
 			},
 		},
+		{
+			Name:         "java-ebpf not-ready retrier",
+			PropagateErr: false,
+			Run: func(ctx context.Context) error {
+				return sdks.WatchJavaNotReady(ctx, o.instrumentationRequests)
+			},
+		},
 	}
 }
 

@@ -1,0 +1,38 @@
+apiVersion: internal.odigos.io/v1beta1
+kind: OtelDistribution
+metadata:
+  name: nodejs-ebpf
+spec:
+  name: nodejs-ebpf
+  language: javascript
+  runtimeEnvironments:
+    - name: nodejs
+      supportedVersions: '>= 14'
+  fallbackDistro: nodejs-enterprise
+  displayName: nodejs-ebpf (beta)
+  description: |
+    Out-of-process, pure-eBPF V8 instrumentation (nodejs-ebpf). The odiglet attaches to the
+    running Node.js process with one short stop, places its probes in V8's code, and reads
+    arguments and return values straight from the process's memory -- no --require, no npm
+    package, no --inspect, and NO application restart. Emits OTel spans with W3C context
+    propagation in and out of process. Beta: the v1 Node.js agent stays available with the
+    Helm value instrumentationVersionOverrides.nodejs=v1.
+  isEbpf: true
+  runtimeAgent:
+    noRestartRequired: true
+  agentMetrics:
+    spanMetrics:
+      supported: true
+    runtimeMetrics:
+      supported: true
+  traces:
+    codeAttributes:
+      supported: true
+    headSampling:
+      supported: true
+    headersCollection:
+      supported: true
+    payloadCollection:
+      supported: true
+    traceVerbosity:
+      disablingOdigosAgentLibrariesSupported: true

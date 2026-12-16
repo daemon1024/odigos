@@ -287,8 +287,20 @@ data:
     {{- if and (include "odigos.interrogationEnabled" .) (not (has "insights" $profiles)) }}
       {{- $profiles = prepend $profiles "insights" }}
     {{- end }}
-    {{- if and (eq (toString .Values.instrumentationVersion) "v2") (not (has "instrumentation-v2" $profiles)) }}
-      {{- $profiles = append $profiles "instrumentation-v2" }}
+    {{- /* Each language with a v2 instrumentation has an instrumentation-v2-<language> profile. */}}
+    {{- $v2Languages := list "python" "java" "nodejs" }}
+    {{- $versionOverrides := .Values.instrumentationVersionOverrides | default dict }}
+    {{- range $language, $version := $versionOverrides }}
+      {{- if not (has $language $v2Languages) }}
+        {{- fail (printf "Invalid 'instrumentationVersionOverrides' key %q: languages with a v2 instrumentation are %s" $language (join ", " $v2Languages)) }}
+      {{- end }}
+    {{- end }}
+    {{- range $language := $v2Languages }}
+      {{- $version := toString (get $versionOverrides $language | default $.Values.instrumentationVersion) }}
+      {{- $profile := printf "instrumentation-v2-%s" $language }}
+      {{- if and (eq $version "v2") (not (has "instrumentation-v2" $profiles)) (not (has $profile $profiles)) }}
+        {{- $profiles = append $profiles $profile }}
+      {{- end }}
     {{- end }}
     {{- if $profiles }}
     profiles:

@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	_ "net/http/pprof"
 	"os"
 	"strconv"
@@ -17,6 +18,8 @@ import (
 	"github.com/odigos-io/odigos/k8sutils/pkg/env"
 	"github.com/odigos-io/odigos/odiglet"
 	"github.com/odigos-io/odigos/odigosauth"
+
+	nodejsebpf "github.com/odigos-io/experimental-instrumentations/nodejs-ebpf"
 )
 
 func getLogLevel() string {
@@ -27,6 +30,14 @@ func getLogLevel() string {
 }
 
 func main() {
+	// nodejs-ebpf runs the odiglet binary again as the guard process that owns its attach stop.
+	if handled, err := nodejsebpf.ServeGuardFromEnv(); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "nodejs-ebpf guard:", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	commonlogger.Init(getLogLevel(), "odiglet")
 	logger := commonlogger.LoggerCompat().With("subsystem", "startup")
 

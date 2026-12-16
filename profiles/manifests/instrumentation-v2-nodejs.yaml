@@ -1,0 +1,10 @@
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: instrumentation-v2-nodejs
+spec:
+  ruleName: "instrumentation v2 nodejs"
+  notes: "Auto generated rule from instrumentation-v2-nodejs profile. Do not edit."
+  otelDistros:
+    otelDistroNames:
+    - "nodejs-ebpf"

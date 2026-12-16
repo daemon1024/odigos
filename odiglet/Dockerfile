@@ -208,11 +208,36 @@ RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=true \
     GIT_CONFIG_KEY_0="url.https://x-access-token:${GITHUB_TOKEN}@github.com/.insteadOf" \
     GIT_CONFIG_VALUE_0="https://github.com/" \
     make ensure-generated && \
-    CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH LD_FLAGS="${LD_FLAGS}" make compile-odiglet
+    CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH LD_FLAGS="${LD_FLAGS}" make compile-odiglet && \
+    rm -rf /java-ebpf-src /nodejs-ebpf-src /ebpf-core-src && \
+    cp -r "$(go list -m -f '{{.Dir}}' github.com/odigos-io/experimental-instrumentations/java-ebpf)" /java-ebpf-src && \
+    cp -r "$(go list -m -f '{{.Dir}}' github.com/odigos-io/experimental-instrumentations/nodejs-ebpf)" /nodejs-ebpf-src && \
+    cp -r "$(go list -m -f '{{.Dir}}' github.com/odigos-io/ebpf-core)" /ebpf-core-src && \
+    chmod -R u+w /java-ebpf-src /nodejs-ebpf-src /ebpf-core-src
 # File capabilities so the binary can use eBPF privileges when run as non-root.
 # Setting this caps as the permitted set (=p) so that the binary can be executed with a sub set of these capabilities
 # if the environment does not require all of them. A sub-set can be configured with helm values.
 RUN setcap cap_bpf,cap_perfmon,cap_sys_admin,cap_sys_ptrace,cap_dac_read_search,cap_ipc_lock,cap_sys_resource,cap_setuid,cap_setgid=p ./odiglet
+
+######### java-ebpf and nodejs-ebpf artifacts #########
+# The BPF objects and helper images java-ebpf and nodejs-ebpf load (WithArtifactsDir), built from the same
+# module versions odiglet links. Helpers are native code, so this stage runs on the target platform. Built
+# with Ubuntu 24.04's clang 18 and gcc 13, the toolchain their CI tests; odiglet-base has clang 19.
+FROM ubuntu:24.04 AS ebpf-artifacts
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends clang llvm gcc libc6-dev libbpf-dev make && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=builder /java-ebpf-src /java-ebpf-src
+COPY --from=builder /nodejs-ebpf-src /nodejs-ebpf-src
+# The WASP probes (probe_wasp*.bpf.o, used where the kernel refuses bpf_probe_write_user) include ebpf-core's headers.
+COPY --from=builder /ebpf-core-src /ebpf-core-src
+RUN make -C /java-ebpf-src artifacts && \
+    mkdir -p /out/java-ebpf && \
+    cp /java-ebpf-src/build/*.so /java-ebpf-src/build/*.bpf.o /out/java-ebpf/ && \
+    make -C /nodejs-ebpf-src EBPF_CORE_DIR=/ebpf-core-src build/v8_helper.so build/probe.bpf.o build/probe_arm64.bpf.o \
+        build/probe_wasp.bpf.o build/probe_wasp_arm64.bpf.o && \
+    mkdir -p /out/nodejs-ebpf && \
+    cp /nodejs-ebpf-src/build/v8_helper.so /nodejs-ebpf-src/build/*.bpf.o /out/nodejs-ebpf/
 
 ######### CSI driver builder #########
 # CSI driver binary (required when mountMethod is k8s-csi-driver).
@@ -293,6 +318,8 @@ COPY --from=grpc-health-probe /tmp/grpc_health_probe /root/grpc_health_probe
 COPY --from=deviceplugin-builder /go/src/github.com/odigos-io/odigos/odiglet/deviceplugin /root/deviceplugin
 COPY --from=csi-driver-builder /go/src/github.com/odigos-io/odigos/odiglet/odigos-csi-driver /root/odigos-csi-driver
 COPY --from=agents-builder /instrumentations/ /instrumentations/
+COPY --from=ebpf-artifacts /out/java-ebpf/ /root/java-ebpf/
+COPY --from=ebpf-artifacts /out/nodejs-ebpf/ /root/nodejs-ebpf/
 COPY --from=builder /go/src/github.com/odigos-io/odigos/odiglet/odiglet /root/odiglet
 
 USER 65532:65532

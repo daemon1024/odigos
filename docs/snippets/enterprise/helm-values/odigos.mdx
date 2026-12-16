@@ -1927,9 +1927,28 @@ profiles: []
 # @schema
 # enum: [v1, v2]
 # description: |-
-#   The instrumentation version to use. Example (CLI): --set instrumentationVersion=v2
+#   The instrumentation version to use. v2 uses each language's v2 instrumentation where it has one:
+#   python-ebpf for Python, java-ebpf (beta) for Java, nodejs-ebpf (beta) for Node.js.
+#   Example (CLI): --set instrumentationVersion=v2
 # @schema
 instrumentationVersion: v1
+
+# @schema
+# description: |-
+#   The instrumentation version of one language, in place of instrumentationVersion. A language with a
+#   v2 instrumentation can be named: python, java, nodejs. Example: instrumentationVersion=v2 with
+#   instrumentationVersionOverrides.java=v1 uses python-ebpf for Python and keeps the v1 Java agent.
+#   Example (CLI): --set instrumentationVersionOverrides.java=v1
+# additionalProperties: false
+# properties:
+#   python:
+#     enum: [v1, v2]
+#   java:
+#     enum: [v1, v2]
+#   nodejs:
+#     enum: [v1, v2]
+# @schema
+instrumentationVersionOverrides: {}
 
 # @schema
 # description: |-

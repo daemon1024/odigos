@@ -1,0 +1,10 @@
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: instrumentation-v2-java
+spec:
+  ruleName: "instrumentation v2 java"
+  notes: "Auto generated rule from instrumentation-v2-java profile. Do not edit."
+  otelDistros:
+    otelDistroNames:
+    - "java-ebpf"

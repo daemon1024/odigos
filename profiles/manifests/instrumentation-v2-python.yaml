@@ -1,0 +1,10 @@
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: instrumentation-v2-python
+spec:
+  ruleName: "instrumentation v2 python"
+  notes: "Auto generated rule from instrumentation-v2-python profile. Do not edit."
+  otelDistros:
+    otelDistroNames:
+    - "python-ebpf"

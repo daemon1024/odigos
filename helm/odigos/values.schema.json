@@ -1306,13 +1306,42 @@
     },
     "instrumentationVersion": {
       "default": "v1",
-      "description": "The instrumentation version to use. Example (CLI): --set instrumentationVersion=v2",
+      "description": "The instrumentation version to use. v2 uses each language's v2 instrumentation where it has one:\npython-ebpf for Python, java-ebpf (beta) for Java, nodejs-ebpf (beta) for Node.js.\nExample (CLI): --set instrumentationVersion=v2",
       "enum": [
         "v1",
         "v2"
       ],
       "required": [],
       "title": "instrumentationVersion"
+    },
+    "instrumentationVersionOverrides": {
+      "additionalProperties": false,
+      "description": "The instrumentation version of one language, in place of instrumentationVersion. A language with a\nv2 instrumentation can be named: python, java, nodejs. Example: instrumentationVersion=v2 with\ninstrumentationVersionOverrides.java=v1 uses python-ebpf for Python and keeps the v1 Java agent.\nExample (CLI): --set instrumentationVersionOverrides.java=v1",
+      "properties": {
+        "java": {
+          "enum": [
+            "v1",
+            "v2"
+          ],
+          "required": []
+        },
+        "nodejs": {
+          "enum": [
+            "v1",
+            "v2"
+          ],
+          "required": []
+        },
+        "python": {
+          "enum": [
+            "v1",
+            "v2"
+          ],
+          "required": []
+        }
+      },
+      "required": [],
+      "title": "instrumentationVersionOverrides"
     },
     "instrumentor": {
       "additionalProperties": false,

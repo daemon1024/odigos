@@ -86,7 +86,12 @@ RUN --mount=type=secret,id=github_token \
     --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg \
     git config --global url."https://$(cat /run/secrets/github_token)@github.com/".insteadOf "https://github.com/" && \
-    GOOS=linux GOARCH=$TARGETARCH make debug-build-odiglet
+    GOOS=linux GOARCH=$TARGETARCH make debug-build-odiglet && \
+    rm -rf /java-ebpf-src /nodejs-ebpf-src /ebpf-core-src && \
+    cp -r "$(go list -m -f '{{.Dir}}' github.com/odigos-io/experimental-instrumentations/java-ebpf)" /java-ebpf-src && \
+    cp -r "$(go list -m -f '{{.Dir}}' github.com/odigos-io/experimental-instrumentations/nodejs-ebpf)" /nodejs-ebpf-src && \
+    cp -r "$(go list -m -f '{{.Dir}}' github.com/odigos-io/ebpf-core)" /ebpf-core-src && \
+    chmod -R u+w /java-ebpf-src /nodejs-ebpf-src /ebpf-core-src
 
 # CSI driver (same as production odiglet image; required when mountMethod is k8s-csi-driver)
 RUN --mount=type=secret,id=github_token \
@@ -145,10 +150,29 @@ RUN wget --directory-prefix=loader https://storage.googleapis.com/odigos-loader/
 # Note that we do not pass --platform=$BUILDPLATFORM here because we want to build for the target platform
 FROM ${ODIGLET_BASE_IMAGE} AS rsync-base
 
+# java-ebpf's and nodejs-ebpf's BPF objects and helper images, as in the production Dockerfile.
+FROM ubuntu:24.04 AS ebpf-artifacts
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends clang llvm gcc libc6-dev libbpf-dev make && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=builder /java-ebpf-src /java-ebpf-src
+COPY --from=builder /nodejs-ebpf-src /nodejs-ebpf-src
+# The WASP probes (probe_wasp*.bpf.o, used where the kernel refuses bpf_probe_write_user) include ebpf-core's headers.
+COPY --from=builder /ebpf-core-src /ebpf-core-src
+RUN make -C /java-ebpf-src artifacts && \
+    mkdir -p /out/java-ebpf && \
+    cp /java-ebpf-src/build/*.so /java-ebpf-src/build/*.bpf.o /out/java-ebpf/ && \
+    make -C /nodejs-ebpf-src EBPF_CORE_DIR=/ebpf-core-src build/v8_helper.so build/probe.bpf.o build/probe_arm64.bpf.o \
+        build/probe_wasp.bpf.o build/probe_wasp_arm64.bpf.o && \
+    mkdir -p /out/nodejs-ebpf && \
+    cp /nodejs-ebpf-src/build/v8_helper.so /nodejs-ebpf-src/build/*.bpf.o /out/nodejs-ebpf/
+
 FROM registry.fedoraproject.org/fedora-minimal:38
 COPY --from=builder /go/src/github.com/odigos-io/odigos/odiglet/odiglet /root/odiglet
 COPY --from=builder /go/src/github.com/odigos-io/odigos/odiglet/odigos-csi-driver /root/odigos-csi-driver
 COPY --from=builder /go/bin/dlv /root/dlv
+COPY --from=ebpf-artifacts /out/java-ebpf/ /root/java-ebpf/
+COPY --from=ebpf-artifacts /out/nodejs-ebpf/ /root/nodejs-ebpf/
 # Copy statically compiled rsync (no shared libraries needed)
 COPY --from=rsync-base /usr/bin/rsync /usr/bin/rsync
 WORKDIR /instrumentations/

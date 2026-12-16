@@ -5,8 +5,8 @@ metadata:
 spec:
   description: |
     This e2e test verifies the python-ebpf distro, chosen for Python workloads by installing with
-    instrumentationVersion=v2:
-    - the instrumentation-v2 profile's rule picks python-ebpf for Python workloads
+    instrumentationVersion=v2 (Java and Node.js kept on v1, so the test covers python-ebpf only):
+    - the instrumentation-v2-python profile's rule picks python-ebpf for Python workloads
     - the odiglet attaches to inventory's running Python process, with no pod restart
     - the instance is reported healthy
     - with_wasp: the same, through wasp's write path (ODIGOS_FORCE_WASP)
@@ -32,7 +32,7 @@ spec:
             timeout: 5m
             content: |
               echo "Installing Odigos with tag $IMAGE_TAG"
-              ../../common/scripts/helm-install.sh --set instrumentationVersion=v2
+              ../../common/scripts/helm-install.sh --set instrumentationVersion=v2 --set instrumentationVersionOverrides.java=v1 --set instrumentationVersionOverrides.nodejs=v1
               # The with_wasp job forces python-ebpf onto its wasp write path, which kernels under
               # lockdown take; the CI kernel would otherwise use bpf_probe_write_user.
               if [ "$WASP_ENABLED" = "true" ]; then

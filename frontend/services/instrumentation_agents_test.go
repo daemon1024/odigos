@@ -208,7 +208,7 @@ func TestGetInstrumentationAgents_listsAlternativeDistro(t *testing.T) {
 			testContainer{name: "a", language: common.JavascriptProgrammingLanguage, distro: "nodejs-enterprise-14", agentEnabled: true},
 		),
 		instrumentationConfig("deployment-on-alternative",
-			testContainer{name: "b", language: common.JavascriptProgrammingLanguage, distro: "nodejs-enterprise", agentEnabled: true},
+			testContainer{name: "b", language: common.JavascriptProgrammingLanguage, distro: "nodejs-ebpf", agentEnabled: true},
 		),
 		instrumentationConfig("deployment-not-enabled",
 			testContainer{name: "c", language: common.JavascriptProgrammingLanguage, agentEnabled: false},
@@ -227,19 +227,19 @@ func TestGetInstrumentationAgents_listsAlternativeDistro(t *testing.T) {
 	// distro, so it stays a single row.
 	require.Len(t, agents, 3)
 	require.NotNil(t, byName["nodejs-enterprise-14"])
-	require.NotNil(t, byName["nodejs-enterprise"])
+	require.NotNil(t, byName["nodejs-ebpf"])
 	require.NotNil(t, byName["golang-enterprise"])
 
 	// Only the tier's default is flagged, and every default sorts above every
 	// alternative, even one whose language sorts earlier.
 	assert.True(t, byName["nodejs-enterprise-14"].IsDefault)
-	assert.False(t, byName["nodejs-enterprise"].IsDefault)
+	assert.False(t, byName["nodejs-ebpf"].IsDefault)
 	assert.True(t, byName["golang-enterprise"].IsDefault)
-	assert.Equal(t, []string{"golang-enterprise", "nodejs-enterprise-14", "nodejs-enterprise"},
+	assert.Equal(t, []string{"golang-enterprise", "nodejs-enterprise-14", "nodejs-ebpf"},
 		[]string{agents[0].DistroName, agents[1].DistroName, agents[2].DistroName})
 
 	// Counts follow the distro each container actually runs.
-	assert.Equal(t, 1, byName["nodejs-enterprise"].Sources)
+	assert.Equal(t, 1, byName["nodejs-ebpf"].Sources)
 
 	// The container with no agent has no distro of its own, so it lands on the
 	// language's default row rather than disappearing: one source of its own

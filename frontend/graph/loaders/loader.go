@@ -630,6 +630,8 @@ func isDistroExpectingInstrumentationInstances(otelDistroName *string) bool {
 		"nodejs-enterprise",
 		"python-enterprise",
 		"python-ebpf",
+		"java-ebpf",
+		"nodejs-ebpf",
 		"opentelemetry-ebpf-instrumentation": // OBI
 		return true
 	default:
