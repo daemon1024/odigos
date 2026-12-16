@@ -1,14 +1,9 @@
 {{- define "utils.imagePrefix" -}}
 {{- $defaultRegistry := "registry.odigos.io" -}}
-{{- $redHatRegistry := "registry.connect.redhat.com/odigos" -}}
 {{- if $.Values.imagePrefix -}}
     {{- $.Values.imagePrefix -}}
 {{- else -}}
-    {{- if $.Values.openshift.enabled -}}
-        {{- $redHatRegistry -}}
-    {{- else -}}
-        {{- $defaultRegistry -}}
-    {{- end -}}
+    {{- $defaultRegistry -}}
 {{- end -}}
 {{- end -}}
 
@@ -18,7 +13,7 @@
 {{- $componentImage -}}
 {{- else -}}
 {{- $prefix := include "utils.imagePrefix" (dict "Values" $.Values) -}}
-{{- printf "%s/odigos-enterprise-%s%s:%s" $prefix .Component (ternary "-rhel-certified" "" $.Values.openshift.enabled) .Tag -}}
+{{- printf "%s/odigos-enterprise-%s:%s" $prefix .Component .Tag -}}
 {{- end -}}
 {{- end -}}
 

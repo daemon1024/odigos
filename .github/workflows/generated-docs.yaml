@@ -17,7 +17,6 @@ jobs:
           cache-dependency-path: |
             api/go.sum
             common/go.sum
-            operator/go.sum
       # make docgen creates the go.work genref needs.
       - name: Generate CRD API docs
         run: |

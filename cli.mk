@@ -4,7 +4,7 @@
 #   ORG                 - registry org (default: registry.odigos.io); STAGING_ORG=true for staging GCR.
 #                         Local deploy/load-to-kind auto-select enterprise image names when the
 #                         cluster is an enterprise install (see scripts/resolve-dev-image.sh).
-#   IMG_SUFFIX          - image name suffix (empty by default; -rhel-certified when RHEL=true)
+#   IMG_SUFFIX          - image name suffix (empty by default)
 #   ODIGOS_CLI_VERSION  - sets Helm image.tag for install/upgrade (default: `odigos version --cli`)
 #   CLUSTER_NAME        - cluster name for install (default: local-dev-cluster)
 #   CENTRAL_BACKEND_URL - optional central backend URL for install
@@ -16,10 +16,6 @@ CLI_SUMMARY ?= Odigos CLI
 CLI_DESCRIPTION ?= Odigos CLI to install and manage Odigos in your Kubernetes cluster.
 SHORT_COMMIT ?= $(shell git rev-parse --short HEAD)
 DATE ?= $(shell date -u +'%Y-%m-%dT%H:%M:%SZ')
-
-# RHEL-certified CLI (ko + Dockerfile.rhel-base); matches .github/workflows/publish-modules-rhel publish-cli-rhel
-CLI_RHEL_IMAGE_NAME ?= odigos-cli-rhel-certified
-CLI_RHEL_KO_BASE_IMAGE ?= $(ORG)/odigos-cli-rhel-ko-base:$(TAG)
 
 # Regenerate Mintlify CLI docs snippets under docs/snippets/enterprise/cli from cobra commands.
 .PHONY: cli-docs
@@ -107,7 +103,6 @@ CHART_VERSION ?= $(TAG)
 # Default tag: $(CLI_IMAGE) = $(ORG)/odigos-cli$(IMG_SUFFIX):$(TAG)
 # Override: make build-cli-image TAG=e2e-test
 #           make build-cli-image CLI_IMAGE=my.registry/odigos-cli:dev
-# RHEL via Dockerfile target: make build-cli-image RHEL=true
 .PHONY: build-cli-image
 build-cli-image:
 	docker build $(DOCKER_BUILD_OPTS) $(TARGET_FLAG) -t $(CLI_IMAGE) -f cli/Dockerfile . \
@@ -117,8 +112,7 @@ build-cli-image:
 		--build-arg SUMMARY="$(CLI_SUMMARY)" \
 		--build-arg DESCRIPTION="$(CLI_DESCRIPTION)" \
 		--build-arg SHORT_COMMIT=$(SHORT_COMMIT) \
-		--build-arg DATE=$(DATE) \
-		--build-arg RHEL=$(RHEL)
+		--build-arg DATE=$(DATE)
 
 # Extract the /odigos binary from a CLI image to cli/odigos for use on the host.
 # Default image: $(CLI_IMAGE). Requires the image to be local or pullable.
@@ -131,51 +125,3 @@ extract-cli:
 	docker rm $$cid >/dev/null; \
 	chmod +x cli/odigos
 	@echo "Extracted $(CLI_IMAGE) -> cli/odigos"
-
-# Build the RHEL-certified CLI image locally with ko (not pushed).
-# Builds Dockerfile.rhel-base then ko-builds onto it. Tag: $(TAG).
-# Override: make build-cli-image-rhel TAG=v1.2.3 ORG=registry.odigos.io
-.PHONY: build-cli-image-rhel
-build-cli-image-rhel:
-	cd cli && $(MAKE) licenses
-	cd cli && docker build -f Dockerfile.rhel-base -t $(CLI_RHEL_KO_BASE_IMAGE) .
-	cd cli && \
-	KO_DOCKER_REPO=$(ORG)/$(CLI_RHEL_IMAGE_NAME) \
-	KO_DEFAULTBASEIMAGE=$(CLI_RHEL_KO_BASE_IMAGE) \
-	KO_CONFIG_PATH=./.ko.yaml \
-	VERSION=$(TAG) \
-	SHORT_COMMIT=$(shell git rev-parse --short HEAD) \
-	DATE=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ") \
-	ko build --bare --tags $(TAG) --local .
-
-# Multi-arch build and push of the RHEL-certified CLI image (amd64+arm64).
-# Requires PUSH_IMAGE=true (safety guard). Pushes base + certified image to $(ORG).
-# Override: make push-cli-image-rhel PUSH_IMAGE=true TAG=v1.2.3 ORG=...
-.PHONY: push-cli-image-rhel
-push-cli-image-rhel:
-	@if [ "$(PUSH_IMAGE)" != "true" ]; then \
-		echo "this command will push the image to the public registry; set PUSH_IMAGE=true" >&2; \
-		exit 1; \
-	fi
-	cd cli && $(MAKE) licenses
-	docker buildx build --platform linux/amd64,linux/arm64 \
-		-f cli/Dockerfile.rhel-base \
-		-t $(CLI_RHEL_KO_BASE_IMAGE) \
-		--push \
-		cli
-	cd cli && \
-	KO_DOCKER_REPO=$(ORG)/$(CLI_RHEL_IMAGE_NAME) \
-	KO_DEFAULTBASEIMAGE=$(CLI_RHEL_KO_BASE_IMAGE) \
-	KO_CONFIG_PATH=./.ko.yaml \
-	VERSION=$(TAG) \
-	SHORT_COMMIT=$(shell git rev-parse --short HEAD) \
-	DATE=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ") \
-	ko build --bare --tags $(TAG) \
-		--image-label name=odigos-cli \
-		--image-label vendor=Odigos \
-		--image-label maintainer=Odigos \
-		--image-label version=$(TAG) \
-		--image-label release=$(TAG) \
-		--image-label summary="Odigos CLI" \
-		--image-label description="Odigos CLI to install and manage Odigos in your Kubernetes cluster." \
-		--platform=all .

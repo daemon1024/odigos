@@ -269,7 +269,7 @@ The image is resolved in this order:
 2. `registry/repository@digest`, when `digest` is set.
 3. `registry/repository:tag`.
 
-For the registry, an empty `registry` uses `imagePrefix`, then `registry.odigos.io` (`registry.connect.redhat.com/odigos` when `openshift.enabled` is true). For the tag, an empty `tag` uses `image.tag`, then the chart's `appVersion`.
+For the registry, an empty `registry` uses `imagePrefix`, then `registry.odigos.io`. For the tag, an empty `tag` uses `image.tag`, then the chart's `appVersion`.
 
 <Warning>
   Odigos v1.39 and later connectors need a Collector image configured by the

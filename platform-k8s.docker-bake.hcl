@@ -21,7 +21,7 @@ variable "TAG" {
   default = "dev"
 }
 
-# The version the operator and the CLI package their embedded Helm chart with; must be valid semver.
+# The version the CLI packages its embedded Helm chart with; must be valid semver.
 variable "ODIGOS_VERSION" {
   default = "v0.0.0-dev"
 }
@@ -49,7 +49,7 @@ variable "NPMRC" {
 }
 
 group "default" {
-  targets = ["instrumentor", "insights", "collector", "operator", "odiglet", "agents", "ui", "cli"]
+  targets = ["instrumentor", "insights", "collector", "odiglet", "agents", "ui", "cli"]
 }
 
 target "_platform-k8s" {
@@ -83,16 +83,6 @@ target "collector" {
     BUILDKIT_CACHE_MOUNT_NS = "collector"
   }
   tags = ["${ORG}/odigos-enterprise-collector:${TAG}"]
-}
-
-target "operator" {
-  inherits   = ["_platform-k8s"]
-  dockerfile = "operator/Dockerfile"
-  args = {
-    BUILDKIT_CACHE_MOUNT_NS = "operator"
-    ODIGOS_VERSION          = ODIGOS_VERSION
-  }
-  tags = ["${ORG}/odigos-operator:${TAG}"]
 }
 
 target "odiglet" {

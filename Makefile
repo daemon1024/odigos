@@ -16,23 +16,10 @@ DOCKERFILE=Dockerfile
 IMG_PREFIX?=
 IMG_SUFFIX?=
 TARGET?=
-RHEL?=false
 BUILD_DIR=.
 
 include cli.mk
 include central.mk
-
-ifeq ($(RHEL),true)
-    IMG_SUFFIX=-rhel-certified
-
-    # If TARGET is empty, set it to rhel
-    ifeq ($(strip $(TARGET)),)
-        TARGET := rhel
-    else
-        # If TARGET is not empty, append -rhel
-        TARGET := $(TARGET)-rhel
-    endif
-endif
 
 ifneq ($(strip $(TARGET)),)
   TARGET_FLAG := --target $(TARGET)
@@ -110,7 +97,7 @@ NPMRC_SECRET = $(if $(wildcard $(NPMRC)),$(NPMRC_SECRET_FLAG))
 GITHUB_TOKEN_SECRET = $(if $(GITHUB_TOKEN),--secret id=github_token$(comma)env=GITHUB_TOKEN)
 comma := ,
 
-# Components with separate enterprise images; the rest (autoscaler, scheduler, operator, cli) are shared.
+# Components with separate enterprise images; the rest (autoscaler, scheduler, cli) are shared.
 ENTERPRISE_COMPONENTS := odiglet agents instrumentor collector ui insights \
 	central-backend central-proxy central-ui connector-opamp-gateway connector-runtime \
 	connector-aws connector-azure connector-gcp connector-mulesoft connector-postgres
@@ -136,14 +123,6 @@ build-image/%:
 	--build-arg DESCRIPTION="$(DESCRIPTION)" \
 	--build-arg LD_FLAGS="$(LD_FLAGS)" \
 	--build-arg EXTENDED="$(EXTENDED)"
-
-.PHONY: build-operator-index
-build-operator-index:
-	opm index add --bundles $(ORG)/odigos-bundle:$(TAG) --tag $(ORG)/odigos-index:$(TAG) --container-tool=docker
-
-.PHONY: build-operator
-build-operator:
-	$(MAKE) build-image/operator DOCKERFILE=operator/$(DOCKERFILE) SUMMARY="Odigos Operator" DESCRIPTION="Kubernetes Operator for Odigos installs Odigos" TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
 
 .PHONY: build-odiglet
 build-odiglet:
@@ -208,10 +187,6 @@ push-image/%:
 	--build-arg LD_FLAGS="$(LD_FLAGS)" \
 	--build-arg EXTENDED="$(EXTENDED)"
 
-.PHONY: push-operator
-push-operator:
-	$(MAKE) push-image/operator DOCKERFILE=operator/$(DOCKERFILE) SUMMARY="Odigos Operator" DESCRIPTION="Kubernetes Operator for Odigos installs Odigos" TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
-
 .PHONY: push-odiglet
 push-odiglet:
 	$(MAKE) push-image/odiglet DOCKERFILE=odiglet/$(DOCKERFILE) SUMMARY="Odiglet for Odigos" DESCRIPTION="Odiglet is the core component of Odigos managing auto-instrumentation." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
@@ -247,20 +222,6 @@ push-insights:
 .PHONY: push-images
 push-images:
 	make push-autoscaler push-odiglet push-instrumentor push-collector push-ui push-scheduler push-agents push-insights TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX) DOCKERFILE=$(DOCKERFILE)
-
-# RHEL-certified images wrap the published image of the same tag (the rhel target of each component's
-# Dockerfile) instead of recompiling it:
-#   make push-image-rhel/odiglet DOCKERFILE=odiglet/Dockerfile TAG=v1.2.3 PUSH_IMAGE=true
-#   make push-image-rhel/agents DOCKERFILE=odiglet/Dockerfile RHEL_TARGET=agents-rhel TAG=v1.2.3 PUSH_IMAGE=true
-RHEL_SOURCE_ORG ?= us-central1-docker.pkg.dev/odigos-cloud/components-private
-RHEL_TARGET ?= rhel
-push-image-rhel/%:
-	docker buildx build $(DOCKER_BUILD_OPTS) --target $(RHEL_TARGET) \
-	--platform linux/amd64,linux/arm64 -t $(ORG)/$(call image_name,$*)-rhel-certified:$(TAG) $(BUILD_DIR) -f $(DOCKERFILE) \
-	--build-context source=docker-image://$(RHEL_SOURCE_ORG)/$(call image_name,$*):$(TAG) \
-	$(if $(filter true,$(PUSH_IMAGE)),--push,) \
-	--build-arg VERSION=$(TAG) \
-	--build-arg RELEASE=$(TAG)
 
 # IMAGE= is set by deploy-% to match an existing install. Otherwise load the
 # tag build-image produced (enterprise names + $(TAG)).

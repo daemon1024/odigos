@@ -87,8 +87,7 @@
                 "group": "API Reference",
                 "pages": [
                   "enterprise/api-reference/odigos.io.v1alpha1",
-                  "enterprise/api-reference/actions.odigos.io.v1alpha1",
-                  "enterprise/api-reference/operator.odigos.io.v1alpha1"
+                  "enterprise/api-reference/actions.odigos.io.v1alpha1"
                 ]
               }
             ]

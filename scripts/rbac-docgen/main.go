@@ -10,30 +10,15 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer/json"
-	"sigs.k8s.io/yaml"
-
-	"github.com/operator-framework/api/pkg/operators/v1alpha1"
 )
 
 func main() {
-	// Load the YAML file
-	data, err := os.ReadFile("../../operator/bundle/manifests/odigos-operator.clusterserviceversion.yaml")
-	if err != nil {
-		panic(err)
-	}
-
-	var csv v1alpha1.ClusterServiceVersion
-	err = yaml.Unmarshal(data, &csv)
-	if err != nil {
-		panic(err)
-	}
-
 	docString := `---
 title: "Kubernetes RBAC Permissions"
 sidebarTitle: "Kubernetes Permissions"
 ---
 
-This page lists the Kubernetes Roles and ClusterRoles used by Odigos and the Odigos Operator.
+This page lists the Kubernetes Roles and ClusterRoles used by Odigos.
 
 `
 
@@ -81,13 +66,6 @@ This page lists the Kubernetes Roles and ClusterRoles used by Odigos and the Odi
 	for _, r := range roles {
 		docString += "### " + r.GetName() + "\n\n"
 		docString += parseRbacRules(r.Rules)
-	}
-
-	docString += "# Operator\n\nThis section lists the RBAC policies used by the Odigos Operator. Many of these permissions are necessary in order to create the RBAC policies for the components listed above.\n\n"
-	docString += "## ClusterRoles\n\n"
-
-	for _, permission := range csv.Spec.InstallStrategy.StrategySpec.ClusterPermissions {
-		docString += parseRbacRules(permission.Rules)
 	}
 
 	err = os.WriteFile("../../docs/snippets/enterprise/permissions.mdx", []byte(docString), 0644)

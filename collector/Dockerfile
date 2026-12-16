@@ -45,38 +45,6 @@ RUN setcap cap_sys_admin,cap_bpf,cap_perfmon,cap_ipc_lock=p ./odigosotelcol/odig
 RUN mkdir -p /go/src/image-root/var/lib/odigos/collector-supervisor && \
     touch /go/src/image-root/var/lib/odigos/collector-supervisor/.keep
 
-######### RHEL-certified image (rhel target) #########
-# Wraps the published odigos-enterprise-collector image of the same tag instead of recompiling it. Build with
-# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-collector:<tag>
-# Licenses are generated from the module sources; the collector binaries are not rebuilt.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS rhel-licenses
-COPY ./common/ /go/src/common
-COPY ./odigosauth/ /go/src/odigosauth
-COPY ./collector/ /go/src/collector
-WORKDIR /go/src/collector
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    make licenses
-
-FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
-ARG VERSION
-ARG RELEASE
-LABEL "name"="collector"
-LABEL "vendor"="Odigos"
-LABEL "maintainer"="Odigos"
-LABEL "version"=$VERSION
-LABEL "release"=$RELEASE
-LABEL "summary"="Odigos Collector"
-LABEL "description"="The Odigos build of the OpenTelemetry Collector."
-COPY --from=source /odigosotelcol /odigosotelcol
-COPY --from=source /odigosopampsupervisor /odigosopampsupervisor
-COPY --from=source --chown=65532:65532 /etc/odigos/managed-collector/ /etc/odigos/managed-collector/
-COPY --from=source --chown=65532:65532 /var/lib/odigos/collector-supervisor/ /var/lib/odigos/collector-supervisor/
-COPY --from=rhel-licenses /go/src/collector/odigosotelcol/licenses /licenses
-COPY collector/odigosotelcol/LICENSE /licenses/LICENSE
-USER 65532:65532
-CMD ["/odigosotelcol"]
-
 FROM gcr.io/distroless/base:latest
 COPY --from=builder /go/src/collector/odigosotelcol/odigosotelcol /odigosotelcol
 COPY --from=builder /go/src/collector/cmd/odigosopampsupervisor/odigosopampsupervisor /odigosopampsupervisor

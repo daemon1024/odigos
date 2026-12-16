@@ -12,9 +12,7 @@ imagePullSecrets: []
 
 # @schema
 # description: |-
-#   Default image registry prefix. When unset:
-#     - OpenShift installs use `registry.connect.redhat.com/odigos`
-#     - all other installs use `registry.odigos.io`
+#   Default image registry prefix. When unset, images are pulled from `registry.odigos.io`.
 #   If you use a custom or internal registry, set imagePrefix to your registry.
 #   For example, if you set imagePrefix to `myregistry.io/odigos`, the images will be pulled from `myregistry.io/odigos/odigos-<component>:<tag>`
 # @schema
@@ -24,11 +22,10 @@ imagePrefix:
 # description: |-
 #   Per-component image overrides. When set, these full image URLs take precedence over
 #   the constructed image name (imagePrefix + component + tag).
-#   This is primarily used by the OpenShift operator with RELATED_IMAGE_* env vars.
 #   Example:
 #     images:
-#       enterprise-instrumentor: registry.connect.redhat.com/odigos/odigos-enterprise-instrumentor-ubi9:v1.0.0
-#       enterprise-collector: registry.connect.redhat.com/odigos/odigos-enterprise-collector-ubi9:v1.0.0
+#       enterprise-instrumentor: myregistry.io/odigos/odigos-enterprise-instrumentor:v1.0.0
+#       enterprise-collector: myregistry.io/odigos/odigos-enterprise-collector:v1.0.0
 #   Supported component names: enterprise-collector, enterprise-ui, enterprise-instrumentor,
 #     enterprise-odiglet, enterprise-agents, enterprise-insights, victoria-metrics, cache, litellm
 # additionalProperties: true
@@ -1850,22 +1847,9 @@ telemetry:
 # @schema
 openshift:
   # @schema
-  # description: Controls whether to use OpenShift-specific settings and images.
+  # description: Controls whether to use OpenShift-specific settings.
   # @schema
   enabled: false
-
-  # @schema
-  # description: |-
-  #   Controls whether to use Red Hat certified image tags (-rhel-certified suffix).
-  #   By default, this is unset and will inherit the value of openshift.enabled.
-  #   Set to false to explicitly disable certified images even when openshift.enabled is true.
-  #   Set to true to explicitly enable certified images (requires openshift.enabled to also be true).
-  #   Note that certifiedImageTags must be true (either by default or explicitly set) if pulling from the default Red Hat registry
-  #   (registry.connect.redhat.com) which is used when openshift.enabled is true.
-  #   Setting this to false is useful if you are hosting images in your own registry (with imagePrefix set) but
-  #   still deploying on OpenShift, which requires other settings that are applied by openshift.enabled for OpenShift compatibility.
-  # @schema
-  #certifiedImageTags: false
 
 # @schema
 # description: GKE-specific configuration.

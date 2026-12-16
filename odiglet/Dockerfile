@@ -281,49 +281,6 @@ COPY --from=agents-builder /instrumentations/ .
 # this is required when this container is added to a pod that has runAsNonRoot: true
 USER 1000:1000
 
-######### RHEL-certified image (agents-rhel target) #########
-# Wraps the published odigos-enterprise-agents image of the same tag instead of recompiling it. Build with
-# --target agents-rhel --build-context source=docker-image://<registry>/odigos-enterprise-agents:<tag>
-FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS agents-rhel
-ARG VERSION
-ARG RELEASE
-LABEL "name"="Odiglet"
-LABEL "vendor"="Odigos"
-LABEL "maintainer"="Odigos"
-LABEL "version"=$VERSION
-LABEL "release"=$RELEASE
-LABEL "summary"="Odigos Agents"
-LABEL "description"="The Odigos Agents used to copy Odigos agent relevant files into the user workloads."
-WORKDIR /instrumentations/
-COPY --from=source /instrumentations/ .
-COPY odiglet/licenses /licenses
-# make sure we run as non root user
-# this is required when this container is added to a pod that has runAsNonRoot: true
-USER 1000:1000
-
-######### RHEL-certified image (rhel target) #########
-# Wraps the published odigos-enterprise-odiglet image of the same tag instead of recompiling it. Build with
-# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-odiglet:<tag>
-FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
-ARG VERSION
-ARG RELEASE
-LABEL "name"="Odiglet"
-LABEL "vendor"="Odigos"
-LABEL "maintainer"="Odigos"
-LABEL "version"=$VERSION
-LABEL "release"=$RELEASE
-LABEL "summary"="Odiglet for Odigos"
-LABEL "description"="Odiglet is the core component of Odigos managing auto-instrumentation. This image requires a root user to load and manage eBPF programs."
-COPY --from=source /usr/bin/rsync /usr/bin/rsync
-COPY --from=source /root/grpc_health_probe /root/grpc_health_probe
-COPY odiglet/licenses /licenses
-COPY --from=source /root/deviceplugin /root/deviceplugin
-COPY --from=source /root/odigos-csi-driver /root/odigos-csi-driver
-COPY --from=source /instrumentations/ /instrumentations/
-COPY --from=source /root/odiglet /root/odiglet
-USER 65532:65532
-CMD ["/root/odiglet"]
-
 ######### Default Odiglet #########
 # Uses the distroless nossl variant: nothing here needs OpenSSL at runtime. rsync, odiglet and grpc_health_probe
 # are static (odiglet-base builds rsync without OpenSSL); odigos-csi-driver and deviceplugin need only libc.

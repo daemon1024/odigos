@@ -86,7 +86,7 @@ func TestBundledManagedConfigLoads(t *testing.T) {
 	}
 }
 
-// Managed mode is opt-in. Both final image variants must continue to start the Collector directly
+// Managed mode is opt-in. The image must continue to start the Collector directly
 // so the existing gateway and node-collector workloads behave exactly as they did before the
 // Supervisor was added to the image.
 func TestCollectorImageKeepsRegularModeDefault(t *testing.T) {
@@ -96,8 +96,8 @@ func TestCollectorImageKeepsRegularModeDefault(t *testing.T) {
 	}
 
 	const regularCollectorCMD = `CMD ["/odigosotelcol"]`
-	if got := strings.Count(string(dockerfile), regularCollectorCMD); got != 2 {
-		t.Fatalf("regular Collector CMD count = %d, want 2 (RHEL and distroless images)", got)
+	if got := strings.Count(string(dockerfile), regularCollectorCMD); got != 1 {
+		t.Fatalf("regular Collector CMD count = %d, want 1", got)
 	}
 	if strings.Contains(string(dockerfile), `ENTRYPOINT ["/odigosopampsupervisor"]`) {
 		t.Fatal("managed Supervisor must not be the image entrypoint")

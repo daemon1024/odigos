@@ -1,10 +1,7 @@
 {{- define "utils.imagePrefix" -}}
 {{- $odigosRegistry := "registry.odigos.io" -}}
-{{- $redHatRegistry := "registry.connect.redhat.com/odigos" -}}
 {{- if $.Values.imagePrefix -}}
     {{- $.Values.imagePrefix -}}
-{{- else if $.Values.openshift.enabled -}}
-    {{- $redHatRegistry -}}
 {{- else -}}
     {{- $odigosRegistry -}}
 {{- end -}}
@@ -64,12 +61,8 @@ true
 {{- if $componentImage -}}
   {{- $componentImage -}}
 {{- else -}}
-  {{- $certified := $.Values.openshift.enabled }}
-  {{- if hasKey $.Values.openshift "certifiedImageTags" }}
-    {{- $certified = $.Values.openshift.certifiedImageTags }}
-  {{- end }}
   {{- $prefix := include "utils.imagePrefix" . -}}
-  {{- printf "%s/odigos-%s%s:%s" $prefix .Component (ternary "-rhel-certified" "" (and $.Values.openshift.enabled $certified)) .Tag }}
+  {{- printf "%s/odigos-%s:%s" $prefix .Component .Tag }}
 {{- end -}}
 {{- end -}}
 {{/*

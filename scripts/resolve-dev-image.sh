@@ -12,7 +12,7 @@
 #   ODIGOS_NS          - namespace (default: odigos-system)
 #   ODIGOS_ENTERPRISE  - true|false to skip auto-detection
 #   ORG                - registry/org when the cluster has no matching image (default: registry.odigos.io)
-#   IMG_SUFFIX         - optional image suffix (e.g. -rhel-certified)
+#   IMG_SUFFIX         - optional image suffix
 
 set -euo pipefail
 

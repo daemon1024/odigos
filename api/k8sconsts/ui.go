@@ -1,10 +1,8 @@
 package k8sconsts
 
 const (
-	UIImage                      = "odigos-ui"
-	UIImageCertified             = "odigos-ui-rhel-certified"
-	UIEnterpriseImage            = "odigos-enterprise-ui"
-	UIEnterpriseImageCertified   = "odigos-enterprise-ui-rhel-certified"
+	UIImage              = "odigos-ui"
+	UIEnterpriseImage    = "odigos-enterprise-ui"
 	UIServiceName        = "ui"
 	UIDeploymentName     = "odigos-ui"
 	UIAppLabelValue      = "odigos-ui"

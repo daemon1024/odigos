@@ -24,7 +24,6 @@ updates:
       - /odiglet
       - /odigosauth
       - /opampserver
-      - /operator
       - /procdiscovery
       - /profiles
       - /status
@@ -76,12 +75,10 @@ updates:
       - /collector
       - /instrumentor
       - /odiglet
-      - /operator
       - /ui
     schedule:
       day: sunday
       interval: weekly
     allow:
-      - dependency-name: 'registry.access.redhat.com/ubi9*'
       - dependency-name: 'golang'
       - dependency-name: 'gcr.io/distroless/*'

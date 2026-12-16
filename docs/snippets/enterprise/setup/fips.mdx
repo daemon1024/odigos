@@ -5,8 +5,8 @@ and run it in FIPS 140-3 mode by default. There is nothing to configure.
 
 This covers:
 
-- **Kubernetes**: odiglet, instrumentor, the gateway and node collectors, UI, insights, the operator, the
-  `odigos` CLI, and the RHEL-certified images used on OpenShift.
+- **Kubernetes**: odiglet, instrumentor, the gateway and node collectors, UI, insights, and the
+  `odigos` CLI.
 - **Odigos Central**: central-backend, central-proxy, the cloud connectors, the OpAMP gateway, and the
   connector database migration tools.
 - **VM, ECS and Docker agents**: `odigos-vmagent`, `odictl`, the ECS and Docker agents, and the
@@ -56,6 +56,3 @@ The output includes:
 ```
 
 On a VM, run the same `go version -m` command on `/usr/bin/odigos-vmagent` and `/usr/bin/odigos-otelcol`.
-
-On OpenShift, the RHEL-certified images contain the same binaries and can be scanned with Red Hat's
-[check-payload](https://github.com/openshift/check-payload).

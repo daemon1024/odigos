@@ -34,7 +34,6 @@ type InstallOrUpgradeOptions struct {
 
 // InstallOrUpgrade performs a Helm install or upgrade of the given chart.
 // It first checks if the release exists, and performs install or upgrade accordingly.
-// This is the shared logic used by both CLI and operator.
 func InstallOrUpgrade(actionConfig *action.Configuration, ch *chart.Chart, vals map[string]interface{}, namespace, releaseName string, opts InstallOrUpgradeOptions) (*InstallOrUpgradeResult, error) {
 	get := action.NewGet(actionConfig)
 	_, getErr := get.Run(releaseName)

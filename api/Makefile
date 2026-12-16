@@ -54,8 +54,8 @@ genref: tools
 .PHONY: docgen
 docgen: genref
 	@if [ ! -f "$(CURDIR)/../go.work" ]; then \
-		echo "go.work not found; creating workspace (required for operator.odigos.io API docs)..."; \
-		cd $(CURDIR)/.. && go work init ./api ./common ./operator; \
+		echo "go.work not found; creating workspace..."; \
+		cd $(CURDIR)/.. && go work init ./api ./common; \
 	fi
 	rm -rf $(CURDIR)/../docs/snippets/enterprise/api-reference/*
 	$(TOOLS)/genref -c genref-config.yaml -f markdown -o $(CURDIR)/../docs/snippets/enterprise/api-reference

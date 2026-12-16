@@ -19,25 +19,6 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOARCH=$TARGETARCH \
     go build -ldflags="${LD_FLAGS}" -a -o /workspace/build/insights ./cmd
 
-######### RHEL-certified image (rhel target) #########
-# Wraps the published odigos-enterprise-insights image of the same tag instead of recompiling it. Build with
-# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-insights:<tag>
-FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
-ARG VERSION
-ARG RELEASE
-LABEL "name"="insights"
-LABEL "vendor"="Odigos"
-LABEL "maintainer"="Odigos"
-LABEL "version"=$VERSION
-LABEL "release"=$RELEASE
-LABEL "summary"="Insights for Odigos"
-LABEL "description"="Insights learns per-transaction baselines from traces and scores deviations."
-WORKDIR /
-COPY --from=source /app /app
-COPY insights/LICENSE /licenses/LICENSE
-USER 65532:65532
-ENTRYPOINT ["/app"]
-
 ######### Final Image #########
 FROM gcr.io/distroless/static:nonroot
 WORKDIR /

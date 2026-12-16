@@ -27,8 +27,6 @@ TAG ?= $(or $(shell helm search repo -r '\vodigos/odigos\v' 2>/dev/null | awk 'N
   $(error odigos not in the helm cache, run 'helm repo update odigos' or set TAG=))
 endif
 
-# openshift.enabled alone pins images to registry.connect.redhat.com, which needs
-# Red Hat Connect credentials; imagePrefix redirects to one we can pull from.
 # The chart names the odiglet differently once an on-prem secret exists.
 ifdef ODIGOS_TOKEN
 IMAGE_PREFIX ?= registry.odigos.io
@@ -185,7 +183,6 @@ install: require-crc helm-repo ## Install odigos on OpenShift. Enterprise when O
 	  $(if $(VERSION),--version $(VERSION)) \
 	  -n $(ODIGOS_NS) --create-namespace \
 	  --set openshift.enabled=true \
-	  --set openshift.certifiedImageTags=false \
 	  --set imagePrefix=$(IMAGE_PREFIX) \
 	  $(if $(TAG),--set image.tag=$(TAG)) \
 	  $(TOKEN_FLAG) \

@@ -254,12 +254,6 @@ jobs:
             runner: depot-ubuntu-latest
             summary: 'Scheduler for Odigos'
             description: 'Compatibility image. Scheduler controllers now run in the instrumentor.'
-          - service: operator
-            image: odigos-operator
-            file: operator/Dockerfile
-            runner: depot-ubuntu-latest
-            summary: 'Odigos Operator'
-            description: 'The Odigos Operator installs and manages Odigos in a cluster'
           - service: instrumentor
             image: odigos-enterprise-instrumentor
             file: instrumentor/Dockerfile

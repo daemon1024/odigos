@@ -1,5 +1,5 @@
 # PR checks for the Odigos Kubernetes platform:
-# - Builds the instrumentor, insights, collector, operator, odiglet, agents, ui and cli images, and the
+# - Builds the instrumentor, insights, collector, odiglet, agents, ui and cli images, and the
 #   extended odiglet and agents images, on Depot from platform-k8s.docker-bake.hcl and scans each for
 #   vulnerabilities, along with the webapp's dependencies.
 # - Runs the unit tests of every platform module, with the collector modules in their own job, and
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [instrumentor, insights, collector, operator, odiglet, agents, ui, cli, odiglet-extended, agents-extended]
+        service: [instrumentor, insights, collector, odiglet, agents, ui, cli, odiglet-extended, agents-extended]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -82,7 +82,7 @@ jobs:
         uses: depot/bake-action@v1
         env:
           PLATFORMS: ${{ steps.build-opts.outputs.platforms }}
-          # The operator's and the CLI's embedded Helm chart version.
+          # The CLI's embedded Helm chart version.
           ODIGOS_VERSION: v0.0.0-pr${{ github.event.number || github.run_number }}
           # Read by the bake file as odiglet's github_token secret, for the private instrumentation repos.
           GITHUB_TOKEN: ${{ startsWith(matrix.service, 'odiglet') && secrets.RELEASE_BOT_TOKEN || '' }}
@@ -126,7 +126,6 @@ jobs:
             odigos-instrumentor=${{ env.IMAGE }}-instrumentor
             odigos-insights=${{ env.IMAGE }}-insights
             odigos-collector=${{ env.IMAGE }}-collector
-            odigos-operator=${{ env.IMAGE }}-operator
             odigos-odiglet=${{ env.IMAGE }}-odiglet
             odigos-agents=${{ env.IMAGE }}-agents
             odigos-ui=${{ env.IMAGE }}-ui

@@ -34,25 +34,6 @@ RUN --mount=type=secret,id=github_token \
     CGO_ENABLED=0 GOARCH=$TARGETARCH \
     go build -ldflags="${LD_FLAGS}" -a -o /workspace/build/$SERVICE_NAME cmd/main.go
 
-######### RHEL-certified image (rhel target) #########
-# Wraps the published odigos-enterprise-central-proxy image of the same tag instead of recompiling it. Build with
-# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-central-proxy:<tag>
-FROM registry.access.redhat.com/ubi9/ubi-micro:latest AS rhel
-ARG VERSION
-ARG RELEASE
-LABEL "name"="central-proxy"
-LABEL "vendor"="Odigos"
-LABEL "maintainer"="Odigos"
-LABEL "version"=$VERSION
-LABEL "release"=$RELEASE
-LABEL "summary"="Central Proxy for Odigos"
-LABEL "description"="Central Proxy connects Odigos in workload clusters to Odigos Central."
-WORKDIR /
-COPY --from=source /app /app
-COPY central-proxy/LICENSE /licenses/LICENSE
-USER 65532:65532
-ENTRYPOINT ["/app"]
-
 ######### Final Image #########
 # Use distroless as minimal base image to package the manager binary
 # Refer to https://github.com/GoogleContainerTools/distroless for more details

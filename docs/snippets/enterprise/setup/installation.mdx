@@ -4,10 +4,9 @@
 
 Checkout the [installation options](/enterprise/setup/installation-options) to customize your installation.
 
-There are 3 ways to install odigos in your kubernetes cluster:
+There are 2 ways to install odigos in your kubernetes cluster:
 - [Odigos CLI](#odigos-cli)
 - [Helm Chart](#helm-chart)
-- [OpenShift Operator](#openshift-operator)
 
 All install methods will deploy and configure resources in the active Kubernetes cluster as per the current context.
 Before proceeding with the installation, ensure that you are targeting the correct cluster with `kubectl config current-context`.
@@ -189,7 +188,3 @@ Once the Odigos pods are online, simply run the following command to launch the 
 ```shell
 odigos ui
 ```
-
-## OpenShift Operator
-
-For Operator installation steps, see the docs on: [OpenShift Installation](/enterprise/setup/installation-options#openshift-installation)

@@ -27,29 +27,6 @@ COPY . .
 # The server source maps embed the original TypeScript, and the runtime never reads them.
 RUN yarn build && find .next -name '*.map' -delete
 
-######### RHEL-certified image (rhel target) #########
-# Wraps the published odigos-enterprise-central-ui image of the same tag instead of recompiling it. Build with
-# --target rhel --build-context source=docker-image://<registry>/odigos-enterprise-central-ui:<tag>
-FROM --platform=$BUILDPLATFORM node:24.22.2-alpine AS rhel-licenses
-WORKDIR /app
-COPY --from=source /app/package.json ./
-COPY --from=source /app/node_modules ./node_modules
-RUN mkdir /licenses && npx license-checker --json > /licenses/licenses.json
-
-# The app needs the node runtime of the published image, which ubi-micro does not have.
-FROM source AS rhel
-ARG VERSION
-ARG RELEASE
-LABEL name="Central UI"
-LABEL vendor="Odigos"
-LABEL maintainer="Odigos"
-LABEL version=$VERSION
-LABEL release=$RELEASE
-LABEL summary="Central UI for Odigos"
-LABEL description="Central UI provides the web application for managing Odigos Central."
-COPY --from=rhel-licenses /licenses /licenses
-USER 65532:65532
-
 # 2️⃣ Runtime Stage: Serve with Next.js Built-in Server
 FROM node:24.22.2-alpine
 
