@@ -301,8 +301,8 @@ true
 {{- $model.apiKey -}}
 {{- else if not $model.apiBase -}}
 {{- $existing := lookup "v1" "Secret" .Release.Namespace "odigos-litellm" -}}
-{{- if and $existing $existing.data (index $existing.data "upstream-api-key") -}}
-{{- index $existing.data "upstream-api-key" | b64dec -}}
+{{- with dig "data" "upstream-api-key" "" $existing -}}
+{{- . | b64dec -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -347,8 +347,8 @@ true
 */ -}}
 {{- if not (hasKey . "odigosLitellmGeneratedMasterKey") -}}
 {{- $existing := lookup "v1" "Secret" .Release.Namespace "odigos-litellm" -}}
-{{- if and $existing $existing.data (index $existing.data "master-key") -}}
-{{- $_ := set . "odigosLitellmGeneratedMasterKey" (index $existing.data "master-key" | b64dec) -}}
+{{- with dig "data" "master-key" "" $existing -}}
+{{- $_ := set $ "odigosLitellmGeneratedMasterKey" (. | b64dec) -}}
 {{- else -}}
 {{- $_ := set . "odigosLitellmGeneratedMasterKey" (randAlphaNum 24) -}}
 {{- end -}}
