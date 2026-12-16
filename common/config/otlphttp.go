@@ -60,7 +60,7 @@ func (g *OTLPHttp) ModifyConfig(dest ExporterConfigurer, currentConfig *Config) 
 	var parsedBase string
 	var err error
 	if baseExists {
-		parsedBase, err = parseOtlpHttpEndpoint(baseURL, "", "")
+		parsedBase, err = parseOtlpHttpEndpointWithDefaultScheme(baseURL, "", "", finalTlsEnabled)
 		if err != nil {
 			return nil, errors.Join(err, errors.New("otlp http endpoint invalid, gateway will not be configured for otlp http"))
 		}
@@ -147,28 +147,28 @@ func (g *OTLPHttp) ModifyConfig(dest ExporterConfigurer, currentConfig *Config) 
 	}
 
 	if tracesURL != "" {
-		parsed, err := parseOtlpHttpEndpoint(tracesURL, "", "")
+		parsed, err := parseOtlpHttpEndpointWithDefaultScheme(tracesURL, "", "", finalTlsEnabled)
 		if err != nil {
 			return nil, errors.Join(err, errors.New("OTLP_HTTP_TRACES_ENDPOINT invalid"))
 		}
 		exporterConf["traces_endpoint"] = parsed
 	}
 	if metricsURL != "" {
-		parsed, err := parseOtlpHttpEndpoint(metricsURL, "", "")
+		parsed, err := parseOtlpHttpEndpointWithDefaultScheme(metricsURL, "", "", finalTlsEnabled)
 		if err != nil {
 			return nil, errors.Join(err, errors.New("OTLP_HTTP_METRICS_ENDPOINT invalid"))
 		}
 		exporterConf["metrics_endpoint"] = parsed
 	}
 	if logsURL != "" {
-		parsed, err := parseOtlpHttpEndpoint(logsURL, "", "")
+		parsed, err := parseOtlpHttpEndpointWithDefaultScheme(logsURL, "", "", finalTlsEnabled)
 		if err != nil {
 			return nil, errors.Join(err, errors.New("OTLP_HTTP_LOGS_ENDPOINT invalid"))
 		}
 		exporterConf["logs_endpoint"] = parsed
 	}
 	if profilesURL != "" {
-		parsed, err := parseOtlpHttpEndpoint(profilesURL, "", "")
+		parsed, err := parseOtlpHttpEndpointWithDefaultScheme(profilesURL, "", "", finalTlsEnabled)
 		if err != nil {
 			return nil, errors.Join(err, errors.New("OTLP_HTTP_PROFILES_ENDPOINT invalid"))
 		}

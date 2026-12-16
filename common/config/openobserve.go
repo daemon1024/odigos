@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"strings"
+
 	"github.com/odigos-io/odigos/common"
 )
 
@@ -24,6 +27,16 @@ func (j *OpenObserve) ModifyConfig(dest ExporterConfigurer, currentConfig *Confi
 	endpoint, exists := config[OPEN_OBSERVE_ENDPOINT]
 	if !exists {
 		return nil, errorMissingKey(OPEN_OBSERVE_ENDPOINT)
+	}
+
+	// The request carries the API key, so a scheme-less endpoint gets https.
+	// For a self-hosted instance on plain http the user types the scheme.
+	endpoint = withDefaultScheme(strings.TrimSpace(endpoint), true)
+	if endpoint == "" {
+		return nil, errorMissingKey(OPEN_OBSERVE_ENDPOINT)
+	}
+	if !strings.HasPrefix(endpoint, "http://") && !strings.HasPrefix(endpoint, "https://") {
+		return nil, fmt.Errorf("OpenObserve endpoint must be an http or https URL, got %q", endpoint)
 	}
 
 	streamName, exists := config[OPEN_OBSERVE_STREAM_NAME]

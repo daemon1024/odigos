@@ -28,7 +28,9 @@ func (j *Lumigo) ModifyConfig(dest ExporterConfigurer, cfg *Config) ([]string, e
 	if !exists {
 		return nil, ErrorLumigoEndpointMissing
 	}
-	endpoint, err := parseOtlpHttpEndpoint(url, "", "")
+	// The endpoint is a cloud service reached over https: a scheme-less value must not
+	// default to http, which would send the token in cleartext.
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(url, "", "", true)
 	if err != nil {
 		return nil, err
 	}

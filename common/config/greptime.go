@@ -26,7 +26,9 @@ func (j *Greptime) ModifyConfig(dest ExporterConfigurer, cfg *Config) ([]string,
 	if !exists {
 		return nil, errorMissingKey(GREPTIME_ENDPOINT)
 	}
-	endpoint, err := parseOtlpHttpEndpoint(endpoint, "", "/v1/otlp")
+	// The endpoint is a cloud service reached over https: a scheme-less value must not
+	// default to http, which would send the token in cleartext.
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(endpoint, "", "/v1/otlp", true)
 	if err != nil {
 		return nil, err
 	}

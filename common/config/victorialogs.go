@@ -17,7 +17,9 @@ func (v *VictoriaLogs) DestType() common.DestinationType {
 //nolint:gocyclo // destination setup handles endpoint validation, TLS, authentication and ingestion headers
 func (v *VictoriaLogs) ModifyConfig(dest ExporterConfigurer, cfg *Config) ([]string, error) {
 	data := dest.GetConfig()
-	endpoint, err := parseOtlpHttpEndpoint(data["VICTORIA_LOGS_ENDPOINT"], "", "")
+	// A scheme-less endpoint gets https when the TLS settings are used, otherwise http.
+	encrypted := data["VICTORIA_LOGS_CA_PEM"] != "" || parseBool(data["VICTORIA_LOGS_INSECURE_SKIP_VERIFY"])
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(data["VICTORIA_LOGS_ENDPOINT"], "", "", encrypted)
 	if err != nil {
 		return nil, err
 	}

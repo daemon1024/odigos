@@ -27,7 +27,9 @@ func (j *Oracle) ModifyConfig(dest ExporterConfigurer, cfg *Config) ([]string, e
 	if !exists {
 		return nil, errorMissingKey(ORACLE_ENDPOINT)
 	}
-	endpoint, err := parseOtlpHttpEndpoint(endpoint, "", "")
+	// The endpoint is a cloud service reached over https: a scheme-less value must not
+	// default to http, which would send the token in cleartext.
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(endpoint, "", "", true)
 	if err != nil {
 		return nil, err
 	}

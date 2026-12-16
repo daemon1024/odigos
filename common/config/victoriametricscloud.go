@@ -24,7 +24,9 @@ func (j *VictoriaMetricsCloud) ModifyConfig(dest ExporterConfigurer, cfg *Config
 	if !exists {
 		return nil, errorMissingKey(VICTORIA_METRICS_CLOUD_ENDPOINT)
 	}
-	endpoint, err := parseOtlpHttpEndpoint(endpoint, "", "/opentelemetry")
+	// The endpoint is a cloud service reached over https: a scheme-less value must not
+	// default to http, which would send the token in cleartext.
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(endpoint, "", "/opentelemetry", true)
 	if err != nil {
 		return nil, err
 	}

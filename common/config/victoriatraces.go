@@ -38,7 +38,8 @@ func (v *VictoriaTraces) ModifyConfig(dest ExporterConfigurer, cfg *Config) ([]s
 	if strings.TrimSpace(config[victoriaTracesEndpoint]) == "" {
 		return nil, errorMissingKey(victoriaTracesEndpoint)
 	}
-	endpoint, err := parseOtlpHttpEndpoint(config[victoriaTracesEndpoint], "", "")
+	// A scheme-less endpoint gets https when a CA is supplied (the catalog's only TLS field), otherwise http.
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(config[victoriaTracesEndpoint], "", "", config[otlpHttpCaPemKey] != "")
 	if err != nil {
 		return nil, err
 	}

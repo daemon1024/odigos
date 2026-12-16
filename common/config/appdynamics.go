@@ -30,6 +30,9 @@ func (m *AppDynamics) ModifyConfig(dest ExporterConfigurer, currentConfig *Confi
 		return nil, errors.New("AppDynamics Endpoint URL (\"APPDYNAMICS_ENDPOINT_URL\") not specified, AppDynamics will not be configured")
 	}
 
+	// AppDynamics is a managed service and the request carries the API key, so a
+	// scheme-less endpoint gets https. For plain http the user types the scheme.
+	endpoint = withDefaultScheme(strings.TrimSpace(endpoint), true)
 	isHttpEndpoint := strings.HasPrefix(endpoint, "http://")
 	isHttpsEndpoint := strings.HasPrefix(endpoint, "https://")
 

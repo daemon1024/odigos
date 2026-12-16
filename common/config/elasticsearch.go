@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/odigos-io/odigos/common"
 )
@@ -16,8 +17,8 @@ const (
 	// currently UI only (we do not want to break existing setups by requiring this boolean)
 	esUsername = "ELASTICSEARCH_USERNAME"
 	esPassword = "ELASTICSEARCH_PASSWORD"
-	esTlsKey   = "ELASTICSEARCH_TLS_ENABLED" // unused in this file,
-	// currently UI only (we do not want to break existing setups by requiring this boolean)
+	esTlsKey   = "ELASTICSEARCH_TLS_ENABLED" // only picks the scheme of a scheme-less URL,
+	// otherwise UI only (we do not want to break existing setups by requiring this boolean)
 	esCaPem = "ELASTICSEARCH_CA_PEM"
 )
 
@@ -35,7 +36,11 @@ func (e *Elasticsearch) ModifyConfig(dest ExporterConfigurer, currentConfig *Con
 		return nil, errors.New("ElasticSearch url not specified, gateway will not be configured for ElasticSearch")
 	}
 
-	parsedURL, err := e.SanitizeURL(rawURL)
+	// A scheme-less URL (host:port) gets https when the destination asked for TLS, either
+	// with the Enable TLS checkbox or by supplying a CA; otherwise http.
+	caPem := dest.GetConfig()[esCaPem]
+	encrypted := dest.GetConfig()[esTlsKey] == "true" || caPem != ""
+	parsedURL, err := e.SanitizeURL(withDefaultScheme(strings.TrimSpace(rawURL), encrypted))
 	if err != nil {
 		return nil, errors.Join(err, fmt.Errorf("failed to sanitize URL. elasticsearch-url: %s", rawURL))
 	}
@@ -56,7 +61,6 @@ func (e *Elasticsearch) ModifyConfig(dest ExporterConfigurer, currentConfig *Con
 		"logs_index":   logIndexVal,
 	}
 
-	caPem := dest.GetConfig()[esCaPem]
 	if caPem != "" {
 		exporterConfig["tls"] = GenericMap{
 			"ca_pem": caPem,
@@ -101,7 +105,7 @@ func (e *Elasticsearch) SanitizeURL(link string) (string, error) {
 		return "", err
 	}
 
-	if parsedURL.Scheme == "" || parsedURL.Host == "" {
+	if parsedURL.Scheme == "" || parsedURL.Hostname() == "" {
 		return "", errors.New("invalid URL")
 	}
 

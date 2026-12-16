@@ -246,6 +246,107 @@ func TestParseOtlpHttpEndpoint(t *testing.T) {
 	}
 }
 
+// A scheme-less endpoint is the format the destination spec tells users to enter
+// ("The format is `host:port`"). net/http only negotiates TLS for an https URL, so defaulting
+// such a value to http on a destination that enabled TLS exports in cleartext while the rendered
+// exporter still says "insecure: false" and the UI still reads "TLS: Encrypted".
+func TestOtlpHttpSchemeLessEndpointHonorsTls(t *testing.T) {
+	tests := []struct {
+		name         string
+		config       map[string]string
+		wantEndpoint string
+	}{
+		{
+			name:         "no scheme and no tls stays http",
+			config:       map[string]string{"OTLP_HTTP_ENDPOINT": "collector.example.com:4318"},
+			wantEndpoint: "http://collector.example.com:4318",
+		},
+		{
+			name: "no scheme with tls enabled becomes https",
+			config: map[string]string{
+				"OTLP_HTTP_ENDPOINT":    "collector.example.com:4318",
+				"OTLP_HTTP_TLS_ENABLED": "true",
+				"OTLP_HTTP_CA_PEM":      "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----",
+			},
+			wantEndpoint: "https://collector.example.com:4318",
+		},
+		{
+			name: "no scheme with mtls enabled becomes https",
+			config: map[string]string{
+				"OTLP_HTTP_ENDPOINT":     "collector.example.com:4318",
+				"OTLP_HTTP_MTLS_ENABLED": "true",
+			},
+			wantEndpoint: "https://collector.example.com:4318",
+		},
+		{
+			name: "an explicit scheme is never rewritten",
+			config: map[string]string{
+				"OTLP_HTTP_ENDPOINT":    "http://collector.example.com:4318",
+				"OTLP_HTTP_TLS_ENABLED": "true",
+			},
+			wantEndpoint: "http://collector.example.com:4318",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			currentConfig := &Config{
+				Extensions: make(map[string]any),
+				Exporters:  make(map[string]any),
+				Service: Service{
+					Extensions: []string{},
+					Pipelines:  make(map[string]Pipeline),
+				},
+			}
+
+			_, err := (&OTLPHttp{}).ModifyConfig(&mockDestination{id: "test-id", config: tt.config}, currentConfig)
+			assert.NoError(t, err)
+
+			exporterConfig := currentConfig.Exporters["otlp_http/generic-test-id"].(GenericMap)
+			assert.Equal(t, tt.wantEndpoint, exporterConfig["endpoint"])
+
+			// the scheme and the tls block must agree
+			tls := exporterConfig["tls"].(GenericMap)
+			tlsOn := tt.config["OTLP_HTTP_TLS_ENABLED"] == "true" || tt.config["OTLP_HTTP_MTLS_ENABLED"] == "true"
+			assert.Equal(t, !tlsOn, tls["insecure"])
+			if ca := tt.config["OTLP_HTTP_CA_PEM"]; ca != "" {
+				assert.Equal(t, ca, tls["ca_pem"])
+			}
+		})
+	}
+}
+
+func TestOtlpHttpPerSignalEndpointsHonorTls(t *testing.T) {
+	currentConfig := &Config{
+		Extensions: make(map[string]any),
+		Exporters:  make(map[string]any),
+		Service: Service{
+			Extensions: []string{},
+			Pipelines:  make(map[string]Pipeline),
+		},
+	}
+
+	dest := &mockDestination{
+		id: "test-id",
+		config: map[string]string{
+			"OTLP_HTTP_TRACES_ENDPOINT":   "collector.example.com:4318/v1/traces",
+			"OTLP_HTTP_METRICS_ENDPOINT":  "collector.example.com:4318/v1/metrics",
+			"OTLP_HTTP_LOGS_ENDPOINT":     "collector.example.com:4318/v1/logs",
+			"OTLP_HTTP_PROFILES_ENDPOINT": "collector.example.com:4318/v1/profiles",
+			"OTLP_HTTP_TLS_ENABLED":       "true",
+		},
+	}
+
+	_, err := (&OTLPHttp{}).ModifyConfig(dest, currentConfig)
+	assert.NoError(t, err)
+
+	exporterConfig := currentConfig.Exporters["otlp_http/generic-test-id"].(GenericMap)
+	assert.Equal(t, "https://collector.example.com:4318/v1/traces", exporterConfig["traces_endpoint"])
+	assert.Equal(t, "https://collector.example.com:4318/v1/metrics", exporterConfig["metrics_endpoint"])
+	assert.Equal(t, "https://collector.example.com:4318/v1/logs", exporterConfig["logs_endpoint"])
+	assert.Equal(t, "https://collector.example.com:4318/v1/profiles", exporterConfig["profiles_endpoint"])
+}
+
 func TestOAuth2Configuration(t *testing.T) {
 	tests := []struct {
 		name            string

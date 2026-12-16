@@ -90,21 +90,28 @@ func parseOtlpGrpcUrlWithDefaultPort(rawURL string, encrypted bool, defaultPort 
 }
 
 func parseOtlpHttpEndpoint(rawUrl string, defaultPort string, requiredPath string) (string, error) {
+	return parseOtlpHttpEndpointWithDefaultScheme(rawUrl, defaultPort, requiredPath, false)
+}
+
+// encrypted selects the scheme to assume when the endpoint has none. net/http only performs a TLS
+// handshake for an https URL, so a scheme-less "host:port" on a destination that asked for TLS must
+// not default to http: that exports in cleartext while the rendered exporter still carries
+// "insecure: false" and the CA. This mirrors parseOtlpGrpcUrlWithDefaultPort choosing grpcs.
+func parseOtlpHttpEndpointWithDefaultScheme(rawUrl string, defaultPort string, requiredPath string, encrypted bool) (string, error) {
 	noWhiteSpaces := strings.TrimSpace(rawUrl)
 	if noWhiteSpaces == "" {
 		return "", fmt.Errorf("otlp http endpoint is empty")
 	}
-	// No scheme (host:port): default to http. The check is on "://" and comes before
-	// url.Parse, which reads "localhost:4318" as scheme "localhost".
-	if !strings.Contains(noWhiteSpaces, "://") {
-		noWhiteSpaces = "http://" + noWhiteSpaces
-	}
+	noWhiteSpaces = withDefaultScheme(noWhiteSpaces, encrypted)
 	parsedUrl, err := url.Parse(noWhiteSpaces)
 	if err != nil {
 		return "", fmt.Errorf("failed to parse otlp http endpoint: %w", err)
 	}
 	if parsedUrl.Scheme != "http" && parsedUrl.Scheme != "https" {
 		return "", fmt.Errorf("invalid otlp http endpoint scheme: %s", parsedUrl.Scheme)
+	}
+	if parsedUrl.Hostname() == "" {
+		return "", fmt.Errorf("otlp http endpoint has no host: %s", noWhiteSpaces)
 	}
 
 	// A defailt port exists, and the parsed URL does not have a port
@@ -122,6 +129,22 @@ func parseOtlpHttpEndpoint(rawUrl string, defaultPort string, requiredPath strin
 	}
 
 	return parsedUrl.String(), nil
+}
+
+// withDefaultScheme adds a scheme to an endpoint that has none (host:port): https when the
+// destination asked for TLS, http otherwise. The check is on "://" and must run before
+// url.Parse, which reads "localhost:4318" as scheme "localhost". A value that already has
+// a scheme is returned as is, for the caller to accept or reject. So is a mistyped one
+// ("https:/host"), which would otherwise become the host name.
+func withDefaultScheme(endpoint string, encrypted bool) string {
+	if endpoint == "" || strings.Contains(endpoint, "://") ||
+		strings.HasPrefix(endpoint, "http:/") || strings.HasPrefix(endpoint, "https:/") {
+		return endpoint
+	}
+	if encrypted {
+		return "https://" + endpoint
+	}
+	return "http://" + endpoint
 }
 
 func urlHostContainsPort(host string) bool {

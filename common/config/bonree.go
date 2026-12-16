@@ -25,7 +25,8 @@ func (j *Bonree) ModifyConfig(dest ExporterConfigurer, cfg *Config) ([]string, e
 	if !exists {
 		return nil, errorMissingKey(BONREE_ENDPOINT)
 	}
-	endpoint, err := parseOtlpHttpEndpoint(endpoint, "", "")
+	// a managed service: a scheme-less endpoint gets https
+	endpoint, err := parseOtlpHttpEndpointWithDefaultScheme(endpoint, "", "", true)
 	if err != nil {
 		return nil, err
 	}
