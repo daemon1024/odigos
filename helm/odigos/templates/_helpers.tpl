@@ -337,17 +337,23 @@ true
   where lookup returns empty.
 */}}
 {{- define "odigos.litellmGeneratedMasterKey" -}}
-{{- $litellm := .Values.insights.interrogation.litellm -}}
-{{- /* Kept in .Values so the Secret and the checksum annotations of one render agree. */ -}}
-{{- if not (hasKey $litellm "generatedMasterKey") -}}
+{{- /*
+  Cached on the root context so the Secret and the checksum annotations of one
+  render agree: Helm shares it across the chart's templates in a render and
+  never stores it. Never cache in .Values: a set there lands in the chart's
+  default values, which Helm stores with the release, and the next
+  `helm upgrade --reuse-values` fails the schema on the unknown key.
+  Callers pass the root context.
+*/ -}}
+{{- if not (hasKey . "odigosLitellmGeneratedMasterKey") -}}
 {{- $existing := lookup "v1" "Secret" .Release.Namespace "odigos-litellm" -}}
 {{- if and $existing $existing.data (index $existing.data "master-key") -}}
-{{- $_ := set $litellm "generatedMasterKey" (index $existing.data "master-key" | b64dec) -}}
+{{- $_ := set . "odigosLitellmGeneratedMasterKey" (index $existing.data "master-key" | b64dec) -}}
 {{- else -}}
-{{- $_ := set $litellm "generatedMasterKey" (randAlphaNum 24) -}}
+{{- $_ := set . "odigosLitellmGeneratedMasterKey" (randAlphaNum 24) -}}
 {{- end -}}
 {{- end -}}
-{{- $litellm.generatedMasterKey -}}
+{{- .odigosLitellmGeneratedMasterKey -}}
 {{- end -}}
 
 {{/*
