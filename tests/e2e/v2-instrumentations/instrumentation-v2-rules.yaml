@@ -1,0 +1,29 @@
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: instrumentation-v2-java
+  namespace: odigos-test
+spec:
+  otelDistros:
+    otelDistroNames:
+      - java-ebpf
+---
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: instrumentation-v2-nodejs
+  namespace: odigos-test
+spec:
+  otelDistros:
+    otelDistroNames:
+      - nodejs-ebpf
+---
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: instrumentation-v2-python
+  namespace: odigos-test
+spec:
+  otelDistros:
+    otelDistroNames:
+      - python-ebpf

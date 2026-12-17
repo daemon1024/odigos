@@ -2,6 +2,9 @@ package sdks
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"maps"
 	"reflect"
 	"testing"
 
@@ -12,6 +15,24 @@ import (
 
 	nodejsebpf "github.com/odigos-io/experimental-instrumentations/nodejs-ebpf"
 )
+
+func TestNodejsEbpfStatus(t *testing.T) {
+	failure := errors.New("select functions failed")
+	got := nodejsEbpfStatus(map[string]error{
+		"http":    nil,
+		"express": nodejsebpf.ErrNoFunctionsMatched,
+		"pg":      fmt.Errorf("pg: %w", nodejsebpf.ErrNoFunctionsMatched),
+		"redis":   failure,
+	})
+	if want := map[string]error{"http": nil, "redis": failure}; !maps.Equal(got.Components, want) {
+		t.Errorf("components = %v, want %v", got.Components, want)
+	}
+
+	pending := nodejsEbpfStatus(map[string]error{"http": nodejsebpf.ErrNoFunctionsMatched})
+	if len(pending.Components) != 0 {
+		t.Errorf("no libraries matched, got components %v", pending.Components)
+	}
+}
 
 func TestNodejsEbpfConfigMapping(t *testing.T) {
 	yes, maxLen := true, int64(512)

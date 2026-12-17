@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
@@ -103,12 +104,21 @@ type nodejsEbpfInstrumentation struct {
 
 func (w *nodejsEbpfInstrumentation) Load(ctx context.Context) (instrumentation.Status, error) {
 	err := w.inst.Load(ctx)
-	components := w.inst.Libraries()
+	status := nodejsEbpfStatus(w.inst.Libraries())
 	if err != nil {
 		// The manager drops an instrumentation that failed to load without closing it.
 		_ = w.Close(context.WithoutCancel(ctx))
 	}
-	return instrumentation.Status{Components: components}, err
+	return status, err
+}
+
+func nodejsEbpfStatus(libraries map[string]error) instrumentation.Status {
+	// Libraries returns a snapshot of the entire enabled catalog, including
+	// libraries the application never loads or will load lazily.
+	maps.DeleteFunc(libraries, func(_ string, err error) bool {
+		return errors.Is(err, nodejsebpf.ErrNoFunctionsMatched)
+	})
+	return instrumentation.Status{Components: libraries}
 }
 
 func (w *nodejsEbpfInstrumentation) Run(ctx context.Context) error { return w.inst.Run(ctx) }

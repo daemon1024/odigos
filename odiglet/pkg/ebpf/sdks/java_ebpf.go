@@ -31,6 +31,9 @@ const (
 	javaV1DistroName   = "java-ebpf-instrumentations"
 	// javaEbpfArtifactsDir holds java-ebpf's BPF objects and helper images, built into the odiglet image.
 	javaEbpfArtifactsDir = "/root/java-ebpf"
+	// Match javatrace's setup budget. Without a deadline the SDK gives bootstrap
+	// 10s, which probe verification alone can exhaust on a CPU-limited odiglet.
+	javaEbpfLoadTimeout = 2 * time.Minute
 	// javaNotReadyRetryInterval is how often JVMs that java-ebpf refused while still starting are retried.
 	javaNotReadyRetryInterval = 10 * time.Second
 )
@@ -97,7 +100,9 @@ type javaEbpfInstrumentation struct {
 }
 
 func (w *javaEbpfInstrumentation) Load(ctx context.Context) (instrumentation.Status, error) {
-	_, err := w.inst.Load(ctx)
+	loadCtx, cancel := context.WithTimeout(ctx, javaEbpfLoadTimeout)
+	defer cancel()
+	_, err := w.inst.Load(loadCtx)
 	if err != nil {
 		// The manager drops an instrumentation that failed to load without closing it.
 		_ = w.inst.Close(context.WithoutCancel(ctx))

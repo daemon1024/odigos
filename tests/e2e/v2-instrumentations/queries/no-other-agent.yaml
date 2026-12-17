@@ -1,0 +1,12 @@
+apiVersion: e2e.tests.odigos.io/v1
+kind: TraceTest
+description: Each service emits spans only through its expected distribution.
+query: |
+  length([?
+    (span.serviceName == 'frontend' && span.resourceAttributes."telemetry.distro.name" != 'java-ebpf') ||
+    (span.serviceName == 'inventory' && span.resourceAttributes."telemetry.distro.name" != 'python-ebpf') ||
+    (span.serviceName == 'coupon' && span.resourceAttributes."telemetry.distro.name" != 'nodejs-ebpf') ||
+    (span.serviceName == 'membership' && span.resourceAttributes."telemetry.distro.name" != 'golang-enterprise')
+  ]) > `0`
+expected:
+  count: 0

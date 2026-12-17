@@ -3,19 +3,71 @@ package sdks
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	"github.com/odigos-io/odigos/common/api/agentsignalconfig"
 	"github.com/odigos-io/odigos/common/api/instrumentationrules"
+	"github.com/odigos-io/odigos/common/configprovider"
 	"github.com/odigos-io/odigos/instrumentation"
+	"go.opentelemetry.io/collector/consumer/consumertest"
 	"go.opentelemetry.io/otel/attribute"
 
 	javaebpf "github.com/odigos-io/experimental-instrumentations/java-ebpf"
 )
+
+// The SDK reads its initial config with the same context it uses to attach.
+type javaLoadRecorder struct {
+	*configprovider.ConfigProvider[javaebpf.Config]
+	deadline time.Time
+}
+
+func (r *javaLoadRecorder) InitialConfig(ctx context.Context) javaebpf.Config {
+	r.deadline, _ = ctx.Deadline()
+	return javaebpf.Config{}
+}
+
+func TestJavaEbpfLoadDeadline(t *testing.T) {
+	// The SDK checks the artifact paths at construction. An impossible PID
+	// makes Load fail before it needs to read them or attach any probes.
+	dir := t.TempDir()
+	for _, name := range []string{"probe.bpf.o", "jit.bpf.o", "interpreter.so", "jit.so", "value_capture.so", "callbacks.so"} {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	load := func(ctx context.Context) time.Time {
+		t.Helper()
+		recorder := &javaLoadRecorder{ConfigProvider: configprovider.NewConfigProvider(javaebpf.Config{})}
+		inst, err := javaebpf.NewInstrumentation(ctx, javaebpf.WithPID(math.MaxInt32),
+			javaebpf.WithArtifactsDir(dir), javaebpf.WithTraceConsumer(consumertest.NewNop()),
+			javaebpf.WithConfigProvider(recorder))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := javaEbpfInstrumentation{inst: inst}
+		if _, err := w.Load(ctx); err == nil {
+			t.Fatal("expected attach failure for nonexistent PID")
+		}
+		return recorder.deadline
+	}
+
+	start := time.Now()
+	if got := load(t.Context()); got.Before(start.Add(2*time.Minute)) || got.After(time.Now().Add(2*time.Minute)) {
+		t.Errorf("load deadline = %v, want two minutes from load", got)
+	}
+	earlier := time.Now().Add(time.Second)
+	ctx, cancel := context.WithDeadline(t.Context(), earlier)
+	defer cancel()
+	if got := load(ctx); !got.Equal(earlier) {
+		t.Errorf("load deadline = %v, want earlier parent deadline %v", got, earlier)
+	}
+}
 
 func TestJavaEbpfConfigMapping(t *testing.T) {
 	maxLen, rule := int64(2048), "checkout-slow"

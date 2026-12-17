@@ -305,6 +305,7 @@ jobs:
           - "non-root"
           - "instrumentation-rules"
           - "python-ebpf"
+          - "v2-instrumentations"
         include:
           # Control plane instrumentation is tested from k8s 1.29: older control plane binaries are built with
           # Go versions the enterprise Go agent does not fully support (stripped binaries, gRPC context propagation).

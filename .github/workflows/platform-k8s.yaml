@@ -369,6 +369,7 @@ jobs:
           - non-root
           - control-plane
           - python-ebpf
+          - v2-instrumentations
           - helm-upgrade
           - ui
           # <test>+wasp runs <test> with WASP_ENABLED.

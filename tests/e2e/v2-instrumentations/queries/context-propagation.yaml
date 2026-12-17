@@ -1,0 +1,30 @@
+apiVersion: e2e.tests.odigos.io/v1
+kind: TraceTest
+description: |
+  One products trace must connect the Java frontend to Python inventory
+  and to Node.js coupon, which in turn calls Go membership.
+query: |
+  length([?
+    span.serviceName == 'frontend' && span.kind == 'server' &&
+    span.resourceAttributes."telemetry.distro.name" == 'java-ebpf'
+  ]) == `1` &&
+  length([?
+    span.serviceName == 'inventory' && span.kind == 'server' &&
+    span.resourceAttributes."telemetry.distro.name" == 'python-ebpf' &&
+    parent.span.serviceName == 'frontend' && parent.span.kind == 'client' &&
+    parent.parent.span.serviceName == 'frontend' && parent.parent.span.kind == 'server'
+  ]) > `0` &&
+  length([?
+    span.serviceName == 'coupon' && span.kind == 'server' &&
+    span.resourceAttributes."telemetry.distro.name" == 'nodejs-ebpf' &&
+    parent.span.serviceName == 'frontend' && parent.span.kind == 'client' &&
+    parent.parent.span.serviceName == 'frontend' && parent.parent.span.kind == 'server'
+  ]) == `1` &&
+  length([?
+    span.serviceName == 'membership' && span.kind == 'server' &&
+    span.resourceAttributes."telemetry.distro.name" == 'golang-enterprise' &&
+    parent.span.serviceName == 'coupon' && parent.span.kind == 'client' &&
+    parent.parent.span.serviceName == 'coupon' && parent.parent.span.kind == 'server'
+  ]) > `0`
+expected:
+  minimum: 1

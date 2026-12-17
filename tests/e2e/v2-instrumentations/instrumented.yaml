@@ -1,0 +1,25 @@
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationConfig
+metadata:
+  name: (join('-', ['deployment', $app.name]))
+  namespace: default
+spec:
+  containers:
+    - containerName: ($app.name)
+      agentEnabled: true
+      otelDistroName: ($app.distro)
+      podManifestInjectionOptional: true
+---
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationInstance
+metadata:
+  namespace: default
+  annotations:
+    odigos.io/instrumented-app: (join('-', ['deployment', $app.name]))
+spec:
+  containerName: ($app.name)
+status:
+  healthy: true
+  reason: LoadedSuccessfully
+  (length(components || `[]`) > `0`): true
+  (length((components || `[]`)[?healthy != `true`])): 0

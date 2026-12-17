@@ -1,0 +1,115 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: v2-instrumentations
+spec:
+  description: |
+    With instrumentationVersion=v2, trace one products request across Java,
+    Python, Node.js and Go. Check process and library health and verify that
+    instrumentation leaves the running pods in place.
+  skipDelete: true
+  bindings:
+    - name: traceDbNamespace
+      value: traces
+  steps:
+    - name: Start the demo and trace DB
+      try:
+        - apply:
+            file: ../../common/apply/simple-trace-db-deployment.yaml
+        - apply:
+            file: ../../common/apply/install-simple-demo.yaml
+
+    - name: Install Odigos with v2 instrumentation
+      try:
+        - script:
+            timeout: 5m
+            content: |
+              set -e
+              ../../common/scripts/helm-install.sh --set instrumentationVersion=v2
+              ../../common/verify_odigos_installation.sh odigos-test
+        - assert:
+            timeout: 4m
+            file: ../../common/assert/odigos-installed.yaml
+        - assert:
+            timeout: 2m
+            file: instrumentation-v2-rules.yaml
+        - assert:
+            timeout: 1m10s
+            file: ../../common/assert/simple-trace-db-running.yaml
+        - assert:
+            timeout: 1m10s
+            file: ../../common/assert/simple-demo-installed.yaml
+
+    - name: Instrument the running services and verify a connected products trace
+      try:
+        - script:
+            content: &podSnapshot |
+              set -e
+              apps=$(yq ea '[.spec.workload.name] | sort | join(",")' sources.yaml)
+              kubectl get pods -n default -l "app in ($apps)" -o json |
+                jq -er --arg apps "$apps" '
+                  .items | sort_by(.metadata.labels.app) |
+                  select((map(.metadata.labels.app) | join(",")) == $apps) |
+                  select(all(.[]; .status.phase == "Running" and
+                    all(.status.containerStatuses[]; .ready and .restartCount == 0))) |
+                  map(.metadata.uid) | join(",")'
+            outputs:
+              - name: originalPods
+                value: ($stdout)
+        - apply:
+            file: sources.yaml
+        - apply:
+            file: ../../common/apply/add-simple-trace-db-destination.yaml
+        - assert:
+            timeout: 1m30s
+            file: ../../common/assert/pipeline-ready.yaml
+        - assert:
+            timeout: 4m
+            file: instrumented.yaml
+            bindings:
+              - name: app
+                value: {name: frontend, distro: java-ebpf}
+        - assert:
+            timeout: 4m
+            file: instrumented.yaml
+            bindings:
+              - name: app
+                value: {name: inventory, distro: python-ebpf}
+        - assert:
+            timeout: 4m
+            file: instrumented.yaml
+            bindings:
+              - name: app
+                value: {name: coupon, distro: nodejs-ebpf}
+        - assert:
+            timeout: 4m
+            file: instrumented.yaml
+            bindings:
+              - name: app
+                value: {name: membership, distro: golang-enterprise}
+        - script:
+            timeout: 4m
+            content: |
+              set -e
+              # GET /products calls inventory and coupon, which calls membership.
+              kubectl run products-traffic -n default --image=curlimages/curl:8.4.0 --restart=Never --command -- \
+                sh -c 'for i in $(seq 1 90); do curl -fsS -m 10 -o /dev/null http://frontend:8080/products; sleep 2; done'
+              trap 'kubectl delete pod -n default products-traffic --ignore-not-found --wait=false' EXIT
+              bash ../../common/simple_trace_db_query_runner.sh --wait queries/context-propagation.yaml
+              bash ../../common/simple_trace_db_query_runner.sh queries/no-other-agent.yaml
+        - script:
+            content: *podSnapshot
+            check:
+              ($error == null): true
+              ($stdout == $originalPods): true
+      catch:
+        - script:
+            content: |
+              kubectl get pods -n default -o wide
+              kubectl get instrumentationconfigs,instrumentationinstances -n default -o yaml
+              apps=$(yq ea '[.spec.workload.name] | join(",")' sources.yaml)
+              kubectl logs -n default -l "app in ($apps)" --prefix --tail=15
+              kubectl get --raw "/api/v1/namespaces/traces/services/simple-trace-db:4318/proxy/v1/spans" |
+                jq '[.[] |
+                  {serviceName, name, kind, traceId, spanId, parentSpanId, distro: .resourceAttributes."telemetry.distro.name"}] |
+                  group_by(.serviceName) | map({service: .[0].serviceName, count: length, sample: .[-10:]})'
