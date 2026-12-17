@@ -5,6 +5,7 @@ metadata:
   displayName: Generic Syslog
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: syslog.svg
   signals:
     traces:

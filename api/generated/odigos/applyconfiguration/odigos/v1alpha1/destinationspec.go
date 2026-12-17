@@ -19,6 +19,7 @@ package v1alpha1
 
 import (
 	common "github.com/odigos-io/odigos/common"
+	config "github.com/odigos-io/odigos/common/config"
 	v1 "k8s.io/api/core/v1"
 )
 
@@ -39,6 +40,9 @@ type DestinationSpecApplyConfiguration struct {
 	// SourceSelector defines which sources can send data to this destination.
 	// If not specified, defaults to "all".
 	SourceSelector *SourceSelectorApplyConfiguration `json:"sourceSelector,omitempty"`
+	// ExporterSettings tune the export timeout, sending queue and retries of this destination's
+	// exporters. Only settings the destination type supports may be set.
+	ExporterSettings *config.ExporterSettings `json:"exporterSettings,omitempty"`
 }
 
 // DestinationSpecApplyConfiguration constructs a declarative configuration of the DestinationSpec type for use with
@@ -116,5 +120,13 @@ func (b *DestinationSpecApplyConfiguration) WithMetricsSettings(value *Destinati
 // If called multiple times, the SourceSelector field is set to the value of the last call.
 func (b *DestinationSpecApplyConfiguration) WithSourceSelector(value *SourceSelectorApplyConfiguration) *DestinationSpecApplyConfiguration {
 	b.SourceSelector = value
+	return b
+}
+
+// WithExporterSettings sets the ExporterSettings field in the declarative configuration to the given value
+// and returns the receiver, so that objects can be built by chaining "With" function invocations.
+// If called multiple times, the ExporterSettings field is set to the value of the last call.
+func (b *DestinationSpecApplyConfiguration) WithExporterSettings(value config.ExporterSettings) *DestinationSpecApplyConfiguration {
+	b.ExporterSettings = &value
 	return b
 }

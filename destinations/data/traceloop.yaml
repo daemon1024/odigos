@@ -5,6 +5,7 @@ metadata:
   displayName: Traceloop
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: traceloop.svg
   signals:
     traces:

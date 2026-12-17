@@ -5,6 +5,7 @@ metadata:
   displayName: Tingyun 基调听云
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: tingyun.svg
   signals:
     traces:

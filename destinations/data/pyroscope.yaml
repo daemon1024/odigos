@@ -5,6 +5,7 @@ metadata:
   displayName: Pyroscope
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: pyroscope.svg
   signals:
     traces:

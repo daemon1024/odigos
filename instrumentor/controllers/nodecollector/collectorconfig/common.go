@@ -120,34 +120,9 @@ func getCommonExporters(otlpExporterConfiguration *common.OtlpExporterConfigurat
 	// Build the trace exporter configuration with the same base config
 	traceExporterConfig := buildBaseExporterConfig(odigosNamespace, compression)
 
-	if otlpExporterConfiguration != nil && otlpExporterConfiguration.Timeout != "" {
-		traceExporterConfig["timeout"] = otlpExporterConfiguration.Timeout
-	}
-
-	// Add retry_on_failure configuration if present
-	if otlpExporterConfiguration != nil && otlpExporterConfiguration.RetryOnFailure != nil {
-
-		retryConfig := config.GenericMap{}
-		// Only set enabled if not nil to avoid possible nil pointer dereference
-		if otlpExporterConfiguration.RetryOnFailure.Enabled != nil {
-			retryConfig["enabled"] = *otlpExporterConfiguration.RetryOnFailure.Enabled
-		} else {
-			// by default, retry on failure is enabled
-			retryConfig["enabled"] = true
-		}
-
-		// Only add the interval fields if they are not empty
-		if otlpExporterConfiguration.RetryOnFailure.InitialInterval != "" {
-			retryConfig["initial_interval"] = otlpExporterConfiguration.RetryOnFailure.InitialInterval
-		}
-		if otlpExporterConfiguration.RetryOnFailure.MaxInterval != "" {
-			retryConfig["max_interval"] = otlpExporterConfiguration.RetryOnFailure.MaxInterval
-		}
-		if otlpExporterConfiguration.RetryOnFailure.MaxElapsedTime != "" {
-			retryConfig["max_elapsed_time"] = otlpExporterConfiguration.RetryOnFailure.MaxElapsedTime
-		}
-
-		traceExporterConfig["retry_on_failure"] = retryConfig
+	if otlpExporterConfiguration != nil {
+		config.SetTimeout(traceExporterConfig, otlpExporterConfiguration.Timeout)
+		config.SetRetry(traceExporterConfig, otlpExporterConfiguration.RetryOnFailure)
 	}
 
 	return config.GenericMap{

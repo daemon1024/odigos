@@ -18,6 +18,8 @@ type ExporterConfigurer interface {
 	// expected to be unique across all instances of exporters used in collector config, [a-zA-Z0-9-_]+
 	GetID() string
 	GetConfig() map[string]string
+	// GetExporterSettings returns the destination's spec.exporterSettings, or nil for none.
+	GetExporterSettings() *ExporterSettings
 }
 
 type ProcessorConfigurer interface {

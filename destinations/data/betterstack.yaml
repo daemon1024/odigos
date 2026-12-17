@@ -5,6 +5,7 @@ metadata:
   displayName: Better Stack
   category: managed
 spec:
+  exporterSettings: [timeout, retry]
   image: betterstack.svg
   signals:
     traces:

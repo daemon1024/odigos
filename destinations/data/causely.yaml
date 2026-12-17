@@ -5,6 +5,7 @@ metadata:
   displayName: Causely
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: causely.svg
   signals:
     traces:

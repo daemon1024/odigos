@@ -28,8 +28,9 @@ import (
 // "profiles/pyroscope-<id>" pipeline via addProfilesPipeline.
 type pyroscopeDest struct{ id string }
 
-func (d pyroscopeDest) GetID() string                   { return d.id }
-func (d pyroscopeDest) GetType() common.DestinationType { return common.PyroscopeDestinationType }
+func (d pyroscopeDest) GetID() string                                 { return d.id }
+func (d pyroscopeDest) GetType() common.DestinationType               { return common.PyroscopeDestinationType }
+func (d pyroscopeDest) GetExporterSettings() *config.ExporterSettings { return nil }
 func (d pyroscopeDest) GetConfig() map[string]string {
 	return map[string]string{"PYROSCOPE_URL": "pyroscope.example.com:4040"}
 }

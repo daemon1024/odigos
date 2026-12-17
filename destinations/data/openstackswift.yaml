@@ -5,6 +5,7 @@ metadata:
   displayName: OpenStack Swift S3 Gateway
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: openstackswift.svg
   signals:
     traces:

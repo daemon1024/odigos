@@ -29,8 +29,9 @@ func (p configurableProcessor) GetOrderHint() int                        { retur
 // "profiles/pyroscope-<id>" pipeline via addProfilesPipeline.
 type profilesDestination struct{ id string }
 
-func (d profilesDestination) GetID() string                   { return d.id }
-func (d profilesDestination) GetType() common.DestinationType { return common.PyroscopeDestinationType }
+func (d profilesDestination) GetID() string                                 { return d.id }
+func (d profilesDestination) GetType() common.DestinationType               { return common.PyroscopeDestinationType }
+func (d profilesDestination) GetExporterSettings() *config.ExporterSettings { return nil }
 func (d profilesDestination) GetConfig() map[string]string {
 	return map[string]string{"PYROSCOPE_URL": "pyroscope.example.com:4040"}
 }

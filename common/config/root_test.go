@@ -57,6 +57,7 @@ func (dest DummyDestination) GetID() string {
 func (dest DummyDestination) GetType() common.DestinationType {
 	return "debug"
 }
+func (dest DummyDestination) GetExporterSettings() *config.ExporterSettings { return nil }
 func (dest DummyDestination) GetConfig() map[string]string {
 	return make(map[string]string)
 }
@@ -64,9 +65,10 @@ func (dest DummyDestination) GetSignals() []common.ObservabilitySignal {
 	return []common.ObservabilitySignal{common.LogsObservabilitySignal}
 }
 
-func (dest DummyTraceDestination) GetID() string                   { return dest.ID }
-func (dest DummyTraceDestination) GetType() common.DestinationType { return "debug" }
-func (dest DummyTraceDestination) GetConfig() map[string]string    { return make(map[string]string) }
+func (dest DummyTraceDestination) GetID() string                                 { return dest.ID }
+func (dest DummyTraceDestination) GetType() common.DestinationType               { return "debug" }
+func (dest DummyTraceDestination) GetExporterSettings() *config.ExporterSettings { return nil }
+func (dest DummyTraceDestination) GetConfig() map[string]string                  { return make(map[string]string) }
 func (dest DummyTraceDestination) GetSignals() []common.ObservabilitySignal {
 	return []common.ObservabilitySignal{common.TracesObservabilitySignal}
 }
@@ -80,9 +82,10 @@ type rawDataDestination struct {
 	Signals []common.ObservabilitySignal
 }
 
-func (dest rawDataDestination) GetID() string                   { return dest.ID }
-func (dest rawDataDestination) GetType() common.DestinationType { return dest.Type }
-func (dest rawDataDestination) GetConfig() map[string]string    { return dest.Data }
+func (dest rawDataDestination) GetID() string                                 { return dest.ID }
+func (dest rawDataDestination) GetType() common.DestinationType               { return dest.Type }
+func (dest rawDataDestination) GetExporterSettings() *config.ExporterSettings { return nil }
+func (dest rawDataDestination) GetConfig() map[string]string                  { return dest.Data }
 func (dest rawDataDestination) GetSignals() []common.ObservabilitySignal {
 	return dest.Signals
 }

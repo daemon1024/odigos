@@ -5,6 +5,7 @@ metadata:
   displayName: Alibaba Cloud Managed Service for OpenTelemetry
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: alibabacloud.svg
   signals:
     traces:

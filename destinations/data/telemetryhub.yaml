@@ -5,6 +5,7 @@ metadata:
   displayName: TelemetryHub
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: telemetryhub.svg
   signals:
     traces:

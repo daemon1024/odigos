@@ -5,6 +5,7 @@ metadata:
   displayName: Google Cloud (OTLP)
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: gcp.svg
   signals:
     traces:

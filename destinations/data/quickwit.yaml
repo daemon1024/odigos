@@ -5,6 +5,7 @@ metadata:
   displayName: Quickwit
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: quickwit.svg
   signals:
     traces:

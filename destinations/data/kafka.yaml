@@ -5,6 +5,7 @@ metadata:
   displayName: Kafka
   category: self hosted
 spec:
+  exporterSettings: [queue, batch]
   image: kafka.svg
   signals:
     traces:

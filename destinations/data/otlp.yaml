@@ -5,6 +5,7 @@ metadata:
   displayName: OTLP gRPC
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: opentelemetry.svg
   signals:
     traces:

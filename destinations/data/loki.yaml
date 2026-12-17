@@ -5,6 +5,7 @@ metadata:
   displayName: Loki
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: loki.svg
   signals:
     traces:

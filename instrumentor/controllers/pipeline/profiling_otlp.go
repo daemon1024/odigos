@@ -21,27 +21,8 @@ func MergeProfilingOtlpExporter(base config.GenericMap, otlp *odigoscommon.OtlpE
 	if otlp == nil {
 		return out
 	}
-	if otlp.Timeout != "" {
-		out["timeout"] = otlp.Timeout
-	}
-	if otlp.RetryOnFailure != nil {
-		retry := config.GenericMap{}
-		if otlp.RetryOnFailure.Enabled != nil {
-			retry["enabled"] = *otlp.RetryOnFailure.Enabled
-		} else {
-			retry["enabled"] = true
-		}
-		if otlp.RetryOnFailure.InitialInterval != "" {
-			retry["initial_interval"] = otlp.RetryOnFailure.InitialInterval
-		}
-		if otlp.RetryOnFailure.MaxInterval != "" {
-			retry["max_interval"] = otlp.RetryOnFailure.MaxInterval
-		}
-		if otlp.RetryOnFailure.MaxElapsedTime != "" {
-			retry["max_elapsed_time"] = otlp.RetryOnFailure.MaxElapsedTime
-		}
-		out["retry_on_failure"] = retry
-	}
+	config.SetTimeout(out, otlp.Timeout)
+	config.SetRetry(out, otlp.RetryOnFailure)
 	return out
 }
 

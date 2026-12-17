@@ -5,6 +5,7 @@ metadata:
   displayName: SignalFx
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: signalfx.svg
   signals:
     traces:

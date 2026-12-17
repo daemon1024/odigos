@@ -301,6 +301,13 @@ spec:
                         type: string
                       maxInterval:
                         type: string
+                      multiplier:
+                        description: |-
+                          Multiplier is what the wait between retries is multiplied by after each failure, from 1
+                          to 10. Defaults to 1.5.
+                        maximum: 10
+                        minimum: 1
+                        type: number
                     type: object
                   timeout:
                     type: string
@@ -325,6 +332,13 @@ spec:
                             type: string
                           maxInterval:
                             type: string
+                          multiplier:
+                            description: |-
+                              Multiplier is what the wait between retries is multiplied by after each failure, from 1
+                              to 10. Defaults to 1.5.
+                            maximum: 10
+                            minimum: 1
+                            type: number
                         type: object
                       timeout:
                         type: string

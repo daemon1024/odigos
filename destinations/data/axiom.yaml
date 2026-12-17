@@ -5,6 +5,7 @@ metadata:
   displayName: Axiom
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: axiom.svg
   signals:
     traces:

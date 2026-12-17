@@ -5,6 +5,7 @@ metadata:
   displayName: KloudMate
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: kloudmate.svg
   signals:
     traces:

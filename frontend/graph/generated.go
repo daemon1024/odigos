@@ -390,15 +390,16 @@ type ComplexityRoot struct {
 	}
 
 	Destination struct {
-		Conditions      func(childComplexity int) int
-		DataStreamNames func(childComplexity int) int
-		DestinationType func(childComplexity int) int
-		Disabled        func(childComplexity int) int
-		ExportedSignals func(childComplexity int) int
-		Fields          func(childComplexity int) int
-		ID              func(childComplexity int) int
-		Name            func(childComplexity int) int
-		Type            func(childComplexity int) int
+		Conditions       func(childComplexity int) int
+		DataStreamNames  func(childComplexity int) int
+		DestinationType  func(childComplexity int) int
+		Disabled         func(childComplexity int) int
+		ExportedSignals  func(childComplexity int) int
+		ExporterSettings func(childComplexity int) int
+		Fields           func(childComplexity int) int
+		ID               func(childComplexity int) int
+		Name             func(childComplexity int) int
+		Type             func(childComplexity int) int
 	}
 
 	DestinationDetails struct {
@@ -420,12 +421,13 @@ type ComplexityRoot struct {
 	}
 
 	DestinationTypesCategoryItem struct {
-		DisplayName             func(childComplexity int) int
-		Fields                  func(childComplexity int) int
-		ImageURL                func(childComplexity int) int
-		SupportedSignals        func(childComplexity int) int
-		TestConnectionSupported func(childComplexity int) int
-		Type                    func(childComplexity int) int
+		DisplayName               func(childComplexity int) int
+		Fields                    func(childComplexity int) int
+		ImageURL                  func(childComplexity int) int
+		SupportedExporterSettings func(childComplexity int) int
+		SupportedSignals          func(childComplexity int) int
+		TestConnectionSupported   func(childComplexity int) int
+		Type                      func(childComplexity int) int
 	}
 
 	DestinationsCategory struct {
@@ -538,6 +540,39 @@ type ComplexityRoot struct {
 		Metrics  func(childComplexity int) int
 		Profiles func(childComplexity int) int
 		Traces   func(childComplexity int) int
+	}
+
+	ExporterRetrySettings struct {
+		Enabled         func(childComplexity int) int
+		InitialInterval func(childComplexity int) int
+		MaxElapsedTime  func(childComplexity int) int
+		MaxInterval     func(childComplexity int) int
+		Multiplier      func(childComplexity int) int
+	}
+
+	ExporterSettings struct {
+		ExportTimeout      func(childComplexity int) int
+		FlushTimeout       func(childComplexity int) int
+		NumParallelExports func(childComplexity int) int
+		Retry              func(childComplexity int) int
+		Sizer              func(childComplexity int) int
+	}
+
+	ExporterSizer struct {
+		ByItems func(childComplexity int) int
+		ByMiB   func(childComplexity int) int
+	}
+
+	ExporterSizerItems struct {
+		BatchSizeMaxItems func(childComplexity int) int
+		BatchSizeMinItems func(childComplexity int) int
+		QueueSizeItems    func(childComplexity int) int
+	}
+
+	ExporterSizerMiB struct {
+		BatchSizeMaxMiB func(childComplexity int) int
+		BatchSizeMinMiB func(childComplexity int) int
+		QueueSizeMiB    func(childComplexity int) int
 	}
 
 	ExtractAttribute struct {
@@ -4876,6 +4911,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Destination.ExportedSignals(childComplexity), true
 
+	case "Destination.exporterSettings":
+		if e.complexity.Destination.ExporterSettings == nil {
+			break
+		}
+
+		return e.complexity.Destination.ExporterSettings(childComplexity), true
+
 	case "Destination.fields":
 		if e.complexity.Destination.Fields == nil {
 			break
@@ -5008,6 +5050,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.DestinationTypesCategoryItem.ImageURL(childComplexity), true
+
+	case "DestinationTypesCategoryItem.supportedExporterSettings":
+		if e.complexity.DestinationTypesCategoryItem.SupportedExporterSettings == nil {
+			break
+		}
+
+		return e.complexity.DestinationTypesCategoryItem.SupportedExporterSettings(childComplexity), true
 
 	case "DestinationTypesCategoryItem.supportedSignals":
 		if e.complexity.DestinationTypesCategoryItem.SupportedSignals == nil {
@@ -5582,6 +5631,132 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.ExportedSignals.Traces(childComplexity), true
+
+	case "ExporterRetrySettings.enabled":
+		if e.complexity.ExporterRetrySettings.Enabled == nil {
+			break
+		}
+
+		return e.complexity.ExporterRetrySettings.Enabled(childComplexity), true
+
+	case "ExporterRetrySettings.initialInterval":
+		if e.complexity.ExporterRetrySettings.InitialInterval == nil {
+			break
+		}
+
+		return e.complexity.ExporterRetrySettings.InitialInterval(childComplexity), true
+
+	case "ExporterRetrySettings.maxElapsedTime":
+		if e.complexity.ExporterRetrySettings.MaxElapsedTime == nil {
+			break
+		}
+
+		return e.complexity.ExporterRetrySettings.MaxElapsedTime(childComplexity), true
+
+	case "ExporterRetrySettings.maxInterval":
+		if e.complexity.ExporterRetrySettings.MaxInterval == nil {
+			break
+		}
+
+		return e.complexity.ExporterRetrySettings.MaxInterval(childComplexity), true
+
+	case "ExporterRetrySettings.multiplier":
+		if e.complexity.ExporterRetrySettings.Multiplier == nil {
+			break
+		}
+
+		return e.complexity.ExporterRetrySettings.Multiplier(childComplexity), true
+
+	case "ExporterSettings.exportTimeout":
+		if e.complexity.ExporterSettings.ExportTimeout == nil {
+			break
+		}
+
+		return e.complexity.ExporterSettings.ExportTimeout(childComplexity), true
+
+	case "ExporterSettings.flushTimeout":
+		if e.complexity.ExporterSettings.FlushTimeout == nil {
+			break
+		}
+
+		return e.complexity.ExporterSettings.FlushTimeout(childComplexity), true
+
+	case "ExporterSettings.numParallelExports":
+		if e.complexity.ExporterSettings.NumParallelExports == nil {
+			break
+		}
+
+		return e.complexity.ExporterSettings.NumParallelExports(childComplexity), true
+
+	case "ExporterSettings.retry":
+		if e.complexity.ExporterSettings.Retry == nil {
+			break
+		}
+
+		return e.complexity.ExporterSettings.Retry(childComplexity), true
+
+	case "ExporterSettings.sizer":
+		if e.complexity.ExporterSettings.Sizer == nil {
+			break
+		}
+
+		return e.complexity.ExporterSettings.Sizer(childComplexity), true
+
+	case "ExporterSizer.byItems":
+		if e.complexity.ExporterSizer.ByItems == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizer.ByItems(childComplexity), true
+
+	case "ExporterSizer.byMiB":
+		if e.complexity.ExporterSizer.ByMiB == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizer.ByMiB(childComplexity), true
+
+	case "ExporterSizerItems.batchSizeMaxItems":
+		if e.complexity.ExporterSizerItems.BatchSizeMaxItems == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizerItems.BatchSizeMaxItems(childComplexity), true
+
+	case "ExporterSizerItems.batchSizeMinItems":
+		if e.complexity.ExporterSizerItems.BatchSizeMinItems == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizerItems.BatchSizeMinItems(childComplexity), true
+
+	case "ExporterSizerItems.queueSizeItems":
+		if e.complexity.ExporterSizerItems.QueueSizeItems == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizerItems.QueueSizeItems(childComplexity), true
+
+	case "ExporterSizerMiB.batchSizeMaxMiB":
+		if e.complexity.ExporterSizerMiB.BatchSizeMaxMiB == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizerMiB.BatchSizeMaxMiB(childComplexity), true
+
+	case "ExporterSizerMiB.batchSizeMinMiB":
+		if e.complexity.ExporterSizerMiB.BatchSizeMinMiB == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizerMiB.BatchSizeMinMiB(childComplexity), true
+
+	case "ExporterSizerMiB.queueSizeMiB":
+		if e.complexity.ExporterSizerMiB.QueueSizeMiB == nil {
+			break
+		}
+
+		return e.complexity.ExporterSizerMiB.QueueSizeMiB(childComplexity), true
 
 	case "ExtractAttribute.extractions":
 		if e.complexity.ExtractAttribute.Extractions == nil {
@@ -17586,6 +17761,11 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputDestinationInput,
 		ec.unmarshalInputDiagnoseInput,
 		ec.unmarshalInputExportedSignalsInput,
+		ec.unmarshalInputExporterRetrySettingsInput,
+		ec.unmarshalInputExporterSettingsInput,
+		ec.unmarshalInputExporterSizerInput,
+		ec.unmarshalInputExporterSizerItemsInput,
+		ec.unmarshalInputExporterSizerMiBInput,
 		ec.unmarshalInputExtractAttributeInput,
 		ec.unmarshalInputExtractionInput,
 		ec.unmarshalInputFieldInput,
@@ -29644,6 +29824,8 @@ func (ec *executionContext) fieldContext_ComputePlatform_destinations(_ context.
 				return ec.fieldContext_Destination_destinationType(ctx, field)
 			case "conditions":
 				return ec.fieldContext_Destination_conditions(ctx, field)
+			case "exporterSettings":
+				return ec.fieldContext_Destination_exporterSettings(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Destination", field.Name)
 		},
@@ -33956,6 +34138,8 @@ func (ec *executionContext) fieldContext_Destination_destinationType(_ context.C
 				return ec.fieldContext_DestinationTypesCategoryItem_testConnectionSupported(ctx, field)
 			case "fields":
 				return ec.fieldContext_DestinationTypesCategoryItem_fields(ctx, field)
+			case "supportedExporterSettings":
+				return ec.fieldContext_DestinationTypesCategoryItem_supportedExporterSettings(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type DestinationTypesCategoryItem", field.Name)
 		},
@@ -34009,6 +34193,59 @@ func (ec *executionContext) fieldContext_Destination_conditions(_ context.Contex
 				return ec.fieldContext_Condition_message(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Condition", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Destination_exporterSettings(ctx context.Context, field graphql.CollectedField, obj *model.Destination) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Destination_exporterSettings(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ExporterSettings, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ExporterSettings)
+	fc.Result = res
+	return ec.marshalOExporterSettings2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSettings(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Destination_exporterSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Destination",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "exportTimeout":
+				return ec.fieldContext_ExporterSettings_exportTimeout(ctx, field)
+			case "sizer":
+				return ec.fieldContext_ExporterSettings_sizer(ctx, field)
+			case "numParallelExports":
+				return ec.fieldContext_ExporterSettings_numParallelExports(ctx, field)
+			case "flushTimeout":
+				return ec.fieldContext_ExporterSettings_flushTimeout(ctx, field)
+			case "retry":
+				return ec.fieldContext_ExporterSettings_retry(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ExporterSettings", field.Name)
 		},
 	}
 	return fc, nil
@@ -34844,6 +35081,50 @@ func (ec *executionContext) fieldContext_DestinationTypesCategoryItem_fields(_ c
 	return fc, nil
 }
 
+func (ec *executionContext) _DestinationTypesCategoryItem_supportedExporterSettings(ctx context.Context, field graphql.CollectedField, obj *model.DestinationTypesCategoryItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DestinationTypesCategoryItem_supportedExporterSettings(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.SupportedExporterSettings, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DestinationTypesCategoryItem_supportedExporterSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DestinationTypesCategoryItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _DestinationsCategory_name(ctx context.Context, field graphql.CollectedField, obj *model.DestinationsCategory) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_DestinationsCategory_name(ctx, field)
 	if err != nil {
@@ -34983,6 +35264,8 @@ func (ec *executionContext) fieldContext_DestinationsCategory_items(_ context.Co
 				return ec.fieldContext_DestinationTypesCategoryItem_testConnectionSupported(ctx, field)
 			case "fields":
 				return ec.fieldContext_DestinationTypesCategoryItem_fields(ctx, field)
+			case "supportedExporterSettings":
+				return ec.fieldContext_DestinationTypesCategoryItem_supportedExporterSettings(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type DestinationTypesCategoryItem", field.Name)
 		},
@@ -38384,6 +38667,778 @@ func (ec *executionContext) fieldContext_ExportedSignals_profiles(_ context.Cont
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterRetrySettings_enabled(ctx context.Context, field graphql.CollectedField, obj *model.ExporterRetrySettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterRetrySettings_enabled(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Enabled, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterRetrySettings_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterRetrySettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterRetrySettings_initialInterval(ctx context.Context, field graphql.CollectedField, obj *model.ExporterRetrySettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterRetrySettings_initialInterval(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.InitialInterval, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterRetrySettings_initialInterval(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterRetrySettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterRetrySettings_maxInterval(ctx context.Context, field graphql.CollectedField, obj *model.ExporterRetrySettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterRetrySettings_maxInterval(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.MaxInterval, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterRetrySettings_maxInterval(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterRetrySettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterRetrySettings_maxElapsedTime(ctx context.Context, field graphql.CollectedField, obj *model.ExporterRetrySettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterRetrySettings_maxElapsedTime(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.MaxElapsedTime, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterRetrySettings_maxElapsedTime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterRetrySettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterRetrySettings_multiplier(ctx context.Context, field graphql.CollectedField, obj *model.ExporterRetrySettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterRetrySettings_multiplier(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Multiplier, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*float64)
+	fc.Result = res
+	return ec.marshalOFloat2ᚖfloat64(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterRetrySettings_multiplier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterRetrySettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSettings_exportTimeout(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSettings_exportTimeout(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ExportTimeout, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSettings_exportTimeout(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSettings_sizer(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSettings_sizer(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Sizer, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ExporterSizer)
+	fc.Result = res
+	return ec.marshalOExporterSizer2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizer(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSettings_sizer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "byMiB":
+				return ec.fieldContext_ExporterSizer_byMiB(ctx, field)
+			case "byItems":
+				return ec.fieldContext_ExporterSizer_byItems(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ExporterSizer", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSettings_numParallelExports(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSettings_numParallelExports(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.NumParallelExports, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSettings_numParallelExports(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSettings_flushTimeout(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSettings_flushTimeout(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FlushTimeout, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSettings_flushTimeout(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSettings_retry(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSettings_retry(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Retry, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ExporterRetrySettings)
+	fc.Result = res
+	return ec.marshalOExporterRetrySettings2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterRetrySettings(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSettings_retry(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "enabled":
+				return ec.fieldContext_ExporterRetrySettings_enabled(ctx, field)
+			case "initialInterval":
+				return ec.fieldContext_ExporterRetrySettings_initialInterval(ctx, field)
+			case "maxInterval":
+				return ec.fieldContext_ExporterRetrySettings_maxInterval(ctx, field)
+			case "maxElapsedTime":
+				return ec.fieldContext_ExporterRetrySettings_maxElapsedTime(ctx, field)
+			case "multiplier":
+				return ec.fieldContext_ExporterRetrySettings_multiplier(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ExporterRetrySettings", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizer_byMiB(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizer) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizer_byMiB(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ByMiB, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ExporterSizerMiB)
+	fc.Result = res
+	return ec.marshalOExporterSizerMiB2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerMiB(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizer_byMiB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "queueSizeMiB":
+				return ec.fieldContext_ExporterSizerMiB_queueSizeMiB(ctx, field)
+			case "batchSizeMinMiB":
+				return ec.fieldContext_ExporterSizerMiB_batchSizeMinMiB(ctx, field)
+			case "batchSizeMaxMiB":
+				return ec.fieldContext_ExporterSizerMiB_batchSizeMaxMiB(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ExporterSizerMiB", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizer_byItems(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizer) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizer_byItems(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ByItems, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ExporterSizerItems)
+	fc.Result = res
+	return ec.marshalOExporterSizerItems2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerItems(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizer_byItems(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizer",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "queueSizeItems":
+				return ec.fieldContext_ExporterSizerItems_queueSizeItems(ctx, field)
+			case "batchSizeMinItems":
+				return ec.fieldContext_ExporterSizerItems_batchSizeMinItems(ctx, field)
+			case "batchSizeMaxItems":
+				return ec.fieldContext_ExporterSizerItems_batchSizeMaxItems(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ExporterSizerItems", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizerItems_queueSizeItems(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizerItems) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizerItems_queueSizeItems(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.QueueSizeItems, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizerItems_queueSizeItems(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizerItems",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizerItems_batchSizeMinItems(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizerItems) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizerItems_batchSizeMinItems(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BatchSizeMinItems, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizerItems_batchSizeMinItems(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizerItems",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizerItems_batchSizeMaxItems(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizerItems) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizerItems_batchSizeMaxItems(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BatchSizeMaxItems, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizerItems_batchSizeMaxItems(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizerItems",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizerMiB_queueSizeMiB(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizerMiB) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizerMiB_queueSizeMiB(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.QueueSizeMiB, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizerMiB_queueSizeMiB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizerMiB",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizerMiB_batchSizeMinMiB(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizerMiB) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizerMiB_batchSizeMinMiB(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BatchSizeMinMiB, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizerMiB_batchSizeMinMiB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizerMiB",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ExporterSizerMiB_batchSizeMaxMiB(ctx context.Context, field graphql.CollectedField, obj *model.ExporterSizerMiB) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ExporterSizerMiB_batchSizeMaxMiB(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BatchSizeMaxMiB, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ExporterSizerMiB_batchSizeMaxMiB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ExporterSizerMiB",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
@@ -97273,6 +98328,8 @@ func (ec *executionContext) fieldContext_Mutation_createNewDestination(ctx conte
 				return ec.fieldContext_Destination_destinationType(ctx, field)
 			case "conditions":
 				return ec.fieldContext_Destination_conditions(ctx, field)
+			case "exporterSettings":
+				return ec.fieldContext_Destination_exporterSettings(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Destination", field.Name)
 		},
@@ -97348,6 +98405,8 @@ func (ec *executionContext) fieldContext_Mutation_updateDestination(ctx context.
 				return ec.fieldContext_Destination_destinationType(ctx, field)
 			case "conditions":
 				return ec.fieldContext_Destination_conditions(ctx, field)
+			case "exporterSettings":
+				return ec.fieldContext_Destination_exporterSettings(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Destination", field.Name)
 		},
@@ -118419,7 +119478,7 @@ func (ec *executionContext) unmarshalInputDestinationInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"name", "type", "currentStreamName", "exportedSignals", "fields", "disabled"}
+	fieldsInOrder := [...]string{"name", "type", "currentStreamName", "exportedSignals", "fields", "disabled", "exporterSettings"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -118468,6 +119527,13 @@ func (ec *executionContext) unmarshalInputDestinationInput(ctx context.Context, 
 				return it, err
 			}
 			it.Disabled = data
+		case "exporterSettings":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("exporterSettings"))
+			data, err := ec.unmarshalOExporterSettingsInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSettingsInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExporterSettings = data
 		}
 	}
 
@@ -118568,6 +119634,232 @@ func (ec *executionContext) unmarshalInputExportedSignalsInput(ctx context.Conte
 				return it, err
 			}
 			it.Profiles = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputExporterRetrySettingsInput(ctx context.Context, obj any) (model.ExporterRetrySettingsInput, error) {
+	var it model.ExporterRetrySettingsInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"enabled", "initialInterval", "maxInterval", "maxElapsedTime", "multiplier"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "enabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("enabled"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Enabled = data
+		case "initialInterval":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("initialInterval"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.InitialInterval = data
+		case "maxInterval":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("maxInterval"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.MaxInterval = data
+		case "maxElapsedTime":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("maxElapsedTime"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.MaxElapsedTime = data
+		case "multiplier":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("multiplier"))
+			data, err := ec.unmarshalOFloat2ᚖfloat64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Multiplier = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputExporterSettingsInput(ctx context.Context, obj any) (model.ExporterSettingsInput, error) {
+	var it model.ExporterSettingsInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"exportTimeout", "sizer", "numParallelExports", "flushTimeout", "retry"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "exportTimeout":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("exportTimeout"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExportTimeout = data
+		case "sizer":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sizer"))
+			data, err := ec.unmarshalOExporterSizerInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sizer = data
+		case "numParallelExports":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("numParallelExports"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.NumParallelExports = data
+		case "flushTimeout":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("flushTimeout"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.FlushTimeout = data
+		case "retry":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("retry"))
+			data, err := ec.unmarshalOExporterRetrySettingsInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterRetrySettingsInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Retry = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputExporterSizerInput(ctx context.Context, obj any) (model.ExporterSizerInput, error) {
+	var it model.ExporterSizerInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"byMiB", "byItems"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "byMiB":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("byMiB"))
+			data, err := ec.unmarshalOExporterSizerMiBInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerMiBInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ByMiB = data
+		case "byItems":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("byItems"))
+			data, err := ec.unmarshalOExporterSizerItemsInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerItemsInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ByItems = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputExporterSizerItemsInput(ctx context.Context, obj any) (model.ExporterSizerItemsInput, error) {
+	var it model.ExporterSizerItemsInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"queueSizeItems", "batchSizeMinItems", "batchSizeMaxItems"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "queueSizeItems":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("queueSizeItems"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.QueueSizeItems = data
+		case "batchSizeMinItems":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("batchSizeMinItems"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BatchSizeMinItems = data
+		case "batchSizeMaxItems":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("batchSizeMaxItems"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BatchSizeMaxItems = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputExporterSizerMiBInput(ctx context.Context, obj any) (model.ExporterSizerMiBInput, error) {
+	var it model.ExporterSizerMiBInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"queueSizeMiB", "batchSizeMinMiB", "batchSizeMaxMiB"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "queueSizeMiB":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("queueSizeMiB"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.QueueSizeMiB = data
+		case "batchSizeMinMiB":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("batchSizeMinMiB"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BatchSizeMinMiB = data
+		case "batchSizeMaxMiB":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("batchSizeMaxMiB"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.BatchSizeMaxMiB = data
 		}
 	}
 
@@ -125068,6 +126360,8 @@ func (ec *executionContext) _Destination(ctx context.Context, sel ast.SelectionS
 			}
 		case "conditions":
 			out.Values[i] = ec._Destination_conditions(ctx, field, obj)
+		case "exporterSettings":
+			out.Values[i] = ec._Destination_exporterSettings(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -125257,6 +126551,11 @@ func (ec *executionContext) _DestinationTypesCategoryItem(ctx context.Context, s
 			}
 		case "fields":
 			out.Values[i] = ec._DestinationTypesCategoryItem_fields(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "supportedExporterSettings":
+			out.Values[i] = ec._DestinationTypesCategoryItem_supportedExporterSettings(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -125888,6 +127187,212 @@ func (ec *executionContext) _ExportedSignals(ctx context.Context, sel ast.Select
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var exporterRetrySettingsImplementors = []string{"ExporterRetrySettings"}
+
+func (ec *executionContext) _ExporterRetrySettings(ctx context.Context, sel ast.SelectionSet, obj *model.ExporterRetrySettings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, exporterRetrySettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExporterRetrySettings")
+		case "enabled":
+			out.Values[i] = ec._ExporterRetrySettings_enabled(ctx, field, obj)
+		case "initialInterval":
+			out.Values[i] = ec._ExporterRetrySettings_initialInterval(ctx, field, obj)
+		case "maxInterval":
+			out.Values[i] = ec._ExporterRetrySettings_maxInterval(ctx, field, obj)
+		case "maxElapsedTime":
+			out.Values[i] = ec._ExporterRetrySettings_maxElapsedTime(ctx, field, obj)
+		case "multiplier":
+			out.Values[i] = ec._ExporterRetrySettings_multiplier(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var exporterSettingsImplementors = []string{"ExporterSettings"}
+
+func (ec *executionContext) _ExporterSettings(ctx context.Context, sel ast.SelectionSet, obj *model.ExporterSettings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, exporterSettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExporterSettings")
+		case "exportTimeout":
+			out.Values[i] = ec._ExporterSettings_exportTimeout(ctx, field, obj)
+		case "sizer":
+			out.Values[i] = ec._ExporterSettings_sizer(ctx, field, obj)
+		case "numParallelExports":
+			out.Values[i] = ec._ExporterSettings_numParallelExports(ctx, field, obj)
+		case "flushTimeout":
+			out.Values[i] = ec._ExporterSettings_flushTimeout(ctx, field, obj)
+		case "retry":
+			out.Values[i] = ec._ExporterSettings_retry(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var exporterSizerImplementors = []string{"ExporterSizer"}
+
+func (ec *executionContext) _ExporterSizer(ctx context.Context, sel ast.SelectionSet, obj *model.ExporterSizer) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, exporterSizerImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExporterSizer")
+		case "byMiB":
+			out.Values[i] = ec._ExporterSizer_byMiB(ctx, field, obj)
+		case "byItems":
+			out.Values[i] = ec._ExporterSizer_byItems(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var exporterSizerItemsImplementors = []string{"ExporterSizerItems"}
+
+func (ec *executionContext) _ExporterSizerItems(ctx context.Context, sel ast.SelectionSet, obj *model.ExporterSizerItems) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, exporterSizerItemsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExporterSizerItems")
+		case "queueSizeItems":
+			out.Values[i] = ec._ExporterSizerItems_queueSizeItems(ctx, field, obj)
+		case "batchSizeMinItems":
+			out.Values[i] = ec._ExporterSizerItems_batchSizeMinItems(ctx, field, obj)
+		case "batchSizeMaxItems":
+			out.Values[i] = ec._ExporterSizerItems_batchSizeMaxItems(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var exporterSizerMiBImplementors = []string{"ExporterSizerMiB"}
+
+func (ec *executionContext) _ExporterSizerMiB(ctx context.Context, sel ast.SelectionSet, obj *model.ExporterSizerMiB) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, exporterSizerMiBImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ExporterSizerMiB")
+		case "queueSizeMiB":
+			out.Values[i] = ec._ExporterSizerMiB_queueSizeMiB(ctx, field, obj)
+		case "batchSizeMinMiB":
+			out.Values[i] = ec._ExporterSizerMiB_batchSizeMinMiB(ctx, field, obj)
+		case "batchSizeMaxMiB":
+			out.Values[i] = ec._ExporterSizerMiB_batchSizeMaxMiB(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -155611,6 +157116,81 @@ func (ec *executionContext) marshalOEnvVar2ᚕᚖgithubᚗcomᚋodigosᚑioᚋod
 	}
 
 	return ret
+}
+
+func (ec *executionContext) marshalOExporterRetrySettings2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterRetrySettings(ctx context.Context, sel ast.SelectionSet, v *model.ExporterRetrySettings) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExporterRetrySettings(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOExporterRetrySettingsInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterRetrySettingsInput(ctx context.Context, v any) (*model.ExporterRetrySettingsInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputExporterRetrySettingsInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOExporterSettings2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSettings(ctx context.Context, sel ast.SelectionSet, v *model.ExporterSettings) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExporterSettings(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOExporterSettingsInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSettingsInput(ctx context.Context, v any) (*model.ExporterSettingsInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputExporterSettingsInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOExporterSizer2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizer(ctx context.Context, sel ast.SelectionSet, v *model.ExporterSizer) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExporterSizer(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOExporterSizerInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerInput(ctx context.Context, v any) (*model.ExporterSizerInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputExporterSizerInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOExporterSizerItems2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerItems(ctx context.Context, sel ast.SelectionSet, v *model.ExporterSizerItems) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExporterSizerItems(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOExporterSizerItemsInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerItemsInput(ctx context.Context, v any) (*model.ExporterSizerItemsInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputExporterSizerItemsInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOExporterSizerMiB2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerMiB(ctx context.Context, sel ast.SelectionSet, v *model.ExporterSizerMiB) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ExporterSizerMiB(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOExporterSizerMiBInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExporterSizerMiBInput(ctx context.Context, v any) (*model.ExporterSizerMiBInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputExporterSizerMiBInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalOExtractAttribute2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐExtractAttribute(ctx context.Context, sel ast.SelectionSet, v *model.ExtractAttribute) graphql.Marshaler {

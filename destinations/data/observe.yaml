@@ -5,6 +5,7 @@ metadata:
   displayName: Observe
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: observe.svg
   signals:
     traces:

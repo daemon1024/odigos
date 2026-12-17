@@ -2,11 +2,15 @@ package destinations
 
 import (
 	"embed"
+	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"sync"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/odigos-io/odigos/common/config"
 )
 
 //go:embed data/*
@@ -36,6 +40,17 @@ func GetDestinationByType(destType string) (Destination, bool) {
 	return dest, ok
 }
 
+// checkExporterSettings rejects a setting name the catalog entry lists that doesn't exist.
+func checkExporterSettings(dest Destination) error {
+	for _, name := range dest.Spec.ExporterSettings {
+		if !slices.Contains(config.ExporterSettingNames, name) {
+			return fmt.Errorf("destination %s: unknown exporter setting %q (known: %v)",
+				dest.Metadata.Type, name, config.ExporterSettingNames)
+		}
+	}
+	return nil
+}
+
 func load(fsys fs.FS) error {
 	var dests []Destination
 	var destsByTypeMap = make(map[string]Destination)
@@ -63,6 +78,10 @@ func load(fsys fs.FS) error {
 		var dest Destination
 		err = yaml.Unmarshal(bytesData, &dest)
 		if err != nil {
+			return err
+		}
+
+		if err := checkExporterSettings(dest); err != nil {
 			return err
 		}
 

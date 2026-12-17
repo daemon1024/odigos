@@ -36,6 +36,7 @@ type secretScopingDestination struct {
 
 func (d *secretScopingDestination) GetID() string                            { return d.id }
 func (d *secretScopingDestination) GetType() common.DestinationType          { return d.destType }
+func (d *secretScopingDestination) GetExporterSettings() *ExporterSettings   { return nil }
 func (d *secretScopingDestination) GetConfig() map[string]string             { return d.config }
 func (d *secretScopingDestination) GetSignals() []common.ObservabilitySignal { return d.signals }
 

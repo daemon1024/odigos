@@ -5,6 +5,7 @@ metadata:
   displayName: Tempo
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: tempo.svg
   signals:
     traces:

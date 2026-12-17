@@ -29,6 +29,7 @@ import (
 	"github.com/odigos-io/odigos/common/api/agentsignalconfig"
 	"github.com/odigos-io/odigos/common/api/instrumentationrules"
 	"github.com/odigos-io/odigos/common/api/sampling"
+	"github.com/odigos-io/odigos/common/config"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -737,6 +738,11 @@ func (in *DestinationSpec) DeepCopyInto(out *DestinationSpec) {
 	if in.SourceSelector != nil {
 		in, out := &in.SourceSelector, &out.SourceSelector
 		*out = new(SourceSelector)
+		(*in).DeepCopyInto(*out)
+	}
+	if in.ExporterSettings != nil {
+		in, out := &in.ExporterSettings, &out.ExporterSettings
+		*out = new(config.ExporterSettings)
 		(*in).DeepCopyInto(*out)
 	}
 }

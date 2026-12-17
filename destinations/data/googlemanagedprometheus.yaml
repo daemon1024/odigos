@@ -5,6 +5,7 @@ metadata:
   displayName: Google Cloud Managed Service for Prometheus
   category: managed
 spec:
+  exporterSettings: [queue, batch]
   image: gcp.svg
   signals:
     traces:

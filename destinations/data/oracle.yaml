@@ -5,6 +5,7 @@ metadata:
   displayName: Oracle Cloud
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: oracle.svg
   signals:
     traces:

@@ -44,34 +44,9 @@ func tracesExporters(nodeCG *odigosv1.CollectorsGroup, odigosNamespace string, t
 				},
 			}
 
-			if nodeCG.Spec.OtlpExporterConfiguration != nil && nodeCG.Spec.OtlpExporterConfiguration.Timeout != "" {
-				otlpConfig["timeout"] = nodeCG.Spec.OtlpExporterConfiguration.Timeout
-			}
-
-			// Add retry_on_failure configuration if present
-			if nodeCG.Spec.OtlpExporterConfiguration != nil && nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure != nil {
-				retryConfig := config.GenericMap{}
-
-				// Only set enabled if not nil to avoid possible nil pointer dereference
-				if nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.Enabled != nil {
-					retryConfig["enabled"] = *nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.Enabled
-				} else {
-					// by default, retry on failure is enabled
-					retryConfig["enabled"] = true
-				}
-
-				// Only add the interval fields if they are not empty
-				if nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.InitialInterval != "" {
-					retryConfig["initial_interval"] = nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.InitialInterval
-				}
-				if nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.MaxInterval != "" {
-					retryConfig["max_interval"] = nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.MaxInterval
-				}
-				if nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.MaxElapsedTime != "" {
-					retryConfig["max_elapsed_time"] = nodeCG.Spec.OtlpExporterConfiguration.RetryOnFailure.MaxElapsedTime
-				}
-
-				otlpConfig["retry_on_failure"] = retryConfig
+			if c := nodeCG.Spec.OtlpExporterConfiguration; c != nil {
+				config.SetTimeout(otlpConfig, c.Timeout)
+				config.SetRetry(otlpConfig, c.RetryOnFailure)
 			}
 
 			exporters[odigosTracesLoadbalancingExporterName] = config.GenericMap{

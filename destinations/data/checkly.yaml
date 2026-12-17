@@ -5,6 +5,7 @@ metadata:
   displayName: Checkly
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: checkly.svg
   signals:
     traces:

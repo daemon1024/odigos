@@ -5,6 +5,7 @@ metadata:
   displayName: Splunk (Legacy) (Deprecated)
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: splunk.svg
   signals:
     traces:

@@ -15,6 +15,7 @@ import (
 	"github.com/odigos-io/odigos/common/consts"
 	odigosconsts "github.com/odigos-io/odigos/common/consts"
 	pipelinegen "github.com/odigos-io/odigos/common/pipelinegen"
+	"github.com/odigos-io/odigos/destinations"
 	"github.com/odigos-io/odigos/instrumentor/controllers/pipeline"
 	odgiosK8s "github.com/odigos-io/odigos/k8sutils/pkg/conditions"
 	"github.com/odigos-io/odigos/k8sutils/pkg/env"
@@ -151,6 +152,13 @@ func addSelfTelemetryPipeline(c *config.Config, ownTelemetryPort int32, destinat
 	return nil
 }
 
+// offeredExporterSettings is a destination type's catalog list of exporter settings. A
+// Destination applied straight to the cluster isn't checked against it by the API.
+func offeredExporterSettings(destType odigoscommon.DestinationType) []config.ExporterSetting {
+	entry, _ := destinations.GetDestinationByType(string(destType))
+	return entry.Spec.ExporterSettings
+}
+
 func syncConfigMap(enabledDests *odigosv1.DestinationList, allProcessors *odigosv1.ProcessorList, gateway *odigosv1.CollectorsGroup, ctx context.Context, c client.Client, scheme *runtime.Scheme) ([]odigoscommon.ObservabilitySignal, error) {
 	logger := k8slogger.FromContext(ctx)
 
@@ -179,6 +187,7 @@ func syncConfigMap(enabledDests *odigosv1.DestinationList, allProcessors *odigos
 		OdigosNamespace:           env.GetCurrentNamespace(),
 		OdigosConfigExtensionName: &odigosConfigExtensionName,
 		SamplingSpanAttributes:    gateway.Spec.SpanSamplingAttributes,
+		OfferedExporterSettings:   offeredExporterSettings,
 	}
 
 	tailSamplingEnabled := false

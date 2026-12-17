@@ -5,6 +5,7 @@ metadata:
   displayName: Azure Event Hubs
   category: managed
 spec:
+  exporterSettings: [timeout, queue, retry]
   image: azureeventhubs.svg
   note:
     type: Note

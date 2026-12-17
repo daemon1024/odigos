@@ -5,6 +5,7 @@ metadata:
   displayName: Grafana Cloud Loki
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: grafana.svg
   signals:
     traces:

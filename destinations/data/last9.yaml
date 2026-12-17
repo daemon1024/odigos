@@ -5,6 +5,7 @@ metadata:
   displayName: Last9
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: last9.svg
   signals:
     traces:

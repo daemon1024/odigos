@@ -18,6 +18,7 @@ export const CREATE_DESTINATION = gql`
         type
         imageUrl
         displayName
+        supportedExporterSettings
         supportedSignals {
           logs {
             supported
@@ -38,6 +39,30 @@ export const CREATE_DESTINATION = gql`
         type
         reason
         message
+      }
+      exporterSettings {
+        exportTimeout
+        sizer {
+          byMiB {
+            queueSizeMiB
+            batchSizeMinMiB
+            batchSizeMaxMiB
+          }
+          byItems {
+            queueSizeItems
+            batchSizeMinItems
+            batchSizeMaxItems
+          }
+        }
+        numParallelExports
+        flushTimeout
+        retry {
+          enabled
+          initialInterval
+          maxInterval
+          maxElapsedTime
+          multiplier
+        }
       }
     }
   }

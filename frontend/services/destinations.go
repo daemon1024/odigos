@@ -74,10 +74,11 @@ func DestinationTypeConfigToCategoryItem(destConfig destinations.Destination) mo
 	}
 
 	return model.DestinationTypesCategoryItem{
-		Type:                    string(destConfig.Metadata.Type),
-		DisplayName:             destConfig.Metadata.DisplayName,
-		ImageURL:                GetImageURL(destConfig.Spec.Image),
-		TestConnectionSupported: destConfig.Spec.TestConnectionSupported,
+		Type:                      string(destConfig.Metadata.Type),
+		DisplayName:               destConfig.Metadata.DisplayName,
+		ImageURL:                  GetImageURL(destConfig.Spec.Image),
+		TestConnectionSupported:   destConfig.Spec.TestConnectionSupported,
+		SupportedExporterSettings: exporterSettingNames(destConfig.Spec.ExporterSettings),
 		SupportedSignals: &model.SupportedSignals{
 			Traces: &model.ObservabilitySignalSupport{
 				Supported: destConfig.Spec.Signals.Traces.Supported,
@@ -248,9 +249,10 @@ func K8sDestinationToEndpointFormat(k8sDest v1alpha1.Destination, secretFields m
 			Logs:     isSignalExported(k8sDest, common.LogsObservabilitySignal),
 			Profiles: isSignalExported(k8sDest, common.ProfilesObservabilitySignal),
 		},
-		Fields:          string(fieldsJSON),
-		DestinationType: &destTypeConfig,
-		Conditions:      conditions,
+		Fields:           string(fieldsJSON),
+		DestinationType:  &destTypeConfig,
+		Conditions:       conditions,
+		ExporterSettings: ExporterSettingsToModel(k8sDest.Spec.ExporterSettings),
 	}
 }
 

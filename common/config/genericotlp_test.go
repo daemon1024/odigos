@@ -186,6 +186,7 @@ func (m *mockGrpcDestination) GetID() string {
 	return m.id
 }
 
+func (m *mockGrpcDestination) GetExporterSettings() *ExporterSettings { return nil }
 func (m *mockGrpcDestination) GetConfig() map[string]string {
 	return m.config
 }

@@ -5,6 +5,7 @@ metadata:
   displayName: Lumigo
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: lumigo.svg
   signals:
     traces:

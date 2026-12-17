@@ -5,6 +5,7 @@ metadata:
   displayName: SigNoz
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: signoz.svg
   signals:
     traces:

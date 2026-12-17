@@ -5,6 +5,7 @@ metadata:
   displayName: Grafana Cloud Prometheus
   category: managed
 spec:
+  exporterSettings: [timeout, retry]
   image: grafana.svg
   signals:
     traces:

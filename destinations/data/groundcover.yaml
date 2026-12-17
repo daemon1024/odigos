@@ -5,6 +5,7 @@ metadata:
   displayName: Groundcover inCloud
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: groundcover.svg
   signals:
     traces:

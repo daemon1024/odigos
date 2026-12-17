@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func parseOtlpGrpcUrl(rawURL string, encrypted bool) (string, error) {
@@ -178,6 +179,25 @@ func parseInt(key string, value string) (int, error) {
 		return 0, fmt.Errorf("destination parameter %q must be a whole number, got %q", key, value)
 	}
 	return num, nil
+}
+
+// parseDuration checks that a destination parameter is a Go duration (10s, 1m30s) above zero,
+// or zero when allowZero is set. The exporters take the string as is.
+func parseDuration(key string, value string, allowZero bool) error {
+	d, err := time.ParseDuration(value)
+	if err != nil || d < 0 || (d == 0 && !allowZero) {
+		return fmt.Errorf("destination parameter %q must be a duration such as 10s or 1m, got %q", key, value)
+	}
+	return nil
+}
+
+// parseBoolStrict is parseBool for parameters where a typo must not silently mean false.
+func parseBoolStrict(key string, value string) (bool, error) {
+	b, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf(`destination parameter %q must be "true" or "false", got %q`, key, value)
+	}
+	return b, nil
 }
 
 func errorMissingKey(key string) error {

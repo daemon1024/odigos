@@ -427,15 +427,16 @@ type DesiredConditionStatus struct {
 }
 
 type Destination struct {
-	ID              string                        `json:"id"`
-	Type            string                        `json:"type"`
-	Name            string                        `json:"name"`
-	Disabled        bool                          `json:"disabled"`
-	DataStreamNames []*string                     `json:"dataStreamNames"`
-	ExportedSignals *ExportedSignals              `json:"exportedSignals"`
-	Fields          string                        `json:"fields"`
-	DestinationType *DestinationTypesCategoryItem `json:"destinationType"`
-	Conditions      []*Condition                  `json:"conditions,omitempty"`
+	ID               string                        `json:"id"`
+	Type             string                        `json:"type"`
+	Name             string                        `json:"name"`
+	Disabled         bool                          `json:"disabled"`
+	DataStreamNames  []*string                     `json:"dataStreamNames"`
+	ExportedSignals  *ExportedSignals              `json:"exportedSignals"`
+	Fields           string                        `json:"fields"`
+	DestinationType  *DestinationTypesCategoryItem `json:"destinationType"`
+	Conditions       []*Condition                  `json:"conditions,omitempty"`
+	ExporterSettings *ExporterSettings             `json:"exporterSettings,omitempty"`
 }
 
 type DestinationDetails struct {
@@ -457,21 +458,23 @@ type DestinationFieldYamlProperties struct {
 }
 
 type DestinationInput struct {
-	Name              string                `json:"name"`
-	Type              string                `json:"type"`
-	CurrentStreamName string                `json:"currentStreamName"`
-	ExportedSignals   *ExportedSignalsInput `json:"exportedSignals"`
-	Fields            []*FieldInput         `json:"fields"`
-	Disabled          *bool                 `json:"disabled,omitempty"`
+	Name              string                 `json:"name"`
+	Type              string                 `json:"type"`
+	CurrentStreamName string                 `json:"currentStreamName"`
+	ExportedSignals   *ExportedSignalsInput  `json:"exportedSignals"`
+	Fields            []*FieldInput          `json:"fields"`
+	Disabled          *bool                  `json:"disabled,omitempty"`
+	ExporterSettings  *ExporterSettingsInput `json:"exporterSettings,omitempty"`
 }
 
 type DestinationTypesCategoryItem struct {
-	Type                    string                            `json:"type"`
-	DisplayName             string                            `json:"displayName"`
-	ImageURL                string                            `json:"imageUrl"`
-	SupportedSignals        *SupportedSignals                 `json:"supportedSignals"`
-	TestConnectionSupported bool                              `json:"testConnectionSupported"`
-	Fields                  []*DestinationFieldYamlProperties `json:"fields"`
+	Type                      string                            `json:"type"`
+	DisplayName               string                            `json:"displayName"`
+	ImageURL                  string                            `json:"imageUrl"`
+	SupportedSignals          *SupportedSignals                 `json:"supportedSignals"`
+	TestConnectionSupported   bool                              `json:"testConnectionSupported"`
+	Fields                    []*DestinationFieldYamlProperties `json:"fields"`
+	SupportedExporterSettings []string                          `json:"supportedExporterSettings"`
 }
 
 type DestinationsCategory struct {
@@ -600,6 +603,72 @@ type ExportedSignalsInput struct {
 	Metrics  bool `json:"metrics"`
 	Logs     bool `json:"logs"`
 	Profiles bool `json:"profiles"`
+}
+
+type ExporterRetrySettings struct {
+	Enabled         *bool    `json:"enabled,omitempty"`
+	InitialInterval *string  `json:"initialInterval,omitempty"`
+	MaxInterval     *string  `json:"maxInterval,omitempty"`
+	MaxElapsedTime  *string  `json:"maxElapsedTime,omitempty"`
+	Multiplier      *float64 `json:"multiplier,omitempty"`
+}
+
+type ExporterRetrySettingsInput struct {
+	Enabled         *bool    `json:"enabled,omitempty"`
+	InitialInterval *string  `json:"initialInterval,omitempty"`
+	MaxInterval     *string  `json:"maxInterval,omitempty"`
+	MaxElapsedTime  *string  `json:"maxElapsedTime,omitempty"`
+	Multiplier      *float64 `json:"multiplier,omitempty"`
+}
+
+type ExporterSettings struct {
+	ExportTimeout      *string                `json:"exportTimeout,omitempty"`
+	Sizer              *ExporterSizer         `json:"sizer,omitempty"`
+	NumParallelExports *int                   `json:"numParallelExports,omitempty"`
+	FlushTimeout       *string                `json:"flushTimeout,omitempty"`
+	Retry              *ExporterRetrySettings `json:"retry,omitempty"`
+}
+
+type ExporterSettingsInput struct {
+	ExportTimeout      *string                     `json:"exportTimeout,omitempty"`
+	Sizer              *ExporterSizerInput         `json:"sizer,omitempty"`
+	NumParallelExports *int                        `json:"numParallelExports,omitempty"`
+	FlushTimeout       *string                     `json:"flushTimeout,omitempty"`
+	Retry              *ExporterRetrySettingsInput `json:"retry,omitempty"`
+}
+
+type ExporterSizer struct {
+	ByMiB   *ExporterSizerMiB   `json:"byMiB,omitempty"`
+	ByItems *ExporterSizerItems `json:"byItems,omitempty"`
+}
+
+type ExporterSizerInput struct {
+	ByMiB   *ExporterSizerMiBInput   `json:"byMiB,omitempty"`
+	ByItems *ExporterSizerItemsInput `json:"byItems,omitempty"`
+}
+
+type ExporterSizerItems struct {
+	QueueSizeItems    *int `json:"queueSizeItems,omitempty"`
+	BatchSizeMinItems *int `json:"batchSizeMinItems,omitempty"`
+	BatchSizeMaxItems *int `json:"batchSizeMaxItems,omitempty"`
+}
+
+type ExporterSizerItemsInput struct {
+	QueueSizeItems    *int `json:"queueSizeItems,omitempty"`
+	BatchSizeMinItems *int `json:"batchSizeMinItems,omitempty"`
+	BatchSizeMaxItems *int `json:"batchSizeMaxItems,omitempty"`
+}
+
+type ExporterSizerMiB struct {
+	QueueSizeMiB    *int `json:"queueSizeMiB,omitempty"`
+	BatchSizeMinMiB *int `json:"batchSizeMinMiB,omitempty"`
+	BatchSizeMaxMiB *int `json:"batchSizeMaxMiB,omitempty"`
+}
+
+type ExporterSizerMiBInput struct {
+	QueueSizeMiB    *int `json:"queueSizeMiB,omitempty"`
+	BatchSizeMinMiB *int `json:"batchSizeMinMiB,omitempty"`
+	BatchSizeMaxMiB *int `json:"batchSizeMaxMiB,omitempty"`
 }
 
 type ExtractAttribute struct {

@@ -5,6 +5,7 @@ metadata:
   displayName: Amazon Data Firehose (via CloudWatch Logs)
   category: managed
 spec:
+  exporterSettings: [queue, batch, retry]
   image: awsfirehose.svg
   signals:
     traces:

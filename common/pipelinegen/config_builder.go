@@ -69,6 +69,12 @@ type GatewayConfigOptions struct {
 	// for the OTLP exporter added to metrics/servicegraph; the exporter uses
 	// round_robin so traffic fans out across insights replicas.
 	InsightsOtlpEndpoint string
+
+	// OfferedExporterSettings returns the exporter settings a destination type offers (its
+	// catalog entry's spec.exporterSettings). Set by the caller, since the catalog's package
+	// imports this module. When set, a destination that sets one its type doesn't offer is left
+	// out with an error: its exporter would reject the key, and the collector the whole config.
+	OfferedExporterSettings func(common.DestinationType) []config.ExporterSetting
 }
 
 func GetGatewayConfig(
@@ -160,11 +166,23 @@ func CalculateGatewayConfig(
 			continue
 		}
 
+		// Checked before rendering, so a destination with an invalid value is left out.
+		exporterSettings := dest.GetExporterSettings()
+		validate := config.ValidateExporterSettingsValues
+		if gatewayOptions != nil && gatewayOptions.OfferedExporterSettings != nil {
+			offered := gatewayOptions.OfferedExporterSettings(dest.GetType())
+			validate = func(s *config.ExporterSettings) error { return config.ValidateExporterSettings(s, offered) }
+		}
+		if err := validate(exporterSettings); err != nil {
+			status.Destination[dest.GetID()] = err
+			continue
+		}
 		destinationPipelineNames, err := configer.ModifyConfig(dest, currentConfig)
 		if err != nil {
 			status.Destination[dest.GetID()] = err
 			continue
 		}
+		config.ApplyExporterSettings(currentConfig, destinationPipelineNames, exporterSettings)
 		unifiedDestinationPipelineNames = append(unifiedDestinationPipelineNames, destinationPipelineNames...)
 
 		// Create a connector for each destination pipeline [AKA forward connector]

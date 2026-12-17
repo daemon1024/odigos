@@ -78,9 +78,14 @@ func TestConnection(ctx context.Context, dest config.ExporterConfigurer, testers
 		Extensions: make(config.GenericMap),
 		Connectors: make(config.GenericMap),
 	}
-	if _, err := configer.ModifyConfig(dest, &currentConfig); err != nil {
+	if err := config.ValidateExporterSettingsValues(dest.GetExporterSettings()); err != nil {
 		return failResult(destType, InvalidConfig, http.StatusInternalServerError, err.Error())
 	}
+	pipelines, err := configer.ModifyConfig(dest, &currentConfig)
+	if err != nil {
+		return failResult(destType, InvalidConfig, http.StatusInternalServerError, err.Error())
+	}
+	config.ApplyExporterSettings(&currentConfig, pipelines, dest.GetExporterSettings())
 	if len(currentConfig.Exporters) == 0 {
 		return failResult(destType, InvalidConfig, http.StatusInternalServerError, "no exporters found in config")
 	}

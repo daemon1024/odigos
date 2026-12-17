@@ -5,6 +5,7 @@ metadata:
   displayName: Apache SkyWalking
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: skywalking.svg
   signals:
     traces:

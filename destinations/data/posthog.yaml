@@ -5,6 +5,7 @@ metadata:
   displayName: PostHog
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: posthog.svg
   signals:
     traces:

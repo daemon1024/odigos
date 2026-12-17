@@ -14,6 +14,7 @@ func (dest) GetType() common.DestinationType { return common.CassandraDestinatio
 func (dest) GetSignals() []common.ObservabilitySignal {
 	return []common.ObservabilitySignal{common.TracesObservabilitySignal, common.LogsObservabilitySignal}
 }
+func (dest) GetExporterSettings() *config.ExporterSettings { return nil }
 func (dest) GetConfig() map[string]string {
 	return map[string]string{"CASSANDRA_DSN": "localhost", "CASSANDRA_PORT": "19042", "CASSANDRA_KEYSPACE": "core1772_e2e", "CASSANDRA_USERNAME": "cassandra", "CASSANDRA_TLS_ENABLED": "true", "CASSANDRA_USE_CUSTOM_CA": "true", "CASSANDRA_COMPRESSION": "ZstdCompressor"}
 }

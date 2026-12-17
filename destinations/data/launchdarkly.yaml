@@ -5,6 +5,7 @@ metadata:
   displayName: LaunchDarkly
   category: managed
 spec:
+  exporterSettings: [timeout, queue, retry]
   image: launchdarkly.svg
   signals:
     traces:

@@ -5,6 +5,7 @@ metadata:
   displayName: Logz.io
   category: managed
 spec:
+  exporterSettings: [timeout, retry]
   image: logzio.svg
   signals:
     traces:

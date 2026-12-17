@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"strconv"
 
 	"github.com/odigos-io/odigos/common"
 )
@@ -134,9 +133,9 @@ func configureS3Uploader(dest ExporterConfigurer, uploader GenericMap) error {
 		uploader["disable_ssl"] = parsed.Scheme == "http"
 	}
 	if value, ok := dest.GetConfig()[s3PathStyleKey]; ok {
-		pathStyle, err := strconv.ParseBool(value)
+		pathStyle, err := parseBoolStrict(s3PathStyleKey, value)
 		if err != nil {
-			return errors.New("S3_FORCE_PATH_STYLE must be a boolean")
+			return err
 		}
 		uploader["s3_force_path_style"] = pathStyle
 	} else if dest.GetType() == common.OpenStackSwiftDestinationType {

@@ -5,6 +5,7 @@ metadata:
   displayName: Azure Monitor
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch]
   image: azuremonitor.svg
   signals:
     traces:

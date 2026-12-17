@@ -5,6 +5,7 @@ metadata:
   displayName: Sumo Logic
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: sumologic.svg
   signals:
     traces:

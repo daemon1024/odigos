@@ -40,6 +40,8 @@ type DestinationTypesCategoryItem {
   supportedSignals: SupportedSignals!
   testConnectionSupported: Boolean!
   fields: [DestinationFieldYamlProperties!]!
+  # The exporter settings this destination type offers: any of "timeout", "queue", "batch", "retry".
+  supportedExporterSettings: [String!]!
 }
 
 type DestinationsCategory {
@@ -59,6 +61,86 @@ type ExportedSignals {
   profiles: Boolean!
 }
 
+# How a destination's exporters send. Unset fields keep the collector's defaults.
+type ExporterSettings {
+  # Per-export timeout, a duration such as 10s or 1m.
+  exportTimeout: String
+  # Sizes the sending queue and its batches, by items or by MiB (one of the two).
+  sizer: ExporterSizer
+  # Exports sent to the destination at the same time.
+  numParallelExports: Int
+  # Send a batch after this long even if it's below its minimum size, e.g. 200ms. This or a batch
+  # size turns batching on.
+  flushTimeout: String
+  retry: ExporterRetrySettings
+}
+
+# One of byMiB or byItems is set.
+type ExporterSizer {
+  byMiB: ExporterSizerMiB
+  byItems: ExporterSizerItems
+}
+
+type ExporterSizerMiB {
+  # Most memory the sending queue holds.
+  queueSizeMiB: Int
+  batchSizeMinMiB: Int
+  # Split larger batches; null sends them whole.
+  batchSizeMaxMiB: Int
+}
+
+type ExporterSizerItems {
+  # Most spans, data points or log records the sending queue holds.
+  queueSizeItems: Int
+  batchSizeMinItems: Int
+  # Split larger batches; null sends them whole.
+  batchSizeMaxItems: Int
+}
+
+type ExporterRetrySettings {
+  # Retries are on unless this is false.
+  enabled: Boolean
+  initialInterval: String
+  maxInterval: String
+  # Give up after this long; 0s retries forever.
+  maxElapsedTime: String
+  # What the wait between retries is multiplied by after each failure; default 1.5.
+  multiplier: Float
+}
+
+input ExporterSettingsInput {
+  exportTimeout: String
+  sizer: ExporterSizerInput
+  numParallelExports: Int
+  flushTimeout: String
+  retry: ExporterRetrySettingsInput
+}
+
+input ExporterSizerInput {
+  byMiB: ExporterSizerMiBInput
+  byItems: ExporterSizerItemsInput
+}
+
+input ExporterSizerMiBInput {
+  queueSizeMiB: Int
+  batchSizeMinMiB: Int
+  batchSizeMaxMiB: Int
+}
+
+input ExporterSizerItemsInput {
+  queueSizeItems: Int
+  batchSizeMinItems: Int
+  batchSizeMaxItems: Int
+}
+
+input ExporterRetrySettingsInput {
+  enabled: Boolean
+  initialInterval: String
+  maxInterval: String
+  maxElapsedTime: String
+  multiplier: Float
+}
+
 type Destination {
   id: ID!
   type: String!
@@ -69,6 +151,7 @@ type Destination {
   fields: String!
   destinationType: DestinationTypesCategoryItem!
   conditions: [Condition!]
+  exporterSettings: ExporterSettings
 }
 
 input DestinationInput {
@@ -78,6 +161,8 @@ input DestinationInput {
   exportedSignals: ExportedSignalsInput!
   fields: [FieldInput!]!
   disabled: Boolean
+  # Omitted on update keeps the destination's current settings; an empty object clears them.
+  exporterSettings: ExporterSettingsInput
 }
 
 input FieldInput {

@@ -54,6 +54,11 @@ type DestinationSpec struct {
 	// If not specified, defaults to "all".
 	// +optional
 	SourceSelector *SourceSelector `json:"sourceSelector,omitempty"`
+
+	// ExporterSettings tune the export timeout, sending queue and retries of this destination's
+	// exporters. Only settings the destination type supports may be set.
+	// +optional
+	ExporterSettings *config.ExporterSettings `json:"exporterSettings,omitempty"`
 }
 
 // DestinationStatus defines the observed state of Destination
@@ -103,6 +108,10 @@ func (dest Destination) GetConfig() map[string]string {
 }
 func (dest Destination) GetSignals() []common.ObservabilitySignal {
 	return dest.Spec.Signals
+}
+
+func (dest Destination) GetExporterSettings() *config.ExporterSettings {
+	return dest.Spec.ExporterSettings
 }
 
 func (dest Destination) GetSecretRef() *v1.LocalObjectReference {

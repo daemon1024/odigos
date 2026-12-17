@@ -5,6 +5,7 @@ metadata:
   displayName: Coralogix
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: coralogix.svg
   signals:
     traces:

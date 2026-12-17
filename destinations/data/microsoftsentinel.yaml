@@ -5,6 +5,7 @@ metadata:
   displayName: Microsoft Sentinel
   category: managed
 spec:
+  exporterSettings: [timeout, queue, retry]
   image: microsoftsentinel.svg
   signals:
     traces:

@@ -1,6 +1,9 @@
 package destinations
 
-import "github.com/odigos-io/odigos/common"
+import (
+	"github.com/odigos-io/odigos/common"
+	"github.com/odigos-io/odigos/common/config"
+)
 
 type Destination struct {
 	ApiVersion string   `yaml:"apiVersion"`
@@ -33,6 +36,9 @@ type Spec struct {
 	}
 	Fields                  []Field `yaml:"fields"`
 	TestConnectionSupported bool    `yaml:"testConnectionSupported"`
+	// ExporterSettings lists the parts of a Destination's spec.exporterSettings (timeout, queue,
+	// retry) this destination type offers: those every exporter it renders accepts.
+	ExporterSettings []config.ExporterSetting `yaml:"exporterSettings"`
 }
 
 type CustomReadDataLabel struct {

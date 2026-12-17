@@ -20,7 +20,8 @@ func (d brokenPrometheusDest) GetID() string { return d.id }
 func (d brokenPrometheusDest) GetType() common.DestinationType {
 	return common.PrometheusDestinationType
 }
-func (d brokenPrometheusDest) GetConfig() map[string]string { return map[string]string{} }
+func (d brokenPrometheusDest) GetExporterSettings() *config.ExporterSettings { return nil }
+func (d brokenPrometheusDest) GetConfig() map[string]string                  { return map[string]string{} }
 func (d brokenPrometheusDest) GetSignals() []common.ObservabilitySignal {
 	return []common.ObservabilitySignal{common.MetricsObservabilitySignal}
 }
@@ -29,8 +30,9 @@ func (d brokenPrometheusDest) GetSignals() []common.ObservabilitySignal {
 // the user's pipeline that must keep working when another destination is misconfigured.
 type healthyJaegerDest struct{ id string }
 
-func (d healthyJaegerDest) GetID() string                   { return d.id }
-func (d healthyJaegerDest) GetType() common.DestinationType { return common.JaegerDestinationType }
+func (d healthyJaegerDest) GetID() string                                 { return d.id }
+func (d healthyJaegerDest) GetType() common.DestinationType               { return common.JaegerDestinationType }
+func (d healthyJaegerDest) GetExporterSettings() *config.ExporterSettings { return nil }
 func (d healthyJaegerDest) GetConfig() map[string]string {
 	return map[string]string{config.JaegerUrlKey: "jaeger.example.com:4317"}
 }

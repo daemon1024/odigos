@@ -5,6 +5,7 @@ metadata:
   displayName: Dash0
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: dash0.svg
   signals:
     traces:

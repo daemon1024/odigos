@@ -131,3 +131,27 @@ func TestModifyConfigWrongType(t *testing.T) {
 }
 
 type dummyConfig struct{}
+
+// A destination's own sending_queue or retry_on_failure must not undo the test's settings: with
+// the queue on, the export would report success before anything is sent.
+func TestConnectionRefusedWithDestinationQueueAndRetries(t *testing.T) {
+	ctx := context.Background()
+	endpoint := freePort(t)
+	tuning := map[string]any{
+		"sending_queue":    map[string]any{"enabled": true, "queue_size": 5000},
+		"retry_on_failure": map[string]any{"enabled": true, "max_elapsed_time": "300s"},
+	}
+	grpc := map[string]any{"endpoint": endpoint, "tls": map[string]any{"insecure": true}}
+	http := map[string]any{"endpoint": fmt.Sprintf("http://%s", endpoint)}
+	for k, v := range tuning {
+		grpc[k], http[k] = v, v
+	}
+
+	result := NewOTLPTester().TestExport(ctx, grpc)
+	require.False(t, result.Succeeded, "otlp: a dead endpoint must fail")
+	require.Equal(t, testconnection.FailedToConnect, result.Reason)
+
+	result = NewOTLPHTTPTester().TestExport(ctx, http)
+	require.False(t, result.Succeeded, "otlphttp: a dead endpoint must fail")
+	require.Equal(t, testconnection.FailedToConnect, result.Reason)
+}

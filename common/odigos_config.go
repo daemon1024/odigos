@@ -185,10 +185,16 @@ type OtlpExporterConfiguration struct {
 
 // +kubebuilder:object:generate=true
 type RetryOnFailure struct {
-	Enabled         *bool  `json:"enabled,omitempty"`
-	InitialInterval string `json:"initialInterval,omitempty"`
-	MaxInterval     string `json:"maxInterval,omitempty"`
-	MaxElapsedTime  string `json:"maxElapsedTime,omitempty"`
+	Enabled         *bool  `json:"enabled,omitempty" yaml:"enabled,omitempty"`
+	InitialInterval string `json:"initialInterval,omitempty" yaml:"initialInterval,omitempty"`
+	MaxInterval     string `json:"maxInterval,omitempty" yaml:"maxInterval,omitempty"`
+	MaxElapsedTime  string `json:"maxElapsedTime,omitempty" yaml:"maxElapsedTime,omitempty"`
+	// Multiplier is what the wait between retries is multiplied by after each failure, from 1
+	// to 10. Defaults to 1.5.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=10
+	// +optional
+	Multiplier float64 `json:"multiplier,omitempty" yaml:"multiplier,omitempty"`
 }
 
 // ServiceGraphOptions holds all configuration for the OpenTelemetry service graph connector.

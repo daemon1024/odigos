@@ -5,6 +5,7 @@ metadata:
   displayName: Honeycomb
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: honeycomb.svg
   signals:
     traces:

@@ -11,6 +11,9 @@ type TestConnectionConfig struct {
 	ID              string
 	Config          map[string]string
 	Signals         []common.ObservabilitySignal
+	// ExporterSettings are the destination's timeout, queue and retry settings, applied before
+	// the tester turns the queue and retries off.
+	ExporterSettings *config.ExporterSettings
 }
 
 var _ config.ExporterConfigurer = (*TestConnectionConfig)(nil)
@@ -28,6 +31,10 @@ func (c *TestConnectionConfig) GetID() string {
 		return c.ID
 	}
 	return c.DestinationType
+}
+
+func (c *TestConnectionConfig) GetExporterSettings() *config.ExporterSettings {
+	return c.ExporterSettings
 }
 
 func (c *TestConnectionConfig) GetConfig() map[string]string {

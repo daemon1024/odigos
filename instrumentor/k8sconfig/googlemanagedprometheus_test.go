@@ -6,6 +6,7 @@ import (
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	"github.com/odigos-io/odigos/common"
+	"github.com/odigos-io/odigos/common/config"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -23,8 +24,9 @@ func (g gmpK8sDestination) GetType() common.DestinationType {
 func (g gmpK8sDestination) GetSignals() []common.ObservabilitySignal {
 	return []common.ObservabilitySignal{common.MetricsObservabilitySignal}
 }
-func (g gmpK8sDestination) GetConfig() map[string]string               { return nil }
-func (g gmpK8sDestination) GetSecretRef() *corev1.LocalObjectReference { return g.secret }
+func (g gmpK8sDestination) GetExporterSettings() *config.ExporterSettings { return nil }
+func (g gmpK8sDestination) GetConfig() map[string]string                  { return nil }
+func (g gmpK8sDestination) GetSecretRef() *corev1.LocalObjectReference    { return g.secret }
 
 func TestGoogleManagedPrometheusCredentials(t *testing.T) {
 	scheme := runtime.NewScheme()

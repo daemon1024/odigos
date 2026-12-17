@@ -5,6 +5,7 @@ metadata:
   displayName: Apache Cassandra
   category: self hosted
 spec:
+  exporterSettings: [timeout]
   image: cassandra.svg
   signals:
     traces:

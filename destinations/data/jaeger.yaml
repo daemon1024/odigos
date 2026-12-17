@@ -5,6 +5,7 @@ metadata:
   displayName: Jaeger
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: jaeger.svg
   signals:
     traces:

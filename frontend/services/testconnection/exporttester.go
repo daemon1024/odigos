@@ -36,12 +36,14 @@ type configModifier func(component.Config) component.Config
 // problems to InvalidConfig and connectivity problems to FailedToConnect.
 func runExport(ctx context.Context, factory exporter.Factory, modify configModifier, rawConfig map[string]any) testconnection.ExportAttempt {
 	defaultConfig := factory.CreateDefaultConfig()
-	modify(defaultConfig)
 
 	exportersConf := confmap.NewFromStringMap(rawConfig)
 	if err := exportersConf.Unmarshal(&defaultConfig); err != nil {
 		return invalidConfig(handleError(err))
 	}
+	// After the destination's own settings, so its sending_queue or retry_on_failure can't turn
+	// the queue or retries back on: a queued export reports success before it is sent.
+	modify(defaultConfig)
 	if validator, ok := defaultConfig.(confmap.Validator); ok {
 		if err := validator.Validate(); err != nil {
 			return invalidConfig(handleError(err))

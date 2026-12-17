@@ -604,6 +604,7 @@ func (m *mockDestination) GetID() string {
 	return m.id
 }
 
+func (m *mockDestination) GetExporterSettings() *ExporterSettings { return nil }
 func (m *mockDestination) GetConfig() map[string]string {
 	return m.config
 }

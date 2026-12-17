@@ -49,6 +49,125 @@ spec:
                 type: string
               disabled:
                 type: boolean
+              exporterSettings:
+                description: |-
+                  ExporterSettings tune the export timeout, sending queue and retries of this destination's
+                  exporters. Only settings the destination type supports may be set.
+                properties:
+                  exportTimeout:
+                    description: |-
+                      ExportTimeout is how long to wait for the destination to accept one export, as a duration
+                      such as 10s or 1m, from 1s to 5m.
+                    type: string
+                  flushTimeout:
+                    description: |-
+                      FlushTimeout sends a batch after this long even if it hasn't reached its minimum size, as a
+                      duration from 10ms to 1m. Defaults to 200ms. Setting it, or a batch size in Sizer, turns
+                      batching on.
+                    type: string
+                  numParallelExports:
+                    description: NumParallelExports is how many exports are sent to
+                      the destination at the same time.
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                  retry:
+                    description: |-
+                      Retry sets how failed exports are retried. Retries are on unless enabled is false. Limits:
+                      initialInterval 100ms-5m, maxInterval 1s-10m (at least initialInterval), maxElapsedTime
+                      10s-24h (at least maxInterval) or 0s to retry until the data is sent or dropped,
+                      multiplier 1-10.
+                    properties:
+                      enabled:
+                        type: boolean
+                      initialInterval:
+                        type: string
+                      maxElapsedTime:
+                        type: string
+                      maxInterval:
+                        type: string
+                      multiplier:
+                        description: |-
+                          Multiplier is what the wait between retries is multiplied by after each failure, from 1
+                          to 10. Defaults to 1.5.
+                        maximum: 10
+                        minimum: 1
+                        type: number
+                    type: object
+                  sizer:
+                    description: |-
+                      Sizer sizes the sending queue and its batches, in one unit: set byItems or byMiB, not both.
+                      Unset keeps the collector's default queue of 1000 requests.
+                    properties:
+                      byItems:
+                        description: ByItems counts spans, data points or log records.
+                        properties:
+                          batchSizeMaxItems:
+                            description: |-
+                              BatchSizeMaxItems splits larger batches, at least BatchSizeMinItems. Unset sends batches
+                              whole.
+                            maximum: 100000
+                            minimum: 1
+                            type: integer
+                          batchSizeMinItems:
+                            description: BatchSizeMinItems is the size a batch is
+                              sent at, at most QueueSizeItems. Defaults to 8192.
+                            maximum: 100000
+                            minimum: 1
+                            type: integer
+                          queueSizeItems:
+                            description: |-
+                              QueueSizeItems is the most items the sending queue holds. When it is full, new data is
+                              dropped.
+                            maximum: 10000000
+                            minimum: 1
+                            type: integer
+                        type: object
+                        x-kubernetes-validations:
+                        - message: batchSizeMaxItems must be at least batchSizeMinItems
+                          rule: '!has(self.batchSizeMinItems) || !has(self.batchSizeMaxItems)
+                            || self.batchSizeMaxItems >= self.batchSizeMinItems'
+                        - message: batchSizeMinItems must be at most queueSizeItems
+                          rule: '!has(self.batchSizeMinItems) || !has(self.queueSizeItems)
+                            || self.batchSizeMinItems <= self.queueSizeItems'
+                      byMiB:
+                        description: |-
+                          ByMiB counts memory: the most direct bound on the collector's memory, but measuring it costs
+                          the collector extra CPU on every export.
+                        properties:
+                          batchSizeMaxMiB:
+                            description: BatchSizeMaxMiB splits larger batches, at
+                              least BatchSizeMinMiB. Unset sends batches whole.
+                            maximum: 16
+                            minimum: 1
+                            type: integer
+                          batchSizeMinMiB:
+                            description: |-
+                              BatchSizeMinMiB is the size a batch is sent at, at most QueueSizeMiB. Defaults to 8192
+                              bytes.
+                            maximum: 16
+                            minimum: 1
+                            type: integer
+                          queueSizeMiB:
+                            description: |-
+                              QueueSizeMiB is the most memory the sending queue holds. When it is full, new data is
+                              dropped.
+                            maximum: 2048
+                            minimum: 1
+                            type: integer
+                        type: object
+                        x-kubernetes-validations:
+                        - message: batchSizeMaxMiB must be at least batchSizeMinMiB
+                          rule: '!has(self.batchSizeMinMiB) || !has(self.batchSizeMaxMiB)
+                            || self.batchSizeMaxMiB >= self.batchSizeMinMiB'
+                        - message: batchSizeMinMiB must be at most queueSizeMiB
+                          rule: '!has(self.batchSizeMinMiB) || !has(self.queueSizeMiB)
+                            || self.batchSizeMinMiB <= self.queueSizeMiB'
+                    type: object
+                    x-kubernetes-validations:
+                    - message: set exactly one of byMiB or byItems
+                      rule: has(self.byMiB) != has(self.byItems)
+                type: object
               metricsSettings:
                 description: |-
                   MetricsSettings defines the metrics settings for this destination.

@@ -5,6 +5,7 @@ metadata:
   displayName: Elastic APM
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: elasticapm.svg
   signals:
     traces:

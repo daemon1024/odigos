@@ -5,6 +5,7 @@ metadata:
   displayName: Gigapipe
   category: managed
 spec:
+  exporterSettings: [timeout, retry]
   image: gigapipe.svg
   signals:
     traces:

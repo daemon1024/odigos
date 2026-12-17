@@ -72,10 +72,11 @@ type debugDestination struct {
 	signals []common.ObservabilitySignal
 }
 
-func (d debugDestination) GetID() string                            { return "debug" }
-func (d debugDestination) GetType() common.DestinationType          { return "debug" }
-func (d debugDestination) GetConfig() map[string]string             { return map[string]string{} }
-func (d debugDestination) GetSignals() []common.ObservabilitySignal { return d.signals }
+func (d debugDestination) GetID() string                                 { return "debug" }
+func (d debugDestination) GetType() common.DestinationType               { return "debug" }
+func (d debugDestination) GetConfig() map[string]string                  { return map[string]string{} }
+func (d debugDestination) GetExporterSettings() *config.ExporterSettings { return nil }
+func (d debugDestination) GetSignals() []common.ObservabilitySignal      { return d.signals }
 
 func TestK8sEventsReceiver(t *testing.T) {
 	enabled := true

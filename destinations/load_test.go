@@ -1,11 +1,15 @@
 package destinations
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/odigos-io/odigos/common/config"
 )
 
 // load() writes package globals, so any test that drives it with a synthetic filesystem has to
@@ -242,6 +246,7 @@ spec:
     profiles:
       supported: true
   testConnectionSupported: true
+  exporterSettings: [timeout, queue, retry]
   fields:
     - name: PROBE_TOKEN
       displayName: Token
@@ -455,5 +460,26 @@ func TestLoadParsesOnce(t *testing.T) {
 	second := Get()
 	if len(first) == 0 || len(first) != len(second) || &first[0] != &second[0] {
 		t.Fatal("the second Load parsed the catalog again")
+	}
+}
+
+// spec.exporterSettings is read as listed; an unknown setting name fails the load.
+func TestExporterSettingsListIsChecked(t *testing.T) {
+	head := "apiVersion: internal.odigos.io/v1beta1\nkind: Destination\nmetadata:\n  type: %s\n  displayName: P\n  category: managed\nspec:\n%s  signals:\n    traces:\n      supported: true\n"
+	if err := dcLoadFrom(t, map[string]string{
+		"data/some.yaml":  fmt.Sprintf(head, "some", "  exporterSettings: [timeout, retry]\n"),
+		"data/plain.yaml": fmt.Sprintf(head, "plain", ""),
+	}); err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	some, _ := GetDestinationByType("some")
+	plain, _ := GetDestinationByType("plain")
+	if !slices.Equal(some.Spec.ExporterSettings, []config.ExporterSetting{config.ExporterSettingTimeout, config.ExporterSettingRetry}) || len(plain.Spec.ExporterSettings) != 0 {
+		t.Fatalf("exporterSettings = %v and %v, want [timeout retry] and none", some.Spec.ExporterSettings, plain.Spec.ExporterSettings)
+	}
+
+	err := dcLoadFrom(t, map[string]string{"data/bad.yaml": fmt.Sprintf(head, "bad", "  exporterSettings: [timeouts]\n")})
+	if err == nil || !strings.Contains(err.Error(), `unknown exporter setting "timeouts"`) {
+		t.Fatalf("load with an unknown setting: err = %v, want unknown exporter setting", err)
 	}
 }

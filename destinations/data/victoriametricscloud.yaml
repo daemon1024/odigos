@@ -5,6 +5,7 @@ metadata:
   displayName: VictoriaMetrics Cloud
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: victoriametrics.svg
   signals:
     traces:

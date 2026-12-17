@@ -366,7 +366,8 @@ type exporterConfigurer struct {
 	signals  []common.ObservabilitySignal
 }
 
-func (e *exporterConfigurer) GetID() string                            { return e.id }
-func (e *exporterConfigurer) GetType() common.DestinationType          { return e.destType }
-func (e *exporterConfigurer) GetConfig() map[string]string             { return e.config }
-func (e *exporterConfigurer) GetSignals() []common.ObservabilitySignal { return e.signals }
+func (e *exporterConfigurer) GetID() string                                       { return e.id }
+func (e *exporterConfigurer) GetType() common.DestinationType                     { return e.destType }
+func (e *exporterConfigurer) GetExporterSettings() *odigosconfig.ExporterSettings { return nil }
+func (e *exporterConfigurer) GetConfig() map[string]string                        { return e.config }
+func (e *exporterConfigurer) GetSignals() []common.ObservabilitySignal            { return e.signals }

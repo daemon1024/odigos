@@ -5,6 +5,7 @@ metadata:
   displayName: Middleware
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: middleware.svg
   signals:
     traces:

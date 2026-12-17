@@ -13,13 +13,15 @@ import (
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	"github.com/odigos-io/odigos/common"
+	"github.com/odigos-io/odigos/common/config"
 )
 
 type gcsTestDestination struct{ secret *corev1.LocalObjectReference }
 
-func (d gcsTestDestination) GetID() string                   { return "gcs-test" }
-func (d gcsTestDestination) GetType() common.DestinationType { return common.GCSDestinationType }
-func (d gcsTestDestination) GetConfig() map[string]string    { return map[string]string{} }
+func (d gcsTestDestination) GetID() string                                 { return "gcs-test" }
+func (d gcsTestDestination) GetType() common.DestinationType               { return common.GCSDestinationType }
+func (d gcsTestDestination) GetExporterSettings() *config.ExporterSettings { return nil }
+func (d gcsTestDestination) GetConfig() map[string]string                  { return map[string]string{} }
 func (d gcsTestDestination) GetSignals() []common.ObservabilitySignal {
 	return []common.ObservabilitySignal{common.TracesObservabilitySignal}
 }

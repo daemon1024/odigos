@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/odigos-io/odigos/common"
 )
@@ -42,9 +41,8 @@ func (g *GoogleManagedPrometheus) ModifyConfig(dest ExporterConfigurer, currentC
 		exporterConfig["project"] = project
 	}
 	if timeout := config[gcpTimeoutKey]; timeout != "" {
-		duration, err := time.ParseDuration(timeout)
-		if err != nil || duration <= 0 {
-			return nil, fmt.Errorf("GCP_TIMEOUT must be a positive duration")
+		if err := parseDuration(gcpTimeoutKey, timeout, false); err != nil {
+			return nil, err
 		}
 		exporterConfig["timeout"] = timeout
 	}

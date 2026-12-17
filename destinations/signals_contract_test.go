@@ -3,6 +3,7 @@ package destinations
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -22,16 +23,18 @@ import (
 // dsDest is a Destination CR as the gateway sees it. Destination has no validating webhook, so
 // the signal set here can be anything, including a signal the catalog calls unsupported.
 type dsDest struct {
-	id      string
-	t       common.DestinationType
-	data    map[string]string
-	signals []common.ObservabilitySignal
+	id       string
+	t        common.DestinationType
+	data     map[string]string
+	signals  []common.ObservabilitySignal
+	settings *config.ExporterSettings
 }
 
-func (d dsDest) GetID() string                            { return d.id }
-func (d dsDest) GetType() common.DestinationType          { return d.t }
-func (d dsDest) GetConfig() map[string]string             { return d.data }
-func (d dsDest) GetSignals() []common.ObservabilitySignal { return d.signals }
+func (d dsDest) GetID() string                                 { return d.id }
+func (d dsDest) GetType() common.DestinationType               { return d.t }
+func (d dsDest) GetConfig() map[string]string                  { return d.data }
+func (d dsDest) GetSignals() []common.ObservabilitySignal      { return d.signals }
+func (d dsDest) GetExporterSettings() *config.ExporterSettings { return d.settings }
 
 func dsEmptyConfig() *config.Config {
 	return &config.Config{
@@ -581,4 +584,111 @@ func dsSignalPrefix(pipelineName string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// dsOwnExporterSettings are settings a destination offers through its own fields, so it does
+// not list the shared ones too.
+var dsOwnExporterSettings = map[common.DestinationType][]config.ExporterSetting{
+	"kafka":                   {config.ExporterSettingTimeout, config.ExporterSettingRetry}, // KAFKA_TIMEOUT, KAFKA_RETRY_ON_FAILURE_*
+	"googlecloud":             {config.ExporterSettingTimeout},                              // GCP_TIMEOUT
+	"googlemanagedprometheus": {config.ExporterSettingTimeout},                              // GCP_TIMEOUT
+}
+
+// dsExporterSettingsProbe sets every listed exporter setting, so the destination is rendered
+// with all of them applied.
+func dsExporterSettingsProbe(listed []config.ExporterSetting) *config.ExporterSettings {
+	s := &config.ExporterSettings{}
+	if slices.Contains(listed, config.ExporterSettingTimeout) {
+		s.ExportTimeout = "10s"
+	}
+	mib := &config.SizerMiB{}
+	if slices.Contains(listed, config.ExporterSettingQueue) {
+		mib.QueueSizeMiB, s.NumParallelExports = 64, 4
+	}
+	if slices.Contains(listed, config.ExporterSettingBatch) {
+		s.FlushTimeout, mib.BatchSizeMinMiB, mib.BatchSizeMaxMiB = "1s", 1, 4
+	}
+	if *mib != (config.SizerMiB{}) {
+		s.Sizer = &config.Sizer{ByMiB: mib}
+	}
+	if slices.Contains(listed, config.ExporterSettingRetry) {
+		s.Retry = &common.RetryOnFailure{InitialInterval: "1s", MaxInterval: "10s", MaxElapsedTime: "60s", Multiplier: 2}
+	}
+	return s
+}
+
+// dsWithheldExporterSettings are settings a destination's exporters accept but it doesn't offer,
+// because they would break what the destination depends on.
+var dsWithheldExporterSettings = map[common.DestinationType][]config.ExporterSetting{
+	// Each message or request must stay under ~1 MB; larger exporter batches would exceed it.
+	common.AzureEventHubsDestinationType:    {config.ExporterSettingBatch},
+	common.MicrosoftSentinelDestinationType: {config.ExporterSettingBatch},
+	// Sends in batches of exactly 512 items, set by its configer.
+	common.LaunchDarklyDestinationType: {config.ExporterSettingBatch},
+}
+
+// Rendered with every setting its catalog entry lists, each exporter of a destination must carry
+// it, and a destination must not offer a setting it withholds.
+func TestExporterSettingsMatchTheExporters(t *testing.T) {
+	catalog, configers := dsCatalogWithConfigers(t)
+	settingKey := map[config.ExporterSetting]string{
+		config.ExporterSettingTimeout: "timeout",
+		config.ExporterSettingQueue:   "sending_queue",
+		config.ExporterSettingBatch:   "sending_queue",
+		config.ExporterSettingRetry:   "retry_on_failure",
+	}
+	offering := 0
+	for _, d := range catalog {
+		configer, ok := configers[d.Metadata.Type]
+		if !ok {
+			continue
+		}
+		data := dsConfigurableData(t, configer, d)
+		if data == nil {
+			continue
+		}
+		cfg := dsEmptyConfig()
+		settings := dsExporterSettingsProbe(d.Spec.ExporterSettings)
+		names, err := configer.ModifyConfig(dsDest{
+			id: "probe", t: d.Metadata.Type, data: data, signals: dsDeclaredSignals(d), settings: settings,
+		}, cfg)
+		if err != nil {
+			t.Errorf("%s: %v", d.Metadata.Type, err)
+			continue
+		}
+		config.ApplyExporterSettings(cfg, names, settings)
+		for _, p := range names {
+			for _, e := range cfg.Service.Pipelines[p].Exporters {
+				if _, isExporter := cfg.Exporters[e]; !isExporter {
+					continue // a connector, like Bonree's servicegraph
+				}
+				exp, _ := cfg.Exporters[e].(config.GenericMap)
+				for _, s := range d.Spec.ExporterSettings {
+					if exp[settingKey[s]] == nil {
+						t.Errorf("%s: exporter %s has no %s although the %s setting is set", d.Metadata.Type, e, settingKey[s], s)
+					}
+				}
+			}
+		}
+		// Dynamic renders whatever exporter the user's own config names, so there is no exporter
+		// to check its offered settings against; it can't offer any.
+		if d.Metadata.Type == common.DynamicDestinationType {
+			if len(d.Spec.ExporterSettings) > 0 {
+				t.Errorf("%s: spec.exporterSettings must be empty: its exporter type is the user's choice", d.Metadata.Type)
+			}
+			continue
+		}
+		withheld := slices.Concat(dsOwnExporterSettings[d.Metadata.Type], dsWithheldExporterSettings[d.Metadata.Type])
+		for _, s := range withheld {
+			if slices.Contains(d.Spec.ExporterSettings, s) {
+				t.Errorf("%s: spec.exporterSettings offers %s, which it withholds", d.Metadata.Type, s)
+			}
+		}
+		if len(d.Spec.ExporterSettings) > 0 {
+			offering++
+		}
+	}
+	if offering == 0 {
+		t.Fatal("no destination offers exporter settings")
+	}
 }

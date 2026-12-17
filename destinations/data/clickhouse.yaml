@@ -5,6 +5,7 @@ metadata:
   displayName: Clickhouse
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: clickhouse.svg
   signals:
     traces:

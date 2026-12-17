@@ -5,6 +5,7 @@ metadata:
   displayName: VictoriaTraces
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: victoriametrics.svg
   signals:
     traces:

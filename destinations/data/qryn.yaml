@@ -5,6 +5,7 @@ metadata:
   displayName: qryn
   category: self hosted
 spec:
+  exporterSettings: [timeout, retry]
   image: qryn.svg
   signals:
     traces:

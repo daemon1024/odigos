@@ -9,6 +9,7 @@ export const GET_DESTINATION_CATEGORIES = gql`
         items {
           type
           testConnectionSupported
+          supportedExporterSettings
           displayName
           imageUrl
           supportedSignals {
@@ -74,6 +75,7 @@ export const GET_DESTINATIONS = gql`
           type
           imageUrl
           displayName
+          supportedExporterSettings
           supportedSignals {
             logs {
               supported
@@ -94,6 +96,30 @@ export const GET_DESTINATIONS = gql`
           type
           reason
           message
+        }
+        exporterSettings {
+          exportTimeout
+          sizer {
+            byMiB {
+              queueSizeMiB
+              batchSizeMinMiB
+              batchSizeMaxMiB
+            }
+            byItems {
+              queueSizeItems
+              batchSizeMinItems
+              batchSizeMaxItems
+            }
+          }
+          numParallelExports
+          flushTimeout
+          retry {
+            enabled
+            initialInterval
+            maxInterval
+            maxElapsedTime
+            multiplier
+          }
         }
       }
     }

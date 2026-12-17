@@ -70,6 +70,11 @@ func (r *mutationResolver) CreateNewDestination(ctx context.Context, destination
 		return nil, fmt.Errorf("invalid destination data scheme: %v", errors)
 	}
 
+	exporterSettings, _, err := services.ExporterSettingsFromInput(destination.ExporterSettings, destTypeConfig)
+	if err != nil {
+		return nil, err
+	}
+
 	dataField, secretFields := services.TransformFieldsToDataAndSecrets(destTypeConfig, fieldsMap)
 	generateNamePrefix := "odigos.io.dest." + string(destType) + "-"
 
@@ -83,11 +88,12 @@ func (r *mutationResolver) CreateNewDestination(ctx context.Context, destination
 			GenerateName: generateNamePrefix,
 		},
 		Spec: v1alpha1.DestinationSpec{
-			Type:            destType,
-			DestinationName: destName,
-			Data:            dataField,
-			Signals:         services.ExportedSignalsObjectToSlice(destination.ExportedSignals),
-			Disabled:        &disabled,
+			Type:             destType,
+			DestinationName:  destName,
+			Data:             dataField,
+			Signals:          services.ExportedSignalsObjectToSlice(destination.ExportedSignals),
+			Disabled:         &disabled,
+			ExporterSettings: exporterSettings,
 		},
 	}
 	if destination.CurrentStreamName != "" {
@@ -159,6 +165,11 @@ func (r *mutationResolver) UpdateDestination(ctx context.Context, id string, des
 		return nil, fmt.Errorf("validation errors: %s", errMsg)
 	}
 
+	exporterSettings, setExporterSettings, err := services.ExporterSettingsFromInput(destination.ExporterSettings, destTypeConfig)
+	if err != nil {
+		return nil, err
+	}
+
 	// Separate data fields and secret fields
 	dataFields, secretFields := services.TransformFieldsToDataAndSecrets(destTypeConfig, fields)
 
@@ -218,6 +229,9 @@ func (r *mutationResolver) UpdateDestination(ctx context.Context, id string, des
 	dest.Spec.Signals = services.ExportedSignalsObjectToSlice(destination.ExportedSignals)
 	if destination.Disabled != nil {
 		dest.Spec.Disabled = destination.Disabled
+	}
+	if setExporterSettings {
+		dest.Spec.ExporterSettings = exporterSettings
 	}
 
 	if destination.CurrentStreamName != "" {
@@ -297,7 +311,12 @@ func (r *mutationResolver) TestConnectionForDestination(ctx context.Context, des
 		}, nil
 	}
 
+	exporterSettings, _, err := services.ExporterSettingsFromInput(destination.ExporterSettings, destConfig)
+	if err != nil {
+		return nil, err
+	}
 	configurer := destinationInputToConfigurer(destination)
+	configurer.ExporterSettings = exporterSettings
 	res := testconnection.TestConnection(ctx, configurer, frontend_testconnection.Testers())
 
 	if !res.Succeeded {

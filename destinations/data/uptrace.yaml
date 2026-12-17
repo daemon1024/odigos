@@ -5,6 +5,7 @@ metadata:
   displayName: Uptrace
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: uptrace.svg
   signals:
     traces:

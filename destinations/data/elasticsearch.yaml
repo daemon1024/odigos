@@ -5,6 +5,7 @@ metadata:
   displayName: Elasticsearch
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch]
   image: elasticsearch.svg
   signals:
     traces:

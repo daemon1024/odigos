@@ -5,6 +5,7 @@ metadata:
   displayName: New Relic
   category: managed
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: newrelic.svg
   signals:
     traces:

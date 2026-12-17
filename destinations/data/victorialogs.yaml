@@ -5,6 +5,7 @@ metadata:
   displayName: VictoriaLogs
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   testConnectionSupported: true
   image: victoriametrics.svg
   signals:

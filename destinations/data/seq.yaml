@@ -5,6 +5,7 @@ metadata:
   displayName: Seq
   category: self hosted
 spec:
+  exporterSettings: [timeout, queue, batch, retry]
   image: seq.svg
   signals:
     traces:
