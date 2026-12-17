@@ -45,7 +45,8 @@ bootstrap or storage-transition Jobs.
 
 Postgres Secret, Service, Deployment and PVC remain ordinary Helm resources.
 The PVC has helm.sh/resource-policy: keep so Insights data is not automatically
-deleted on uninstall or when persistence is temporarily disabled.
+deleted on uninstall or when persistence is temporarily disabled. The Secret
+is kept with it, so the kept data stays readable with the password it holds.
 */}}
 
 {{- /*
