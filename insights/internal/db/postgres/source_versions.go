@@ -102,7 +102,7 @@ func (r *Repo) ListUpgrades(ctx context.Context, namespace, service string) ([]r
 		 JOIN k8s_source_identity AS k ON k.source_id = v.source_id
 		 JOIN LATERAL (SELECT min(service) AS service FROM transactions WHERE source_id = v.source_id) AS s ON TRUE
 		 LEFT JOIN (`+upgradeCausedFindings+`) AS c ON c.source_id = v.source_id AND c.tag = v.tag
-		 WHERE ($1 = '' OR k.namespace = $1) AND ($2 = '' OR s.service = $2)
+		 WHERE s.service IS NOT NULL AND ($1 = '' OR k.namespace = $1) AND ($2 = '' OR s.service = $2)
 		 GROUP BY v.source_id, v.tag, k.namespace, s.service, k.container_name, v.review_decision, v.reviewed_at
 		 ORDER BY v.source_id, v.first_seen`,
 		func(s rowScanner) (repo.Upgrade, error) {

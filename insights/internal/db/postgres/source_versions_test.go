@@ -167,6 +167,48 @@ func TestListUpgradesCountsCreditedFindings(t *testing.T) {
 	}
 }
 
+func TestListUpgradesSkipsSourcesWithoutTransactions(t *testing.T) {
+	r := testRepo(t)
+	ctx := context.Background()
+	svc := uniqueService("upgrades-deleted")
+	identity := maps.Clone(testSourceIdentity)
+	identity["odigos.workload.name"] = svc
+	sourceID := repo.HashSourceID(identity)
+	tx, err := r.UpsertTransaction(ctx, svc, "ns", "GET /", repo.KindHTTP, identity)
+	if err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	t0 := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	if err := r.UpsertSourceVersions(ctx, []repo.SourceVersion{{SourceID: sourceID, Tag: "2.4.1", FirstSeen: t0, LastSeen: t0}}); err != nil {
+		t.Fatalf("upsert versions: %v", err)
+	}
+	listed := func() bool {
+		t.Helper()
+		all, err := r.ListUpgrades(ctx, "", "")
+		if err != nil {
+			t.Fatalf("list upgrades: %v", err)
+		}
+		return slices.ContainsFunc(all, func(u repo.Upgrade) bool { return u.SourceID == sourceID })
+	}
+	if !listed() {
+		t.Fatalf("upgrade of %s not listed", svc)
+	}
+
+	if err := r.DeleteTransaction(ctx, tx.ID); err != nil {
+		t.Fatalf("delete transaction: %v", err)
+	}
+	if listed() {
+		t.Fatalf("upgrade of %s listed after its transactions were deleted", svc)
+	}
+
+	if _, err := r.UpsertTransaction(ctx, svc, "ns", "GET /", repo.KindHTTP, identity); err != nil {
+		t.Fatalf("upsert transaction: %v", err)
+	}
+	if !listed() {
+		t.Fatalf("upgrade of %s not listed after new transactions", svc)
+	}
+}
+
 func TestRetentionKeepsNewestVersionsPerSource(t *testing.T) {
 	r := testRepo(t)
 	ctx := context.Background()
