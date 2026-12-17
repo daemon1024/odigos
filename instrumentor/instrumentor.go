@@ -25,6 +25,7 @@ import (
 	"github.com/odigos-io/odigos/instrumentor/controllers/metricshandler"
 	"github.com/odigos-io/odigos/instrumentor/controllers/pipeline"
 	"github.com/odigos-io/odigos/instrumentor/internal/clusterinfo"
+	"github.com/odigos-io/odigos/instrumentor/internal/migrations"
 	"github.com/odigos-io/odigos/instrumentor/report"
 	"github.com/odigos-io/odigos/instrumentor/urltemplatization"
 	"github.com/odigos-io/odigos/k8sutils/pkg/certs"
@@ -40,6 +41,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	controllerruntime "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 )
 
@@ -93,6 +95,11 @@ func New(opts Options) (*Instrumentor, error) {
 	}
 
 	err = recordClusterInfo(mgr, odigosNs)
+	if err != nil {
+		return nil, err
+	}
+
+	err = runMigrations(mgr, odigosNs)
 	if err != nil {
 		return nil, err
 	}
@@ -277,6 +284,18 @@ func addHealthChecks(mgr controllerruntime.Manager, webhooksRegistered *atomic.B
 	}); err != nil {
 		return fmt.Errorf("unable to set up cert rotator check: %w", err)
 	}
+	return nil
+}
+
+// runMigrations runs before the manager starts so the controllers see the migrated state.
+func runMigrations(mgr controllerruntime.Manager, odigosNs string) error {
+	c, err := client.New(mgr.GetConfig(), client.Options{Scheme: mgr.GetScheme()})
+	if err != nil {
+		return fmt.Errorf("unable to create kubernetes client: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	migrations.PinPythonEnterpriseWorkloads(ctx, c, commonlogger.ToLogr(), odigosNs, os.Getenv(consts.OdigosVersionEnvVarName))
 	return nil
 }
 

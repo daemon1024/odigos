@@ -61,28 +61,8 @@ metadata:
   labels:
     app: inventory
 spec:
-  volumes:
-    - (name != null): true
-    - name: odigos-agent
-      hostPath:
-        path: /var/odigos
   containers:
     - name: inventory
-      volumeMounts:
-        - (name != null): true
-          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-        - mountPath: /var/odigos/python
-          name: odigos-agent
-          readOnly: true
-          subPath: python
-        - mountPath: /var/odigos/python-ebpf
-          name: odigos-agent
-          readOnly: true
-          subPath: python-ebpf
-        - mountPath: /var/odigos/loader
-          name: odigos-agent
-          readOnly: true
-          subPath: loader
 status:
   containerStatuses:
     - name: inventory

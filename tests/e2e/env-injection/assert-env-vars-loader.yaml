@@ -8,8 +8,6 @@ metadata:
 spec:
   containers:
     - image: registry.odigos.io/odigos-demo-inventory:v0.1.14
-      # the user defined PYTHONPATH remains unchanged
-      # and we add the loader.
       name: inventory
       (env[?name=='PYTHONPATH']):
        - valueFrom:
@@ -17,8 +15,7 @@ spec:
             key: PYTHONPATH
             name: env-configmap
       (env[?name=='ORIGINAL_PYTHONPATH']): []
-      (env[?name=='LD_PRELOAD']):
-      - value: "/var/odigos/loader/loader.so"
+      (env[?name=='LD_PRELOAD']): []
 ---
 apiVersion: v1
 kind: Pod
@@ -30,9 +27,6 @@ spec:
   containers:
     - image: public.ecr.aws/odigos/python-alpine:v0.0.1
       name: python-alpine
-      # the python-alpine container is running in secure-execution mode - hence we should avoid using the loader
-      # since in this test the user specified the env var injection to be loader only,
-      # hence we assert here that nothing is added from our side.
       (env[?name=='PYTHONPATH']):
       - value: /app
       (env[?name=='LD_PRELOAD']): []

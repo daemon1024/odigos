@@ -24,7 +24,7 @@ require (
 	github.com/odigos-io/odigos/odigosauth v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/odigos/opampserver v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/odigos/procdiscovery v0.0.0-00010101000000-000000000000
-	github.com/odigos-io/python-ebpf v0.0.0-20261215114612-e70ceef1744f
+	github.com/odigos-io/python-ebpf v0.0.0-20261216141310-0749a21b220c
 	github.com/odigos-io/runtime-detector v0.0.28
 	github.com/opencontainers/cgroups v0.0.6
 	github.com/stretchr/testify v1.12.1

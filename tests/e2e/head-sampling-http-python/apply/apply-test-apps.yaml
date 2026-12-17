@@ -8,7 +8,7 @@ stringData:
   .dockerconfigjson: >-
     (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
 ---
-# Python head-sampling-http app (python-enterprise instrumentation).
+# Python head-sampling-http app (python-ebpf instrumentation).
 # Image: p0xd21zf5r.registry.depot.dev/test/python-head-sampling:v0.0.2
 # (built from tests/e2e/head-sampling-http-python/apps/python-head-sampling).
 apiVersion: apps/v1

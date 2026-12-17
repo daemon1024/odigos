@@ -289,8 +289,8 @@ github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-2026121621
 github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261216213800-ad4deb8ae04b/go.mod h1:c8ETQMHhVOFztC8ZcHgbS5MsSwPTG2Ih7ZLg3OWyYgI=
 github.com/odigos-io/odigos-device-plugin v1.19.8 h1:YsNALk+mZeMVvgvn7FYGUKEPuZizODyJnP17a0ZMgaY=
 github.com/odigos-io/odigos-device-plugin v1.19.8/go.mod h1:hE6uBely/Hblo3G3PbkzMFq0/OUlvE8VEQxZAX+2fro=
-github.com/odigos-io/python-ebpf v0.0.0-20261215114612-e70ceef1744f h1:MD8tHNVKnIPnWxDIQKI1BWW83JSTt92A7be30G5S6x8=
-github.com/odigos-io/python-ebpf v0.0.0-20261215114612-e70ceef1744f/go.mod h1:PSDI2jEP9CdjVut77Fc4WgMXDM6yOsmaDHRDNAi41z0=
+github.com/odigos-io/python-ebpf v0.0.0-20261216141310-0749a21b220c h1:5BytbCx2L6Iiawozlmu9+Az2QucGeOR0PnU97cgm+H4=
+github.com/odigos-io/python-ebpf v0.0.0-20261216141310-0749a21b220c/go.mod h1:PSDI2jEP9CdjVut77Fc4WgMXDM6yOsmaDHRDNAi41z0=
 github.com/odigos-io/runtime-detector v0.0.28 h1:7XNgfymAFo4ILRJQlthbU1R9AtmS7MKaIIZP9f9/9FY=
 github.com/odigos-io/runtime-detector v0.0.28/go.mod h1:58AjEfokMPBaKYqXwC0pqDnzm9kVjGNO4QB68qbtutg=
 github.com/ohler55/ojg v1.28.2 h1:HjWBhdvw0o0yrgiVE+qzlK0awPeH1V6S1bLHE7wV4H8=

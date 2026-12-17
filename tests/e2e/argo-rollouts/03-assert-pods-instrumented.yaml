@@ -11,11 +11,6 @@ metadata:
 spec:
   containers:
     - name: python-rollout
-      resources:
-        limits:
-          instrumentation.odigos.io/generic: '1'
-        requests:
-          instrumentation.odigos.io/generic: '1'
 status:
   containerStatuses:
     - name: python-rollout
@@ -75,11 +70,6 @@ metadata:
 spec:
   containers:
     - name: python-workloadref
-      resources:
-        limits:
-          instrumentation.odigos.io/generic: '1'
-        requests:
-          instrumentation.odigos.io/generic: '1'
 status:
   containerStatuses:
     - name: python-workloadref

@@ -44,14 +44,6 @@ metadata:
   namespace: default
   labels:
     app: inventory
-spec:
-  containers:
-    - name: inventory
-      resources:
-        limits:
-          instrumentation.odigos.io/generic: '1'
-        requests:
-          instrumentation.odigos.io/generic: '1'
 status:
   containerStatuses:
     - name: inventory

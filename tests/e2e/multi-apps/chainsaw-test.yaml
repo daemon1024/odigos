@@ -181,17 +181,7 @@ spec:
               echo "=== All traces ==="
               kubectl get --raw "/api/v1/namespaces/traces/services/simple-trace-db:4318/proxy/v1/traces" | jq .
 
-    - name: Verify Trace - Code Attributes Python
-      try:
-        - script:
-            content: |
-              yaml=../../common/queries/code-attributes-python.yaml
-              bash ../../../tests/common/simple_trace_db_query_runner.sh "$yaml"
-      catch:
-        - script:
-            content: |
-              echo "=== All traces ==="
-              kubectl get --raw "/api/v1/namespaces/traces/services/simple-trace-db:4318/proxy/v1/traces" | jq .
+    # TODO: add back the Python code attributes check (code-attributes-python.yaml) once python-ebpf supports code attributes
 
     - name: Verify Trace - Custom Instrumentation Rule
       try:

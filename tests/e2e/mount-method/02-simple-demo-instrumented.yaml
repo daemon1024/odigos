@@ -88,59 +88,14 @@ metadata:
   labels:
     app: inventory
 spec:
-  initContainers:
-    - name: odigos-agents
-      command:
-        - sh
-        - -c
-        - cp -r /instrumentations/loader /var/odigos/loader && cp -r /instrumentations/python /var/odigos/python && cp -r /instrumentations/python-ebpf /var/odigos/python-ebpf
-      volumeMounts:
-        - name: odigos-agent
-          mountPath: /var/odigos
-        - (name != null): true
-          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-      resources:
-        requests:
-          cpu: 300m
-          memory: 300Mi
-        limits:
-          cpu: 300m
-          memory: 300Mi
-  volumes:
-    - (name != null): true
-    - name: odigos-agent
-      emptyDir: {}
   containers:
     - name: inventory
-      volumeMounts:
-        - (name != null): true
-          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-        - mountPath: /var/odigos/python
-          name: odigos-agent
-          readOnly: true
-          subPath: python
-        - mountPath: /var/odigos/python-ebpf
-          name: odigos-agent
-          readOnly: true
-          subPath: python-ebpf
-        - mountPath: /var/odigos/loader
-          name: odigos-agent
-          readOnly: true
-          subPath: loader
 status:
   containerStatuses:
     - name: inventory
       ready: true
       restartCount: 0
       started: true
-  initContainerStatuses:
-    - name: odigos-agents
-      ready: true
-      restartCount: 0
-      state:
-        terminated:
-          exitCode: 0
-          reason: Completed
   phase: Running
 ---
 apiVersion: v1

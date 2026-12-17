@@ -18,7 +18,7 @@ func NewEnterpriseDefaulter() distros.Defaulter {
 func (o *entepriseDefaulter) GetDefaultDistroNames() map[common.ProgrammingLanguage]string {
 	return map[common.ProgrammingLanguage]string{
 		common.JavascriptProgrammingLanguage: "nodejs-enterprise",
-		common.PythonProgrammingLanguage:     "python-enterprise",
+		common.PythonProgrammingLanguage:     "python-ebpf",
 		common.DotNetProgrammingLanguage:     "dotnet-community",
 		common.JavaProgrammingLanguage:       "java-ebpf-instrumentations",
 		common.GoProgrammingLanguage:         "golang-enterprise",

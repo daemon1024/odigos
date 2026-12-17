@@ -8,11 +8,11 @@ query: |
     span.spanAttributes."odigos.sampling.category" == 'noise' &&
     span.spanAttributes."odigos.sampling.dry_run" == `true` &&
     span.spanAttributes."odigos.sampling.trace.deciding_rule.keep_percentage" == `50` &&
-    span.spanAttributes."http.url" &&
+    span.spanAttributes."url.full" &&
     (
-      contains(span.spanAttributes."http.url", '/http-match-peer/prefix/segment') ||
-      contains(span.spanAttributes."http.url", '/http-match-peer/texact/out-peer-res') ||
-      contains(span.spanAttributes."http.url", '/http-match-peer/tprefix/out-peer-tenant/items')
+      contains(span.spanAttributes."url.full", '/http-match-peer/prefix/segment') ||
+      contains(span.spanAttributes."url.full", '/http-match-peer/texact/out-peer-res') ||
+      contains(span.spanAttributes."url.full", '/http-match-peer/tprefix/out-peer-tenant/items')
     )
   ]) > `0`
 expected:

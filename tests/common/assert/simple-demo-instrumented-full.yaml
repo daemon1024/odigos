@@ -66,31 +66,6 @@ metadata:
   namespace: default
   labels:
     app: inventory
-spec:
-  containers:
-    - name: inventory
-      resources:
-        limits:
-          instrumentation.odigos.io/generic: '1'
-        requests:
-          instrumentation.odigos.io/generic: '1'
-      (env[?name == 'ODIGOS_CONTAINER_NAME']):
-        - value: inventory
-      (env[?name == 'ODIGOS_DISTRO_NAME']):
-        - value: python-enterprise
-      (env[?name == 'ODIGOS_POD_NAME']):
-        - valueFrom:
-            fieldRef:
-              apiVersion: v1
-              fieldPath: metadata.name
-      (env[?name == 'ODIGOS_WORKLOAD_NAMESPACE']):
-        - value: default
-      (env[?name == 'ODIGOS_OPAMP_UNIX_SOCKET']):
-        - value: /var/odigos/exchange/exchange.sock
-      (env[?name == 'LD_PRELOAD']):
-        - value: "/var/odigos/loader/loader.so"
-      (env[?name == 'OTEL_RESOURCE_ATTRIBUTES']):
-        - "(regex_match('^k8s\\.pod\\.name=\\$\\(ODIGOS_POD_NAME\\),k8s\\.container\\.name=inventory,k8s\\.namespace\\.name=default,k8s\\.deployment\\.name=inventory,odigos\\.workload\\.kind=Deployment,odigos\\.workload\\.name=inventory,container\\.image\\.tag=[^,]+,k8s\\.replicaset\\.name=inventory-[A-Za-z0-9]+,k8s\\.replicaset\\.uid=[A-Za-z0-9-]+$',value))": true
 status:
   containerStatuses:
     - name: inventory
@@ -98,6 +73,17 @@ status:
       restartCount: 0
       started: true
   phase: Running
+---
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationConfig
+metadata:
+  name: deployment-inventory
+  namespace: default
+spec:
+  containers:
+    - containerName: inventory
+      agentEnabled: true
+      otelDistroName: python-ebpf
 ---
 apiVersion: v1
 kind: Pod
@@ -472,18 +458,6 @@ metadata:
     odigos.io/instrumented-app: deployment-inventory
 status:
   healthy: true
-  (identifyingAttributes[?key == 'service.instance.id']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'process.vpid']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'telemetry.sdk.language']):
-    - value: python
-  (identifyingAttributes[?key == 'k8s.namespace.name']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'k8s.container.name']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'k8s.pod.name']):
-    - (value != null): true
 ---
 apiVersion: odigos.io/v1alpha1
 kind: InstrumentationInstance

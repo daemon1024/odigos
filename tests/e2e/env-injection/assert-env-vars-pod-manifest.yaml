@@ -9,14 +9,12 @@ spec:
   containers:
     - image: registry.odigos.io/odigos-demo-inventory:v0.1.14
       name: inventory
-      # We are checking that in case valueFrom exists we're appending Odigos additions to the ORIGINAL_{envar}
       (env[?name=='PYTHONPATH']):
-      - value: $(ORIGINAL_PYTHONPATH):/var/odigos/python-ebpf:/var/odigos/python/opentelemetry/instrumentation/auto_instrumentation:/var/odigos/python
-      (env[?name=='ORIGINAL_PYTHONPATH']):
-      - valueFrom:
+       - valueFrom:
           configMapKeyRef:
             key: PYTHONPATH
             name: env-configmap
+      (env[?name=='ORIGINAL_PYTHONPATH']): []
       (env[?name=='LD_PRELOAD']): []
 ---
 apiVersion: v1
@@ -30,5 +28,5 @@ spec:
     - image: public.ecr.aws/odigos/python-alpine:v0.0.1
       name: python-alpine
       (env[?name=='PYTHONPATH']):
-      - value: /app:/var/odigos/python-ebpf:/var/odigos/python/opentelemetry/instrumentation/auto_instrumentation:/var/odigos/python
+      - value: /app
       (env[?name=='LD_PRELOAD']): []

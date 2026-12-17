@@ -10,3 +10,12 @@ data:
   ODIGOS_VERSION: "{{ .Values.image.tag | default .Chart.AppVersion }}"
   installation-method: helm
   odigos-deployment-id: '{{- if $existingCM }}{{- if $existingCM.data }}{{- if index $existingCM.data "odigos-deployment-id" }}{{ index $existingCM.data "odigos-deployment-id" }}{{- else }}{{ uuidv4 }}{{- end }}{{- else }}{{ uuidv4 }}{{- end }}{{- else }}{{ uuidv4 }}{{- end }}'
+{{- if $existingCM }}
+{{- if $existingCM.data }}
+{{- range $key, $value := $existingCM.data }}
+{{- if hasPrefix "migration-" $key }}
+  {{ $key }}: {{ $value | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

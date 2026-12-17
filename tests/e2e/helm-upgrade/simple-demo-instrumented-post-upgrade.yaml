@@ -305,6 +305,12 @@ metadata:
       controller: true
       kind: Deployment
       name: inventory
+# instrumented by python-enterprise before the upgrade, so the migration rule keeps it on python-enterprise
+spec:
+  containers:
+    - containerName: inventory
+      agentEnabled: true
+      otelDistroName: python-enterprise
 status:
   runtimeDetailsByContainer:
     - containerName: inventory
@@ -398,3 +404,16 @@ metadata:
     odigos.io/instrumented-app: deployment-membership
 status:
   healthy: true
+---
+apiVersion: odigos.io/v1alpha1
+kind: InstrumentationRule
+metadata:
+  name: python-enterprise-existing-workloads
+  namespace: odigos-test
+spec:
+  otelDistros:
+    otelDistroNames:
+      - python-enterprise
+  (scopes.sources[?name == 'inventory']):
+    - namespace: default
+      kind: Deployment

@@ -15,7 +15,7 @@ metadata:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  generation: 3
+  generation: 1
   name: inventory
   namespace: default
 ---

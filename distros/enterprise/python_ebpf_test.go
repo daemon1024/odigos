@@ -6,8 +6,8 @@ import (
 	"github.com/odigos-io/odigos/distros/distro"
 )
 
-// python-ebpf is chosen per workload by an instrumentation rule; a Python version it does not support
-// must keep today's agent rather than leave the container uninstrumented.
+// python-ebpf is the default Python distro; a Python version it does not support must keep
+// python-enterprise rather than leave the container uninstrumented.
 func TestPythonEbpfFallsBackToPythonEnterprise(t *testing.T) {
 	p, err := NewEnterpriseProvider()
 	if err != nil {
@@ -24,8 +24,11 @@ func TestPythonEbpfFallsBackToPythonEnterprise(t *testing.T) {
 	if distro.IsRestartRequired(d, nil) {
 		t.Fatal("python-ebpf must not require a restart")
 	}
-	if p.GetDefaultDistroNames()["python"] != "python-enterprise" {
-		t.Fatal("python-ebpf must not become the default: it is chosen by the instrumentations-v2 rule")
+	if p.GetDefaultDistroNames()["python"] != "python-ebpf" {
+		t.Fatal("python-ebpf must be the default Python distro")
+	}
+	if p.GetDefaultVmDistroNames()["python"] != "python-ebpf" {
+		t.Fatal("python-ebpf must be the default Python distro on VMs")
 	}
 
 	for version, want := range map[string]string{

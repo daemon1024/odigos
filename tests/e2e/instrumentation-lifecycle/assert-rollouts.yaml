@@ -61,7 +61,7 @@ metadata:
   name: python-latest-version
   namespace: default
   annotations:
-    deployment.kubernetes.io/revision: "2"
+    deployment.kubernetes.io/revision: '1'
   labels:
     app: python-latest-version
     odigos.io/e2e: test-workload

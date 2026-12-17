@@ -59,15 +59,3 @@ metadata:
     odigos.io/instrumented-app: deployment-python-latest-version
 status:
   healthy: true
-  (identifyingAttributes[?key == 'service.instance.id']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'process.vpid']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'telemetry.sdk.language']):
-    - value: python
-  (identifyingAttributes[?key == 'k8s.namespace.name']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'k8s.container.name']):
-    - (value != null): true
-  (identifyingAttributes[?key == 'k8s.pod.name']):
-    - (value != null): true

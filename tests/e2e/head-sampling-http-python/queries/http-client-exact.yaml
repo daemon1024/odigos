@@ -8,8 +8,8 @@ query: |
     span.spanAttributes."odigos.sampling.category" == 'noise' &&
     span.spanAttributes."odigos.sampling.dry_run" == `true` &&
     span.spanAttributes."odigos.sampling.trace.deciding_rule.keep_percentage" == `50` &&
-    span.spanAttributes."http.url" &&
-    contains(span.spanAttributes."http.url", '/http-match-peer/exact/target')
+    span.spanAttributes."url.full" &&
+    contains(span.spanAttributes."url.full", '/http-match-peer/exact/target')
   ]) > `0`
 expected:
   minimum: 1
