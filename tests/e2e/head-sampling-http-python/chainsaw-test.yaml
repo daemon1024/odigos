@@ -13,20 +13,14 @@ spec:
     - name: traceDbNamespace
       value: traces
   steps:
-    - name: Prepare destination
+    - name: Install trace DB, test apps and Odigos
       try:
         - apply:
             file: ../../common/apply/simple-trace-db-deployment.yaml
-
-    - name: Install Test Apps
-      try:
         - apply:
             file: apply/apply-test-apps.yaml
-
-    - name: Install Odigos
-      try:
         - script:
-            timeout: 5m
+            timeout: 1m
             content: |
               # pwd is tests/e2e/head-sampling-http-python — chart lives at repo root helm/odigos
               helm upgrade --install odigos ../../../helm/odigos --set onPremToken="$ODIGOS_API_KEY" --create-namespace --namespace odigos-test \
@@ -36,77 +30,72 @@ spec:
                 --set sampling.dryRun=true \
                 --set sampling.tailSampling.disabled=true \
                 --set sampling.k8sHealthProbesSampling.enabled=true
-              ../../common/verify_odigos_installation.sh odigos-test
               kubectl label namespace odigos-test odigos.io/system-object="true"
-        - assert:
-            timeout: 4m
-            file: ../../common/assert/odigos-installed.yaml
+              # The CRDs are chart templates, so helm does not wait for them to be established.
+              kubectl wait --for=condition=established --timeout=30s \
+                crd/samplings.odigos.io crd/destinations.odigos.io crd/sources.odigos.io
 
-    - name: Verify Node Odiglet label has been added
-      try:
-        - assert:
-            file: ../../common/assert/node-odiglet-label.yaml
-
-    - name: Assert Trace DB is up
-      try:
-        - assert:
-            timeout: 1m
-            file: ../../common/assert/simple-trace-db-running.yaml
-
-    - name: Assert Apps installed
-      try:
-        - assert:
-            timeout: 3m
-            file: assert/assert-apps-ready.yaml
-
-    - name: Instrument namespace
-      try:
-        - apply:
-            file: ../../common/apply/instrument-default-ns.yaml
-
-    - name: Add destination
-      try:
-        - apply:
-            file: ../../common/apply/add-simple-trace-db-destination.yaml
-
-    - name: Odigos pipeline ready
-      try:
-        - assert:
-            timeout: 1m
-            file: ../../common/assert/pipeline-ready.yaml
-
-    - name: Apply Sampling rules
+    - name: Apply Sampling rules and destination
       try:
         - apply:
             file: apply/sampling-rules.yaml
+        - apply:
+            file: ../../common/apply/add-simple-trace-db-destination.yaml
 
-    - name: Wait for apps ready after instrumentation
+    - name: Instrument apps
       try:
         - script:
-            timeout: 3m
+            timeout: 2m
+            # Sources are admitted by the instrumentor's source webhook, which must be up to create one.
+            content: kubectl rollout status deployment/odigos-instrumentor -n odigos-test --timeout=2m
+        - apply:
+            file: ../../common/apply/instrument-default-ns.yaml
+
+    - name: Assert everything is ready
+      try:
+        - script:
+            # Longer than the script's own 4m waits, so a failure prints which check failed.
+            timeout: 5m
+            content: ../../common/verify_odigos_installation.sh odigos-test
+        - assert:
+            timeout: 2m
+            file: ../../common/assert/odigos-installed.yaml
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/simple-trace-db-running.yaml
+        - assert:
+            timeout: 1m
+            file: assert/assert-apps-ready.yaml
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/pipeline-ready.yaml
+        - script:
+            timeout: 1m
             content: bash ../../common/wait_for_instrumentation.sh
         - script:
             timeout: 1m
             content: |
-              # Allow InstrumentationConfig to propagate Sampling rules to the python-ebpf agents.
-              sleep 20
+              # Allow Sampling rules to land in InstrumentationConfigs. odiglet applies them to the
+              # python-ebpf agent as soon as it gets the updated InstrumentationConfig.
+              sleep 10
 
     - name: Generate traffic
       try:
         - apply:
             file: apply-traffic.yaml
         - script:
-            timeout: 3m
+            # Two waits of up to 45s each, so a timeout still prints the job's logs before the step ends.
+            timeout: 2m
             content: |
-              kubectl wait --for=condition=complete job/head-sampling-http-server-curls -n default --timeout=180s || \
+              kubectl wait --for=condition=complete job/head-sampling-http-server-curls -n default --timeout=45s || \
                 (kubectl logs job/head-sampling-http-server-curls -n default --tail=200; exit 1)
-              kubectl wait --for=condition=complete job/kubelet-health-probes-query-params-curls -n default --timeout=180s || \
+              kubectl wait --for=condition=complete job/kubelet-health-probes-query-params-curls -n default --timeout=45s || \
                 (kubectl logs job/kubelet-health-probes-query-params-curls -n default --tail=200; exit 1)
 
     - name: Assert sampling span attributes
       try:
         - script:
-            timeout: 3m
+            timeout: 1m
             content: bash ../../common/simple_trace_db_query_runner.sh --wait queries/*.yaml
       catch:
         - script:

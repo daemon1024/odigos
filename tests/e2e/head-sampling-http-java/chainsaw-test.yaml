@@ -60,7 +60,8 @@ spec:
     - name: Assert everything is ready
       try:
         - script:
-            timeout: 2m
+            # Longer than the script's own 4m waits, so a failure prints which check failed.
+            timeout: 5m
             content: ../../common/verify_odigos_installation.sh odigos-test
         - assert:
             timeout: 2m
