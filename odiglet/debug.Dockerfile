@@ -48,8 +48,13 @@ RUN ARCH_SUFFIX=$(cat /tmp/arch_suffix) && \
 # TODO(edenfed): Currently .NET Automatic instrumentation does not work on dotnet 6.0 with glibc,
 # This is due to compilation of the .so file on a newer version of glibc than the one used by the dotnet runtime.
 # The following override the .so file with our own which is compiled on the same glibc version as the dotnet runtime.
-RUN ARCH_SUFFIX=$(cat /tmp/arch_suffix) && \
-    wget https://github.com/odigos-io/opentelemetry-dotnet-instrumentation/releases/download/${DOTNET_OTEL_VERSION}/OpenTelemetry.AutoInstrumentation.Native-${ARCH_SUFFIX}.so && \
+# The repo is private, so its release assets download only through the API, by asset ID (v1.9.0 release).
+RUN --mount=type=secret,id=github_token \
+    ARCH_SUFFIX=$(cat /tmp/arch_suffix) && \
+    case "$ARCH_SUFFIX" in x64) ASSET_ID=215552119 ;; arm64) ASSET_ID=215552120 ;; esac && \
+    wget --header "Authorization: Bearer $(cat /run/secrets/github_token)" --header "Accept: application/octet-stream" \
+      -O OpenTelemetry.AutoInstrumentation.Native-${ARCH_SUFFIX}.so \
+      https://api.github.com/repos/odigos-io/opentelemetry-dotnet-instrumentation/releases/assets/${ASSET_ID} && \
     case "$ARCH_SUFFIX" in \
       x64) echo "1a2964dd0ac92c29d5265ffd0093cb7d69605cdd3e98374e9cf25dbfb619855c  OpenTelemetry.AutoInstrumentation.Native-x64.so" | sha256sum -c - ;; \
       arm64) echo "06c6191aa282c1a605d919d3057b1f5ce3d1e5ada7b9804295b30bf2288976ab  OpenTelemetry.AutoInstrumentation.Native-arm64.so" | sha256sum -c - ;; \

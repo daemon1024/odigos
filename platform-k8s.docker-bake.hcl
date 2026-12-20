@@ -108,6 +108,13 @@ target "agents" {
   args = {
     BUILDKIT_CACHE_MOUNT_NS = "agents"
   }
+  secret = [
+    {
+      type = "env"
+      id   = "github_token"
+      env  = "GITHUB_TOKEN"
+    }
+  ]
   tags = ["${ORG}/odigos-enterprise-agents:${TAG}"]
 }
 
