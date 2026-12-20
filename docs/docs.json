@@ -471,7 +471,13 @@
                 "pages": [
                   "vmagent/setup/configuration/overview",
                   "vmagent/setup/configuration/odictl",
-                  "vmagent/setup/configuration/add-destinations",
+                  {
+                    "group": "Destinations",
+                    "pages": [
+                      "vmagent/setup/configuration/destinations/overview",
+                      "vmagent/setup/configuration/destinations/export-compression"
+                    ]
+                  },
                   "vmagent/setup/configuration/add-sources",
                   "vmagent/setup/configuration/services-mem-limits-configuration",
                   {
@@ -628,6 +634,10 @@
     }
   },
   "redirects": [
+    {
+      "source": "/vmagent/setup/configuration/add-destinations",
+      "destination": "/vmagent/setup/configuration/destinations/overview"
+    },
     {
       "source": "/overview",
       "destination": "/enterprise/overview"

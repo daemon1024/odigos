@@ -1,0 +1,81 @@
+---
+title: "Export Compression"
+sidebarTitle: "Export Compression"
+description: "Choose the compression the Odigos VM Agent uses when exporting telemetry to OTLP destinations."
+---
+
+export const Best = ({ children }) => (
+  <td style={{ backgroundColor: "rgba(34, 197, 94, 0.2)" }}><strong>{children}</strong></td>
+);
+
+The agent's collector compresses telemetry before sending it to OTLP destinations. Compression trades a little collector CPU and memory for much less network traffic.
+
+<Tip>
+  **Use `zstd` if your destination supports it, otherwise use `gzip`.** Both cut network traffic by about **10x**, and `zstd` uses **less CPU than `gzip`**.
+</Tip>
+
+## Set the compression
+
+Set **Destination Compression Type** in `odictl`, or `OTLP_GRPC_COMPRESSION` / `OTLP_HTTP_COMPRESSION` in the destination YAML:
+
+```yaml
+- name: my-backend
+  type: otlp
+  config:
+    OTLP_GRPC_ENDPOINT: otlp.example.com:4317
+    OTLP_GRPC_COMPRESSION: zstd
+  signals:
+    - TRACES
+```
+
+The destination, and any proxy in front of it, must accept the compression you choose. Some proxies and older backends accept only `gzip`.
+
+## Benchmark results
+
+Real eBPF spans were sent over OTLP gRPC on a **50 Mbit/s link with 20 ms latency**. The best value in each row is green. No run dropped spans.
+
+### 1,000 spans/s
+
+<table>
+  <thead><tr><th>Metric</th><th>none</th><th>gzip</th><th>zstd</th></tr></thead>
+  <tbody>
+    <tr><td>Bytes per span (ratio)</td><td>331</td><td>42 (7.9x)</td><Best>39 (8.5x)</Best></tr>
+    <tr><td>Network traffic</td><td>2.65 Mbit/s</td><td>0.33 Mbit/s</td><Best>0.31 Mbit/s</Best></tr>
+    <tr><td>Collector CPU (% of one core)</td><Best>1.2</Best><td>1.5</td><td>1.3</td></tr>
+    <tr><td>Collector memory</td><Best>176 MB</Best><td>181 MB</td><td>188 MB</td></tr>
+  </tbody>
+</table>
+
+### 5,000 spans/s
+
+<table>
+  <thead><tr><th>Metric</th><th>none</th><th>gzip</th><th>zstd</th></tr></thead>
+  <tbody>
+    <tr><td>Bytes per span (ratio)</td><td>329</td><td>35 (9.4x)</td><Best>32 (10.3x)</Best></tr>
+    <tr><td>Network traffic</td><td>13.18 Mbit/s</td><td>1.40 Mbit/s</td><Best>1.28 Mbit/s</Best></tr>
+    <tr><td>Collector CPU (% of one core)</td><Best>3.8</Best><td>5.0 (+32%)</td><td>4.4 (+16%)</td></tr>
+    <tr><td>Collector memory</td><Best>178 MB</Best><td>183 MB</td><td>200 MB</td></tr>
+  </tbody>
+</table>
+
+### 20,000 spans/s
+
+<table>
+  <thead><tr><th>Metric</th><th>none</th><th>gzip</th><th>zstd</th></tr></thead>
+  <tbody>
+    <tr><td>Delivered spans/s</td><td><strong>18,370 (link full)</strong></td><Best>19,993</Best><Best>19,996</Best></tr>
+    <tr><td>Bytes per span (ratio)</td><td>328</td><td>34 (9.6x)</td><Best>31 (10.6x)</Best></tr>
+    <tr><td>Network traffic</td><td><strong>48.23 Mbit/s</strong></td><td>5.40 Mbit/s</td><Best>4.91 Mbit/s</Best></tr>
+    <tr><td>Collector CPU (% of one core)</td><td>13.9</td><td>16.8 (+21%)</td><Best>14.1 (+1%)</Best></tr>
+    <tr><td>Collector memory</td><td><strong>686 MB, growing</strong></td><Best>212 MB</Best><td>240 MB</td></tr>
+  </tbody>
+</table>
+
+Without compression, 20,000 spans/s **filled the link**. Spans backed up in the export queue and collector memory kept growing, so spans would eventually be dropped.
+
+### Summary
+
+- **Network:** `gzip` and `zstd` send about **10x fewer bytes** than `none`, and `zstd` about **9% fewer than `gzip`**.
+- **CPU:** `zstd` uses **12–16% less CPU than `gzip`**.
+- **Memory:** `zstd` uses **7–28 MB more** than `gzip`.
+- The agent process (`odigos-vmagent`) is not affected by the compression setting.

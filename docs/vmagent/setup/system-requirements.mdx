@@ -68,3 +68,7 @@ requirements.
 | `/usr` | 500 MB | Agent binaries and packages |
 | `/etc` | 2 MB | Agent configuration |
 | `/tmp` | 55 MB | Diagnose bundle generation (50 MB default bundle size) and temporary files (5 MB) |
+
+## Network bandwidth
+
+Exporting spans without compression takes about 330 bytes per span, or about 13 Mbit/s at 5,000 spans/s. With `zstd` or `gzip` compression this drops by about 10x. See [Export Compression](/vmagent/setup/configuration/destinations/export-compression) to choose a setting.

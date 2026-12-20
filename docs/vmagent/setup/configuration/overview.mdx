@@ -15,7 +15,7 @@ You can configure the Odigos VM Agent in two ways:
 
 ## Log collection
 
-When a [destination](/vmagent/setup/configuration/add-destinations) is configured with the `LOGS` signal, the VM Agent automatically collects application logs from **instrumented** sources and exports them. How logs are collected depends on the source kind:
+When a [destination](/vmagent/setup/configuration/destinations/overview) is configured with the `LOGS` signal, the VM Agent automatically collects application logs from **instrumented** sources and exports them. How logs are collected depends on the source kind:
 
 | Source kind | How the VM Agent collects logs |
 |---|---|
@@ -37,7 +37,7 @@ When a [destination](/vmagent/setup/configuration/add-destinations) is configure
   <Card title="Add sources" icon="server" href="/vmagent/setup/configuration/add-sources">
     Instrument systemd services, Linux processes, or Docker containers so the VM Agent collects their telemetry.
   </Card>
-  <Card title="Add destinations" icon="location-dot" href="/vmagent/setup/configuration/add-destinations">
+  <Card title="Add destinations" icon="location-dot" href="/vmagent/setup/configuration/destinations/overview">
     Define where telemetry is sent (for example, OTLP endpoints or supported backends). Destinations with the `LOGS` signal turn on application log export automatically.
   </Card>
   <Card title="Add actions" icon="wand-magic-sparkles" href="/vmagent/setup/configuration/actions/overview">
@@ -55,7 +55,7 @@ When a [destination](/vmagent/setup/configuration/add-destinations) is configure
 </CardGroup>
 
 <Tip>
-Add a [destination](/vmagent/setup/configuration/add-destinations) first, then [sources](/vmagent/setup/configuration/add-sources), then [actions](/vmagent/setup/configuration/actions/overview) and [instrumentation rules](/vmagent/setup/configuration/instrumentation-rules/overview) as needed.
+Add a [destination](/vmagent/setup/configuration/destinations/overview) first, then [sources](/vmagent/setup/configuration/add-sources), then [actions](/vmagent/setup/configuration/actions/overview) and [instrumentation rules](/vmagent/setup/configuration/instrumentation-rules/overview) as needed.
 </Tip>
 
 For definitions of sources, destinations, and actions, see [Key concepts](/vmagent/overview#key-concepts) in the VM Agent overview.
