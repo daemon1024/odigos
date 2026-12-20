@@ -19,12 +19,11 @@ To install a release candidate version, one needs to "hop-in" to the release can
 brew update && HOMEBREW_ODIGOS_ONPREM_TOKEN=$ODIGOS_TOKEN brew install odigos-io/homebrew-odigos-cli-rc/odigos
 ```
 
-- **helm repo** - release candidates are published to the same repo and are ignored by helm by default. to install a release candidate, first `helm repo update` then use `--version` flag to specify the release candidate version.
+- **helm chart** - release candidates are published to `registry.odigos.io` with the stable charts. log in with your on-prem token, then use the `--version` flag to specify the release candidate version.
 
 ```bash
-helm repo add odigos https://odigos-io.github.io/odigos
-helm repo update
-helm install odigos odigos/odigos --version v1.0.X-rcY
+echo "$ODIGOS_TOKEN" | helm registry login registry.odigos.io -u odigos --password-stdin
+helm install odigos oci://registry.odigos.io/charts/odigos --version 1.0.X-rcY
 ```
 
 - **cli binray** - pull the cli archives for the specific release candidate version from `registry.odigos.io` with your on-prem token.

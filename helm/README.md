@@ -4,32 +4,20 @@
 
 This repository contains the helm chart for Odigos - the observability control plane.
 
-```
-helm repo add odigos https://odigos-io.github.io/odigos --force-update
-```
-
-## Migration
-
-If you have been previously using the `odigos-charts` chart repository you will get an error "Error: repository name (odigos) already exists, please specify a different name".
-To update to new repository location run:
-
-```sh
-helm repo add odigos https://odigos-io.github.io/odigos/ --force-update
-```
+The chart is published to `registry.odigos.io/charts/odigos` and pulled with your on-prem token.
 
 ## Usage
 
-Add helm repository:
+Log in to the registry:
 
 ```sh
-helm repo add odigos https://odigos-io.github.io/odigos
+echo "$ODIGOS_TOKEN" | helm registry login registry.odigos.io -u odigos --password-stdin
 ```
 
 ### Install Odigos
 
 ```sh
-helm repo update
-helm upgrade --install odigos odigos/odigos --namespace odigos-system --create-namespace \
+helm upgrade --install odigos oci://registry.odigos.io/charts/odigos --namespace odigos-system --create-namespace \
   --set onPremToken=$ODIGOS_TOKEN
 ```
 
@@ -41,7 +29,7 @@ helm upgrade --install odigos odigos/odigos --namespace odigos-system --create-n
 By default, images are pulled from `registry.odigos.io`. To use a custom Docker registry instead, set the `imagePrefix` value during installation:
 
 ```sh
-helm upgrade --install odigos odigos/odigos \
+helm upgrade --install odigos oci://registry.odigos.io/charts/odigos \
   --namespace odigos-system \
   --create-namespace \
   --set onPremToken=$ODIGOS_TOKEN \

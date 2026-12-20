@@ -2,9 +2,7 @@ package helm
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
@@ -15,6 +13,7 @@ import (
 	"helm.sh/helm/v3/pkg/cli"
 	"helm.sh/helm/v3/pkg/cli/values"
 	"helm.sh/helm/v3/pkg/getter"
+	"helm.sh/helm/v3/pkg/registry"
 	"helm.sh/helm/v3/pkg/repo"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -94,27 +93,6 @@ func prepareChartAndValues(settings *cli.EnvSettings, chartName string, embedded
 	}
 
 	// otherwise: use remote/local chart like today
-	if strings.HasPrefix(HelmChart, k8sconsts.OdigosHelmRepoName+"/") {
-		if err := ensureHelmRepo(settings, k8sconsts.OdigosHelmRepoName, k8sconsts.OdigosHelmRepoURL); err != nil {
-			return nil, nil, err
-		}
-	}
-
-	if strings.Contains(HelmChart, "/") {
-		refreshHelmRepo(settings, HelmChart)
-		fmt.Println("Refreshed Helm repo", HelmChart)
-	}
-
-	chartPathOptions := action.ChartPathOptions{Version: version}
-	chartPath, err := chartPathOptions.LocateChart(HelmChart, settings)
-	if err != nil {
-		return nil, nil, err
-	}
-	ch, err := loader.Load(chartPath)
-	if err != nil {
-		return nil, nil, err
-	}
-
 	valOpts := &values.Options{
 		ValueFiles: []string{},
 		Values:     HelmSetArgs,
@@ -123,6 +101,25 @@ func prepareChartAndValues(settings *cli.EnvSettings, chartName string, embedded
 		valOpts.ValueFiles = append(valOpts.ValueFiles, HelmValuesFile)
 	}
 	vals, err := valOpts.MergeValues(getter.All(settings))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	chartRef := HelmChart
+	if name, ok := strings.CutPrefix(HelmChart, k8sconsts.OdigosHelmRepoName+"/"); ok {
+		chartRef = k8sconsts.OdigosHelmChartsOCIRepo + "/" + name
+	}
+
+	if !registry.IsOCI(chartRef) && strings.Contains(chartRef, "/") {
+		refreshHelmRepo(settings, chartRef)
+		fmt.Println("Refreshed Helm repo", chartRef)
+	}
+
+	chartPath, err := locateChart(settings, chartRef, version, vals)
+	if err != nil {
+		return nil, nil, err
+	}
+	ch, err := loader.Load(chartPath)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -142,37 +139,27 @@ func prepareChartAndValues(settings *cli.EnvSettings, chartName string, embedded
 	return ch, vals, nil
 }
 
-// ensureHelmRepo adds a repo if missing
-func ensureHelmRepo(settings *cli.EnvSettings, name, url string) error {
-	repoFile := settings.RepositoryConfig
-	f, err := repo.LoadFile(repoFile)
-	// Use errors.Is to properly handle wrapped errors from Helm
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+// locateChart downloads chartRef. An OCI chart is pulled with the on-prem token from the values
+// when it is set, otherwise with the credentials saved by `helm registry login`.
+func locateChart(settings *cli.EnvSettings, chartRef, version string, vals map[string]interface{}) (string, error) {
+	opts := []registry.ClientOption{registry.ClientOptCredentialsFile(settings.RegistryConfig)}
+	if token, ok := vals["onPremToken"].(string); ok && token != "" {
+		opts = append(opts, registry.ClientOptBasicAuth(k8sconsts.OdigosRegistryUsername, token))
 	}
-	// check if repo already exists
-	if f != nil {
-		for _, r := range f.Repositories {
-			if r.Name == name {
-				return nil // already present
-			}
-		}
-	} else {
-		f = repo.NewFile()
+	registryClient, err := registry.NewClient(opts...)
+	if err != nil {
+		return "", err
 	}
 
-	// add new repo
-	entry := &repo.Entry{Name: name, URL: url}
-	r, err := repo.NewChartRepository(entry, getter.All(settings))
-	if err != nil {
-		return err
+	// ChartPathOptions has no exported setter for the registry client; Install takes it from its configuration.
+	install := action.NewInstall(&action.Configuration{RegistryClient: registryClient})
+	install.Version = version
+	chartPath, err := install.LocateChart(chartRef, settings)
+	if err != nil && registry.IsOCI(chartRef) {
+		return "", fmt.Errorf("%w\nPass your on-prem token with --set onPremToken=<token>, or log in first: helm registry login %s -u %s",
+			err, k8sconsts.OdigosImagePrefix, k8sconsts.OdigosRegistryUsername)
 	}
-	_, err = r.DownloadIndexFile()
-	if err != nil {
-		return fmt.Errorf("cannot reach repo %s at %s: %w", name, url, err)
-	}
-	f.Update(entry)
-	return f.WriteFile(repoFile, 0644)
+	return chartPath, err
 }
 
 // refreshHelmRepo updates repo index (like `helm repo update`)
@@ -222,4 +209,3 @@ func IsLegacyInstallation(ctx context.Context, client corev1.CoreV1Interface, na
 
 	return false, nil
 }
-

@@ -2,7 +2,7 @@
 #   make -f crc.mk            list targets
 #   make -f crc.mk doctor     check prerequisites
 #   make -f crc.mk start      resume cluster (enables certified-operators catalog)
-#   make -f crc.mk install    latest odigos from the helm cache (VERSION=, TAG=, CHART=./helm/odigos)
+#   make -f crc.mk install    latest odigos chart from registry.odigos.io (VERSION=, TAG=, CHART=./helm/odigos)
 
 PULL_SECRET ?= $(HOME)/pull-secret.txt
 CTX         ?= crc-admin
@@ -14,8 +14,7 @@ OC_BIN   := $(HOME)/.crc/bin/oc/oc
 SSH_KEY  := $(HOME)/.crc/machines/crc/id_ed25519
 SSH_PORT ?= 2222
 
-HELM_REPO     := https://odigos-io.github.io/odigos
-CHART         ?= odigos/odigos
+CHART         ?= oci://registry.odigos.io/charts/odigos
 ODIGOS_NS     ?= odigos-system
 VERSION       ?=
 ODIGLET_IMAGE ?=
@@ -23,8 +22,8 @@ HELM_ARGS     ?=
 
 # A local chart has a placeholder appVersion, so borrow the latest published one.
 ifneq ($(wildcard $(CHART)/Chart.yaml),)
-TAG ?= $(or $(shell helm search repo -r '\vodigos/odigos\v' 2>/dev/null | awk 'NR==2 {print $$3}'), \
-  $(error odigos not in the helm cache, run 'helm repo update odigos' or set TAG=))
+TAG ?= $(or $(shell helm show chart oci://registry.odigos.io/charts/odigos 2>/dev/null | awk '/^appVersion:/ {print $$2}'), \
+  $(error cannot read the latest odigos chart, run 'make -f crc.mk helm-login' or set TAG=))
 endif
 
 # The chart names the odiglet differently once an on-prem secret exists.
@@ -178,9 +177,9 @@ verify-certified-catalog: require-oc ## List CatalogSources and packages from ce
 ##@ Odigos
 
 .PHONY: install
-install: require-crc helm-repo ## Install odigos on OpenShift. Enterprise when ODIGOS_TOKEN is set.
+install: require-crc helm-login ## Install odigos on OpenShift. Enterprise when ODIGOS_TOKEN is set.
 	helm --kube-context $(CTX) upgrade --install odigos $(CHART) \
-	  $(if $(VERSION),--version $(VERSION)) \
+	  $(if $(VERSION),--version $(patsubst v%,%,$(VERSION))) \
 	  -n $(ODIGOS_NS) --create-namespace \
 	  --set openshift.enabled=true \
 	  --set imagePrefix=$(IMAGE_PREFIX) \
@@ -190,9 +189,10 @@ install: require-crc helm-repo ## Install odigos on OpenShift. Enterprise when O
 	  $(HELM_ARGS)
 	$(OC_BIN) --context $(CTX) rollout status ds/odiglet -n $(ODIGOS_NS) --timeout=300s
 
-.PHONY: helm-repo
-helm-repo:
-	@helm repo list 2>/dev/null | grep -q '^odigos\s' || helm repo add odigos $(HELM_REPO)
+.PHONY: helm-login
+helm-login:
+	@test -n "$$ODIGOS_TOKEN" || { echo "Set ODIGOS_TOKEN: the chart is pulled from registry.odigos.io with your on-prem token"; exit 1; }
+	@echo "$$ODIGOS_TOKEN" | helm registry login registry.odigos.io -u odigos --password-stdin
 
 .PHONY: install-local
 install-local: ## Install from ./helm/odigos, images from the latest published release

@@ -17,8 +17,13 @@ const (
 const (
 	DefaultHelmChart          = "odigos/odigos"
 	OdigosHelmRepoName        = "odigos"
-	OdigosHelmRepoURL         = "https://odigos-io.github.io/odigos/"
 	DefaultCentralHelmChart   = "odigos/odigos-central"
 	OdigosCentralHelmRepoName = "odigos-central"
 	DefaultCentralReleaseName = "odigos-central"
+)
+
+// A chart named odigos/<name> is pulled from <OdigosHelmChartsOCIRepo>/<name>.
+const (
+	OdigosHelmChartsOCIRepo = "oci://" + OdigosImagePrefix + "/charts"
+	OdigosRegistryUsername  = "odigos"
 )

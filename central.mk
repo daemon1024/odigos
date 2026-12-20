@@ -360,8 +360,7 @@ ONPREM_TOKEN ?=
 #   make connector-dev-up TAG=dev ONPREM_TOKEN=$$ODIGOS_ONPREM_TOKEN \
 #     MANAGED_COLLECTOR_ENDPOINT=wss://abc123.ngrok.app/v1/opamp
 MANAGED_COLLECTOR_ENDPOINT ?=
-ODIGOS_HELM_REPO ?= https://odigos-io.github.io/odigos/
-ODIGOS_CENTRAL_CHART ?= odigos/odigos-central
+ODIGOS_CENTRAL_CHART ?= oci://registry.odigos.io/charts/odigos-central
 
 .PHONY: ensure-kind
 ensure-kind:
@@ -405,8 +404,7 @@ endif
 connector-release-up: ensure-kind
 	@test -n "$(VERSION)" || { echo "❌ Set VERSION=<released Odigos version>."; exit 1; }
 	@test -n "$(ONPREM_TOKEN)" || { echo "❌ Set ONPREM_TOKEN=<your odigos enterprise token>."; exit 1; }
-	helm repo add odigos $(ODIGOS_HELM_REPO) --force-update
-	helm repo update odigos
+	@echo "$(ONPREM_TOKEN)" | helm registry login registry.odigos.io -u odigos --password-stdin
 	@managed_endpoint="$(MANAGED_COLLECTOR_ENDPOINT)"; \
 		if [ -n "$$managed_endpoint" ]; then \
 			case "$$managed_endpoint" in \
@@ -415,7 +413,7 @@ connector-release-up: ensure-kind
 				*) managed_endpoint="$$managed_endpoint/v1/opamp" ;; \
 			esac; \
 		fi; \
-		helm upgrade --install odigos-central $(ODIGOS_CENTRAL_CHART) --version $(VERSION) -n $(ODIGOS_CENTRAL_NS) --create-namespace \
+		helm upgrade --install odigos-central $(ODIGOS_CENTRAL_CHART) --version $(patsubst v%,%,$(VERSION)) -n $(ODIGOS_CENTRAL_NS) --create-namespace \
 			--set imagePrefix=$(ORG) --set image.tag=$(VERSION) --set onPremToken=$(ONPREM_TOKEN) --set cloudConnectors.enabled=true \
 			--set cloudConnectors.managedCollectors.enabled=$(if $(strip $(MANAGED_COLLECTOR_ENDPOINT)),true,false) \
 			--set-literal cloudConnectors.managedCollectors.externalEndpoint="$$managed_endpoint"
