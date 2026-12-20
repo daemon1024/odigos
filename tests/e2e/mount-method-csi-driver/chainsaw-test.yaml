@@ -1,0 +1,119 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: mount-method-csi-driver
+spec:
+  description: This e2e test runs a multi-apps scenario with the CSI driver mount method
+  skipDelete: true
+  bindings:
+    - name: traceDbNamespace
+      value: traces
+  steps:
+    - name: Install trace DB, simple-demo apps and Odigos
+      try:
+        - apply:
+            file: ../../common/apply/simple-trace-db-deployment.yaml
+        - apply:
+            file: ../../common/apply/install-simple-demo.yaml
+        - script:
+            timeout: 5m
+            content: |
+              ../../../cli/odigos install --ns odigos-test -f ../../common/odigos-values.yaml --set image.tag=$IMAGE_TAG --set onPremToken=$ODIGOS_API_KEY --set instrumentor.mountMethod=k8s-csi-driver --set odiglet.odiglet.privileged=true
+              kubectl label namespace odigos-test odigos.io/system-object="true"
+
+    - name: Add destination
+      try:
+        - script:
+            timeout: 1m
+            content: kubectl wait --for=condition=established --timeout=30s crd/destinations.odigos.io crd/sources.odigos.io
+        - apply:
+            file: ../../common/apply/add-simple-trace-db-destination.yaml
+
+    - name: Instrument apps
+      try:
+        - script:
+            timeout: 2m
+            # Sources are admitted by the instrumentor's source webhook, which must be up to create one.
+            content: kubectl rollout status deployment/odigos-instrumentor -n odigos-test --timeout=2m
+        - apply:
+            file: ../../common/apply/instrument-default-ns.yaml
+
+    - name: Assert everything is ready
+      try:
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/simple-trace-db-running.yaml
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/simple-demo-installed.yaml
+        - script:
+            # Longer than the script's own 4m waits, so a failure prints which check failed.
+            timeout: 5m
+            content: ../../common/verify_odigos_installation.sh odigos-test
+        - script:
+            timeout: 1m
+            content: bash ../../common/assert_config_value.sh -k mountMethod -v k8s-csi-driver
+        - assert:
+            timeout: 1m
+            file: 01-odiglet-ready-with-csi-driver.yaml
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/simple-demo-runtime-detected.yaml
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/pipeline-ready.yaml
+        - script:
+            timeout: 1m
+            content: bash ../../common/wait_for_instrumentation.sh
+        - assert:
+            timeout: 1m
+            file: 02-simple-demo-instrumented-with-csi.yaml
+        - assert:
+            timeout: 1m
+            file: ../../common/assert/simple-demo-ready.yaml
+      catch:
+        - script:
+            content: |
+              echo "=== frontend pods ==="
+              kubectl get pods -n default -l app=frontend -o yaml
+              echo "=== InstrumentationConfig for frontend ==="
+              kubectl get instrumentationconfig -n default deployment-frontend -o yaml
+              echo "=== Instrumentor logs (last 200 lines) ==="
+              kubectl logs -n odigos-test -l app.kubernetes.io/name=odigos-instrumentor --tail=200
+
+    # The first request through a freshly instrumented Java app can't propagate context: its HTTP client
+    # instrumentations load on first use. /rate only reaches currency, so the warm-up does not affect the trace assertions.
+    - name: Warm up Java frontend
+      try:
+        - script:
+            timeout: 1m
+            content: |
+              kubectl delete pod warmup-traffic -n default --ignore-not-found
+              kubectl run warmup-traffic -n default --rm -i --restart=Never --image=curlimages/curl:8.4.0 --command -- \
+                curl -s -o /dev/null "http://frontend:8080/rate/usd-eur"
+
+    - name: Generate traffic
+      try:
+        - apply:
+            file: ../../common/apply/generate-traffic-job.yaml
+        - script:
+            timeout: 1m
+            content: kubectl wait --for=condition=complete job/buybot-job -n default --timeout=45s
+        - delete:
+            file: ../../common/apply/generate-traffic-job.yaml
+
+    - name: Wait for trace
+      try:
+        - script:
+            timeout: 1m
+            content: bash ../../common/simple_trace_db_query_runner.sh --wait ../../common/queries/wait-for-trace.yaml
+      catch:
+        - script:
+            content: |
+              java_pod_name=$(kubectl get pods -n default -o jsonpath="{.items[*].metadata.name}" | tr ' ' '\n' | grep ^frontend)
+              kubectl logs $java_pod_name -n default
+      finally:
+        - script:
+            timeout: 30s
+            # a failing finally operation fails the step, the report should never fail a passing test
+            content: ../../common/simple_trace_db_report.sh || true

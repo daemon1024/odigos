@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app.kubernetes.io/name: odiglet
+  namespace: odigos-test
+spec:
+  # The device plugin only runs with the k8s-virtual-device mount method.
+  (length(containers[?name == 'deviceplugin'])): 0

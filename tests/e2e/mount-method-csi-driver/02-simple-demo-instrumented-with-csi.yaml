@@ -7,15 +7,9 @@ metadata:
     app: frontend
 spec:
   # frontend is Java, instrumented via eBPF - no CSI agent volume.
+  (length(volumes[?csi.driver == 'odigos.csi.driver'])): 0
   containers:
     - name: frontend
-status:
-  containerStatuses:
-    - name: frontend
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -48,13 +42,6 @@ spec:
           name: odigos-agent
           readOnly: true
           subPath: loader
-status:
-  containerStatuses:
-    - name: coupon
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -63,15 +50,10 @@ metadata:
   labels:
     app: inventory
 spec:
+  # inventory is Python, instrumented via eBPF - no CSI agent volume.
+  (length(volumes[?csi.driver == 'odigos.csi.driver'])): 0
   containers:
     - name: inventory
-status:
-  containerStatuses:
-    - name: inventory
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -80,20 +62,10 @@ metadata:
   labels:
     app: membership
 spec:
-  volumes:
-    - (name != null): true
+  # membership is Go, instrumented via eBPF - no CSI agent volume.
+  (length(volumes[?csi.driver == 'odigos.csi.driver'])): 0
   containers:
     - name: membership
-      volumeMounts:
-        - (name != null): true
-          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-status:
-  containerStatuses:
-    - name: membership
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -118,13 +90,6 @@ spec:
           name: odigos-agent
           readOnly: true
           subPath: dotnet
-status:
-  containerStatuses:
-    - name: pricing
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -151,17 +116,6 @@ spec:
           readOnly: true
           subPath: php
     - name: nginx
-status:
-  containerStatuses:
-    - name: currency
-      ready: true
-      restartCount: 0
-      started: true
-    - name: nginx
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -186,13 +140,6 @@ spec:
           name: odigos-agent
           readOnly: true
           subPath: ruby
-status:
-  containerStatuses:
-    - name: geolocation
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running
 ---
 apiVersion: v1
 kind: Pod
@@ -201,17 +148,7 @@ metadata:
   labels:
     app: shipping
 spec:
-  volumes:
-    - (name != null): true
+  # shipping is C++, which has no file-based agent - no CSI agent volume.
+  (length(volumes[?csi.driver == 'odigos.csi.driver'])): 0
   containers:
     - name: shipping
-      volumeMounts:
-        - (name != null): true
-          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-status:
-  containerStatuses:
-    - name: shipping
-      ready: true
-      restartCount: 0
-      started: true
-  phase: Running

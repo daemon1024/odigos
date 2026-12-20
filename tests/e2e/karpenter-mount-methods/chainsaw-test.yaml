@@ -98,7 +98,10 @@ spec:
               bash ../../common/wait_for_instrumentation.sh
         - assert:
             timeout: 2m
-            file: ../mount-method/02-simple-demo-instrumented.yaml
+            file: ../mount-method-init-container/02-simple-demo-instrumented-with-init-container.yaml
+        - assert:
+            timeout: 2m
+            file: ../../common/assert/simple-demo-ready.yaml
 
     - name: '[3 - CSI + Karpenter] Switch to CSI with karpenter.enabled'
       try:
@@ -142,7 +145,10 @@ spec:
               bash ../../common/wait_for_instrumentation.sh
         - assert:
             timeout: 2m
-            file: ../mount-method/04-simple-demo-instrumented-with-csi.yaml
+            file: ../mount-method-csi-driver/02-simple-demo-instrumented-with-csi.yaml
+        - assert:
+            timeout: 2m
+            file: ../../common/assert/simple-demo-ready.yaml
 
 
 

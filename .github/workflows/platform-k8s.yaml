@@ -365,7 +365,9 @@ jobs:
           - jvm-metrics
           - instrumentation-rules
           - helm-chart
-          - mount-method
+          - mount-method-csi-driver
+          - mount-method-host-path
+          - mount-method-init-container
           - non-root
           - control-plane
           - python-ebpf

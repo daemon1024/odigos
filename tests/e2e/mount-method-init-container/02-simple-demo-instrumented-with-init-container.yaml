@@ -1,0 +1,218 @@
+### Simple-demo Pods ###
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: frontend
+spec:
+  # frontend is Java, instrumented via eBPF - no agents init container or volume.
+  (length(initContainers[?name == 'odigos-agents'] || `[]`)): 0
+  (length(volumes[?name == 'odigos-agent'])): 0
+  containers:
+    - name: frontend
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: coupon
+spec:
+  initContainers:
+    - name: odigos-agents
+      command:
+        - sh
+        - -c
+        - cp -r /instrumentations/loader /var/odigos/loader && cp -r /instrumentations/nodejs-ebpf /var/odigos/nodejs-ebpf && cp -r /instrumentations/opentelemetry-node /var/odigos/opentelemetry-node
+      volumeMounts:
+        - name: odigos-agent
+          mountPath: /var/odigos
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+      resources:
+        requests:
+          cpu: 300m
+          memory: 300Mi
+        limits:
+          cpu: 300m
+          memory: 300Mi
+  volumes:
+    - (name != null): true
+    - name: odigos-agent
+      emptyDir: {}
+  containers:
+    - name: coupon
+      volumeMounts:
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        - mountPath: /var/odigos/nodejs-ebpf
+          name: odigos-agent
+          readOnly: true
+          subPath: nodejs-ebpf
+        - mountPath: /var/odigos/opentelemetry-node
+          name: odigos-agent
+          readOnly: true
+          subPath: opentelemetry-node
+        - mountPath: /var/odigos/loader
+          name: odigos-agent
+          readOnly: true
+          subPath: loader
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: inventory
+spec:
+  # inventory is Python, instrumented via eBPF - no agents init container or volume.
+  (length(initContainers[?name == 'odigos-agents'] || `[]`)): 0
+  (length(volumes[?name == 'odigos-agent'])): 0
+  containers:
+    - name: inventory
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: membership
+spec:
+  # membership is Go, instrumented via eBPF - no agents init container or volume.
+  (length(initContainers[?name == 'odigos-agents'] || `[]`)): 0
+  (length(volumes[?name == 'odigos-agent'])): 0
+  containers:
+    - name: membership
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: pricing
+spec:
+  initContainers:
+    - name: odigos-agents
+      command:
+        - sh
+        - -c
+        - cp -r /instrumentations/dotnet /var/odigos/dotnet
+      volumeMounts:
+        - name: odigos-agent
+          mountPath: /var/odigos
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+      resources:
+        requests:
+          cpu: 300m
+          memory: 300Mi
+        limits:
+          cpu: 300m
+          memory: 300Mi
+  volumes:
+    - (name != null): true
+    - name: odigos-agent
+      emptyDir: {}
+  containers:
+    - name: pricing
+      volumeMounts:
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        - mountPath: /var/odigos/dotnet
+          name: odigos-agent
+          readOnly: true
+          subPath: dotnet
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: currency
+spec:
+  initContainers:
+    - name: odigos-agents
+      command:
+        - sh
+        - -c
+        - cp -r /instrumentations/php /var/odigos/php
+      volumeMounts:
+        - name: odigos-agent
+          mountPath: /var/odigos
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+      resources:
+        requests:
+          cpu: 300m
+          memory: 300Mi
+        limits:
+          cpu: 300m
+          memory: 300Mi
+  volumes:
+    - (name != null): true
+    - (name != null): true
+    - name: odigos-agent
+      emptyDir: {}
+  containers:
+    - name: currency
+      volumeMounts:
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        - mountPath: /var/odigos/php
+          name: odigos-agent
+          readOnly: true
+          subPath: php
+    - name: nginx
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: geolocation
+spec:
+  initContainers:
+    - name: odigos-agents
+      command:
+        - sh
+        - -c
+        - cp -r /instrumentations/ruby /var/odigos/ruby
+      volumeMounts:
+        - name: odigos-agent
+          mountPath: /var/odigos
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+      resources:
+        requests:
+          cpu: 300m
+          memory: 300Mi
+        limits:
+          cpu: 300m
+          memory: 300Mi
+  volumes:
+    - (name != null): true
+    - name: odigos-agent
+      emptyDir: {}
+  containers:
+    - name: geolocation
+      volumeMounts:
+        - (name != null): true
+          mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        - mountPath: /var/odigos/ruby
+          name: odigos-agent
+          readOnly: true
+          subPath: ruby
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  namespace: default
+  labels:
+    app: shipping
+spec:
+  # shipping is C++, which has no file-based agent - no agents init container or volume.
+  (length(initContainers[?name == 'odigos-agents'] || `[]`)): 0
+  (length(volumes[?name == 'odigos-agent'])): 0
+  containers:
+    - name: shipping

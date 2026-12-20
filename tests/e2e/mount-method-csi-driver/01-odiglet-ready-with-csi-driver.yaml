@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  labels:
+    app.kubernetes.io/name: odiglet
+  namespace: odigos-test
+spec:
+  # With k8s-csi-driver, odiglet runs the CSI driver that mounts the agent files into pods. It requires privileged mode.
+  (containers[?name == 'odiglet']):
+    - securityContext:
+        privileged: true
+  (containers[?name == 'csi-driver']):
+    - (contains(image, 'odiglet')): true
+      securityContext:
+        privileged: true
+  # The device plugin only runs with the k8s-virtual-device mount method.
+  (length(containers[?name == 'deviceplugin'])): 0
