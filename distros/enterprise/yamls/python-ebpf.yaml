@@ -32,7 +32,9 @@ spec:
   traces:
     # A code attributes rule makes a client, producer or internal span record the app's own call site
     # (code.filepath, code.lineno, code.column, code.function, code.namespace) and its stack as
-    # code.stacktrace, read in the kernel at the span's start. Server and consumer spans record none.
+    # code.stacktrace, read in the kernel at the span's start. A Flask or Starlette/FastAPI server span
+    # records its view's (code.filepath, code.lineno, code.function, code.namespace), and every server
+    # span its stack.
     codeAttributes:
       supported: true
     # python-ebpf decides head sampling in the kernel at each trace's root, matching match-all,
