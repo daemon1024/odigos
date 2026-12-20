@@ -313,7 +313,7 @@ jobs:
 
       # Release PRs (from a pre-releases/* or patch-release/* branch into releases/*) also run
       # important-customers, once per customer, and karpenter-mount-methods on the default version.
-      - name: Resolve release-only tests
+      - name: Resolve extra e2e tests
         id: release-tests
         env:
           RUN_RELEASE_TESTS: ${{ (startsWith(github.head_ref, 'pre-releases/') || startsWith(github.head_ref, 'patch-release/')) && startsWith(github.base_ref, 'releases/') }}
@@ -322,7 +322,8 @@ jobs:
             {"kube-version": "1.32", "test": "important-customers", "customer": "kratos"},
             {"kube-version": "1.32", "test": "karpenter-mount-methods"}]
         run: |
-          tests='[]'
+          # Every run also runs the source test on 1.21.12, 1.29 and 1.37; a version that already runs the full suite isn't duplicated.
+          tests='[{"kube-version": "1.21.12", "test": "source"}, {"kube-version": "1.29", "test": "source"}, {"kube-version": "1.37", "test": "source"}]'
           if [[ "$RUN_RELEASE_TESTS" == true ]]; then
             tests=$RELEASE_TESTS
           fi
