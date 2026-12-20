@@ -86,17 +86,16 @@ The 2850 components are the SBOM contents — inspect them with
 ## Signing identities
 
 Each artifact is signed by its own release workflow — never verify with a broad
-pattern like `.*odigos-io.*`. The canonical list of identities and the version each
-artifact is signed from lives in
-[`SIGNING.md`](https://github.com/odigos-io/ci-core/blob/main/SIGNING.md).
+pattern like `.*odigos-io.*`. The table lists each artifact's identity and the first
+version signed.
 
-| Artifact | Release identity (regexp) |
-| --- | --- |
-| Component images (`odigos-*`) | `^https://github\.com/odigos-io/odigos/\.github/workflows/publish-modules\.yml@refs/tags/v.*$` |
-| CLI image + `odigos-victoria-metrics` + `odigos-cache` + `odigos-litellm` | `^https://github\.com/odigos-io/odigos/\.github/workflows/release\.yml@refs/heads/main$` |
-| Enterprise images (`odigos-enterprise-*`) | `^https://github\.com/odigos-io/odigos-enterprise/\.github/workflows/release-images\.yml@refs/(tags/.*\|heads/.*)$` |
-| `odigos-cli-offsets` | `^https://github\.com/odigos-io/enterprise-go-instrumentation/\.github/workflows/offsets-push\.yml@refs/heads/.*$` |
-| `odigos-vmagent-instrumentations` | `^https://github\.com/odigos-io/vm-agent/\.github/workflows/publish-agents\.yml@refs/(heads/.*\|tags/agents/.*)$` |
+| Artifact | Release identity (regexp) | Signed since |
+| --- | --- | --- |
+| Component images (`odigos-*`) | `^https://github\.com/odigos-io/odigos/\.github/workflows/publish-modules\.yml@refs/tags/v.*$` | v1.30.0 |
+| CLI image + `odigos-victoria-metrics` + `odigos-cache` + `odigos-litellm` | `^https://github\.com/odigos-io/odigos/\.github/workflows/release\.yml@refs/heads/main$` | v1.30.0 (`odigos-cache` and `odigos-litellm`: every release) |
+| Enterprise images (`odigos-enterprise-*`) | `^https://github\.com/odigos-io/odigos-enterprise/\.github/workflows/release-images\.yml@refs/(tags/.*\|heads/.*)$` | Releases after 2026-08-17 |
+| `odigos-cli-offsets` | `^https://github\.com/odigos-io/enterprise-go-instrumentation/\.github/workflows/offsets-push\.yml@refs/heads/.*$` | v1.34.3, on the `:latest` and `:<version>-<sha>` tags |
+| `odigos-vmagent-instrumentations` | `^https://github\.com/odigos-io/vm-agent/\.github/workflows/publish-agents\.yml@refs/(heads/.*\|tags/agents/.*)$` | Releases after 2026-08-12 |
 
 To also cover retroactively signed history, combine the release identity with the
 backfill identity in one pattern, as the commands above do:
@@ -113,7 +112,7 @@ Two more certificate details are expected and legitimate:
 ## Attestable images
 
 Every image below is signed and carries a CycloneDX SBOM attestation, from the
-version listed in [`SIGNING.md`](https://github.com/odigos-io/ci-core/blob/main/SIGNING.md):
+version in the *Signed since* column above:
 
 - **Odigos platform**: `odigos-instrumentor`,
   `odigos-collector`, `odigos-odiglet`, `odigos-ui`, `odigos-agents`,
