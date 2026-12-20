@@ -39,9 +39,12 @@ type ExporterSettings struct {
 	Retry *common.RetryOnFailure `json:"retry,omitempty" yaml:"retry,omitempty"`
 }
 
+// Cross-field rules are checked by ValidateExporterSettingsValues, not with CEL
+// (+kubebuilder:validation:XValidation): the API server of Kubernetes 1.21 and 1.22, which Odigos
+// supports, rejects a CRD with x-kubernetes-validations.
+
 // Sizer sizes the sending queue and its batches in one unit: items or MiB. Exactly one is set.
 // +kubebuilder:object:generate=true
-// +kubebuilder:validation:XValidation:rule="has(self.byMiB) != has(self.byItems)",message="set exactly one of byMiB or byItems"
 type Sizer struct {
 	// ByMiB counts memory: the most direct bound on the collector's memory, but measuring it costs
 	// the collector extra CPU on every export.
@@ -56,8 +59,6 @@ type Sizer struct {
 // SizerItems sizes the queue and its batches in items. The limits are also in
 // ExporterSettingsLimits.
 // +kubebuilder:object:generate=true
-// +kubebuilder:validation:XValidation:rule="!has(self.batchSizeMinItems) || !has(self.batchSizeMaxItems) || self.batchSizeMaxItems >= self.batchSizeMinItems",message="batchSizeMaxItems must be at least batchSizeMinItems"
-// +kubebuilder:validation:XValidation:rule="!has(self.batchSizeMinItems) || !has(self.queueSizeItems) || self.batchSizeMinItems <= self.queueSizeItems",message="batchSizeMinItems must be at most queueSizeItems"
 type SizerItems struct {
 	// QueueSizeItems is the most items the sending queue holds. When it is full, new data is
 	// dropped.
@@ -83,8 +84,6 @@ type SizerItems struct {
 // SizerMiB sizes the queue and its batches in MiB. The limits are also in
 // ExporterSettingsLimits.
 // +kubebuilder:object:generate=true
-// +kubebuilder:validation:XValidation:rule="!has(self.batchSizeMinMiB) || !has(self.batchSizeMaxMiB) || self.batchSizeMaxMiB >= self.batchSizeMinMiB",message="batchSizeMaxMiB must be at least batchSizeMinMiB"
-// +kubebuilder:validation:XValidation:rule="!has(self.batchSizeMinMiB) || !has(self.queueSizeMiB) || self.batchSizeMinMiB <= self.queueSizeMiB",message="batchSizeMinMiB must be at most queueSizeMiB"
 type SizerMiB struct {
 	// QueueSizeMiB is the most memory the sending queue holds. When it is full, new data is
 	// dropped.
@@ -116,8 +115,8 @@ const (
 )
 
 // Sizes returns the unit and the sizes the sizer sets, 0 for those it leaves unset. A nil
-// sizer, or one with neither block, counts items. With both blocks set (which the CRD rejects),
-// byMiB wins; ExporterSettings validation reports it.
+// sizer, or one with neither block, counts items. With both blocks set, byMiB wins;
+// ExporterSettings validation reports it.
 func (s *Sizer) Sizes() (unit SizerUnit, queue, batchMin, batchMax int) {
 	switch {
 	case s == nil:

@@ -253,6 +253,8 @@ func TestExporterSettingsBatch(t *testing.T) {
 		{"min within an items queue", ExporterSettings{Sizer: byItems(10000, 5000, 0)}, ""},
 		{"min over an items queue", ExporterSettings{Sizer: byItems(1000, 5000, 0)}, "byItems.batchSizeMinItems (5000) must be at most exporterSettings.sizer.byItems.queueSizeItems (1000)"},
 		{"MiB batch in a MiB queue", ExporterSettings{Sizer: byMiB(64, 4, 0)}, ""},
+		{"min over a MiB queue", ExporterSettings{Sizer: byMiB(2, 4, 0)}, "byMiB.batchSizeMinMiB (4) must be at most exporterSettings.sizer.byMiB.queueSizeMiB (2)"},
+		{"MiB max below min", ExporterSettings{Sizer: byMiB(0, 8, 4)}, "byMiB.batchSizeMaxMiB (4) must be at least exporterSettings.sizer.byMiB.batchSizeMinMiB (8)"},
 		{"default min in a MiB queue", ExporterSettings{Sizer: byMiB(1, 0, 0), FlushTimeout: "1s"}, ""},
 		{"flush too short", ExporterSettings{FlushTimeout: "5ms"}, "flushTimeout must be between 10ms and 1m0s"},
 		{"flush too long", ExporterSettings{FlushTimeout: "2m"}, "flushTimeout must be between"},

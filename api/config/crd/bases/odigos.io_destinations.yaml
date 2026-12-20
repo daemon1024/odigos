@@ -123,13 +123,6 @@ spec:
                             minimum: 1
                             type: integer
                         type: object
-                        x-kubernetes-validations:
-                        - message: batchSizeMaxItems must be at least batchSizeMinItems
-                          rule: '!has(self.batchSizeMinItems) || !has(self.batchSizeMaxItems)
-                            || self.batchSizeMaxItems >= self.batchSizeMinItems'
-                        - message: batchSizeMinItems must be at most queueSizeItems
-                          rule: '!has(self.batchSizeMinItems) || !has(self.queueSizeItems)
-                            || self.batchSizeMinItems <= self.queueSizeItems'
                       byMiB:
                         description: |-
                           ByMiB counts memory: the most direct bound on the collector's memory, but measuring it costs
@@ -156,17 +149,7 @@ spec:
                             minimum: 1
                             type: integer
                         type: object
-                        x-kubernetes-validations:
-                        - message: batchSizeMaxMiB must be at least batchSizeMinMiB
-                          rule: '!has(self.batchSizeMinMiB) || !has(self.batchSizeMaxMiB)
-                            || self.batchSizeMaxMiB >= self.batchSizeMinMiB'
-                        - message: batchSizeMinMiB must be at most queueSizeMiB
-                          rule: '!has(self.batchSizeMinMiB) || !has(self.queueSizeMiB)
-                            || self.batchSizeMinMiB <= self.queueSizeMiB'
                     type: object
-                    x-kubernetes-validations:
-                    - message: set exactly one of byMiB or byItems
-                      rule: has(self.byMiB) != has(self.byItems)
                 type: object
               metricsSettings:
                 description: |-
