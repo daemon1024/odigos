@@ -15,7 +15,7 @@ import (
 const CaseLatencyBreakdown = "latency_breakdown"
 
 // latencyRevision changes with what latencyBlock concludes from a request.
-const latencyRevision = "block=latency/1"
+const latencyRevision = "block=latency/2"
 
 // maxLatencyReasons is how many holders of time an answer lists.
 const maxLatencyReasons = 3
@@ -62,6 +62,9 @@ func (latencyBlock) Analyze(req interrogation.Request) (*interrogation.Reply, bo
 	share := int(math.Round(top.ms / tm.AvgMs * 100))
 	reply.Certainty = min(max(share, 0), 100)
 	reply.Done = len(candidates) == 0
+	if reply.Done {
+		reply.EndReason = endReason(req, under)
+	}
 	where := top.where(reply.Done, len(under) > 0)
 	if reply.Done {
 		reply.Summary = fmt.Sprintf("%s averages %s ms per request; %d%% of it (%s ms) is %s.", name, ms(tm.AvgMs), share, ms(top.ms), where)

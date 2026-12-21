@@ -21,8 +21,8 @@ import (
 var replySchemaJSON []byte
 
 // Reply is the model's reply: the probes it recommends and the answer to the
-// question. No field is a pointer or omitted when empty, so the strict JSON
-// schema requires every one.
+// question. No field the model writes is a pointer or omitted when empty, so
+// the strict JSON schema requires every one.
 type Reply struct {
 	apschema.AnalysisResponse
 	// Summary and Reasons come before Answer so that the model writes them
@@ -35,6 +35,12 @@ type Reply struct {
 	// it.
 	Certainty int  `json:"certainty" jsonschema:"required,minimum=0,maximum=100"`
 	Done      bool `json:"done" jsonschema:"required"`
+	// EndReason is the reason a done block gives for ending the run other
+	// than done, such as the limit that stopped it with functions left to
+	// probe. Only a block writes it, so it is left out of the model's schema,
+	// and record ignores it on a model's reply. It keeps a JSON name because a
+	// block's reply reaches record as JSON.
+	EndReason EndReason `json:"end_reason,omitempty" jsonschema:"-"`
 }
 
 // ReplyReason is a reason of the answer as the model gives it: the functions

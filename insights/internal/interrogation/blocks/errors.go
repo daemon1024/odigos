@@ -15,7 +15,7 @@ import (
 const CaseErrorBreakdown = "error_breakdown"
 
 // errorRevision changes with what errorBlock concludes from a request.
-const errorRevision = "block=errors/1"
+const errorRevision = "block=errors/2"
 
 // maxErrorReasons is how many failing functions an answer lists.
 const maxErrorReasons = 3
@@ -70,6 +70,9 @@ func (errorBlock) Analyze(req interrogation.Request) (*interrogation.Reply, bool
 	}
 
 	reply.Done = len(candidates) == 0
+	if reply.Done {
+		reply.EndReason = endReason(req, under)
+	}
 	rate := fmt.Sprintf("%d%% of %s's requests fail (%d of %d)", percent(tm.Errors, tm.Requests), name, tm.Errors, tm.Requests)
 	where := top.where(reply.Done, len(under) > 0)
 	if reply.Done {

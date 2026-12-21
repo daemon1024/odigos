@@ -135,6 +135,16 @@ func isFramework(target string) bool {
 	return slices.ContainsFunc(frameworkPrefixes, func(p string) bool { return strings.HasPrefix(target, p) })
 }
 
+// endReason is why a block that proposes no probe ends the run: empty, which
+// is done, when nothing under the holder is left to probe, else the limit
+// that made the round final.
+func endReason(req interrogation.Request, under []candidate) interrogation.EndReason {
+	if len(under) == 0 {
+		return ""
+	}
+	return req.FinalReason
+}
+
 // unprobedUnder lists the nearest functions of the workload's own code under
 // the holder that have no probe: below a probed function, or for the entry
 // below the functions nothing in the graph calls. Framework functions on the

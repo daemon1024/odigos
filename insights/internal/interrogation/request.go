@@ -19,13 +19,17 @@ const (
 
 // Request is the model's user message for one round.
 type Request struct {
-	SchemaVersion     string               `json:"schemaVersion"`
-	Question          string               `json:"question"`
-	Goal              string               `json:"goal"`
-	Focus             []string             `json:"focus"`
-	Round             int                  `json:"round"`
-	MaxRounds         int                  `json:"maxRounds"`
-	Final             bool                 `json:"final"`
+	SchemaVersion string   `json:"schemaVersion"`
+	Question      string   `json:"question"`
+	Goal          string   `json:"goal"`
+	Focus         []string `json:"focus"`
+	Round         int      `json:"round"`
+	MaxRounds     int      `json:"maxRounds"`
+	Final         bool     `json:"final"`
+	// FinalReason is the limit that made the round final, empty when none
+	// did: a run that may add no probe has no limit to reach. Only a block
+	// reads it; the model is not sent it.
+	FinalReason       EndReason            `json:"-"`
 	ProbeBudget       int                  `json:"probeBudget"`
 	AddedProbes       []AddedProbe         `json:"addedProbes"`
 	PreviousAnswer    string               `json:"previousAnswer"`

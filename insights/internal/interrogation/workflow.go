@@ -320,6 +320,7 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		req := buildRequest(st, txs, probes)
 		if st.Case != "" {
 			if b := blockFor(dp.Cases, st.Case); b != nil {
+				req.FinalReason = finalReason(st, st.Round, st.ModelCalls+1, dp.MaxModelCalls)
 				reply, answered, err := b.Analyze(req)
 				if err != nil {
 					return nil, err
@@ -400,7 +401,11 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 			evs = slices.Insert(evs, 0, modelCalled(st, u, OutcomeOK, "", t))
 		}
 		if reply.Done {
-			st.end(EndDone, "")
+			reason := EndDone
+			if st.Case != "" && reply.EndReason != "" {
+				reason = reply.EndReason
+			}
+			st.end(reason, "")
 			return emit(ctx, st, t, StepConclude, StepConclude, evs...), nil
 		}
 		// What needs no lookup is denied here. Everything else is decided by

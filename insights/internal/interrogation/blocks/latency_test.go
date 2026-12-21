@@ -49,6 +49,7 @@ func TestLatencyBlock(t *testing.T) {
 		edit      func(*interrogation.Request)
 		probe     string
 		done      bool
+		endReason interrogation.EndReason
 		certainty int
 		summary   string
 	}{
@@ -74,6 +75,16 @@ func TestLatencyBlock(t *testing.T) {
 			summary:   "70% of it (70 ms) is in " + findFn + " itself",
 		},
 		{
+			name: "a final round with nothing left to probe is done, whatever made it final",
+			req:  latencyRequest(5, site(submitFn, 5), site(validateFn, 20), site(findFn, 70)),
+			edit: func(r *interrogation.Request) {
+				r.Final, r.FinalReason = true, interrogation.EndProbeBudget
+			},
+			done:      true,
+			certainty: 70,
+			summary:   "70% of it (70 ms) is in " + findFn + " itself",
+		},
+		{
 			name:      "time no probe span holds is in other spans",
 			req:       latencyRequest(5, site(submitFn, 5), site(validateFn, 10), site(findFn, 20)),
 			done:      true,
@@ -81,10 +92,11 @@ func TestLatencyBlock(t *testing.T) {
 			summary:   "in spans that are not function probes",
 		},
 		{
-			name:      "the final round adds no probe",
+			name:      "the final round adds no probe and ends with the limit that made it final",
 			req:       latencyRequest(5, site(submitFn, 95)),
-			edit:      func(r *interrogation.Request) { r.Final = true },
+			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndProbeBudget },
 			done:      true,
+			endReason: interrogation.EndProbeBudget,
 			certainty: 95,
 			summary:   "or functions it calls that have no probe",
 		},
@@ -133,6 +145,9 @@ func TestLatencyBlock(t *testing.T) {
 			if reply.Done != tt.done || reply.Certainty != tt.certainty || !strings.Contains(reply.Summary, tt.summary) {
 				t.Errorf("done %v, certainty %d, summary %q; want %v, %d and a summary with %q",
 					reply.Done, reply.Certainty, reply.Summary, tt.done, tt.certainty, tt.summary)
+			}
+			if reply.EndReason != tt.endReason {
+				t.Errorf("end reason %q, want %q", reply.EndReason, tt.endReason)
 			}
 		})
 	}

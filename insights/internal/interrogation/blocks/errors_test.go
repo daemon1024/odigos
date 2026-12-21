@@ -29,6 +29,7 @@ func TestErrorBlock(t *testing.T) {
 		unanswered bool
 		probe      string
 		done       bool
+		endReason  interrogation.EndReason
 		certainty  int
 		summary    string
 	}{
@@ -85,10 +86,11 @@ func TestErrorBlock(t *testing.T) {
 			summary:   "in " + submitFn + " itself",
 		},
 		{
-			name:      "the final round adds no probe",
+			name:      "the final round adds no probe and ends with the limit that made it final",
 			req:       errorRequest(12, failing(submitFn, 12)),
-			edit:      func(r *interrogation.Request) { r.Final = true },
+			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndProbeBudget },
 			done:      true,
+			endReason: interrogation.EndProbeBudget,
 			certainty: 100,
 			summary:   "or functions it calls that have no probe",
 		},
@@ -126,6 +128,9 @@ func TestErrorBlock(t *testing.T) {
 			if reply.Done != tt.done || reply.Certainty != tt.certainty || !strings.Contains(reply.Summary, tt.summary) {
 				t.Errorf("done %v, certainty %d, summary %q; want %v, %d and a summary with %q",
 					reply.Done, reply.Certainty, reply.Summary, tt.done, tt.certainty, tt.summary)
+			}
+			if reply.EndReason != tt.endReason {
+				t.Errorf("end reason %q, want %q", reply.EndReason, tt.endReason)
 			}
 			for _, r := range reply.Reasons {
 				if r.Basis != "measured" || len(r.TransactionIDs) != 1 || r.TransactionIDs[0] != "8841" {

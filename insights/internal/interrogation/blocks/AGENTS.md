@@ -28,7 +28,8 @@ The `Block` and `Case` types live in the parent `interrogation` package. This pa
 - **Bump the revision constant when a change would give a different reply for the same request.** It is stored on the run and its probe rows, as the model's revision is.
 - **A block stays inside the limits the model is held to:** `req.ProbeBudget`, `apschema.MaxPerCategory`, and no new probes when `req.Final` is set.
 - **A block never asks for a probe that exists.** Use `probedTargets`.
-- **`reply.Done` is true only when the block has nothing left to probe.** Its `Answer` is set then and not before.
+- **`reply.Done` is true when the block proposes no probe.** Its `Answer` is set then and not before.
+- **A done block says why when it is not done.** With functions still left to probe, it sets `reply.EndReason` to `req.FinalReason`, the limit that made the round final; use `endReason`. The run ends with that reason instead of `done`. A new reason must also be added to `terminalStatus` in the parent package, or the run ends `failed`.
 
 ## Higher-order blocks
 

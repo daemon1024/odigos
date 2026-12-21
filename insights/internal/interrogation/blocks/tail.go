@@ -13,7 +13,7 @@ import (
 const CaseTailLatency = "tail_latency"
 
 // tailRevision changes with what tailBlock concludes from a request.
-const tailRevision = "block=tail/1"
+const tailRevision = "block=tail/2"
 
 // maxTailReasons is how many functions with a tail an answer lists.
 const maxTailReasons = 3
@@ -83,6 +83,9 @@ func (tailBlock) Analyze(req interrogation.Request) (*interrogation.Reply, bool,
 	}
 
 	reply.Done = len(candidates) == 0
+	if reply.Done {
+		reply.EndReason = endReason(req, under)
+	}
 	where := top.where(reply.Done, len(under) > 0)
 	if reply.Done {
 		reply.Summary = fmt.Sprintf("%s; the largest tail is %s.", spread, where)

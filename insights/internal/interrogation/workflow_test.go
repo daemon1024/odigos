@@ -1182,6 +1182,34 @@ func TestRun_StartedWithCase(t *testing.T) {
 	}
 }
 
+// A block is told the limit that made its round final, and the run ends with
+// the reason the block gives instead of done.
+func TestRun_BlockEndReason(t *testing.T) {
+	h := newHarness(t, withRequest(func(r *repo.InterrogationRequest) {
+		r.Case = testCase
+		r.Changes.CustomInstrumentation = &repo.InterrogationProbeChanges{MaxProbes: 1}
+	}))
+	h.block.replies = []*Reply{
+		blockReply(recommend("com.claims.PolicyRepository", "find")),
+		blockReply(func(r *Reply) { done(70)(r); r.EndReason = EndProbeBudget }),
+	}
+
+	st := h.run()
+	h.checkEnded(st, StatusCompleted, EndProbeBudget)
+	if len(h.block.requests) != 2 || h.block.requests[0].FinalReason != "" || h.block.requests[1].FinalReason != EndProbeBudget {
+		t.Errorf("block requests %+v, want the second final for the probe budget", h.block.requests)
+	}
+}
+
+// A model cannot choose how its run ends: a done reply ends it as done.
+func TestRun_ModelEndReasonIgnored(t *testing.T) {
+	h := newHarness(t)
+	h.reply(replyJSON(t, func(r *Reply) { done(70)(r); r.EndReason = EndProbeBudget }))
+
+	st := h.run()
+	h.checkEnded(st, StatusCompleted, EndDone)
+}
+
 // A run that picks the slowest transactions has no timings before its scope
 // is stored, so it picks the largest call graphs, and its first evidence event
 // names that rule.

@@ -29,6 +29,7 @@ func TestTailBlock(t *testing.T) {
 		unanswered bool
 		probe      string
 		done       bool
+		endReason  interrogation.EndReason
 		certainty  int
 		summary    string
 	}{
@@ -71,10 +72,11 @@ func TestTailBlock(t *testing.T) {
 			},
 		},
 		{
-			name:      "the final round adds no probe",
+			name:      "the final round adds no probe and ends with the limit that made it final",
 			req:       tailRequest(spread(submitFn, 90, 850)),
-			edit:      func(r *interrogation.Request) { r.Final = true },
+			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndProbeBudget },
 			done:      true,
+			endReason: interrogation.EndProbeBudget,
 			certainty: 95,
 			summary:   "or functions it calls that have no probe",
 		},
@@ -128,6 +130,9 @@ func TestTailBlock(t *testing.T) {
 			if reply.Done != tt.done || reply.Certainty != tt.certainty || !strings.Contains(reply.Summary, tt.summary) {
 				t.Errorf("done %v, certainty %d, summary %q; want %v, %d and a summary with %q",
 					reply.Done, reply.Certainty, reply.Summary, tt.done, tt.certainty, tt.summary)
+			}
+			if reply.EndReason != tt.endReason {
+				t.Errorf("end reason %q, want %q", reply.EndReason, tt.endReason)
 			}
 			if wantCaveat := tt.done && !tt.unanswered; (reply.Answer == tailCaveat) != wantCaveat {
 				t.Errorf("answer %q, want the caveat only on a finished answer", reply.Answer)
