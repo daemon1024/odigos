@@ -76,7 +76,8 @@ spec:
                       Retry sets how failed exports are retried. Retries are on unless enabled is false. Limits:
                       initialInterval 100ms-5m, maxInterval 1s-10m (at least initialInterval), maxElapsedTime
                       10s-24h (at least maxInterval) or 0s to retry until the data is sent or dropped,
-                      multiplier 1-10.
+                      multiplier 1-10. An unset setting keeps the collector's own default - initialInterval 5s,
+                      maxInterval 30s, maxElapsedTime 5m - and a default counts towards the "at least" rules too.
                     properties:
                       enabled:
                         type: boolean

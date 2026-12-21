@@ -50,6 +50,15 @@ func sizerField(size string, unit SizerUnit) string {
 // very small batch, so set batchSizeMinMiB when batching by MiB.
 const defaultBatchMinSizeItems = 8192
 
+// The collector's retry_on_failure durations when unset, from configretry.NewDefaultBackOffConfig.
+// Odigos writes nothing for a setting the destination leaves unset, so the collector fills the key
+// in with these and then compares them against the ones it was given.
+const (
+	defaultRetryInitialInterval = 5 * time.Second
+	defaultRetryMaxInterval     = 30 * time.Second
+	defaultRetryMaxElapsedTime  = 5 * time.Minute
+)
+
 // destinationRetry is the part of a destination's retry that changes something: retries are on
 // by default, so enabled is kept only when false. It is nil when nothing changes.
 func destinationRetry(r *common.RetryOnFailure) *common.RetryOnFailure {
@@ -220,6 +229,17 @@ func validateBatch(flushTimeout string, unit SizerUnit, queue, batchMin, batchMa
 	return nil
 }
 
+// effectiveRetry is the value the collector resolves a retry duration to, and how to name it in an
+// error: the destination's own value, or the collector's default when it set none. As in the
+// checks above, name is the full path for the setting an error is about and the short name for the
+// one it is compared against.
+func effectiveRetry(name, collectorKey, value string, parsed, def time.Duration) (time.Duration, string) {
+	if value == "" {
+		return def, fmt.Sprintf("the collector's default %s (%s)", collectorKey, def)
+	}
+	return parsed, fmt.Sprintf("%s (%s)", name, value)
+}
+
 // validateRetry checks the retry durations, their order and the multiplier.
 func validateRetry(r *common.RetryOnFailure) error {
 	if r == nil {
@@ -249,8 +269,21 @@ func validateRetry(r *common.RetryOnFailure) error {
 	if initial > 0 && maxInterval > 0 && maxInterval < initial {
 		return fmt.Errorf("exporterSettings.retry.maxInterval (%s) must be at least initialInterval (%s)", r.MaxInterval, r.InitialInterval)
 	}
-	if maxElapsed > 0 && maxInterval > 0 && maxElapsed < maxInterval {
-		return fmt.Errorf("exporterSettings.retry.maxElapsedTime (%s) must be at least maxInterval (%s)", r.MaxElapsedTime, r.MaxInterval)
+	// The collector rejects a max_elapsed_time below either initial_interval or max_interval, and
+	// it compares the values it resolved, so a setting the destination left unset is compared as
+	// the collector's default for it. Anything it rejects fails the whole shared collector config,
+	// taking every other destination down with it.
+	initialEff, initialName := effectiveRetry("initialInterval", "initial_interval", r.InitialInterval, initial, defaultRetryInitialInterval)
+	maxIntervalEff, maxIntervalName := effectiveRetry("maxInterval", "max_interval", r.MaxInterval, maxInterval, defaultRetryMaxInterval)
+	maxElapsedEff, maxElapsedName := effectiveRetry("exporterSettings.retry.maxElapsedTime", "max_elapsed_time", r.MaxElapsedTime, maxElapsed, defaultRetryMaxElapsedTime)
+	// 0 is "retry until the data is sent or dropped from the queue", which the collector exempts.
+	if maxElapsedEff > 0 {
+		if maxElapsedEff < initialEff {
+			return fmt.Errorf("%s must be at least %s", maxElapsedName, initialName)
+		}
+		if maxElapsedEff < maxIntervalEff {
+			return fmt.Errorf("%s must be at least %s", maxElapsedName, maxIntervalName)
+		}
 	}
 	if m := r.Multiplier; m != 0 && (m < limits.RetryMultiplier.Min || m > limits.RetryMultiplier.Max) {
 		return fmt.Errorf("exporterSettings.retry.multiplier must be between %g and %g, got %g", limits.RetryMultiplier.Min, limits.RetryMultiplier.Max, m)
