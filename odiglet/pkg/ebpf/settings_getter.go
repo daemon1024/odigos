@@ -193,16 +193,16 @@ func getResourceAttributes(kd *K8sProcessDetails) ([]attribute.KeyValue, error) 
 			attrs = append(attrs, semconv.ProcessExecutablePath(pe.ExecDetails.ExePath))
 		}
 
-		if pe.ExecDetails.CmdLine != "" {
-			cmdLine := pe.ExecDetails.CmdLine
-			// we're getting the command line with space as a separator,
-			// original from the /proc filesystem it has a null byte as a separator
-			// TODO: we should probably change the runtime detector to return the cmdline as a string slice
-			// once we do that, we can add the command args resource as well
-			parts := strings.Split(cmdLine, " ")
-			if len(parts) > 0 {
-				attrs = append(attrs, semconv.ProcessCommand(parts[0]))
-			}
+		// /proc/<pid>/cmdline separates arguments with NUL bytes. Prefer that
+		// delimiter so an argv[0] containing spaces is preserved and arguments
+		// never become part of process.command. Some detectors supply a
+		// space-separated command line instead; retain the existing fallback.
+		command, _, nulDelimited := strings.Cut(pe.ExecDetails.CmdLine, "\x00")
+		if !nulDelimited {
+			command, _, _ = strings.Cut(command, " ")
+		}
+		if command != "" {
+			attrs = append(attrs, semconv.ProcessCommand(command))
 		}
 	}
 

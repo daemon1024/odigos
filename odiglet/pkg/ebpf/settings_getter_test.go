@@ -92,3 +92,47 @@ func TestAppendContainerImageTag(t *testing.T) {
 		t.Fatalf("unknown container should add no tag, got %v", got)
 	}
 }
+
+func TestGetResourceAttributesProcessCommand(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		cmdline string
+		want    string
+	}{
+		{name: "raw proc cmdline", cmdline: "java\x00-Dexample.option=redacted-fixture\x00-jar\x00app.jar\x00", want: "java"},
+		{name: "raw argv0 with spaces", cmdline: "/opt/java runtime/bin/java\x00-jar\x00app.jar\x00", want: "/opt/java runtime/bin/java"},
+		{name: "legacy space-separated cmdline", cmdline: "java -jar app.jar", want: "java"},
+		{name: "command only", cmdline: "java", want: "java"},
+		{name: "empty argv0", cmdline: "\x00-Dexample.option=redacted-fixture\x00"},
+		{name: "empty cmdline"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			kd := &K8sProcessDetails{
+				Pod: &corev1.Pod{},
+				Pw:  &k8sconsts.PodWorkload{},
+				ProcEvent: detector.ProcessEvent{
+					ExecDetails: &detector.ExecDetails{CmdLine: tt.cmdline},
+				},
+			}
+			attrs, err := getResourceAttributes(kd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var commands []string
+			for _, attr := range attrs {
+				if attr.Key == semconv.ProcessCommandKey {
+					commands = append(commands, attr.Value.AsString())
+				}
+			}
+			if tt.want == "" {
+				if len(commands) != 0 {
+					t.Fatalf("expected no process.command attribute, got %q", commands)
+				}
+				return
+			}
+			if len(commands) != 1 || commands[0] != tt.want {
+				t.Fatalf("process.command = %q, want [%q]", commands, tt.want)
+			}
+		})
+	}
+}
