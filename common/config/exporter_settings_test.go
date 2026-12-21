@@ -261,6 +261,9 @@ func TestExporterSettingsBatch(t *testing.T) {
 		{"items over", ExporterSettings{Sizer: byItems(0, 100_001, 0)}, "byItems.batchSizeMinItems must be between 1 and 100000"},
 		{"MiB over", ExporterSettings{Sizer: byMiB(0, 0, 17)}, "byMiB.batchSizeMaxMiB must be between 1 and 16"},
 		{"max below min", ExporterSettings{Sizer: byItems(0, 100, 10)}, "byItems.batchSizeMaxItems (10) must be at least exporterSettings.sizer.byItems.batchSizeMinItems (100)"},
+		{"max below the default items min", ExporterSettings{Sizer: byItems(0, 0, 1000)}, "the default batch min size (8192 items) must be at most exporterSettings.sizer.byItems.batchSizeMaxItems (1000): set exporterSettings.sizer.byItems.batchSizeMinItems"},
+		{"max at the default items min", ExporterSettings{Sizer: byItems(0, 0, 8192)}, ""},
+		{"max below the default min, in MiB", ExporterSettings{Sizer: byMiB(0, 0, 1)}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := renderWithSettings(t, &OTLPHttp{}, common.OtlpHttpDestinationType, otlpHTTPConfig, &tc.settings)

@@ -205,6 +205,10 @@ func validateBatch(flushTimeout string, unit SizerUnit, queue, batchMin, batchMa
 	if batchMax > 0 && batchMin > 0 && batchMax < batchMin {
 		return fmt.Errorf("%s (%d) must be at least %s (%d)", sizerField("batchSizeMax", unit), batchMax, sizerField("batchSizeMin", unit), batchMin)
 	}
+	if unit == SizerUnitItems && batchMax > 0 && batchMin == 0 && batchMax < defaultBatchMinSizeItems {
+		return fmt.Errorf("the default batch min size (%d items) must be at most %s (%d): set %s",
+			defaultBatchMinSizeItems, sizerField("batchSizeMax", unit), batchMax, sizerField("batchSizeMin", unit))
+	}
 	if queue > 0 && batchMin > queue {
 		return fmt.Errorf("%s (%d) must be at most %s (%d)", sizerField("batchSizeMin", unit), batchMin, sizerField("queueSize", unit), queue)
 	}
