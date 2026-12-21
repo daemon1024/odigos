@@ -36,17 +36,6 @@
             "pages": [
               "enterprise/overview",
               {
-                "group": "Quickstart",
-                "pages": [
-                  "enterprise/quickstart/introduction",
-                  "enterprise/quickstart/installation",
-                  "enterprise/quickstart/building-a-pipeline",
-                  "enterprise/quickstart/generation-data",
-                  "enterprise/quickstart/viewing-traces",
-                  "enterprise/quickstart/next-steps"
-                ]
-              },
-              {
                 "group": "Setup",
                 "pages": [
                   "enterprise/setup/system-requirements",
@@ -412,9 +401,7 @@
               "enterprise/cli/odigos_sources_enable_rollout",
               "enterprise/cli/odigos_sources_enable_statefulset",
               "enterprise/cli/odigos_sources_status",
-              "enterprise/cli/odigos_sources_update",
-              "enterprise/cli/odigos_uninstall-deprecated",
-              "enterprise/quickstart/installation-guide-for-beginners"
+              "enterprise/cli/odigos_sources_update"
             ]
           }
         ]
@@ -664,7 +651,11 @@
     },
     {
       "source": "/quickstart/:slug*",
-      "destination": "/enterprise/quickstart/:slug*"
+      "destination": "/enterprise/setup/installation"
+    },
+    {
+      "source": "/enterprise/quickstart/:slug*",
+      "destination": "/enterprise/setup/installation"
     },
     {
       "source": "/setup/:slug*",

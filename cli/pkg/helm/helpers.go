@@ -1,12 +1,10 @@
 package helm
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
-	"github.com/odigos-io/odigos/k8sutils/pkg/installationmethod"
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart"
 	"helm.sh/helm/v3/pkg/chart/loader"
@@ -15,9 +13,6 @@ import (
 	"helm.sh/helm/v3/pkg/getter"
 	"helm.sh/helm/v3/pkg/registry"
 	"helm.sh/helm/v3/pkg/repo"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	corev1 "k8s.io/client-go/kubernetes/typed/core/v1"
 )
 
 var (
@@ -189,23 +184,4 @@ func refreshHelmRepo(settings *cli.EnvSettings, chartRef string) {
 			}
 		}
 	}
-}
-
-// IsLegacyInstallation checks whether Odigos was installed using the old non-Helm method.
-func IsLegacyInstallation(ctx context.Context, client corev1.CoreV1Interface, namespace string) (bool, error) {
-	cm, err := client.ConfigMaps(namespace).Get(ctx, k8sconsts.OdigosDeploymentConfigMapName, metav1.GetOptions{})
-	if err != nil {
-		if apierrors.IsNotFound(err) {
-			// ConfigMap doesn’t exist — not an old install
-			return false, nil
-		}
-		return false, fmt.Errorf("failed to check installation method: %w", err)
-	}
-
-	method := cm.Data[k8sconsts.OdigosDeploymentConfigMapInstallationMethodKey]
-	if method == string(installationmethod.K8sInstallationMethodOdigosCli) {
-		return true, nil
-	}
-
-	return false, nil
 }

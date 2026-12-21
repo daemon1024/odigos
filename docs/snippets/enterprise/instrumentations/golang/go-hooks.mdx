@@ -115,8 +115,7 @@ In the above example, these are `main.main.LoggerMiddleware.func2` and `main.mai
 
 ## Example Application
 
-First, follow the steps in the [Quickstart](../../quickstart/introduction) to set up a Kind cluster,
-install Jaeger, and [install Odigos](../../quickstart/installation).
+First, [install Odigos](/enterprise/setup/installation) in your cluster and add a destination, such as [Jaeger](/enterprise/backends/jaeger).
 
 Next create a folder for your sample app and initialize the Go module:
 
@@ -264,8 +263,7 @@ Apply the deployment using the `IMAGE_TAG` environment variable you defined abov
 envsubst < deployment.yaml | kubectl apply -f -
 ```
 
-Now, follow the Quickstart steps to [Build a pipeline](../../quickstart/building-a-pipeline) in order to
-instrument the sample application.
+Now, [create a source](/enterprise/pipeline/sources/create) for the sample application to instrument it.
 
 To generate traces, connect to the service with `kubectl port-forward`:
 
@@ -287,13 +285,7 @@ Trace ID: 1c3f5ea2cff194ba12d06b8353ae08ed
 Span ID: 57460850f7634b30
 ```
 
-Verify this is the same trace context shown in the Jaeger UI:
-
-```bash
-kubectl port-forward -n tracing svc/jaeger 16686:16686
-```
-
-And open `localhost:16686` in your browser.
+Verify this is the same trace context shown in your destination, such as the Jaeger UI.
 
 ## Troubleshooting
 

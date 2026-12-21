@@ -1,8 +1,12 @@
 package cmd
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
 
@@ -10,6 +14,14 @@ import (
 	cmdcontext "github.com/odigos-io/odigos/cli/pkg/cmd_context"
 	"github.com/odigos-io/odigos/cli/pkg/cmdutil"
 	"github.com/odigos-io/odigos/cli/pkg/confirm"
+	"github.com/odigos-io/odigos/cli/pkg/kube"
+	"github.com/odigos-io/odigos/cli/pkg/log"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/selection"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/wait"
 
 	"github.com/spf13/cobra"
 )
@@ -93,7 +105,6 @@ All other Odigos components and system resources are deleted automatically by He
 			if cmd.Flag("instrumentation-only").Changed {
 				fmt.Println("Cleaning up Odigos instrumentation resources... new approeach")
 				// Node labels are added by the Odiglet, and since it's not managed by Helm, we need to clean them up here.
-				// In CLI logic, this is done in UninstallClusterResources after the Odiglet is deleted.
 				cmdutil.CreateKubeResourceWithLogging(ctx, "Cleaning up Odigos node labels",
 					client, ns, k8sconsts.OdigosSystemLabelKey, cleanupNodeOdigosLabels)
 				fmt.Printf("\n\u001B[32mSUCCESS:\u001B[0m Odigos uninstalled instrumentation resources successfuly\n")
@@ -125,4 +136,147 @@ func init() {
 	cleanupCmd.Flags().Bool("instrumentation-only", false, "only remove instrumentation from workloads, without removing the entire Odigos setup")
 	cleanupCmd.Flags().StringP("namespace", "n", "", "namespace to uninstall Odigos from (overrides auto-detection)")
 
+}
+
+func removeAllSources(ctx context.Context, client *kube.Client) error {
+	l := log.Print("Removing Odigos Sources...")
+	sources, err := client.OdigosClient.Sources("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		if sources != nil && len(sources.Items) == 0 {
+			// no sources found, nothing to do here
+			l.Success()
+			return nil
+		}
+		return err
+	}
+
+	var deleteErr error
+	for _, i := range sources.Items {
+		e := client.OdigosClient.Sources(i.Namespace).Delete(ctx, i.Name, metav1.DeleteOptions{})
+		if e != nil && !apierrors.IsNotFound(e) {
+			deleteErr = errors.Join(deleteErr, e)
+		}
+	}
+
+	if deleteErr != nil {
+		return deleteErr
+	}
+
+	// make sure all sources are deleted, this is required regardless of the --no-wait flag,
+	// in order to make sure the Source CRD can be deleted later in the uninstall process.
+	// failing to remove all the sources may cause the Source CRD to not get removed - since kubernetes
+	// has a finalizer on a CRD, waiting for all the CR instances to be deleted before removing the CRD.
+	pollErr := wait.PollUntilContextTimeout(ctx, 5*time.Second, 1*time.Minute, true, func(innerCtx context.Context) (bool, error) {
+		sources, err := client.OdigosClient.Sources("").List(innerCtx, metav1.ListOptions{
+			Limit: 1,
+		})
+		if err != nil {
+			if apierrors.IsNotFound(err) {
+				l.Success()
+				return true, nil
+			}
+			return false, err
+		}
+		if len(sources.Items) == 0 {
+			l.Success()
+			return true, nil
+		}
+		// if the source is not marked for deletion, delete it
+		// this can happen in race conditions where the initial list operation does not include freshly created sources
+		// but we do see them here in the poll
+		if sources.Items[0].DeletionTimestamp.IsZero() {
+			client.OdigosClient.Sources(sources.Items[0].Namespace).Delete(innerCtx, sources.Items[0].Name, metav1.DeleteOptions{})
+		}
+		return false, nil
+	})
+
+	var returnErr error
+	if pollErr != nil {
+		if errors.Is(pollErr, context.DeadlineExceeded) {
+			returnErr = fmt.Errorf("deadline exceeded for waiting sources to be deleted\n")
+		} else if errors.Is(pollErr, context.Canceled) {
+			returnErr = fmt.Errorf("canceled while waiting sources to be deleted\n")
+		} else {
+			returnErr = fmt.Errorf("error while waiting for sources to be deleted: %w\n", pollErr)
+		}
+	}
+	return returnErr
+}
+
+func waitForPodsToRolloutWithoutInstrumentation(ctx context.Context, client *kube.Client) error {
+	instrumentedPodReq, _ := k8slabels.NewRequirement(k8sconsts.OdigosAgentsMetaHashLabel, selection.Exists, []string{})
+	fmt.Printf("Waiting for pods to rollout without instrumentation... this might take a while\n")
+
+	pollErr := wait.PollUntilContextTimeout(ctx, 10*time.Second, 5*time.Minute, true, func(innerCtx context.Context) (bool, error) {
+		pods, err := client.CoreV1().Pods("").List(innerCtx, metav1.ListOptions{
+			LabelSelector: instrumentedPodReq.String(),
+		})
+		if err != nil {
+			return false, err
+		}
+		if len(pods.Items) == 0 {
+			l := log.Print("All pods rolled out without instrumentation")
+			l.Success()
+			return true, nil
+		}
+		log.Print(fmt.Sprintf("\tWaiting for %d pods to rollout without instrumentation...\n", len(pods.Items)))
+		return false, nil
+	})
+
+	if pollErr != nil {
+		if errors.Is(pollErr, context.DeadlineExceeded) {
+			fmt.Printf("\033[33m!\tWARN\033[0m deadline exceeded for waiting pods to roll out cleanly, consider re-running uninstall or rollout the un cleaned workloads\n")
+		}
+		if errors.Is(pollErr, context.Canceled) {
+			fmt.Printf("\033[33m!\tWARN\033[0m canceled while waiting pods to roll out cleanly\n")
+		}
+		return pollErr
+	}
+	return nil
+}
+
+func cleanupNodeOdigosLabels(ctx context.Context, client *kube.Client, ns, _ string) error {
+	nodeSet := make(map[string]struct{})
+
+	labelSelectors := []string{
+		k8sconsts.OdigletOSSInstalledLabel,
+		k8sconsts.OdigletEnterpriseInstalledLabel,
+		k8sconsts.FirstInstrumentedPodAtNodeLabel,
+	}
+	for _, label := range labelSelectors {
+		nodes, err := client.CoreV1().Nodes().List(ctx, metav1.ListOptions{
+			LabelSelector: label,
+		})
+		if err != nil {
+			return fmt.Errorf("failed to list nodes with %s: %w", label, err)
+		}
+		for _, node := range nodes.Items {
+			nodeSet[node.Name] = struct{}{}
+		}
+	}
+
+	for nodeName := range nodeSet {
+		patchData := map[string]interface{}{
+			"metadata": map[string]interface{}{
+				"labels": map[string]interface{}{
+					// Setting to `nil` removes the labels if exists, otherwise will ignore
+					k8sconsts.OdigletOSSInstalledLabel:        nil,
+					k8sconsts.OdigletEnterpriseInstalledLabel: nil,
+					k8sconsts.FirstInstrumentedPodAtNodeLabel: nil,
+				},
+			},
+		}
+
+		patchBytes, err := json.Marshal(patchData)
+		if err != nil {
+			return fmt.Errorf("failed to marshal patch data: %w", err)
+		}
+
+		_, err = client.CoreV1().Nodes().Patch(ctx, nodeName, types.StrategicMergePatchType, patchBytes, metav1.PatchOptions{})
+		if err != nil {
+			return fmt.Errorf("failed to patch node %s: %w", nodeName, err)
+		}
+	}
+
+	return nil
 }

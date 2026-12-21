@@ -2,10 +2,8 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
-	cmdcontext "github.com/odigos-io/odigos/cli/pkg/cmd_context"
 	"github.com/odigos-io/odigos/cli/pkg/helm"
 	"github.com/spf13/cobra"
 	"helm.sh/helm/v3/pkg/action"
@@ -18,7 +16,7 @@ var helmInstallCmd = &cobra.Command{
 	Long: `This subcommand installs or upgrades Odigos in your Kubernetes cluster.
 It installs Kubernetes components that auto-instrument your applications with OpenTelemetry
 and send traces, metrics, and logs to any telemetry backend.`,
-	RunE: runInstallOrUpgradeWithLegacyCheck,
+	RunE: runInstallOrUpgrade,
 	Example: `
 # Install or upgrade Odigos in your cluster with the default values
 odigos install --set onPremToken=${ODIGOS_TOKEN}
@@ -40,7 +38,7 @@ var helmUpgradeCmd = &cobra.Command{
 	Short:   "Upgrade Odigos",
 	Long: `Upgrades (or installs) Odigos in your Kubernetes cluster.
 This command behaves identically to 'odigos install' and uses the same Helm-based flow.`,
-	RunE: runInstallOrUpgradeWithLegacyCheck,
+	RunE: runInstallOrUpgrade,
 	Example: `
 # Upgrade Odigos
 odigos upgrade
@@ -53,36 +51,7 @@ odigos upgrade --reset-then-reuse-values=false
 `,
 }
 
-func runInstallOrUpgradeWithLegacyCheck(cmd *cobra.Command, args []string) error {
-	ctx := cmd.Context()
-	kubeClient := cmdcontext.KubeClientFromContextOrExit(ctx)
-
-	isLegacy, err := helm.IsLegacyInstallation(ctx, kubeClient.Clientset.CoreV1(), helm.HelmNamespace)
-	if err != nil {
-		return err
-	}
-	if isLegacy {
-		msg := fmt.Sprintf(`
-⚠️  Detected that Odigos was originally installed using an older CLI-based method (without Helm) in namespace "%s".
-
-The current version of the Odigos CLI installs and upgrades Odigos using Helm under the hood,
-and cannot automatically upgrade installations created with the legacy method.
-
-👉  To proceed, please do one of the following:
-   • Run 'odigos uninstall-deprecated' to remove the old installation, then reinstall using 'odigos install'
-   • Or continue using 'odigos upgrade-deprecated' until you are ready to migrate
-
-`, helm.HelmNamespace)
-
-		fmt.Printf("%s\n", msg)
-		os.Exit(1)
-		return nil
-	}
-
-	return runInstallOrUpgrade()
-}
-
-func runInstallOrUpgrade() error {
+func runInstallOrUpgrade(_ *cobra.Command, _ []string) error {
 	settings := cli.New()
 	actionConfig := new(action.Configuration)
 
