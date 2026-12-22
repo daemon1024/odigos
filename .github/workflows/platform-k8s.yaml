@@ -339,8 +339,11 @@ jobs:
     # Dependabot PR runs do not receive repository Actions secrets (ODIGOS_E2E_TESTS_API_KEY,
     # DEPOT_PULL_TOKEN_TEST_IMAGES), so E2E cannot succeed there; merge_group runs full E2E before merge.
     if: ${{ github.event_name != 'pull_request' || github.actor != 'dependabot[bot]' }}
-    # On 4 CPUs, Odigos and the test apps start slowly enough to fail probes and asserts.
-    runs-on: depot-ubuntu-24.04-8
+    # Tests that don't fit on 4 CPUs run on 8: their pods request more CPU than a 4-CPU node has, or
+    # (trace-collection, mount-method-csi-driver) their apps start too slowly on it.
+    runs-on: >-
+      ${{ contains(fromJSON('["trace-collection", "helm-chart", "helm-chart+wasp", "helm-upgrade", "log-collection",
+      "mount-method-init-container", "mount-method-csi-driver"]'), matrix.test) && 'depot-ubuntu-24.04-8' || 'depot-ubuntu-24.04-4' }}
     strategy:
       fail-fast: false
       matrix:
