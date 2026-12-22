@@ -233,7 +233,10 @@ jobs:
             RELEASE=${{ env.IMAGE_TAG }}
 
   cross-cloud-tests:
-    runs-on: depot-ubuntu-24.04-8
+    # The tests run on the cloud cluster, so this job mostly waits.
+    runs-on: depot-ubuntu-24.04-2
+    # Usually done in 35 minutes. Well above that, because a timeout also cuts short the step that destroys the cluster.
+    timeout-minutes: 90
     needs: build-cloud-images
     strategy:
       fail-fast: false
