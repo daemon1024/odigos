@@ -1,3 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: depot-test-images
+  namespace: default
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: >-
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
+---
 ##################################################
 # Python Argo Rollout
 # Uses canary strategy to test instrumentation during progressive delivery
@@ -25,9 +35,11 @@ spec:
       labels:
         app: python-rollout
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-rollout
-          image: public.ecr.aws/odigos/python-latest-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-latest-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -86,9 +98,11 @@ spec:
       labels:
         app: nodejs-rollout
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-rollout
-          image: public.ecr.aws/odigos/nodejs-minimum-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-minimum-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -147,9 +161,11 @@ spec:
       labels:
         app: java-rollout
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-rollout
-          image: public.ecr.aws/odigos/java-supported-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-supported-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -195,9 +211,11 @@ spec:
       labels:
         app: python-workloadref
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-workloadref
-          image: public.ecr.aws/odigos/python-latest-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-latest-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

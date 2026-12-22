@@ -1,3 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: depot-test-images
+  namespace: default
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: >-
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,9 +24,11 @@ spec:
       labels:
         app: nodejs-dockerfile-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-dockerfile-env
-          image: public.ecr.aws/odigos/nodejs-dockerfile-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-dockerfile-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -49,9 +61,11 @@ spec:
       labels:
         app: nodejs-manifest-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-manifest-env
-          image: public.ecr.aws/odigos/nodejs-manifest-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-manifest-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -87,9 +101,11 @@ spec:
       labels:
         app: java-supported-docker-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-supported-docker-env
-          image: public.ecr.aws/odigos/java-supported-docker-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-supported-docker-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -126,9 +142,11 @@ spec:
       labels:
         app: java-supported-manifest-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-supported-manifest-env
-          image: public.ecr.aws/odigos/java-supported-manifest-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-supported-manifest-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -168,9 +186,11 @@ spec:
       labels:
         app: python-alpine
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-alpine
-          image: public.ecr.aws/odigos/python-alpine:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-alpine:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

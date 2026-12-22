@@ -1,3 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: depot-test-images
+  namespace: default
+type: kubernetes.io/dockerconfigjson
+stringData:
+  .dockerconfigjson: >-
+    (to_string({auths: {"p0xd21zf5r.registry.depot.dev": {username: 'x-token', password: $values.depotPullTokenTestImages}}}))
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,9 +24,11 @@ spec:
       labels:
         app: nodejs-unsupported-version
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-unsupported-version
-          image: public.ecr.aws/odigos/nodejs-unsupported-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-unsupported-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -49,9 +61,11 @@ spec:
       labels:
         app: nodejs-very-old-version
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-very-old-version
-          image: public.ecr.aws/odigos/nodejs-very-old-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-very-old-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -84,9 +98,11 @@ spec:
       labels:
         app: nodejs-dockerfile-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-dockerfile-env
-          image: public.ecr.aws/odigos/nodejs-dockerfile-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-dockerfile-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -119,9 +135,11 @@ spec:
       labels:
         app: nodejs-manifest-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: nodejs-manifest-env
-          image: public.ecr.aws/odigos/nodejs-manifest-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/nodejs-manifest-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -157,9 +175,11 @@ spec:
       labels:
         app: cpp-http-server
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: cpp-http-server
-          image: public.ecr.aws/odigos/cpp-http-server:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/cpp-http-server:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -192,9 +212,11 @@ spec:
       labels:
         app: java-supported-version
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-supported-version
-          image: public.ecr.aws/odigos/java-supported-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-supported-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -231,9 +253,11 @@ spec:
       labels:
         app: java-azul
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-azul
-          image: public.ecr.aws/odigos/java-azul:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-azul:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -254,7 +278,6 @@ spec:
     - protocol: TCP
       port: 3000
 ---
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -271,9 +294,11 @@ spec:
       labels:
         app: java-supported-docker-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-supported-docker-env
-          image: public.ecr.aws/odigos/java-supported-docker-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-supported-docker-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -312,9 +337,11 @@ spec:
       labels:
         app: java-supported-manifest-env
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-supported-manifest-env
-          image: public.ecr.aws/odigos/java-supported-manifest-env:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-supported-manifest-env:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -355,9 +382,11 @@ spec:
       labels:
         app: java-latest-version
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-latest-version
-          image: public.ecr.aws/odigos/java-latest-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-latest-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -394,9 +423,11 @@ spec:
       labels:
         app: java-old-version
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-old-version
-          image: public.ecr.aws/odigos/java-old-version:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-old-version:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -433,9 +464,11 @@ spec:
       labels:
         app: java-unique-exec
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: java-unique-exec
-          image: public.ecr.aws/odigos/java-unique-exec:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/java-unique-exec:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
@@ -472,9 +505,11 @@ spec:
       labels:
         app: python-other-agent
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-other-agent
-          image: public.ecr.aws/odigos/python-other-agent:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-other-agent:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -520,9 +555,11 @@ spec:
       labels:
         app: python-alpine
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-alpine
-          image: public.ecr.aws/odigos/python-alpine:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-alpine:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -570,9 +607,11 @@ spec:
       labels:
         app: python-not-supported
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-not-supported
-          image: public.ecr.aws/odigos/python-not-supported:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-not-supported:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -618,9 +657,11 @@ spec:
       labels:
         app: dotnet8-musl
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: dotnet8-musl
-          image: public.ecr.aws/odigos/dotnet8-musl:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/dotnet8-musl:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -656,9 +697,11 @@ spec:
       labels:
         app: dotnet6-glibc
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: dotnet6-glibc
-          image: public.ecr.aws/odigos/dotnet6-glibc:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/dotnet6-glibc:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -694,9 +737,11 @@ spec:
       labels:
         app: python-gunicorn-server
     spec:
+      imagePullSecrets:
+        - name: depot-test-images
       containers:
         - name: python-gunicorn-server
-          image: public.ecr.aws/odigos/python-gunicorn-server:v0.0.1
+          image: p0xd21zf5r.registry.depot.dev/test/python-gunicorn-server:v0.0.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

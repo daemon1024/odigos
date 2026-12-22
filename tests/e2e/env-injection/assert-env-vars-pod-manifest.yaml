@@ -25,7 +25,7 @@ metadata:
   namespace: default
 spec:
   containers:
-    - image: public.ecr.aws/odigos/python-alpine:v0.0.1
+    - image: p0xd21zf5r.registry.depot.dev/test/python-alpine:v0.0.1
       name: python-alpine
       (env[?name=='PYTHONPATH']):
       - value: /app
