@@ -154,7 +154,7 @@ upgrade-image-agent-version:
 .PHONY: pin-image-agent-digest
 pin-image-agent-digest:
 	@set -e; \
-	ref="public.ecr.aws/odigos/agents/$(AGENT_DISTRO):$(AGENT_VERSION)"; \
+	ref="us-central1-docker.pkg.dev/odigos-cloud/agents/$(AGENT_DISTRO):$(AGENT_VERSION)"; \
 	digest=$$(docker buildx imagetools inspect "$$ref" --format '{{.Manifest.Digest}}'); \
 	if [ -z "$$digest" ]; then echo "ERROR: could not resolve digest for $$ref (does the tag exist?)"; exit 1; fi; \
 	echo "Pinning $$ref@$$digest"; \

@@ -209,14 +209,14 @@ DOCKERFILE_BACKUP="$(mktemp -t odiglet-dockerfile-XXXXXX)"
 cp "${DOCKERFILE_PATH}" "${DOCKERFILE_BACKUP}"
 rewritten="$(mktemp -t odiglet-dockerfile-new-XXXXXX)"
 sed -E \
-	-e "s|public\.ecr\.aws/odigos/agents/java-ebpf-instrumentations:[^[:space:]]+|${java_ebpf_img}|g" \
-	-e "s|public\.ecr\.aws/odigos/agents/java-enterprise:[^[:space:]]+|${java_ent_img}|g" \
+	-e "s|us-central1-docker\.pkg\.dev/odigos-cloud/agents/java-ebpf-instrumentations:[^[:space:]]+|${java_ebpf_img}|g" \
+	-e "s|us-central1-docker\.pkg\.dev/odigos-cloud/agents/java-enterprise:[^[:space:]]+|${java_ent_img}|g" \
 	"${DOCKERFILE_PATH}" > "${rewritten}"
 mv "${rewritten}" "${DOCKERFILE_PATH}"
 
-if grep -q "public.ecr.aws/odigos/agents/java-" "${DOCKERFILE_PATH}"; then
+if grep -q "us-central1-docker.pkg.dev/odigos-cloud/agents/java-" "${DOCKERFILE_PATH}"; then
 	echo "⚠️  Some Java agent COPY refs in ${DOCKERFILE_PATH} were not rewritten:" >&2
-	grep -n "public.ecr.aws/odigos/agents/java-" "${DOCKERFILE_PATH}" >&2
+	grep -n "us-central1-docker.pkg.dev/odigos-cloud/agents/java-" "${DOCKERFILE_PATH}" >&2
 fi
 echo "Rewrote Java agent images in odiglet/Dockerfile:"
 echo "  java-ebpf-instrumentations -> ${java_ebpf_img}"

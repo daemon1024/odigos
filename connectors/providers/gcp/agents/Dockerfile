@@ -56,5 +56,5 @@ COPY --from=nodejs /instrumentations/nodejs /instrumentations/nodejs
 COPY --from=dotnet /instrumentations/dotnet /instrumentations/dotnet
 # Python uses the Odigos python-community distro, which is env-driven (exports OTLP from OTEL_* without an
 # OpAMP server).
-COPY --from=public.ecr.aws/odigos/agents/python-community:v1.0.90 /instrumentations/python /instrumentations/python
+COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/python-community:v1.0.90 /instrumentations/python /instrumentations/python
 # No USER directive: run as root so the copier sidecar can always read the agent files (see header).
