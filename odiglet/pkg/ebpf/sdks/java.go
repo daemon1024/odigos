@@ -103,6 +103,11 @@ func (g *JavaInstrumentationFactoryEnterprise) CreateInstrumentation(ctx context
 
 	opts = append(opts, auto.WithJVMMetrics())
 
+	// Set before the agent loads, so a disabled library is never attached.
+	if containerConfig, ok := settings.InitialConfig.(*odigosv1.ContainerAgentConfig); ok {
+		opts = append(opts, auto.WithTraceVerbosity(javaTraceVerbosity(containerConfig)))
+	}
+
 	// check if the ODIGOS_POD_NAME is present in the target process environment variables.
 	// if it does, it means this process is from a pod that went through our mutating webhook - indicating it should have all the required files
 	// for the java agent and the JAVA_TOOL_OPTION env var set in one of the supported env injection methods.
@@ -232,6 +237,10 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 		return err
 	}
 
+	if err := g.inst.ApplyDynamicConfigWithGeneration(configGeneration, dynamic.TraceVerbosity(javaTraceVerbosity(containerConfig))); err != nil {
+		return err
+	}
+
 	var headers []string
 	if containerConfig.Traces != nil && containerConfig.Traces.HeadersCollection != nil {
 		headers = containerConfig.Traces.HeadersCollection.HeaderKeys
@@ -278,6 +287,24 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 	}
 
 	return nil
+}
+
+// javaTraceVerbosity is the libraries the trace-verbosity rules disable and enable,
+// named by instrumentation scope, and the dns setting, which the agent applies to its
+// dns library.
+func javaTraceVerbosity(c *odigosv1.ContainerAgentConfig) dynamic.TraceVerbosityConfig {
+	if c.Traces == nil || c.Traces.TraceVerbosity == nil {
+		return dynamic.TraceVerbosityConfig{}
+	}
+	tv := c.Traces.TraceVerbosity
+	cfg := dynamic.TraceVerbosityConfig{
+		DisabledLibraries: libraryNames(tv.DisabledLibraries),
+		EnabledLibraries:  libraryNames(tv.EnabledLibraries),
+	}
+	if tv.Dns != nil {
+		cfg.Dns = &dynamic.DnsTraceVerbosityConfig{Enabled: tv.Dns.Enabled}
+	}
+	return cfg
 }
 
 // convertJavaHeadSampling maps the Odigos head-sampling config to the Java eBPF

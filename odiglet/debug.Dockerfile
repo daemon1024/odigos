@@ -134,8 +134,8 @@ COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/nodejs-enterprise-14:
 COPY --from=dotnet-builder /dotnet-instrumentation /instrumentations/dotnet
 
 # java-ebpf-instrumentations
-COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-ebpf-instrumentations:v2.65.0@sha256:4b291a544e021c0ec44559f62d122488dd95a9689ebdb56652d645e6cfb5f946 /instrumentations/java-ebpf /instrumentations/java-ebpf
-COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-enterprise:v2.65.0@sha256:c250a45debaec36dd1f7dbdcfb1236a756f797c6c85190677c61903d54116ddf /instrumentations/java-ext-ebpf /instrumentations/java-ext-ebpf
+COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-ebpf-instrumentations:v2.69.0@sha256:792ac0289a5a32e65313d02f0321884bd63494d0c8f871ec85381bfb34c54c10 /instrumentations/java-ebpf /instrumentations/java-ebpf
+COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-enterprise:v2.69.0@sha256:631d8aa70638a56e55ce362e4eccd2247a939cab9d5c5f694ece44db52766067 /instrumentations/java-ext-ebpf /instrumentations/java-ext-ebpf
 
 # php-community
 COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/php-community:v0.12.0@sha256:29b949cebd81bf9e8d5d715bfb72e6b45f9e2151f8e7fb8419c520faae2af16c /instrumentations/php /instrumentations/php

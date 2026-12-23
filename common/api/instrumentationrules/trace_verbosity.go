@@ -25,4 +25,18 @@ type TraceVerbosity struct {
 	// the list of such libraries is small and depends on the language and agent type.
 	// common example: nodejs fs, dns, net instrumentations are disabled by default and can be opt-in for trace collection.
 	EnabledLibraries []InstrumentationLibrary `json:"enabledLibraries,omitempty" yaml:"enabledLibraries,omitempty"`
+
+	// configures the spans recorded for DNS lookups (resolving a host name to addresses),
+	// for any language and whichever library makes the lookup, so the library names need not be known.
+	Dns *DnsTraceVerbosity `json:"dns,omitempty" yaml:"dns,omitempty"`
+}
+
+// +kubebuilder:object:generate=true
+// +kubebuilder:deepcopy-gen=true
+
+type DnsTraceVerbosity struct {
+
+	// true records a span for each DNS lookup, false drops them.
+	// when unset, the agent default for the language applies (for example, nodejs records no dns spans by default).
+	Enabled *bool `json:"enabled,omitempty" yaml:"enabled,omitempty"`
 }

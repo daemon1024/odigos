@@ -8,8 +8,8 @@ require (
 	github.com/go-logr/logr v1.4.4
 	github.com/odigos-io/ebpf-core v0.45.0
 	github.com/odigos-io/ebpf-generic-instrumentation v0.0.14
-	github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.0.0-rc2.0.20261215092202-d3304e752285
-	github.com/odigos-io/ebpf-java-instrumentation/v2 v2.0.0-rc2.0.20261215092202-d3304e752285
+	github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.69.0
+	github.com/odigos-io/ebpf-java-instrumentation/v2 v2.69.0
 	github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0
 	github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1
 	github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261220143244-72d26fcc1cff
@@ -189,7 +189,6 @@ require (
 	github.com/yusufpapurcu/wmi v1.2.4 // indirect
 	go.mongodb.org/mongo-driver/v2 v2.6.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
-	go.opentelemetry.io/collector v0.161.0 // indirect
 	go.opentelemetry.io/collector/client v1.72.0 // indirect
 	go.opentelemetry.io/collector/component v1.72.0 // indirect
 	go.opentelemetry.io/collector/config/configauth v1.72.0 // indirect
@@ -220,6 +219,7 @@ require (
 	go.opentelemetry.io/collector/extension/xextension v0.166.0 // indirect
 	go.opentelemetry.io/collector/featuregate v1.72.0 // indirect
 	go.opentelemetry.io/collector/internal/componentalias v0.166.0 // indirect
+	go.opentelemetry.io/collector/internal/statusutil v0.166.0 // indirect
 	go.opentelemetry.io/collector/internal/telemetry v0.166.0 // indirect
 	go.opentelemetry.io/collector/pdata/pprofile v0.166.0 // indirect
 	go.opentelemetry.io/collector/pdata/xpdata v0.166.0 // indirect

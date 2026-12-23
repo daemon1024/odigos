@@ -44,3 +44,5 @@ spec:
       supported: true
     headSampling:
       supported: true
+    traceVerbosity:
+      disablingOdigosAgentLibrariesSupported: true

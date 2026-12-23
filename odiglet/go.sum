@@ -275,10 +275,10 @@ github.com/odigos-io/ebpf-core v0.45.0 h1:4ibAt8vskDQGxCOa9bAX0PN8fPohnLJU60GmR8
 github.com/odigos-io/ebpf-core v0.45.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
 github.com/odigos-io/ebpf-generic-instrumentation v0.0.14 h1:PttoQoEXWnBR6R4qMO5MjIfqFrtafW7OLKc6c78Ff4Q=
 github.com/odigos-io/ebpf-generic-instrumentation v0.0.14/go.mod h1:rieG2n9qdJLLsgDh1gaC/0XaYJrnxtnPx79zOW3ujqE=
-github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.0.0-rc2.0.20261215092202-d3304e752285 h1:umMkc0OJTDUwdGeKTTXO8OzCKBiL7cD/9vuLILFDmTc=
-github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.0.0-rc2.0.20261215092202-d3304e752285/go.mod h1:77PKy7QStgFYfW3Q5dLJBTXRdF23fP7KqQm0Ow2AhG0=
-github.com/odigos-io/ebpf-java-instrumentation/v2 v2.0.0-rc2.0.20261215092202-d3304e752285 h1:QKlwlrVcxplsuR7WWNuS7zk9WHovGKw+TuME568xYV8=
-github.com/odigos-io/ebpf-java-instrumentation/v2 v2.0.0-rc2.0.20261215092202-d3304e752285/go.mod h1:PkCM9pfq6X7msKOTX+WQh0M6fR6iPBZfWTZ7NEKXre8=
+github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.69.0 h1:LuzvyOiH2CWpIcAYPZFwT0dLd1qZOoZ3be2iGkLbJFs=
+github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.69.0/go.mod h1:77PKy7QStgFYfW3Q5dLJBTXRdF23fP7KqQm0Ow2AhG0=
+github.com/odigos-io/ebpf-java-instrumentation/v2 v2.69.0 h1:bRjJ1GBOX6djax/fhPm3VkqsxbZRpTO9w8+6hXNNtWs=
+github.com/odigos-io/ebpf-java-instrumentation/v2 v2.69.0/go.mod h1:PkCM9pfq6X7msKOTX+WQh0M6fR6iPBZfWTZ7NEKXre8=
 github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0 h1:WIiDN1wRkEeaWmg5Xs0TDMQ0CzXep0AK5jCJDHqMO/U=
 github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0/go.mod h1:pXCGQ5GpWuu6Rhvyye1qLpXS+loKe5aO4djbr3h7VM0=
 github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1 h1:gJ3UV9tsJGFcZbrNiYCxvIX+63KjRH6lTNZcEtEADJg=
@@ -385,7 +385,6 @@ go.mongodb.org/mongo-driver/v2 v2.6.0/go.mod h1:yOI9kBsufol30iFsl1slpdq1I0eHPzyb
 go.opentelemetry.io/auto/sdk v1.2.2 h1:ErNn7NW2t1F9CFBLb9iyPMyLRbcEd07l5m/StCe9AEE=
 go.opentelemetry.io/auto/sdk v1.2.2/go.mod h1:Ca3X8ec6gdTYjAirla//dnp05ECtQPfN4Ut74OJLVsQ=
 go.opentelemetry.io/collector v0.161.0 h1:6W66Jh4eduMtcmRo8aaMJdnM6FCngI02s9NUJ3aYjes=
-go.opentelemetry.io/collector v0.161.0/go.mod h1:mgavHnQvFpRWacnJ0wo7JTJK8xz1ubGVx6NEEToc8GE=
 go.opentelemetry.io/collector/client v1.72.0 h1:ianVYtVysrVmZw+BNl0w1H5RUCzAzifH7VyknImXDkM=
 go.opentelemetry.io/collector/client v1.72.0/go.mod h1:FjB0zJMTdzAExlyPQSrV4Us5jnSsizZi9tbl0fV/PrY=
 go.opentelemetry.io/collector/component v1.72.0 h1:bAD/qOQK0JVnk+RRJWznM3LPlD+WPSw0/YzFfCLtu8I=
@@ -462,6 +461,8 @@ go.opentelemetry.io/collector/featuregate v1.72.0 h1:4DzXzx56ygZWwRsThlFFB7DaGoH
 go.opentelemetry.io/collector/featuregate v1.72.0/go.mod h1:dRYifiJa2vQ6LWpPwHny4mL82mnGWsWEVeVWw+DhYJw=
 go.opentelemetry.io/collector/internal/componentalias v0.166.0 h1:9qkhb3JKhIXyIY3hgfO9RUbXcArdjJIUMoll+KTN5/k=
 go.opentelemetry.io/collector/internal/componentalias v0.166.0/go.mod h1:NQ5FeMP2T33VOWs9oGi+UnjUEqESGVP3mrLfniibRTc=
+go.opentelemetry.io/collector/internal/statusutil v0.166.0 h1:NIhKDtFhCnQg821YzFT0PZuHuLRk31nCKBtQRD1fLug=
+go.opentelemetry.io/collector/internal/statusutil v0.166.0/go.mod h1:XYE1fCaJAMWb3/bp5/JFYHGyPQwmzCE4YPKMOb2zheA=
 go.opentelemetry.io/collector/internal/telemetry v0.166.0 h1:BauJ44qGeYkR7khxjrFduPJ5TyJFDCQ9LRxwtteiAf0=
 go.opentelemetry.io/collector/internal/telemetry v0.166.0/go.mod h1:I+Fsyi78SC4Hp1ngQ8icG7rUIuwcvWHkKDjKNmYMB9E=
 go.opentelemetry.io/collector/internal/testutil v0.166.0 h1:mLGz8ZitS2fx52+Sk60+Jmb9F8DsMDg4I1UIdfEwtS0=
