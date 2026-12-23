@@ -402,6 +402,11 @@ spec:
                       By default, a span will be emitted even if it is not a child of a span in progress, starting a new trace.
                       This behavior may become configurable in the future.
                     type: object
+                  network:
+                    description: |-
+                      Adds spans for the network operations of the application, like opening a TCP connection.
+                      By default, a span is only added as a child of the span in progress, never as the start of a new trace.
+                    type: object
                   subprocesses:
                     description: |-
                       Adds a span for each process the application starts, like curl or a script.

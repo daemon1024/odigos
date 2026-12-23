@@ -4,6 +4,7 @@ description: |
   This test verifies that the kernel traces rule adds spans for the frontend service (Java) under
   the /buy server span its thread is serving: opening the return policy file, and running sha256sum.
   ProcessBuilder usually starts the command through jspawnhelper, so sha256sum can be its child.
+  Connections to other services are under the HTTP client span that opened them.
 query: |
   length([?(
     span.serviceName == 'frontend' &&
@@ -27,5 +28,23 @@ query: |
       )
     )
   )]) > `0`
+
+  &&
+
+  length([?(
+    span.serviceName == 'frontend' &&
+    span.name == 'tcp connect' &&
+    span.spanAttributes."network.peer.port" == `8080` &&
+    parent.span.kind == 'client' &&
+    parent.span.spanAttributes."url.full" == 'http://inventory:8080/buy?id=123'
+  )]) == `1`
+
+  &&
+
+  length([?(
+    span.serviceName == 'frontend' &&
+    span.name == 'tcp connect' &&
+    parent.span.kind != 'client'
+  )]) == `0`
 expected:
   minimum: 1

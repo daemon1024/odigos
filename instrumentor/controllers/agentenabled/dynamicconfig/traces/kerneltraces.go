@@ -29,6 +29,7 @@ func mergeKernelTraces(t1, t2 *instrumentationrules.KernelTraces) *instrumentati
 		Filesystem:   cmp.Or(t1.Filesystem, t2.Filesystem),
 		Subprocesses: mergeKernelSubprocessTraces(t1.Subprocesses, t2.Subprocesses),
 		CPUDelay:     cmp.Or(t1.CPUDelay, t2.CPUDelay),
+		Network:      cmp.Or(t1.Network, t2.Network),
 	}
 }
 

@@ -90,6 +90,9 @@ export const CREATE_INSTRUMENTATION_RULE = gql`
         cpuDelay {
           enabled
         }
+        network {
+          enabled
+        }
       }
     }
   }
@@ -183,6 +186,9 @@ export const UPDATE_INSTRUMENTATION_RULE = gql`
           recordCommandArgs
         }
         cpuDelay {
+          enabled
+        }
+        network {
           enabled
         }
       }

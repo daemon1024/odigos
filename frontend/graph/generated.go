@@ -2388,6 +2388,10 @@ type ComplexityRoot struct {
 		Enabled func(childComplexity int) int
 	}
 
+	KernelNetworkTraces struct {
+		Enabled func(childComplexity int) int
+	}
+
 	KernelSubprocessTraces struct {
 		RecordCommandArgs func(childComplexity int) int
 	}
@@ -2395,6 +2399,7 @@ type ComplexityRoot struct {
 	KernelTraces struct {
 		CPUDelay     func(childComplexity int) int
 		Filesystem   func(childComplexity int) int
+		Network      func(childComplexity int) int
 		Subprocesses func(childComplexity int) int
 	}
 
@@ -14274,6 +14279,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.KernelFilesystemTraces.Enabled(childComplexity), true
 
+	case "KernelNetworkTraces.enabled":
+		if e.complexity.KernelNetworkTraces.Enabled == nil {
+			break
+		}
+
+		return e.complexity.KernelNetworkTraces.Enabled(childComplexity), true
+
 	case "KernelSubprocessTraces.recordCommandArgs":
 		if e.complexity.KernelSubprocessTraces.RecordCommandArgs == nil {
 			break
@@ -14294,6 +14306,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.KernelTraces.Filesystem(childComplexity), true
+
+	case "KernelTraces.network":
+		if e.complexity.KernelTraces.Network == nil {
+			break
+		}
+
+		return e.complexity.KernelTraces.Network(childComplexity), true
 
 	case "KernelTraces.subprocesses":
 		if e.complexity.KernelTraces.Subprocesses == nil {
@@ -17814,6 +17833,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputK8sWorkloadIdInput,
 		ec.unmarshalInputKernelCpuDelayTracesInput,
 		ec.unmarshalInputKernelFilesystemTracesInput,
+		ec.unmarshalInputKernelNetworkTracesInput,
 		ec.unmarshalInputKernelSubprocessTracesInput,
 		ec.unmarshalInputKernelTracesInput,
 		ec.unmarshalInputLocalUiConfigAllowConcurrentAgentsInput,
@@ -73630,6 +73650,8 @@ func (ec *executionContext) fieldContext_InstrumentationRule_kernelTraces(_ cont
 				return ec.fieldContext_KernelTraces_subprocesses(ctx, field)
 			case "cpuDelay":
 				return ec.fieldContext_KernelTraces_cpuDelay(ctx, field)
+			case "network":
+				return ec.fieldContext_KernelTraces_network(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type KernelTraces", field.Name)
 		},
@@ -94987,6 +95009,47 @@ func (ec *executionContext) fieldContext_KernelFilesystemTraces_enabled(_ contex
 	return fc, nil
 }
 
+func (ec *executionContext) _KernelNetworkTraces_enabled(ctx context.Context, field graphql.CollectedField, obj *model.KernelNetworkTraces) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_KernelNetworkTraces_enabled(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Enabled, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_KernelNetworkTraces_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KernelNetworkTraces",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _KernelSubprocessTraces_recordCommandArgs(ctx context.Context, field graphql.CollectedField, obj *model.KernelSubprocessTraces) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_KernelSubprocessTraces_recordCommandArgs(ctx, field)
 	if err != nil {
@@ -95158,6 +95221,51 @@ func (ec *executionContext) fieldContext_KernelTraces_cpuDelay(_ context.Context
 				return ec.fieldContext_KernelCpuDelayTraces_enabled(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type KernelCpuDelayTraces", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _KernelTraces_network(ctx context.Context, field graphql.CollectedField, obj *model.KernelTraces) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_KernelTraces_network(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Network, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.KernelNetworkTraces)
+	fc.Result = res
+	return ec.marshalOKernelNetworkTraces2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐKernelNetworkTraces(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_KernelTraces_network(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KernelTraces",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "enabled":
+				return ec.fieldContext_KernelNetworkTraces_enabled(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type KernelNetworkTraces", field.Name)
 		},
 	}
 	return fc, nil
@@ -121995,6 +122103,33 @@ func (ec *executionContext) unmarshalInputKernelFilesystemTracesInput(ctx contex
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputKernelNetworkTracesInput(ctx context.Context, obj any) (model.KernelNetworkTracesInput, error) {
+	var it model.KernelNetworkTracesInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"enabled"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "enabled":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("enabled"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Enabled = data
+		}
+	}
+
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputKernelSubprocessTracesInput(ctx context.Context, obj any) (model.KernelSubprocessTracesInput, error) {
 	var it model.KernelSubprocessTracesInput
 	asMap := map[string]any{}
@@ -122029,7 +122164,7 @@ func (ec *executionContext) unmarshalInputKernelTracesInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"filesystem", "subprocesses", "cpuDelay"}
+	fieldsInOrder := [...]string{"filesystem", "subprocesses", "cpuDelay", "network"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -122057,6 +122192,13 @@ func (ec *executionContext) unmarshalInputKernelTracesInput(ctx context.Context,
 				return it, err
 			}
 			it.CPUDelay = data
+		case "network":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("network"))
+			data, err := ec.unmarshalOKernelNetworkTracesInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐKernelNetworkTracesInput(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Network = data
 		}
 	}
 
@@ -141310,6 +141452,42 @@ func (ec *executionContext) _KernelFilesystemTraces(ctx context.Context, sel ast
 	return out
 }
 
+var kernelNetworkTracesImplementors = []string{"KernelNetworkTraces"}
+
+func (ec *executionContext) _KernelNetworkTraces(ctx context.Context, sel ast.SelectionSet, obj *model.KernelNetworkTraces) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, kernelNetworkTracesImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("KernelNetworkTraces")
+		case "enabled":
+			out.Values[i] = ec._KernelNetworkTraces_enabled(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var kernelSubprocessTracesImplementors = []string{"KernelSubprocessTraces"}
 
 func (ec *executionContext) _KernelSubprocessTraces(ctx context.Context, sel ast.SelectionSet, obj *model.KernelSubprocessTraces) graphql.Marshaler {
@@ -141363,6 +141541,8 @@ func (ec *executionContext) _KernelTraces(ctx context.Context, sel ast.Selection
 			out.Values[i] = ec._KernelTraces_subprocesses(ctx, field, obj)
 		case "cpuDelay":
 			out.Values[i] = ec._KernelTraces_cpuDelay(ctx, field, obj)
+		case "network":
+			out.Values[i] = ec._KernelTraces_network(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -159762,6 +159942,21 @@ func (ec *executionContext) unmarshalOKernelFilesystemTracesInput2ᚖgithubᚗco
 		return nil, nil
 	}
 	res, err := ec.unmarshalInputKernelFilesystemTracesInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOKernelNetworkTraces2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐKernelNetworkTraces(ctx context.Context, sel ast.SelectionSet, v *model.KernelNetworkTraces) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._KernelNetworkTraces(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalOKernelNetworkTracesInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐKernelNetworkTracesInput(ctx context.Context, v any) (*model.KernelNetworkTracesInput, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputKernelNetworkTracesInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 

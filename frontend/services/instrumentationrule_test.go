@@ -394,6 +394,7 @@ func TestCreateKernelTracesRule(t *testing.T) {
 			Filesystem:   &model.KernelFilesystemTracesInput{},
 			Subprocesses: &model.KernelSubprocessTracesInput{RecordCommandArgs: &recordArgs},
 			CPUDelay:     &model.KernelCPUDelayTracesInput{Enabled: &disabled},
+			Network:      &model.KernelNetworkTracesInput{},
 		},
 	})
 	require.NoError(t, err)
@@ -401,6 +402,7 @@ func TestCreateKernelTracesRule(t *testing.T) {
 	require.Equal(t, &model.KernelTraces{
 		Filesystem:   &model.KernelFilesystemTraces{Enabled: &enabled},
 		Subprocesses: &model.KernelSubprocessTraces{RecordCommandArgs: &recordArgs},
+		Network:      &model.KernelNetworkTraces{Enabled: &enabled},
 	}, got.KernelTraces)
 
 	rules, err := kube.DefaultClient.OdigosClient.InstrumentationRules(consts.DefaultOdigosNamespace).List(ctx, metav1.ListOptions{})
@@ -409,6 +411,7 @@ func TestCreateKernelTracesRule(t *testing.T) {
 	require.Equal(t, &apirules.KernelTraces{
 		Filesystem:   &apirules.KernelFilesystemTraces{},
 		Subprocesses: &apirules.KernelSubprocessTraces{RecordCommandArgs: &recordArgs},
+		Network:      &apirules.KernelNetworkTraces{},
 	}, rules.Items[0].Spec.KernelTraces)
 }
 

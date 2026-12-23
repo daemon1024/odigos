@@ -97,6 +97,7 @@ type KernelTraces {
   filesystem: KernelFilesystemTraces
   subprocesses: KernelSubprocessTraces
   cpuDelay: KernelCpuDelayTraces
+  network: KernelNetworkTraces
 }
 
 # GraphQL types can't be empty, so areas without options hold only `enabled`, until they get some.
@@ -112,10 +113,15 @@ type KernelCpuDelayTraces {
   enabled: Boolean
 }
 
+type KernelNetworkTraces {
+  enabled: Boolean
+}
+
 input KernelTracesInput {
   filesystem: KernelFilesystemTracesInput
   subprocesses: KernelSubprocessTracesInput
   cpuDelay: KernelCpuDelayTracesInput
+  network: KernelNetworkTracesInput
 }
 
 # A set object enables its area unless `enabled` is false.
@@ -128,6 +134,10 @@ input KernelSubprocessTracesInput {
 }
 
 input KernelCpuDelayTracesInput {
+  enabled: Boolean
+}
+
+input KernelNetworkTracesInput {
   enabled: Boolean
 }
 

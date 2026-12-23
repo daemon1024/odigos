@@ -3,7 +3,9 @@ kind: TraceTest
 description: |
   This test verifies that the kernel traces rule adds spans for the membership service (Go) under
   the span its goroutine is serving: opening the tiers file under 'loadTiers', and running openssl,
-  with its command args, under 'checkIfMember'.
+  with its command args, under 'checkIfMember'. It also adds a span for connecting to pricing.
+# The parent of 'tcp connect' isn't checked. It should be the HTTP client span, but the Go agent
+# doesn't mark that span as active yet, so it is the server span.
 query: |
   length([?(
     span.serviceName == 'membership' &&
@@ -20,5 +22,13 @@ query: |
     span.spanAttributes."process.command_args" == `["openssl", "rand", "-hex", "4"]` &&
     parent.span.name == 'checkIfMember'
   )]) > `0`
+
+  &&
+
+  length([?(
+    span.serviceName == 'membership' &&
+    span.name == 'tcp connect' &&
+    span.spanAttributes."network.peer.port" == `8080`
+  )]) == `1`
 expected:
   minimum: 1

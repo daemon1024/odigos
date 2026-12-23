@@ -130,7 +130,7 @@ test('agents older than schema v0.12 are read from computePlatform and refuse wr
 });
 
 test('Kernel Traces rules round trip, treating a present operation as checked, and Sampling stays out of the list', () => {
-  const config = { filesystem: { enabled: true }, subprocesses: { recordCommandArgs: false }, cpuDelay: { enabled: true } };
+  const config = { filesystem: { enabled: true }, subprocesses: { recordCommandArgs: false }, cpuDelay: { enabled: true }, network: { enabled: true } };
   const raw = { __typename: 'KernelTracesRule', name: 'kt', ruleType: 'KernelTraces', enabled: true, notes: null, config };
   const sampling = { __typename: 'SamplingRule', name: 's', ruleType: 'Sampling', enabled: true, config: {} };
   const { instrumentationRules } = rules.mapVmInstrumentationRules({ instrumentationRules: [raw, sampling] });
@@ -143,10 +143,10 @@ test('Kernel Traces rules round trip, treating a present operation as checked, a
     assert.deepEqual(input.kernelTraces, config);
   }
   // The kit form stores a checked operation as `{}` and omits an unchecked one.
-  const form = { ruleName: 'kt', kernelTraces: { filesystem: {}, cpuDelay: {} } };
-  assert.deepEqual(rules.vmCreateInstrumentationRuleVariables({ instrumentationRule: form }).input.kernelTraces, { filesystem: { enabled: true }, cpuDelay: { enabled: true } });
-  const disabled = rules.mapVmInstrumentationRules({ instrumentationRules: [{ ...raw, config: { filesystem: { enabled: false }, subprocesses: {}, cpuDelay: { enabled: false } } }] }).instrumentationRules[0];
-  assert.deepEqual(disabled.kernelTraces, { filesystem: null, subprocesses: { recordCommandArgs: false }, cpuDelay: null });
+  const form = { ruleName: 'kt', kernelTraces: { filesystem: {}, cpuDelay: {}, network: {} } };
+  assert.deepEqual(rules.vmCreateInstrumentationRuleVariables({ instrumentationRule: form }).input.kernelTraces, { filesystem: { enabled: true }, cpuDelay: { enabled: true }, network: { enabled: true } });
+  const disabled = rules.mapVmInstrumentationRules({ instrumentationRules: [{ ...raw, config: { filesystem: { enabled: false }, subprocesses: {}, cpuDelay: { enabled: false }, network: { enabled: false } } }] }).instrumentationRules[0];
+  assert.deepEqual(disabled.kernelTraces, { filesystem: null, subprocesses: { recordCommandArgs: false }, cpuDelay: null, network: null });
   const legacy = rules.mapVmInstrumentationRules({ computePlatform: { instrumentationRules: [{ name: 'c', type: 'CodeAttributes', config: { function: true } }] } });
   assert.equal(legacy.instrumentationRules[0].codeAttributes.function, true);
   assert.equal(legacy.instrumentationRules[0].mutable, false);

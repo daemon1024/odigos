@@ -68,6 +68,9 @@ func getKernelTracesInput(input model.InstrumentationRuleInput) (*instrumentatio
 	if in.CPUDelay != nil && (in.CPUDelay.Enabled == nil || *in.CPUDelay.Enabled) {
 		out.CPUDelay = &instrumentationrules.KernelCPUDelayTraces{}
 	}
+	if in.Network != nil && (in.Network.Enabled == nil || *in.Network.Enabled) {
+		out.Network = &instrumentationrules.KernelNetworkTraces{}
+	}
 	if *out == (instrumentationrules.KernelTraces{}) {
 		return nil, errors.New("at least one kernel category must be enabled")
 	}
@@ -88,6 +91,9 @@ func convertKernelTraces(traces *instrumentationrules.KernelTraces) *model.Kerne
 	}
 	if traces.CPUDelay != nil {
 		out.CPUDelay = &model.KernelCPUDelayTraces{Enabled: &enabled}
+	}
+	if traces.Network != nil {
+		out.Network = &model.KernelNetworkTraces{Enabled: &enabled}
 	}
 	return out
 }

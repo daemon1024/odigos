@@ -12,8 +12,8 @@ spec:
     (Go) and frontend (Java); inventory (Python), coupon (Node), geolocation (Ruby) and currency (PHP)
     are only checked for arriving logs.
 
-    Kernel traces: file and subprocess spans are added under the span membership (Go) and frontend
-    (Java) are serving, and follow the rule as it is enabled and changed on running processes.
+    Kernel traces: file, subprocess and network spans are added under the active span of membership
+    (Go) and frontend (Java), and follow the rule as it is enabled and changed on running processes.
     currency's PHP-FPM workers, which overwrite their environment, get file spans as roots, since its
     native agent doesn't publish the span it is serving.
   skipDelete: true
@@ -244,7 +244,7 @@ spec:
             content: |
               echo "Kernel spans of membership, frontend and currency currently in the trace db:"
               kubectl get --raw "/api/v1/namespaces/traces/services/simple-trace-db:4318/proxy/v1/spans" \
-                | jq -c '.[] | select((.serviceName == "membership" or .serviceName == "frontend" or .serviceName == "currency") and (.name | test("^(syscall|exec) "))) | {serviceName, name, traceId, parentSpanId, spanAttributes}'
+                | jq -c '.[] | select((.serviceName == "membership" or .serviceName == "frontend" or .serviceName == "currency") and (.name | test("^(syscall|exec|tcp) "))) | {serviceName, name, traceId, parentSpanId, spanAttributes}'
 
     - name: Disable Subprocess Traces
       try:

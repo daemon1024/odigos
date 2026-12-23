@@ -142,6 +142,7 @@ export const mapVmRuleToInstrumentationRule = (rule: VmRule): InstrumentationRul
             filesystem: c.filesystem && c.filesystem.enabled !== false ? { enabled: true } : null,
             subprocesses: c.subprocesses ? { recordCommandArgs: c.subprocesses.recordCommandArgs ?? false } : null,
             cpuDelay: c.cpuDelay && c.cpuDelay.enabled !== false ? { enabled: true } : null,
+            network: c.network && c.network.enabled !== false ? { enabled: true } : null,
           }
         : null;
       return base;
@@ -275,7 +276,7 @@ const assertVmSupportedRuleFields = (rule: VmRuleInput, opts?: { ruleId?: string
 
 const buildVmRuleConfig = (rule: CreateInstrumentationRuleVars['instrumentationRule']): VmRuleConfigInput => {
   if (rule.kernelTraces) {
-    const { filesystem, subprocesses, cpuDelay } = rule.kernelTraces;
+    const { filesystem, subprocesses, cpuDelay, network } = rule.kernelTraces;
     return {
       ruleType: RuleType.KernelTraces,
       // A checked operation arrives as a present object (`{}`), an unchecked one as absent.
@@ -283,6 +284,7 @@ const buildVmRuleConfig = (rule: CreateInstrumentationRuleVars['instrumentationR
         ...(filesystem ? { filesystem: { enabled: true } } : {}),
         ...(subprocesses ? { subprocesses: { recordCommandArgs: !!subprocesses.recordCommandArgs } } : {}),
         ...(cpuDelay ? { cpuDelay: { enabled: true } } : {}),
+        ...(network ? { network: { enabled: true } } : {}),
       },
     };
   }

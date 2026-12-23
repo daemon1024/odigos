@@ -709,10 +709,10 @@
   resolved "https://registry.yarnpkg.com/@nolyfill/is-core-module/-/is-core-module-1.0.39.tgz#3dc35ba0f1e66b403c00b39344f870298ebb1c8e"
   integrity sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA==
 
-"@odigos/ui-kit@npm:@odigos-io/ui-kit@0.0.347":
-  version "0.0.347"
-  resolved "https://npm.pkg.github.com/download/@odigos-io/ui-kit/0.0.347/857cdc30a16418d4344c55c99d0fa59731c73a40#857cdc30a16418d4344c55c99d0fa59731c73a40"
-  integrity sha512-SqzagM8aqJ0EfyO5NPk49SI5naAwjeD9057x3JvcMwUwapEt91eZyjz1521xqxPS0gRLkqOdnlRMLAeUmvZGEQ==
+"@odigos/ui-kit@npm:@odigos-io/ui-kit@0.0.349":
+  version "0.0.349"
+  resolved "https://npm.pkg.github.com/download/@odigos-io/ui-kit/0.0.349/1461e1e89d4505afb3998671c37d89e3302f645f#1461e1e89d4505afb3998671c37d89e3302f645f"
+  integrity sha512-4cFICQRZ9gGRwfC/2Pq67WjEygJwutHMAMoxjYnffBkMwmZCWcL0U0y+oaANyOvF0TtJhUcsvWkorFQoGoje+w==
   dependencies:
     "@base-ui/react" "^1.8.0"
     "@xyflow/react" "^12.12.0"
@@ -733,10 +733,10 @@
     virtua "^0.54.0"
     zustand "^5.0.16"
 
-"@odigos/vmagent-api-apollo-client@0.38.0":
-  version "0.38.0"
-  resolved "https://registry.yarnpkg.com/@odigos/vmagent-api-apollo-client/-/vmagent-api-apollo-client-0.38.0.tgz#044c9ccd8b3b73e44ef3beee6f9e0b2596c1873c"
-  integrity sha512-VXfRBebEfEgBQ1kNKWggAZ0ZNf8MwIRa7CSDv7xyjirJwdJ43HdK/ipc/DoNBVs30jyNW8lmfJ5nrtfzp24bcQ==
+"@odigos/vmagent-api-apollo-client@0.43.0":
+  version "0.43.0"
+  resolved "https://registry.yarnpkg.com/@odigos/vmagent-api-apollo-client/-/vmagent-api-apollo-client-0.43.0.tgz#1d22e32c1cabf79a303a3dd8bfc12dabcab96208"
+  integrity sha512-f5qPKdt7PkUoMpvWk2HhxM0XkR/5iob/mOsXdFjLImNlaB2W9gFnW23bF/UZb9iOVv80AsgSWoEi+/dKU4NWtA==
   dependencies:
     "@apollo/client" "^3.13.8"
     graphql "^16.11.0"

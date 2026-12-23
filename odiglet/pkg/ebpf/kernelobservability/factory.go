@@ -136,6 +136,9 @@ func kernelConfig(c instrumentation.Config) kernel.Config {
 	if traces.CPUDelay != nil {
 		cfg.CPUDelay = &kernel.CPUDelayConfig{}
 	}
+	if traces.Network != nil {
+		cfg.Network = &kernel.NetworkConfig{}
+	}
 	return cfg
 }
 

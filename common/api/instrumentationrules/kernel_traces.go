@@ -23,12 +23,19 @@ type KernelTraces struct {
 	// By default, a span is only added as a child of the span the thread was handling, never as the
 	// start of a new trace.
 	CPUDelay *KernelCPUDelayTraces `json:"cpuDelay,omitempty" yaml:"cpuDelay,omitempty"`
+
+	// Adds spans for the network operations of the application, like opening a TCP connection.
+	// By default, a span is only added as a child of the span in progress, never as the start of a new trace.
+	Network *KernelNetworkTraces `json:"network,omitempty" yaml:"network,omitempty"`
 }
 
 type KernelFilesystemTraces struct {
 }
 
 type KernelCPUDelayTraces struct {
+}
+
+type KernelNetworkTraces struct {
 }
 
 // +kubebuilder:object:generate=true

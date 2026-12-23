@@ -8,7 +8,7 @@ query: |
     span.serviceName != 'membership' &&
     span.serviceName != 'frontend' &&
     span.serviceName != 'currency' &&
-    (starts_with(span.name, 'syscall ') || starts_with(span.name, 'exec '))
+    (starts_with(span.name, 'syscall ') || starts_with(span.name, 'exec ') || span.name == 'tcp connect')
   )]) > `0`
 expected:
   count: 0

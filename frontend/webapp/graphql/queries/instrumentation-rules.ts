@@ -117,6 +117,9 @@ export const GET_INSTRUMENTATION_RULES = gql`
           cpuDelay {
             enabled
           }
+          network {
+            enabled
+          }
         }
       }
     }

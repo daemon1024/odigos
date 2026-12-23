@@ -51,4 +51,11 @@ for (const [name, document] of Object.entries(documents)) {
       assert.match(selected, /kernelTraces \{\s*filesystem \{\s*enabled\s*\}\s*subprocesses \{\s*recordCommandArgs\s*\}\s*cpuDelay \{\s*enabled\s*\}\s*\}/, version);
     }
   });
+
+  test(`${name} selects kernelTraces.network only from v1.42`, () => {
+    const without = getVersionedQuery(document, kit.PlatformType.K8s, 'v1.41.2');
+    const withNetwork = getVersionedQuery(document, kit.PlatformType.K8s, 'v1.42.0');
+    assert.doesNotMatch(without, /network \{/);
+    assert.equal(withNetwork.replace(/\s*network \{\s*enabled\s*\}/, ''), without);
+  });
 }

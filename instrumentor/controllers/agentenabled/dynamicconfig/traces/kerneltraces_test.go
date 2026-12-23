@@ -19,6 +19,9 @@ func TestCalculateKernelTracesConfig(t *testing.T) {
 	cpuDelay := &instrumentationrules.KernelTraces{
 		CPUDelay: &instrumentationrules.KernelCPUDelayTraces{},
 	}
+	network := &instrumentationrules.KernelTraces{
+		Network: &instrumentationrules.KernelNetworkTraces{},
+	}
 	subprocesses := func(recordCommandArgs *bool) *instrumentationrules.KernelTraces {
 		return &instrumentationrules.KernelTraces{
 			Subprocesses: &instrumentationrules.KernelSubprocessTraces{RecordCommandArgs: recordCommandArgs},
@@ -42,11 +45,12 @@ func TestCalculateKernelTracesConfig(t *testing.T) {
 		},
 		{
 			name:  "areas are unioned",
-			rules: []odigosv1.InstrumentationRule{kernelRule(filesystem), kernelRule(subprocesses(nil)), kernelRule(cpuDelay)},
+			rules: []odigosv1.InstrumentationRule{kernelRule(filesystem), kernelRule(subprocesses(nil)), kernelRule(cpuDelay), kernelRule(network)},
 			want: &instrumentationrules.KernelTraces{
 				Filesystem:   &instrumentationrules.KernelFilesystemTraces{},
 				Subprocesses: &instrumentationrules.KernelSubprocessTraces{},
 				CPUDelay:     &instrumentationrules.KernelCPUDelayTraces{},
+				Network:      &instrumentationrules.KernelNetworkTraces{},
 			},
 		},
 		{

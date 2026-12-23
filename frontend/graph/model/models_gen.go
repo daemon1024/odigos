@@ -3176,6 +3176,14 @@ type KernelFilesystemTracesInput struct {
 	Enabled *bool `json:"enabled,omitempty"`
 }
 
+type KernelNetworkTraces struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
+type KernelNetworkTracesInput struct {
+	Enabled *bool `json:"enabled,omitempty"`
+}
+
 type KernelSubprocessTraces struct {
 	RecordCommandArgs *bool `json:"recordCommandArgs,omitempty"`
 }
@@ -3188,12 +3196,14 @@ type KernelTraces struct {
 	Filesystem   *KernelFilesystemTraces `json:"filesystem,omitempty"`
 	Subprocesses *KernelSubprocessTraces `json:"subprocesses,omitempty"`
 	CPUDelay     *KernelCPUDelayTraces   `json:"cpuDelay,omitempty"`
+	Network      *KernelNetworkTraces    `json:"network,omitempty"`
 }
 
 type KernelTracesInput struct {
 	Filesystem   *KernelFilesystemTracesInput `json:"filesystem,omitempty"`
 	Subprocesses *KernelSubprocessTracesInput `json:"subprocesses,omitempty"`
 	CPUDelay     *KernelCPUDelayTracesInput   `json:"cpuDelay,omitempty"`
+	Network      *KernelNetworkTracesInput    `json:"network,omitempty"`
 }
 
 type LanguageConfig struct {
