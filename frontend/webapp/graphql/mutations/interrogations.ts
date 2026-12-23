@@ -15,8 +15,8 @@ export const START_INTERROGATION = gql`
 `;
 
 export const STOP_INTERROGATION = gql`
-  mutation StopInterrogation($id: String!, $revertChanges: Boolean) {
-    stopInterrogation(id: $id, revertChanges: $revertChanges) {
+  mutation StopInterrogation($id: String!, $changes: String) {
+    stopInterrogation(id: $id, changes: $changes) {
       id
       status
     }
@@ -33,14 +33,15 @@ export const EXTEND_INTERROGATION = gql`
   }
 `;
 
-export const APPLY_INTERROGATION_CHANGE_ACTION = gql`
-  mutation ApplyInterrogationChangeAction($changeId: String!, $action: String!) {
-    interrogationChangeAction(changeId: $changeId, action: $action) { ${INTERROGATION_CHANGE_FIELDS} }
+// Errors carry reason run_open while the change's run is open.
+export const SET_INTERROGATION_CHANGE_ENABLED = gql`
+  mutation SetInterrogationChangeEnabled($interrogationId: String!, $ruleName: String!, $enabled: Boolean!) {
+    setInterrogationChangeEnabled(interrogationId: $interrogationId, ruleName: $ruleName, enabled: $enabled) { ${INTERROGATION_CHANGE_FIELDS} }
   }
 `;
 
-export const REVERT_ALL_INTERROGATION_CHANGES = gql`
-  mutation RevertAllInterrogationChanges($source: K8sWorkloadIdInput) {
-    revertAllInterrogationChanges(source: $source)
+export const DISABLE_ALL_INTERROGATION_CHANGES = gql`
+  mutation DisableAllInterrogationChanges($source: K8sWorkloadIdInput) {
+    disableAllInterrogationChanges(source: $source)
   }
 `;

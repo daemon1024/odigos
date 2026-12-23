@@ -121,14 +121,14 @@ func (r *mutationResolver) StartInterrogation(ctx context.Context, input model.S
 }
 
 // StopInterrogation is the resolver for the stopInterrogation field.
-func (r *mutationResolver) StopInterrogation(ctx context.Context, id string, revertChanges *bool) (*model.Interrogation, error) {
+func (r *mutationResolver) StopInterrogation(ctx context.Context, id string, changes *string) (*model.Interrogation, error) {
 	client, err := r.insightsClient(ctx)
 	if err != nil {
 		return nil, err
 	}
-	body := insights.InterrogationStopBody{Changes: "keep", Actor: services.ActorFromContext(ctx)}
-	if revertChanges != nil && *revertChanges {
-		body.Changes = "revert"
+	body := insights.InterrogationStopBody{Actor: services.ActorFromContext(ctx)}
+	if changes != nil {
+		body.Changes = *changes
 	}
 	run, err := client.StopInterrogation(ctx, id, body)
 	if err != nil {
@@ -150,31 +150,31 @@ func (r *mutationResolver) ExtendInterrogation(ctx context.Context, id string, s
 	return insights.InterrogationToModel(*run), nil
 }
 
-// InterrogationChangeAction is the resolver for the interrogationChangeAction field.
-func (r *mutationResolver) InterrogationChangeAction(ctx context.Context, changeID string, action string) (*model.InterrogationChange, error) {
+// SetInterrogationChangeEnabled is the resolver for the setInterrogationChangeEnabled field.
+func (r *mutationResolver) SetInterrogationChangeEnabled(ctx context.Context, interrogationID string, ruleName string, enabled bool) (*model.InterrogationChange, error) {
 	client, err := r.insightsClient(ctx)
 	if err != nil {
 		return nil, err
 	}
-	change, err := client.InterrogationChangeAction(ctx, changeID, action, insights.InterrogationChangeActionBody{Actor: services.ActorFromContext(ctx)})
+	change, err := client.SetInterrogationChangeEnabled(ctx, interrogationID, ruleName, enabled, insights.InterrogationChangeActionBody{Actor: services.ActorFromContext(ctx)})
 	if err != nil {
 		return nil, insights.GraphQLErrorWithReason(ctx, err)
 	}
 	return insights.InterrogationChangeToModel(*change), nil
 }
 
-// RevertAllInterrogationChanges is the resolver for the revertAllInterrogationChanges field.
-func (r *mutationResolver) RevertAllInterrogationChanges(ctx context.Context, source *model.K8sWorkloadIDInput) (int, error) {
+// DisableAllInterrogationChanges is the resolver for the disableAllInterrogationChanges field.
+func (r *mutationResolver) DisableAllInterrogationChanges(ctx context.Context, source *model.K8sWorkloadIDInput) (int, error) {
 	client, err := r.insightsClient(ctx)
 	if err != nil {
 		return 0, err
 	}
-	body := insights.InterrogationRevertAllBody{Actor: services.ActorFromContext(ctx)}
+	body := insights.InterrogationDisableAllBody{Actor: services.ActorFromContext(ctx)}
 	if source != nil {
 		workload := insights.InterrogationSourceFromModel(source)
 		body.Source = &workload
 	}
-	count, err := client.RevertAllInterrogationChanges(ctx, body)
+	count, err := client.DisableAllInterrogationChanges(ctx, body)
 	if err != nil {
 		return 0, insights.GraphQLErrorWithReason(ctx, err)
 	}

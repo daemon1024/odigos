@@ -9,7 +9,18 @@ import (
 	"github.com/odigos-io/odigos/frontend/graph/model"
 )
 
-const interrogationChangeKindCustomInstrumentation = "custom_instrumentation"
+// The change kinds the API takes, and whether the start form turns each on by
+// default. Kinds that collect values (payloads, headers) are left for the
+// person starting the run to opt in to. A kind the API adds later starts off,
+// and a start that allows it is refused, until it is listed here.
+var interrogationChangeKindDefaults = map[string]bool{
+	"custom_instrumentation": true,
+	"kernel_spans":           true,
+	"code_attributes":        true,
+	"trace_verbosity":        true,
+	"payload_collection":     false,
+	"headers_collection":     false,
+}
 
 // InterrogationSourceToModel maps the API's k8s source to the GraphQL id; a
 // source on another platform has no k8s part and maps to an empty id. The API
@@ -80,12 +91,13 @@ func nonNilStrings(values []string) []string {
 }
 
 // interrogationChangeKinds lists the kinds of change a run may make, as GraphQL
-// names them in allowChanges.
+// names them in allowChanges, sorted so they stay in order from poll to poll.
 func interrogationChangeKinds(changes InterrogationChanges) []string {
-	kinds := []string{}
-	if changes.CustomInstrumentation != nil {
-		kinds = append(kinds, interrogationChangeKindCustomInstrumentation)
+	kinds := make([]string, 0, len(changes))
+	for kind := range changes {
+		kinds = append(kinds, kind)
 	}
+	sort.Strings(kinds)
 	return kinds
 }
 
@@ -250,13 +262,8 @@ func InterrogationToModel(run Interrogation) *model.Interrogation {
 	if run.Changes != nil {
 		changes = make([]*model.InterrogationRunChange, 0, len(run.Changes))
 		for _, change := range run.Changes {
-			changes = append(changes, &model.InterrogationRunChange{ID: change.ID, Measured: interrogationMeasuredToModel(change.Measured)})
+			changes = append(changes, &model.InterrogationRunChange{RuleName: change.RuleName, Measured: interrogationMeasuredToModel(change.Measured)})
 		}
-	}
-
-	maxProbes := 0
-	if run.AllowedChanges.CustomInstrumentation != nil {
-		maxProbes = run.AllowedChanges.CustomInstrumentation.MaxProbes
 	}
 
 	// Goal stays empty: the API has no goals.
@@ -269,7 +276,7 @@ func InterrogationToModel(run Interrogation) *model.Interrogation {
 		TransactionIds: transactionIDs,
 		AllowChanges:   interrogationChangeKinds(run.AllowedChanges),
 		Budget: &model.InterrogationBudget{
-			MaxProbes:        maxProbes,
+			MaxChanges:       run.Budget.MaxChanges,
 			TimeLimitSeconds: run.Budget.TimeLimitSeconds,
 			MaxRounds:        run.Budget.MaxRounds,
 		},
@@ -292,20 +299,17 @@ func InterrogationToModel(run Interrogation) *model.Interrogation {
 		},
 		Certainty: run.Certainty,
 		ChangeCounts: &model.InterrogationChangeCounts{
-			Total:        run.ChangeCounts.Total,
-			Live:         run.ChangeCounts.Live,
-			Reverting:    run.ChangeCounts.Reverting,
-			Reverted:     run.ChangeCounts.Reverted,
-			Expired:      run.ChangeCounts.Expired,
-			Failed:       run.ChangeCounts.Failed,
-			Denied:       run.ChangeCounts.Denied,
-			NextExpiryAt: run.ChangeCounts.NextExpiryAt,
+			Total:         run.ChangeCounts.Total,
+			Active:        run.ChangeCounts.Active,
+			Disabled:      run.ChangeCounts.Disabled,
+			EnabledByUser: run.ChangeCounts.EnabledByUser,
+			Refused:       run.ChangeCounts.Refused,
 		},
 		Usage: &model.InterrogationUsage{
 			Rounds:          run.Usage.Rounds,
 			DurationSeconds: run.Usage.DurationSeconds,
-			ProbesUsed:      run.Usage.ProbesUsed,
-			MaxProbes:       run.Usage.MaxProbes,
+			ChangesUsed:     run.Usage.ChangesUsed,
+			MaxChanges:      run.Usage.MaxChanges,
 			ModelCalls:      run.Usage.ModelCalls,
 			InputTokens:     int(run.Usage.InputTokens),
 			OutputTokens:    int(run.Usage.OutputTokens),
@@ -340,40 +344,35 @@ func InterrogationChangeToModel(change InterrogationChange) *model.Interrogation
 	}
 	var probe *model.InterrogationProbe
 	if change.Probe != nil {
-		probe = &model.InterrogationProbe{
-			Language:           change.Probe.Language,
-			ClassName:          optionalText(change.Probe.ClassName),
-			MethodName:         optionalText(change.Probe.MethodName),
-			PackageName:        optionalText(change.Probe.PackageName),
-			FunctionName:       optionalText(change.Probe.FunctionName),
-			ReceiverName:       optionalText(change.Probe.ReceiverName),
-			ReceiverMethodName: optionalText(change.Probe.ReceiverMethodName),
-			Signature:          optionalText(change.Probe.Signature),
-		}
+		probe = &model.InterrogationProbe{Language: change.Probe.Language, Target: change.Probe.Target}
+	}
+	var args *string
+	if string(change.Args) != "null" {
+		args = optionalText(string(change.Args))
 	}
 	return &model.InterrogationChange{
-		ID:              change.ID,
+		RuleName:        change.RuleName,
 		InterrogationID: change.InterrogationID,
 		Interrogation:   ref,
-		Source:          InterrogationSourceToModel(change.Source),
+		Kind:            change.Kind,
 		Round:           change.Round,
-		Target:          change.Target,
-		Probe:           probe,
+		Source:          InterrogationSourceToModel(change.Source),
 		State:           change.State,
-		Lifetime:        change.Lifetime,
-		Reason:          change.Reason,
-		Category:        optionalText(change.Category),
-		Checks:          nonNilStrings(change.Checks),
-		DenyReason:      optionalText(change.DenyReason),
-		BlockReason:     optionalText(change.BlockReason),
-		Actions:         nonNilStrings(change.Actions),
-		ProposedAt:      change.ProposedAt,
+		InEffect:        change.InEffect,
+		CreatedAt:       change.CreatedAt,
 		AppliedAt:       change.AppliedAt,
-		ExpiresAt:       change.ExpiresAt,
-		KeptAt:          change.KeptAt,
-		KeptBy:          optionalText(change.KeptBy),
+		Settled:         optionalText(change.Settled),
+		SettledAt:       change.SettledAt,
 		EndedAt:         change.EndedAt,
 		EndReason:       optionalText(change.EndReason),
+		EnabledBy:       optionalText(change.EnabledBy),
+		EnabledAt:       change.EnabledAt,
+		Probe:           probe,
+		Args:            args,
+		Reason:          change.Reason,
+		Refused:         optionalText(change.Refused),
+		RefusedDetail:   optionalText(change.RefusedDetail),
+		Measured:        interrogationMeasuredToModel(change.Measured),
 	}
 }
 
@@ -396,26 +395,23 @@ func InterrogationChangesSummaryToModel(summary InterrogationChangesSummary) *mo
 	sort.Strings(kinds)
 	byKind := make([]*model.InterrogationChangesByKind, 0, len(kinds))
 	for _, kind := range kinds {
-		byKind = append(byKind, &model.InterrogationChangesByKind{Kind: kind, Live: summary.ByKind[kind]})
+		byKind = append(byKind, &model.InterrogationChangesByKind{Kind: kind, Enabled: summary.ByKind[kind]})
 	}
 	bySource := make([]*model.InterrogationChangesBySource, 0, len(summary.BySource))
 	for _, source := range summary.BySource {
 		bySource = append(bySource, &model.InterrogationChangesBySource{
-			Source:    InterrogationSourceToModel(source.Source),
-			Language:  source.Language,
-			Live:      source.Live,
-			Probes:    source.Probes,
-			MaxProbes: source.MaxProbes,
+			Source:   InterrogationSourceToModel(source.Source),
+			Total:    source.Total,
+			Enabled:  source.Enabled,
+			Disabled: source.Disabled,
 		})
 	}
 	return &model.InterrogationChangesSummary{
-		Live:               summary.Live,
-		Temporary:          summary.Temporary,
-		Permanent:          summary.Permanent,
-		ByKind:             byKind,
-		NextExpiryAt:       summary.NextExpiryAt,
-		NextExpiryChangeID: optionalText(summary.NextExpiryChangeID),
-		BySource:           bySource,
+		Total:    summary.Total,
+		Enabled:  summary.Enabled,
+		Disabled: summary.Disabled,
+		ByKind:   byKind,
+		BySource: bySource,
 	}
 }
 
@@ -458,9 +454,9 @@ func interrogationBudgetOptionToModel(option InterrogationBudgetOption) *model.I
 
 // InterrogationOptionsToModel maps the start form's options. The API has no
 // goals and no added-span cap, so goals is empty and maxAddedSpansPerMin is
-// unsupported. A change kind the API offers has no default there; it is
-// preselected, as custom instrumentation always was, since the form has no
-// control for it and a run without it is read-only.
+// unsupported. A change kind the API offers has no default there; the form
+// preselects those interrogationChangeKindDefaults turns on, since it has no
+// control for the kinds and a run without any is read-only.
 func InterrogationOptionsToModel(options InterrogationOptions) *model.InterrogationOptions {
 	cases := make([]*model.InterrogationCase, 0, len(options.Cases))
 	for _, c := range options.Cases {
@@ -470,17 +466,19 @@ func InterrogationOptionsToModel(options InterrogationOptions) *model.Interrogat
 	for _, o := range options.ScopeBy {
 		scopeBy = append(scopeBy, &model.InterrogationScopeByOption{Value: o.Value, DefaultWithCase: o.DefaultWithCase, DefaultWithQuestion: o.DefaultWithQuestion})
 	}
+	changeKinds := make([]*model.InterrogationOption, 0, len(options.Changes.Kinds))
+	for _, kind := range options.Changes.Kinds {
+		changeKinds = append(changeKinds, &model.InterrogationOption{Value: kind, Supported: true, Default: interrogationChangeKindDefaults[kind]})
+	}
 	return &model.InterrogationOptions{
 		Enabled:         options.Enabled,
 		ModelConfigured: options.ModelConfigured,
 		Goals:           []*model.InterrogationOption{},
 		Cases:           cases,
-		ChangeKinds: []*model.InterrogationOption{
-			{Value: interrogationChangeKindCustomInstrumentation, Supported: true, Default: true},
-		},
-		ScopeBy: scopeBy,
+		ChangeKinds:     changeKinds,
+		ScopeBy:         scopeBy,
 		Budget: &model.InterrogationBudgetOptions{
-			MaxProbes:           interrogationBudgetOptionToModel(options.Changes.CustomInstrumentation.MaxProbes),
+			MaxChanges:          interrogationBudgetOptionToModel(options.Budget.MaxChanges),
 			MaxAddedSpansPerMin: interrogationBudgetOptionToModel(InterrogationBudgetOption{}),
 			TimeLimitSeconds:    interrogationBudgetOptionToModel(options.Budget.TimeLimitSeconds),
 		},
@@ -495,8 +493,9 @@ func InterrogationOptionsToModel(options InterrogationOptions) *model.Interrogat
 
 // InterrogationStartRequestFromModel builds the start body from the GraphQL
 // input. The actor is the signed-in user, set by the server. The API has no
-// goals, so a goal is refused; budget.maxProbes is the probe limit of
-// custom_instrumentation and is dropped when the run may not add probes.
+// goals, so a goal is refused. The API ignores a change kind it doesn't know,
+// which would start a read-only run, so an unknown kind is refused here too.
+// The API validates the limits.
 func InterrogationStartRequestFromModel(input model.StartInterrogationInput, actor string) (InterrogationStartRequest, error) {
 	transactionIDs, err := ParseInterrogationTransactionIDs(input.TransactionIds)
 	if err != nil {
@@ -510,11 +509,14 @@ func InterrogationStartRequestFromModel(input model.StartInterrogationInput, act
 		TransactionIDs: transactionIDs,
 		Actor:          actor,
 	}
-	for _, kind := range input.AllowChanges {
-		if kind != interrogationChangeKindCustomInstrumentation {
-			return InterrogationStartRequest{}, fmt.Errorf("%w: unknown change kind %q", ErrBadRequest, kind)
+	if len(input.AllowChanges) > 0 {
+		request.Changes = InterrogationChanges{}
+		for _, kind := range input.AllowChanges {
+			if _, known := interrogationChangeKindDefaults[kind]; !known {
+				return InterrogationStartRequest{}, fmt.Errorf("%w: unknown change kind %q", ErrBadRequest, kind)
+			}
+			request.Changes[kind] = struct{}{}
 		}
-		request.Changes = &InterrogationChanges{CustomInstrumentation: &InterrogationProbeChanges{}}
 	}
 	if input.Case != nil {
 		request.Case = *input.Case
@@ -525,12 +527,13 @@ func InterrogationStartRequestFromModel(input model.StartInterrogationInput, act
 	if input.ScopeBy != nil {
 		request.ScopeBy = *input.ScopeBy
 	}
-	if input.Budget != nil {
-		if input.Budget.MaxProbes != nil && request.Changes != nil {
-			request.Changes.CustomInstrumentation.MaxProbes = *input.Budget.MaxProbes
+	if budget := input.Budget; budget != nil && (budget.TimeLimitSeconds != nil || budget.MaxChanges != nil) {
+		request.Budget = &InterrogationBudget{}
+		if budget.TimeLimitSeconds != nil {
+			request.Budget.TimeLimitSeconds = *budget.TimeLimitSeconds
 		}
-		if input.Budget.TimeLimitSeconds != nil {
-			request.Budget = &InterrogationBudget{TimeLimitSeconds: *input.Budget.TimeLimitSeconds}
+		if budget.MaxChanges != nil {
+			request.Budget.MaxChanges = *budget.MaxChanges
 		}
 	}
 	return request, nil

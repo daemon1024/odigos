@@ -934,16 +934,15 @@ type Insights struct {
 	Interrogations []*Interrogation `json:"interrogations"`
 	// One interrogation with its answer and rounds. Safe to poll every 2-3 s while it is open.
 	Interrogation *Interrogation `json:"interrogation,omitempty"`
-	// Every change of one run in any state, oldest first, denied proposals included.
+	// Every change of one run, oldest first: its rules and the changes it refused.
 	InterrogationRunChanges []*InterrogationChange `json:"interrogationRunChanges"`
 	// Counters for the list page and the nav badge.
 	InterrogationSummary *InterrogationSummary `json:"interrogationSummary"`
 	// The start form's option sets, defaults and limits, and whether interrogations are enabled.
 	InterrogationOptions *InterrogationOptions `json:"interrogationOptions"`
-	// The changes in the cluster now (requested, blocked, active, reverting) across
-	// runs: soonest expiry first, permanent ones last.
+	// The rules interrogations made that are in the cluster now, enabled or disabled, oldest first.
 	InterrogationChanges []*InterrogationChange `json:"interrogationChanges"`
-	// Totals of the live changes, by kind and by source.
+	// Totals of those rules, by kind and by source.
 	InterrogationChangesSummary *InterrogationChangesSummary `json:"interrogationChangesSummary"`
 }
 
@@ -2370,7 +2369,7 @@ type Interrogation struct {
 	Answer *InterrogationAnswer `json:"answer,omitempty"`
 	// Absent in the list.
 	Rounds []*InterrogationRound `json:"rounds,omitempty"`
-	// Absent in the list. The run's changes, denied proposals included, with what each measured.
+	// Absent in the list. The run's changes, refused ones included, with what each measured.
 	Changes []*InterrogationRunChange `json:"changes,omitempty"`
 }
 
@@ -2392,21 +2391,22 @@ type InterrogationAnswerReason struct {
 	Text string `json:"text"`
 	// measured: rests on what the probes or the entry spans measured. inferred: the model's reasoning from the call graph or elimination.
 	Basis string `json:"basis"`
-	// The run's changes on the functions it cites (ids of Interrogation.changes).
+	// The run's probes on the functions it cites (ruleName of Interrogation.changes).
 	ChangeIds []string `json:"changeIds"`
 	// The scope's transactions whose timings it cites.
 	TransactionIds []string `json:"transactionIds"`
 }
 
 type InterrogationBudget struct {
-	MaxProbes int `json:"maxProbes"`
+	// Most rules the run may create, of every kind together.
+	MaxChanges int `json:"maxChanges"`
 	// As requested; extensions are in Interrogation.extendedSeconds.
 	TimeLimitSeconds int `json:"timeLimitSeconds"`
 	MaxRounds        int `json:"maxRounds"`
 }
 
 type InterrogationBudgetInput struct {
-	MaxProbes        *int `json:"maxProbes,omitempty"`
+	MaxChanges       *int `json:"maxChanges,omitempty"`
 	TimeLimitSeconds *int `json:"timeLimitSeconds,omitempty"`
 }
 
@@ -2419,7 +2419,7 @@ type InterrogationBudgetOption struct {
 }
 
 type InterrogationBudgetOptions struct {
-	MaxProbes           *InterrogationBudgetOption `json:"maxProbes"`
+	MaxChanges          *InterrogationBudgetOption `json:"maxChanges"`
 	MaxAddedSpansPerMin *InterrogationBudgetOption `json:"maxAddedSpansPerMin"`
 	TimeLimitSeconds    *InterrogationBudgetOption `json:"timeLimitSeconds"`
 }
@@ -2457,46 +2457,55 @@ type InterrogationCase struct {
 	Question string `json:"question"`
 }
 
+// An InstrumentationRule a run created, as the cluster has it now, or a change the run refused.
 type InterrogationChange struct {
-	ID              string                  `json:"id"`
+	// The rule's name; for a refused change an id of its own.
+	RuleName        string                  `json:"ruleName"`
 	InterrogationID string                  `json:"interrogationId"`
 	Interrogation   *InterrogationChangeRef `json:"interrogation,omitempty"`
-	Source          *K8sWorkloadID          `json:"source"`
-	Round           int                     `json:"round"`
-	Target          string                  `json:"target"`
-	Probe           *InterrogationProbe     `json:"probe,omitempty"`
-	State           string                  `json:"state"`
-	Lifetime        string                  `json:"lifetime"`
-	Reason          string                  `json:"reason"`
-	Category        *string                 `json:"category,omitempty"`
-	Checks          []string                `json:"checks"`
-	DenyReason      *string                 `json:"denyReason,omitempty"`
-	BlockReason     *string                 `json:"blockReason,omitempty"`
-	// The actions valid right now: keep, revert, remove, undo.
-	Actions    []string `json:"actions"`
-	ProposedAt string   `json:"proposedAt"`
-	AppliedAt  *string  `json:"appliedAt,omitempty"`
-	ExpiresAt  *string  `json:"expiresAt,omitempty"`
-	KeptAt     *string  `json:"keptAt,omitempty"`
-	KeptBy     *string  `json:"keptBy,omitempty"`
-	EndedAt    *string  `json:"endedAt,omitempty"`
-	EndReason  *string  `json:"endReason,omitempty"`
+	Kind            string                  `json:"kind"`
+	// Round that made it; the next one examines it.
+	Round  int            `json:"round"`
+	Source *K8sWorkloadID `json:"source"`
+	// active, disabled, enabled_by_user, refused, given_up or deleted.
+	State string `json:"state"`
+	// Took effect on the source while the run is open; always false once it has ended (read state and appliedAt then).
+	InEffect  bool    `json:"inEffect"`
+	CreatedAt string  `json:"createdAt"`
+	AppliedAt *string `json:"appliedAt,omitempty"`
+	// keep or disable: what the run's end did with the rule. Absent while the run is open.
+	Settled   *string `json:"settled,omitempty"`
+	SettledAt *string `json:"settledAt,omitempty"`
+	EndedAt   *string `json:"endedAt,omitempty"`
+	EndReason *string `json:"endReason,omitempty"`
+	// Who last enabled or disabled it after the run.
+	EnabledBy *string `json:"enabledBy,omitempty"`
+	EnabledAt *string `json:"enabledAt,omitempty"`
+	// For custom_instrumentation.
+	Probe *InterrogationProbe `json:"probe,omitempty"`
+	// For the other kinds, the JSON object of the arguments the rule was made from.
+	Args          *string                      `json:"args,omitempty"`
+	Reason        string                       `json:"reason"`
+	Refused       *string                      `json:"refused,omitempty"`
+	RefusedDetail *string                      `json:"refusedDetail,omitempty"`
+	Measured      *InterrogationChangeMeasured `json:"measured,omitempty"`
 }
 
 type InterrogationChangeCounts struct {
-	Total        int     `json:"total"`
-	Live         int     `json:"live"`
-	Reverting    int     `json:"reverting"`
-	Reverted     int     `json:"reverted"`
-	Expired      int     `json:"expired"`
-	Failed       int     `json:"failed"`
-	Denied       int     `json:"denied"`
-	NextExpiryAt *string `json:"nextExpiryAt,omitempty"`
+	// Every change of the run, refused ones included.
+	Total int `json:"total"`
+	// Rules enabled while the run is open, or kept by its stop.
+	Active int `json:"active"`
+	// Rules disabled, when the run ended or by a person, or deleted.
+	Disabled int `json:"disabled"`
+	// Rules a person enabled after the run ended.
+	EnabledByUser int `json:"enabledByUser"`
+	Refused       int `json:"refused"`
 }
 
 // What a probe's spans measured in the transactions in scope. Times are milliseconds.
 type InterrogationChangeMeasured struct {
-	// From the round's first applied probe to measuredAt.
+	// From when the round's last rule took effect to measuredAt.
 	WindowSeconds int    `json:"windowSeconds"`
 	MeasuredAt    string `json:"measuredAt"`
 	// Of the sampled requests: 0 when none of them called the function.
@@ -2525,27 +2534,25 @@ type InterrogationChangeRef struct {
 
 type InterrogationChangesByKind struct {
 	Kind string `json:"kind"`
-	Live int    `json:"live"`
+	// Enabled rules of the kind.
+	Enabled int `json:"enabled"`
 }
 
 type InterrogationChangesBySource struct {
 	Source   *K8sWorkloadID `json:"source"`
-	Language string         `json:"language"`
-	Live     int            `json:"live"`
-	// Live interrogation changes on the workload.
-	Probes int `json:"probes"`
-	// The per-workload cap over every rule.
-	MaxProbes int `json:"maxProbes"`
+	Total    int            `json:"total"`
+	Enabled  int            `json:"enabled"`
+	Disabled int            `json:"disabled"`
 }
 
+// The rules interrogations made that are in the cluster now.
 type InterrogationChangesSummary struct {
-	Live               int                             `json:"live"`
-	Temporary          int                             `json:"temporary"`
-	Permanent          int                             `json:"permanent"`
-	ByKind             []*InterrogationChangesByKind   `json:"byKind"`
-	NextExpiryAt       *string                         `json:"nextExpiryAt,omitempty"`
-	NextExpiryChangeID *string                         `json:"nextExpiryChangeId,omitempty"`
-	BySource           []*InterrogationChangesBySource `json:"bySource"`
+	Total int `json:"total"`
+	// Of open runs, kept by a stop, or enabled by a person.
+	Enabled  int                             `json:"enabled"`
+	Disabled int                             `json:"disabled"`
+	ByKind   []*InterrogationChangesByKind   `json:"byKind"`
+	BySource []*InterrogationChangesBySource `json:"bySource"`
 }
 
 type InterrogationConfig struct {
@@ -2611,14 +2618,9 @@ type InterrogationOptions struct {
 }
 
 type InterrogationProbe struct {
-	Language           string  `json:"language"`
-	ClassName          *string `json:"className,omitempty"`
-	MethodName         *string `json:"methodName,omitempty"`
-	PackageName        *string `json:"packageName,omitempty"`
-	FunctionName       *string `json:"functionName,omitempty"`
-	ReceiverName       *string `json:"receiverName,omitempty"`
-	ReceiverMethodName *string `json:"receiverMethodName,omitempty"`
-	Signature          *string `json:"signature,omitempty"`
+	Language string `json:"language"`
+	// The function, Class.method.
+	Target string `json:"target"`
 }
 
 type InterrogationProgress struct {
@@ -2640,9 +2642,9 @@ type InterrogationRound struct {
 	Nodes     []*InterrogationRoundNode      `json:"nodes"`
 	Observed  *InterrogationCallGraphReading `json:"observed,omitempty"`
 	Reply     *InterrogationModelReply       `json:"reply,omitempty"`
-	// Change ids proposed this round, accepted or denied.
+	// ruleName of every change the run made or refused this round.
 	Proposed []string `json:"proposed"`
-	// Change ids that reached the cluster this round.
+	// ruleName of the rules that took effect this round.
 	Applied       []string                       `json:"applied"`
 	ObservedAfter *InterrogationCallGraphReading `json:"observedAfter,omitempty"`
 	// The entry timings of the scope's transactions that had requests, from the
@@ -2658,11 +2660,10 @@ type InterrogationRoundNode struct {
 	LeftAt    *string `json:"leftAt,omitempty"`
 }
 
-// A change as its run reports it, with what it measured. Its actions and who
-// kept it come from interrogationRunChanges.
+// A change as its run reports it, with what it measured. The rest is in interrogationRunChanges.
 type InterrogationRunChange struct {
-	ID string `json:"id"`
-	// Absent until observe read the change's spans, and when none could be read.
+	RuleName string `json:"ruleName"`
+	// For a probe, once observe has read its spans.
 	Measured *InterrogationChangeMeasured `json:"measured,omitempty"`
 }
 
@@ -2694,7 +2695,7 @@ type InterrogationSource struct {
 
 type InterrogationStop struct {
 	RequestedAt string `json:"requestedAt"`
-	// keep or revert.
+	// keep or disable: what the run's end does with its rules.
 	Changes string  `json:"changes"`
 	Actor   *string `json:"actor,omitempty"`
 }
@@ -2756,14 +2757,16 @@ type InterrogationTrigger struct {
 }
 
 type InterrogationUsage struct {
-	Rounds          int     `json:"rounds"`
-	DurationSeconds int     `json:"durationSeconds"`
-	ProbesUsed      int     `json:"probesUsed"`
-	MaxProbes       int     `json:"maxProbes"`
-	ModelCalls      int     `json:"modelCalls"`
-	InputTokens     int     `json:"inputTokens"`
-	OutputTokens    int     `json:"outputTokens"`
-	Model           *string `json:"model,omitempty"`
+	Rounds          int `json:"rounds"`
+	DurationSeconds int `json:"durationSeconds"`
+	// Rules the run created, of every kind.
+	ChangesUsed int `json:"changesUsed"`
+	// 0 when the run could make no change.
+	MaxChanges   int     `json:"maxChanges"`
+	ModelCalls   int     `json:"modelCalls"`
+	InputTokens  int     `json:"inputTokens"`
+	OutputTokens int     `json:"outputTokens"`
+	Model        *string `json:"model,omitempty"`
 }
 
 type InterrogationWait struct {

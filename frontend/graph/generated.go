@@ -1748,7 +1748,7 @@ type ComplexityRoot struct {
 	}
 
 	InterrogationBudget struct {
-		MaxProbes        func(childComplexity int) int
+		MaxChanges       func(childComplexity int) int
 		MaxRounds        func(childComplexity int) int
 		TimeLimitSeconds func(childComplexity int) int
 	}
@@ -1763,7 +1763,7 @@ type ComplexityRoot struct {
 
 	InterrogationBudgetOptions struct {
 		MaxAddedSpansPerMin func(childComplexity int) int
-		MaxProbes           func(childComplexity int) int
+		MaxChanges          func(childComplexity int) int
 		TimeLimitSeconds    func(childComplexity int) int
 	}
 
@@ -1790,39 +1790,36 @@ type ComplexityRoot struct {
 	}
 
 	InterrogationChange struct {
-		Actions         func(childComplexity int) int
 		AppliedAt       func(childComplexity int) int
-		BlockReason     func(childComplexity int) int
-		Category        func(childComplexity int) int
-		Checks          func(childComplexity int) int
-		DenyReason      func(childComplexity int) int
+		Args            func(childComplexity int) int
+		CreatedAt       func(childComplexity int) int
+		EnabledAt       func(childComplexity int) int
+		EnabledBy       func(childComplexity int) int
 		EndReason       func(childComplexity int) int
 		EndedAt         func(childComplexity int) int
-		ExpiresAt       func(childComplexity int) int
-		ID              func(childComplexity int) int
+		InEffect        func(childComplexity int) int
 		Interrogation   func(childComplexity int) int
 		InterrogationID func(childComplexity int) int
-		KeptAt          func(childComplexity int) int
-		KeptBy          func(childComplexity int) int
-		Lifetime        func(childComplexity int) int
+		Kind            func(childComplexity int) int
+		Measured        func(childComplexity int) int
 		Probe           func(childComplexity int) int
-		ProposedAt      func(childComplexity int) int
 		Reason          func(childComplexity int) int
+		Refused         func(childComplexity int) int
+		RefusedDetail   func(childComplexity int) int
 		Round           func(childComplexity int) int
+		RuleName        func(childComplexity int) int
+		Settled         func(childComplexity int) int
+		SettledAt       func(childComplexity int) int
 		Source          func(childComplexity int) int
 		State           func(childComplexity int) int
-		Target          func(childComplexity int) int
 	}
 
 	InterrogationChangeCounts struct {
-		Denied       func(childComplexity int) int
-		Expired      func(childComplexity int) int
-		Failed       func(childComplexity int) int
-		Live         func(childComplexity int) int
-		NextExpiryAt func(childComplexity int) int
-		Reverted     func(childComplexity int) int
-		Reverting    func(childComplexity int) int
-		Total        func(childComplexity int) int
+		Active        func(childComplexity int) int
+		Disabled      func(childComplexity int) int
+		EnabledByUser func(childComplexity int) int
+		Refused       func(childComplexity int) int
+		Total         func(childComplexity int) int
 	}
 
 	InterrogationChangeMeasured struct {
@@ -1847,26 +1844,23 @@ type ComplexityRoot struct {
 	}
 
 	InterrogationChangesByKind struct {
-		Kind func(childComplexity int) int
-		Live func(childComplexity int) int
+		Enabled func(childComplexity int) int
+		Kind    func(childComplexity int) int
 	}
 
 	InterrogationChangesBySource struct {
-		Language  func(childComplexity int) int
-		Live      func(childComplexity int) int
-		MaxProbes func(childComplexity int) int
-		Probes    func(childComplexity int) int
-		Source    func(childComplexity int) int
+		Disabled func(childComplexity int) int
+		Enabled  func(childComplexity int) int
+		Source   func(childComplexity int) int
+		Total    func(childComplexity int) int
 	}
 
 	InterrogationChangesSummary struct {
-		ByKind             func(childComplexity int) int
-		BySource           func(childComplexity int) int
-		Live               func(childComplexity int) int
-		NextExpiryAt       func(childComplexity int) int
-		NextExpiryChangeID func(childComplexity int) int
-		Permanent          func(childComplexity int) int
-		Temporary          func(childComplexity int) int
+		ByKind   func(childComplexity int) int
+		BySource func(childComplexity int) int
+		Disabled func(childComplexity int) int
+		Enabled  func(childComplexity int) int
+		Total    func(childComplexity int) int
 	}
 
 	InterrogationConfig struct {
@@ -1926,14 +1920,8 @@ type ComplexityRoot struct {
 	}
 
 	InterrogationProbe struct {
-		ClassName          func(childComplexity int) int
-		FunctionName       func(childComplexity int) int
-		Language           func(childComplexity int) int
-		MethodName         func(childComplexity int) int
-		PackageName        func(childComplexity int) int
-		ReceiverMethodName func(childComplexity int) int
-		ReceiverName       func(childComplexity int) int
-		Signature          func(childComplexity int) int
+		Language func(childComplexity int) int
+		Target   func(childComplexity int) int
 	}
 
 	InterrogationProgress struct {
@@ -1968,8 +1956,8 @@ type ComplexityRoot struct {
 	}
 
 	InterrogationRunChange struct {
-		ID       func(childComplexity int) int
 		Measured func(childComplexity int) int
+		RuleName func(childComplexity int) int
 	}
 
 	InterrogationScopeByOption struct {
@@ -2035,13 +2023,13 @@ type ComplexityRoot struct {
 	}
 
 	InterrogationUsage struct {
+		ChangesUsed     func(childComplexity int) int
 		DurationSeconds func(childComplexity int) int
 		InputTokens     func(childComplexity int) int
-		MaxProbes       func(childComplexity int) int
+		MaxChanges      func(childComplexity int) int
 		Model           func(childComplexity int) int
 		ModelCalls      func(childComplexity int) int
 		OutputTokens    func(childComplexity int) int
-		ProbesUsed      func(childComplexity int) int
 		Rounds          func(childComplexity int) int
 	}
 
@@ -2549,6 +2537,7 @@ type ComplexityRoot struct {
 		DeleteInsightsTransaction           func(childComplexity int, transactionID string) int
 		DeleteInstrumentationRule           func(childComplexity int, ruleID string) int
 		DeleteNoisyOperationRule            func(childComplexity int, samplingID string, ruleID string) int
+		DisableAllInterrogationChanges      func(childComplexity int, source *model.K8sWorkloadIDInput) int
 		DisableInsightsTransactionGuardrail func(childComplexity int, namespace string, service string) int
 		DisableSourceProfiling              func(childComplexity int, namespace string, kind string, name string) int
 		DismissInsightsGuardrailViolation   func(childComplexity int, action model.InsightsViolationActionInput) int
@@ -2558,7 +2547,6 @@ type ComplexityRoot struct {
 		ExtendInterrogation                 func(childComplexity int, id string, seconds int) int
 		ForcePromoteInsightsService         func(childComplexity int, namespace string, service string) int
 		GenerateDiagnoseBundle              func(childComplexity int, input *model.DiagnoseInput, maxBytes *int) int
-		InterrogationChangeAction           func(childComplexity int, changeID string, action string) int
 		PauseOdigos                         func(childComplexity int) int
 		PersistK8sNamespaces                func(childComplexity int, namespaces []*model.PersistNamespaceItemInput) int
 		PersistK8sSources                   func(childComplexity int, sources []*model.PersistNamespaceSourceInput, namespaces []*model.PersistNamespaceItemInput) int
@@ -2577,13 +2565,13 @@ type ComplexityRoot struct {
 		RestartWorkloads                    func(childComplexity int, sourceIds []*model.K8sSourceID) int
 		RestoreInsightsRecommendations      func(childComplexity int, ids []string) int
 		RetryInsightsIntegrationDeliveries  func(childComplexity int, id string, findingKeys []string) int
-		RevertAllInterrogationChanges       func(childComplexity int, source *model.K8sWorkloadIDInput) int
 		RevertInsightsRecommendations       func(childComplexity int, ids []string) int
 		SeedInsightsGuardrail               func(childComplexity int, seed model.InsightsGuardrailSeedInput) int
 		SetComponentLogLevel                func(childComplexity int, component *model.OdigosComponent, level model.OdigosLogLevel) int
+		SetInterrogationChangeEnabled       func(childComplexity int, interrogationID string, ruleName string, enabled bool) int
 		SetRecommendationDismissed          func(childComplexity int, name string, dismissed bool) int
 		StartInterrogation                  func(childComplexity int, input model.StartInterrogationInput) int
-		StopInterrogation                   func(childComplexity int, id string, revertChanges *bool) int
+		StopInterrogation                   func(childComplexity int, id string, changes *string) int
 		TestConnectionForDestination        func(childComplexity int, destination model.DestinationInput) int
 		TestInsightsIntegration             func(childComplexity int, id string) int
 		UninstrumentCluster                 func(childComplexity int) int
@@ -3254,10 +3242,10 @@ type MutationResolver interface {
 	UpdateInstrumentationRule(ctx context.Context, ruleID string, instrumentationRule model.InstrumentationRuleInput) (*model.InstrumentationRule, error)
 	DeleteInstrumentationRule(ctx context.Context, ruleID string) (bool, error)
 	StartInterrogation(ctx context.Context, input model.StartInterrogationInput) (*model.Interrogation, error)
-	StopInterrogation(ctx context.Context, id string, revertChanges *bool) (*model.Interrogation, error)
+	StopInterrogation(ctx context.Context, id string, changes *string) (*model.Interrogation, error)
 	ExtendInterrogation(ctx context.Context, id string, seconds int) (*model.Interrogation, error)
-	InterrogationChangeAction(ctx context.Context, changeID string, action string) (*model.InterrogationChange, error)
-	RevertAllInterrogationChanges(ctx context.Context, source *model.K8sWorkloadIDInput) (int, error)
+	SetInterrogationChangeEnabled(ctx context.Context, interrogationID string, ruleName string, enabled bool) (*model.InterrogationChange, error)
+	DisableAllInterrogationChanges(ctx context.Context, source *model.K8sWorkloadIDInput) (int, error)
 	RestartPod(ctx context.Context, namespace string, name string) (bool, error)
 	EnableSourceProfiling(ctx context.Context, namespace string, kind string, name string) (*model.EnableProfilingResult, error)
 	DisableSourceProfiling(ctx context.Context, namespace string, kind string, name string) (*model.DisableProfilingResult, error)
@@ -11461,12 +11449,12 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationAnswerReason.TransactionIds(childComplexity), true
 
-	case "InterrogationBudget.maxProbes":
-		if e.complexity.InterrogationBudget.MaxProbes == nil {
+	case "InterrogationBudget.maxChanges":
+		if e.complexity.InterrogationBudget.MaxChanges == nil {
 			break
 		}
 
-		return e.complexity.InterrogationBudget.MaxProbes(childComplexity), true
+		return e.complexity.InterrogationBudget.MaxChanges(childComplexity), true
 
 	case "InterrogationBudget.maxRounds":
 		if e.complexity.InterrogationBudget.MaxRounds == nil {
@@ -11524,12 +11512,12 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationBudgetOptions.MaxAddedSpansPerMin(childComplexity), true
 
-	case "InterrogationBudgetOptions.maxProbes":
-		if e.complexity.InterrogationBudgetOptions.MaxProbes == nil {
+	case "InterrogationBudgetOptions.maxChanges":
+		if e.complexity.InterrogationBudgetOptions.MaxChanges == nil {
 			break
 		}
 
-		return e.complexity.InterrogationBudgetOptions.MaxProbes(childComplexity), true
+		return e.complexity.InterrogationBudgetOptions.MaxChanges(childComplexity), true
 
 	case "InterrogationBudgetOptions.timeLimitSeconds":
 		if e.complexity.InterrogationBudgetOptions.TimeLimitSeconds == nil {
@@ -11629,13 +11617,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationCase.Question(childComplexity), true
 
-	case "InterrogationChange.actions":
-		if e.complexity.InterrogationChange.Actions == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChange.Actions(childComplexity), true
-
 	case "InterrogationChange.appliedAt":
 		if e.complexity.InterrogationChange.AppliedAt == nil {
 			break
@@ -11643,33 +11624,33 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChange.AppliedAt(childComplexity), true
 
-	case "InterrogationChange.blockReason":
-		if e.complexity.InterrogationChange.BlockReason == nil {
+	case "InterrogationChange.args":
+		if e.complexity.InterrogationChange.Args == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.BlockReason(childComplexity), true
+		return e.complexity.InterrogationChange.Args(childComplexity), true
 
-	case "InterrogationChange.category":
-		if e.complexity.InterrogationChange.Category == nil {
+	case "InterrogationChange.createdAt":
+		if e.complexity.InterrogationChange.CreatedAt == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.Category(childComplexity), true
+		return e.complexity.InterrogationChange.CreatedAt(childComplexity), true
 
-	case "InterrogationChange.checks":
-		if e.complexity.InterrogationChange.Checks == nil {
+	case "InterrogationChange.enabledAt":
+		if e.complexity.InterrogationChange.EnabledAt == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.Checks(childComplexity), true
+		return e.complexity.InterrogationChange.EnabledAt(childComplexity), true
 
-	case "InterrogationChange.denyReason":
-		if e.complexity.InterrogationChange.DenyReason == nil {
+	case "InterrogationChange.enabledBy":
+		if e.complexity.InterrogationChange.EnabledBy == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.DenyReason(childComplexity), true
+		return e.complexity.InterrogationChange.EnabledBy(childComplexity), true
 
 	case "InterrogationChange.endReason":
 		if e.complexity.InterrogationChange.EndReason == nil {
@@ -11685,19 +11666,12 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChange.EndedAt(childComplexity), true
 
-	case "InterrogationChange.expiresAt":
-		if e.complexity.InterrogationChange.ExpiresAt == nil {
+	case "InterrogationChange.inEffect":
+		if e.complexity.InterrogationChange.InEffect == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.ExpiresAt(childComplexity), true
-
-	case "InterrogationChange.id":
-		if e.complexity.InterrogationChange.ID == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChange.ID(childComplexity), true
+		return e.complexity.InterrogationChange.InEffect(childComplexity), true
 
 	case "InterrogationChange.interrogation":
 		if e.complexity.InterrogationChange.Interrogation == nil {
@@ -11713,26 +11687,19 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChange.InterrogationID(childComplexity), true
 
-	case "InterrogationChange.keptAt":
-		if e.complexity.InterrogationChange.KeptAt == nil {
+	case "InterrogationChange.kind":
+		if e.complexity.InterrogationChange.Kind == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.KeptAt(childComplexity), true
+		return e.complexity.InterrogationChange.Kind(childComplexity), true
 
-	case "InterrogationChange.keptBy":
-		if e.complexity.InterrogationChange.KeptBy == nil {
+	case "InterrogationChange.measured":
+		if e.complexity.InterrogationChange.Measured == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.KeptBy(childComplexity), true
-
-	case "InterrogationChange.lifetime":
-		if e.complexity.InterrogationChange.Lifetime == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChange.Lifetime(childComplexity), true
+		return e.complexity.InterrogationChange.Measured(childComplexity), true
 
 	case "InterrogationChange.probe":
 		if e.complexity.InterrogationChange.Probe == nil {
@@ -11741,13 +11708,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChange.Probe(childComplexity), true
 
-	case "InterrogationChange.proposedAt":
-		if e.complexity.InterrogationChange.ProposedAt == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChange.ProposedAt(childComplexity), true
-
 	case "InterrogationChange.reason":
 		if e.complexity.InterrogationChange.Reason == nil {
 			break
@@ -11755,12 +11715,47 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChange.Reason(childComplexity), true
 
+	case "InterrogationChange.refused":
+		if e.complexity.InterrogationChange.Refused == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChange.Refused(childComplexity), true
+
+	case "InterrogationChange.refusedDetail":
+		if e.complexity.InterrogationChange.RefusedDetail == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChange.RefusedDetail(childComplexity), true
+
 	case "InterrogationChange.round":
 		if e.complexity.InterrogationChange.Round == nil {
 			break
 		}
 
 		return e.complexity.InterrogationChange.Round(childComplexity), true
+
+	case "InterrogationChange.ruleName":
+		if e.complexity.InterrogationChange.RuleName == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChange.RuleName(childComplexity), true
+
+	case "InterrogationChange.settled":
+		if e.complexity.InterrogationChange.Settled == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChange.Settled(childComplexity), true
+
+	case "InterrogationChange.settledAt":
+		if e.complexity.InterrogationChange.SettledAt == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChange.SettledAt(childComplexity), true
 
 	case "InterrogationChange.source":
 		if e.complexity.InterrogationChange.Source == nil {
@@ -11776,61 +11771,33 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChange.State(childComplexity), true
 
-	case "InterrogationChange.target":
-		if e.complexity.InterrogationChange.Target == nil {
+	case "InterrogationChangeCounts.active":
+		if e.complexity.InterrogationChangeCounts.Active == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChange.Target(childComplexity), true
+		return e.complexity.InterrogationChangeCounts.Active(childComplexity), true
 
-	case "InterrogationChangeCounts.denied":
-		if e.complexity.InterrogationChangeCounts.Denied == nil {
+	case "InterrogationChangeCounts.disabled":
+		if e.complexity.InterrogationChangeCounts.Disabled == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangeCounts.Denied(childComplexity), true
+		return e.complexity.InterrogationChangeCounts.Disabled(childComplexity), true
 
-	case "InterrogationChangeCounts.expired":
-		if e.complexity.InterrogationChangeCounts.Expired == nil {
+	case "InterrogationChangeCounts.enabledByUser":
+		if e.complexity.InterrogationChangeCounts.EnabledByUser == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangeCounts.Expired(childComplexity), true
+		return e.complexity.InterrogationChangeCounts.EnabledByUser(childComplexity), true
 
-	case "InterrogationChangeCounts.failed":
-		if e.complexity.InterrogationChangeCounts.Failed == nil {
+	case "InterrogationChangeCounts.refused":
+		if e.complexity.InterrogationChangeCounts.Refused == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangeCounts.Failed(childComplexity), true
-
-	case "InterrogationChangeCounts.live":
-		if e.complexity.InterrogationChangeCounts.Live == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangeCounts.Live(childComplexity), true
-
-	case "InterrogationChangeCounts.nextExpiryAt":
-		if e.complexity.InterrogationChangeCounts.NextExpiryAt == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangeCounts.NextExpiryAt(childComplexity), true
-
-	case "InterrogationChangeCounts.reverted":
-		if e.complexity.InterrogationChangeCounts.Reverted == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangeCounts.Reverted(childComplexity), true
-
-	case "InterrogationChangeCounts.reverting":
-		if e.complexity.InterrogationChangeCounts.Reverting == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangeCounts.Reverting(childComplexity), true
+		return e.complexity.InterrogationChangeCounts.Refused(childComplexity), true
 
 	case "InterrogationChangeCounts.total":
 		if e.complexity.InterrogationChangeCounts.Total == nil {
@@ -11944,6 +11911,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChangeRef.Trigger(childComplexity), true
 
+	case "InterrogationChangesByKind.enabled":
+		if e.complexity.InterrogationChangesByKind.Enabled == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChangesByKind.Enabled(childComplexity), true
+
 	case "InterrogationChangesByKind.kind":
 		if e.complexity.InterrogationChangesByKind.Kind == nil {
 			break
@@ -11951,40 +11925,19 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChangesByKind.Kind(childComplexity), true
 
-	case "InterrogationChangesByKind.live":
-		if e.complexity.InterrogationChangesByKind.Live == nil {
+	case "InterrogationChangesBySource.disabled":
+		if e.complexity.InterrogationChangesBySource.Disabled == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangesByKind.Live(childComplexity), true
+		return e.complexity.InterrogationChangesBySource.Disabled(childComplexity), true
 
-	case "InterrogationChangesBySource.language":
-		if e.complexity.InterrogationChangesBySource.Language == nil {
+	case "InterrogationChangesBySource.enabled":
+		if e.complexity.InterrogationChangesBySource.Enabled == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangesBySource.Language(childComplexity), true
-
-	case "InterrogationChangesBySource.live":
-		if e.complexity.InterrogationChangesBySource.Live == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangesBySource.Live(childComplexity), true
-
-	case "InterrogationChangesBySource.maxProbes":
-		if e.complexity.InterrogationChangesBySource.MaxProbes == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangesBySource.MaxProbes(childComplexity), true
-
-	case "InterrogationChangesBySource.probes":
-		if e.complexity.InterrogationChangesBySource.Probes == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangesBySource.Probes(childComplexity), true
+		return e.complexity.InterrogationChangesBySource.Enabled(childComplexity), true
 
 	case "InterrogationChangesBySource.source":
 		if e.complexity.InterrogationChangesBySource.Source == nil {
@@ -11992,6 +11945,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InterrogationChangesBySource.Source(childComplexity), true
+
+	case "InterrogationChangesBySource.total":
+		if e.complexity.InterrogationChangesBySource.Total == nil {
+			break
+		}
+
+		return e.complexity.InterrogationChangesBySource.Total(childComplexity), true
 
 	case "InterrogationChangesSummary.byKind":
 		if e.complexity.InterrogationChangesSummary.ByKind == nil {
@@ -12007,40 +11967,26 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationChangesSummary.BySource(childComplexity), true
 
-	case "InterrogationChangesSummary.live":
-		if e.complexity.InterrogationChangesSummary.Live == nil {
+	case "InterrogationChangesSummary.disabled":
+		if e.complexity.InterrogationChangesSummary.Disabled == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangesSummary.Live(childComplexity), true
+		return e.complexity.InterrogationChangesSummary.Disabled(childComplexity), true
 
-	case "InterrogationChangesSummary.nextExpiryAt":
-		if e.complexity.InterrogationChangesSummary.NextExpiryAt == nil {
+	case "InterrogationChangesSummary.enabled":
+		if e.complexity.InterrogationChangesSummary.Enabled == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangesSummary.NextExpiryAt(childComplexity), true
+		return e.complexity.InterrogationChangesSummary.Enabled(childComplexity), true
 
-	case "InterrogationChangesSummary.nextExpiryChangeId":
-		if e.complexity.InterrogationChangesSummary.NextExpiryChangeID == nil {
+	case "InterrogationChangesSummary.total":
+		if e.complexity.InterrogationChangesSummary.Total == nil {
 			break
 		}
 
-		return e.complexity.InterrogationChangesSummary.NextExpiryChangeID(childComplexity), true
-
-	case "InterrogationChangesSummary.permanent":
-		if e.complexity.InterrogationChangesSummary.Permanent == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangesSummary.Permanent(childComplexity), true
-
-	case "InterrogationChangesSummary.temporary":
-		if e.complexity.InterrogationChangesSummary.Temporary == nil {
-			break
-		}
-
-		return e.complexity.InterrogationChangesSummary.Temporary(childComplexity), true
+		return e.complexity.InterrogationChangesSummary.Total(childComplexity), true
 
 	case "InterrogationConfig.enabled":
 		if e.complexity.InterrogationConfig.Enabled == nil {
@@ -12266,20 +12212,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationOptions.ScopeBy(childComplexity), true
 
-	case "InterrogationProbe.className":
-		if e.complexity.InterrogationProbe.ClassName == nil {
-			break
-		}
-
-		return e.complexity.InterrogationProbe.ClassName(childComplexity), true
-
-	case "InterrogationProbe.functionName":
-		if e.complexity.InterrogationProbe.FunctionName == nil {
-			break
-		}
-
-		return e.complexity.InterrogationProbe.FunctionName(childComplexity), true
-
 	case "InterrogationProbe.language":
 		if e.complexity.InterrogationProbe.Language == nil {
 			break
@@ -12287,40 +12219,12 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationProbe.Language(childComplexity), true
 
-	case "InterrogationProbe.methodName":
-		if e.complexity.InterrogationProbe.MethodName == nil {
+	case "InterrogationProbe.target":
+		if e.complexity.InterrogationProbe.Target == nil {
 			break
 		}
 
-		return e.complexity.InterrogationProbe.MethodName(childComplexity), true
-
-	case "InterrogationProbe.packageName":
-		if e.complexity.InterrogationProbe.PackageName == nil {
-			break
-		}
-
-		return e.complexity.InterrogationProbe.PackageName(childComplexity), true
-
-	case "InterrogationProbe.receiverMethodName":
-		if e.complexity.InterrogationProbe.ReceiverMethodName == nil {
-			break
-		}
-
-		return e.complexity.InterrogationProbe.ReceiverMethodName(childComplexity), true
-
-	case "InterrogationProbe.receiverName":
-		if e.complexity.InterrogationProbe.ReceiverName == nil {
-			break
-		}
-
-		return e.complexity.InterrogationProbe.ReceiverName(childComplexity), true
-
-	case "InterrogationProbe.signature":
-		if e.complexity.InterrogationProbe.Signature == nil {
-			break
-		}
-
-		return e.complexity.InterrogationProbe.Signature(childComplexity), true
+		return e.complexity.InterrogationProbe.Target(childComplexity), true
 
 	case "InterrogationProgress.maxRounds":
 		if e.complexity.InterrogationProgress.MaxRounds == nil {
@@ -12476,19 +12380,19 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationRoundNode.Visits(childComplexity), true
 
-	case "InterrogationRunChange.id":
-		if e.complexity.InterrogationRunChange.ID == nil {
-			break
-		}
-
-		return e.complexity.InterrogationRunChange.ID(childComplexity), true
-
 	case "InterrogationRunChange.measured":
 		if e.complexity.InterrogationRunChange.Measured == nil {
 			break
 		}
 
 		return e.complexity.InterrogationRunChange.Measured(childComplexity), true
+
+	case "InterrogationRunChange.ruleName":
+		if e.complexity.InterrogationRunChange.RuleName == nil {
+			break
+		}
+
+		return e.complexity.InterrogationRunChange.RuleName(childComplexity), true
 
 	case "InterrogationScopeByOption.defaultWithCase":
 		if e.complexity.InterrogationScopeByOption.DefaultWithCase == nil {
@@ -12756,6 +12660,13 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationTrigger.Kind(childComplexity), true
 
+	case "InterrogationUsage.changesUsed":
+		if e.complexity.InterrogationUsage.ChangesUsed == nil {
+			break
+		}
+
+		return e.complexity.InterrogationUsage.ChangesUsed(childComplexity), true
+
 	case "InterrogationUsage.durationSeconds":
 		if e.complexity.InterrogationUsage.DurationSeconds == nil {
 			break
@@ -12770,12 +12681,12 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.InterrogationUsage.InputTokens(childComplexity), true
 
-	case "InterrogationUsage.maxProbes":
-		if e.complexity.InterrogationUsage.MaxProbes == nil {
+	case "InterrogationUsage.maxChanges":
+		if e.complexity.InterrogationUsage.MaxChanges == nil {
 			break
 		}
 
-		return e.complexity.InterrogationUsage.MaxProbes(childComplexity), true
+		return e.complexity.InterrogationUsage.MaxChanges(childComplexity), true
 
 	case "InterrogationUsage.model":
 		if e.complexity.InterrogationUsage.Model == nil {
@@ -12797,13 +12708,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InterrogationUsage.OutputTokens(childComplexity), true
-
-	case "InterrogationUsage.probesUsed":
-		if e.complexity.InterrogationUsage.ProbesUsed == nil {
-			break
-		}
-
-		return e.complexity.InterrogationUsage.ProbesUsed(childComplexity), true
 
 	case "InterrogationUsage.rounds":
 		if e.complexity.InterrogationUsage.Rounds == nil {
@@ -15060,6 +14964,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Mutation.DeleteNoisyOperationRule(childComplexity, args["samplingId"].(string), args["ruleId"].(string)), true
 
+	case "Mutation.disableAllInterrogationChanges":
+		if e.complexity.Mutation.DisableAllInterrogationChanges == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_disableAllInterrogationChanges_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.DisableAllInterrogationChanges(childComplexity, args["source"].(*model.K8sWorkloadIDInput)), true
+
 	case "Mutation.disableInsightsTransactionGuardrail":
 		if e.complexity.Mutation.DisableInsightsTransactionGuardrail == nil {
 			break
@@ -15167,18 +15083,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.Mutation.GenerateDiagnoseBundle(childComplexity, args["input"].(*model.DiagnoseInput), args["maxBytes"].(*int)), true
-
-	case "Mutation.interrogationChangeAction":
-		if e.complexity.Mutation.InterrogationChangeAction == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_interrogationChangeAction_args(context.TODO(), rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Mutation.InterrogationChangeAction(childComplexity, args["changeId"].(string), args["action"].(string)), true
 
 	case "Mutation.pauseOdigos":
 		if e.complexity.Mutation.PauseOdigos == nil {
@@ -15386,18 +15290,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Mutation.RetryInsightsIntegrationDeliveries(childComplexity, args["id"].(string), args["findingKeys"].([]string)), true
 
-	case "Mutation.revertAllInterrogationChanges":
-		if e.complexity.Mutation.RevertAllInterrogationChanges == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_revertAllInterrogationChanges_args(context.TODO(), rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Mutation.RevertAllInterrogationChanges(childComplexity, args["source"].(*model.K8sWorkloadIDInput)), true
-
 	case "Mutation.revertInsightsRecommendations":
 		if e.complexity.Mutation.RevertInsightsRecommendations == nil {
 			break
@@ -15434,6 +15326,18 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 
 		return e.complexity.Mutation.SetComponentLogLevel(childComplexity, args["component"].(*model.OdigosComponent), args["level"].(model.OdigosLogLevel)), true
 
+	case "Mutation.setInterrogationChangeEnabled":
+		if e.complexity.Mutation.SetInterrogationChangeEnabled == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_setInterrogationChangeEnabled_args(context.TODO(), rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.SetInterrogationChangeEnabled(childComplexity, args["interrogationId"].(string), args["ruleName"].(string), args["enabled"].(bool)), true
+
 	case "Mutation.setRecommendationDismissed":
 		if e.complexity.Mutation.SetRecommendationDismissed == nil {
 			break
@@ -15468,7 +15372,7 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 			return 0, false
 		}
 
-		return e.complexity.Mutation.StopInterrogation(childComplexity, args["id"].(string), args["revertChanges"].(*bool)), true
+		return e.complexity.Mutation.StopInterrogation(childComplexity, args["id"].(string), args["changes"].(*string)), true
 
 	case "Mutation.testConnectionForDestination":
 		if e.complexity.Mutation.TestConnectionForDestination == nil {
@@ -20918,6 +20822,34 @@ func (ec *executionContext) field_Mutation_deleteNoisyOperationRule_argsRuleID(
 	return zeroVal, nil
 }
 
+func (ec *executionContext) field_Mutation_disableAllInterrogationChanges_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_disableAllInterrogationChanges_argsSource(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["source"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_disableAllInterrogationChanges_argsSource(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*model.K8sWorkloadIDInput, error) {
+	if _, ok := rawArgs["source"]; !ok {
+		var zeroVal *model.K8sWorkloadIDInput
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("source"))
+	if tmp, ok := rawArgs["source"]; ok {
+		return ec.unmarshalOK8sWorkloadIdInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐK8sWorkloadIDInput(ctx, tmp)
+	}
+
+	var zeroVal *model.K8sWorkloadIDInput
+	return zeroVal, nil
+}
+
 func (ec *executionContext) field_Mutation_disableInsightsTransactionGuardrail_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -21374,57 +21306,6 @@ func (ec *executionContext) field_Mutation_generateDiagnoseBundle_argsMaxBytes(
 	}
 
 	var zeroVal *int
-	return zeroVal, nil
-}
-
-func (ec *executionContext) field_Mutation_interrogationChangeAction_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Mutation_interrogationChangeAction_argsChangeID(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["changeId"] = arg0
-	arg1, err := ec.field_Mutation_interrogationChangeAction_argsAction(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["action"] = arg1
-	return args, nil
-}
-func (ec *executionContext) field_Mutation_interrogationChangeAction_argsChangeID(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (string, error) {
-	if _, ok := rawArgs["changeId"]; !ok {
-		var zeroVal string
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("changeId"))
-	if tmp, ok := rawArgs["changeId"]; ok {
-		return ec.unmarshalNString2string(ctx, tmp)
-	}
-
-	var zeroVal string
-	return zeroVal, nil
-}
-
-func (ec *executionContext) field_Mutation_interrogationChangeAction_argsAction(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (string, error) {
-	if _, ok := rawArgs["action"]; !ok {
-		var zeroVal string
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("action"))
-	if tmp, ok := rawArgs["action"]; ok {
-		return ec.unmarshalNString2string(ctx, tmp)
-	}
-
-	var zeroVal string
 	return zeroVal, nil
 }
 
@@ -22152,34 +22033,6 @@ func (ec *executionContext) field_Mutation_retryInsightsIntegrationDeliveries_ar
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_Mutation_revertAllInterrogationChanges_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Mutation_revertAllInterrogationChanges_argsSource(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["source"] = arg0
-	return args, nil
-}
-func (ec *executionContext) field_Mutation_revertAllInterrogationChanges_argsSource(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (*model.K8sWorkloadIDInput, error) {
-	if _, ok := rawArgs["source"]; !ok {
-		var zeroVal *model.K8sWorkloadIDInput
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("source"))
-	if tmp, ok := rawArgs["source"]; ok {
-		return ec.unmarshalOK8sWorkloadIdInput2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐK8sWorkloadIDInput(ctx, tmp)
-	}
-
-	var zeroVal *model.K8sWorkloadIDInput
-	return zeroVal, nil
-}
-
 func (ec *executionContext) field_Mutation_revertInsightsRecommendations_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -22287,6 +22140,80 @@ func (ec *executionContext) field_Mutation_setComponentLogLevel_argsLevel(
 	return zeroVal, nil
 }
 
+func (ec *executionContext) field_Mutation_setInterrogationChangeEnabled_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_setInterrogationChangeEnabled_argsInterrogationID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["interrogationId"] = arg0
+	arg1, err := ec.field_Mutation_setInterrogationChangeEnabled_argsRuleName(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["ruleName"] = arg1
+	arg2, err := ec.field_Mutation_setInterrogationChangeEnabled_argsEnabled(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["enabled"] = arg2
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_setInterrogationChangeEnabled_argsInterrogationID(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["interrogationId"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("interrogationId"))
+	if tmp, ok := rawArgs["interrogationId"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_setInterrogationChangeEnabled_argsRuleName(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["ruleName"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("ruleName"))
+	if tmp, ok := rawArgs["ruleName"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_setInterrogationChangeEnabled_argsEnabled(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (bool, error) {
+	if _, ok := rawArgs["enabled"]; !ok {
+		var zeroVal bool
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("enabled"))
+	if tmp, ok := rawArgs["enabled"]; ok {
+		return ec.unmarshalNBoolean2bool(ctx, tmp)
+	}
+
+	var zeroVal bool
+	return zeroVal, nil
+}
+
 func (ec *executionContext) field_Mutation_setRecommendationDismissed_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -22374,11 +22301,11 @@ func (ec *executionContext) field_Mutation_stopInterrogation_args(ctx context.Co
 		return nil, err
 	}
 	args["id"] = arg0
-	arg1, err := ec.field_Mutation_stopInterrogation_argsRevertChanges(ctx, rawArgs)
+	arg1, err := ec.field_Mutation_stopInterrogation_argsChanges(ctx, rawArgs)
 	if err != nil {
 		return nil, err
 	}
-	args["revertChanges"] = arg1
+	args["changes"] = arg1
 	return args, nil
 }
 func (ec *executionContext) field_Mutation_stopInterrogation_argsID(
@@ -22399,21 +22326,21 @@ func (ec *executionContext) field_Mutation_stopInterrogation_argsID(
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_Mutation_stopInterrogation_argsRevertChanges(
+func (ec *executionContext) field_Mutation_stopInterrogation_argsChanges(
 	ctx context.Context,
 	rawArgs map[string]any,
-) (*bool, error) {
-	if _, ok := rawArgs["revertChanges"]; !ok {
-		var zeroVal *bool
+) (*string, error) {
+	if _, ok := rawArgs["changes"]; !ok {
+		var zeroVal *string
 		return zeroVal, nil
 	}
 
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("revertChanges"))
-	if tmp, ok := rawArgs["revertChanges"]; ok {
-		return ec.unmarshalOBoolean2ᚖbool(ctx, tmp)
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("changes"))
+	if tmp, ok := rawArgs["changes"]; ok {
+		return ec.unmarshalOString2ᚖstring(ctx, tmp)
 	}
 
-	var zeroVal *bool
+	var zeroVal *string
 	return zeroVal, nil
 }
 
@@ -45488,50 +45415,50 @@ func (ec *executionContext) fieldContext_Insights_interrogationRunChanges(ctx co
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "id":
-				return ec.fieldContext_InterrogationChange_id(ctx, field)
+			case "ruleName":
+				return ec.fieldContext_InterrogationChange_ruleName(ctx, field)
 			case "interrogationId":
 				return ec.fieldContext_InterrogationChange_interrogationId(ctx, field)
 			case "interrogation":
 				return ec.fieldContext_InterrogationChange_interrogation(ctx, field)
-			case "source":
-				return ec.fieldContext_InterrogationChange_source(ctx, field)
+			case "kind":
+				return ec.fieldContext_InterrogationChange_kind(ctx, field)
 			case "round":
 				return ec.fieldContext_InterrogationChange_round(ctx, field)
-			case "target":
-				return ec.fieldContext_InterrogationChange_target(ctx, field)
-			case "probe":
-				return ec.fieldContext_InterrogationChange_probe(ctx, field)
+			case "source":
+				return ec.fieldContext_InterrogationChange_source(ctx, field)
 			case "state":
 				return ec.fieldContext_InterrogationChange_state(ctx, field)
-			case "lifetime":
-				return ec.fieldContext_InterrogationChange_lifetime(ctx, field)
-			case "reason":
-				return ec.fieldContext_InterrogationChange_reason(ctx, field)
-			case "category":
-				return ec.fieldContext_InterrogationChange_category(ctx, field)
-			case "checks":
-				return ec.fieldContext_InterrogationChange_checks(ctx, field)
-			case "denyReason":
-				return ec.fieldContext_InterrogationChange_denyReason(ctx, field)
-			case "blockReason":
-				return ec.fieldContext_InterrogationChange_blockReason(ctx, field)
-			case "actions":
-				return ec.fieldContext_InterrogationChange_actions(ctx, field)
-			case "proposedAt":
-				return ec.fieldContext_InterrogationChange_proposedAt(ctx, field)
+			case "inEffect":
+				return ec.fieldContext_InterrogationChange_inEffect(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_InterrogationChange_createdAt(ctx, field)
 			case "appliedAt":
 				return ec.fieldContext_InterrogationChange_appliedAt(ctx, field)
-			case "expiresAt":
-				return ec.fieldContext_InterrogationChange_expiresAt(ctx, field)
-			case "keptAt":
-				return ec.fieldContext_InterrogationChange_keptAt(ctx, field)
-			case "keptBy":
-				return ec.fieldContext_InterrogationChange_keptBy(ctx, field)
+			case "settled":
+				return ec.fieldContext_InterrogationChange_settled(ctx, field)
+			case "settledAt":
+				return ec.fieldContext_InterrogationChange_settledAt(ctx, field)
 			case "endedAt":
 				return ec.fieldContext_InterrogationChange_endedAt(ctx, field)
 			case "endReason":
 				return ec.fieldContext_InterrogationChange_endReason(ctx, field)
+			case "enabledBy":
+				return ec.fieldContext_InterrogationChange_enabledBy(ctx, field)
+			case "enabledAt":
+				return ec.fieldContext_InterrogationChange_enabledAt(ctx, field)
+			case "probe":
+				return ec.fieldContext_InterrogationChange_probe(ctx, field)
+			case "args":
+				return ec.fieldContext_InterrogationChange_args(ctx, field)
+			case "reason":
+				return ec.fieldContext_InterrogationChange_reason(ctx, field)
+			case "refused":
+				return ec.fieldContext_InterrogationChange_refused(ctx, field)
+			case "refusedDetail":
+				return ec.fieldContext_InterrogationChange_refusedDetail(ctx, field)
+			case "measured":
+				return ec.fieldContext_InterrogationChange_measured(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationChange", field.Name)
 		},
@@ -45719,50 +45646,50 @@ func (ec *executionContext) fieldContext_Insights_interrogationChanges(ctx conte
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "id":
-				return ec.fieldContext_InterrogationChange_id(ctx, field)
+			case "ruleName":
+				return ec.fieldContext_InterrogationChange_ruleName(ctx, field)
 			case "interrogationId":
 				return ec.fieldContext_InterrogationChange_interrogationId(ctx, field)
 			case "interrogation":
 				return ec.fieldContext_InterrogationChange_interrogation(ctx, field)
-			case "source":
-				return ec.fieldContext_InterrogationChange_source(ctx, field)
+			case "kind":
+				return ec.fieldContext_InterrogationChange_kind(ctx, field)
 			case "round":
 				return ec.fieldContext_InterrogationChange_round(ctx, field)
-			case "target":
-				return ec.fieldContext_InterrogationChange_target(ctx, field)
-			case "probe":
-				return ec.fieldContext_InterrogationChange_probe(ctx, field)
+			case "source":
+				return ec.fieldContext_InterrogationChange_source(ctx, field)
 			case "state":
 				return ec.fieldContext_InterrogationChange_state(ctx, field)
-			case "lifetime":
-				return ec.fieldContext_InterrogationChange_lifetime(ctx, field)
-			case "reason":
-				return ec.fieldContext_InterrogationChange_reason(ctx, field)
-			case "category":
-				return ec.fieldContext_InterrogationChange_category(ctx, field)
-			case "checks":
-				return ec.fieldContext_InterrogationChange_checks(ctx, field)
-			case "denyReason":
-				return ec.fieldContext_InterrogationChange_denyReason(ctx, field)
-			case "blockReason":
-				return ec.fieldContext_InterrogationChange_blockReason(ctx, field)
-			case "actions":
-				return ec.fieldContext_InterrogationChange_actions(ctx, field)
-			case "proposedAt":
-				return ec.fieldContext_InterrogationChange_proposedAt(ctx, field)
+			case "inEffect":
+				return ec.fieldContext_InterrogationChange_inEffect(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_InterrogationChange_createdAt(ctx, field)
 			case "appliedAt":
 				return ec.fieldContext_InterrogationChange_appliedAt(ctx, field)
-			case "expiresAt":
-				return ec.fieldContext_InterrogationChange_expiresAt(ctx, field)
-			case "keptAt":
-				return ec.fieldContext_InterrogationChange_keptAt(ctx, field)
-			case "keptBy":
-				return ec.fieldContext_InterrogationChange_keptBy(ctx, field)
+			case "settled":
+				return ec.fieldContext_InterrogationChange_settled(ctx, field)
+			case "settledAt":
+				return ec.fieldContext_InterrogationChange_settledAt(ctx, field)
 			case "endedAt":
 				return ec.fieldContext_InterrogationChange_endedAt(ctx, field)
 			case "endReason":
 				return ec.fieldContext_InterrogationChange_endReason(ctx, field)
+			case "enabledBy":
+				return ec.fieldContext_InterrogationChange_enabledBy(ctx, field)
+			case "enabledAt":
+				return ec.fieldContext_InterrogationChange_enabledAt(ctx, field)
+			case "probe":
+				return ec.fieldContext_InterrogationChange_probe(ctx, field)
+			case "args":
+				return ec.fieldContext_InterrogationChange_args(ctx, field)
+			case "reason":
+				return ec.fieldContext_InterrogationChange_reason(ctx, field)
+			case "refused":
+				return ec.fieldContext_InterrogationChange_refused(ctx, field)
+			case "refusedDetail":
+				return ec.fieldContext_InterrogationChange_refusedDetail(ctx, field)
+			case "measured":
+				return ec.fieldContext_InterrogationChange_measured(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationChange", field.Name)
 		},
@@ -45820,18 +45747,14 @@ func (ec *executionContext) fieldContext_Insights_interrogationChangesSummary(_ 
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "live":
-				return ec.fieldContext_InterrogationChangesSummary_live(ctx, field)
-			case "temporary":
-				return ec.fieldContext_InterrogationChangesSummary_temporary(ctx, field)
-			case "permanent":
-				return ec.fieldContext_InterrogationChangesSummary_permanent(ctx, field)
+			case "total":
+				return ec.fieldContext_InterrogationChangesSummary_total(ctx, field)
+			case "enabled":
+				return ec.fieldContext_InterrogationChangesSummary_enabled(ctx, field)
+			case "disabled":
+				return ec.fieldContext_InterrogationChangesSummary_disabled(ctx, field)
 			case "byKind":
 				return ec.fieldContext_InterrogationChangesSummary_byKind(ctx, field)
-			case "nextExpiryAt":
-				return ec.fieldContext_InterrogationChangesSummary_nextExpiryAt(ctx, field)
-			case "nextExpiryChangeId":
-				return ec.fieldContext_InterrogationChangesSummary_nextExpiryChangeId(ctx, field)
 			case "bySource":
 				return ec.fieldContext_InterrogationChangesSummary_bySource(ctx, field)
 			}
@@ -75125,8 +75048,8 @@ func (ec *executionContext) fieldContext_Interrogation_budget(_ context.Context,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "maxProbes":
-				return ec.fieldContext_InterrogationBudget_maxProbes(ctx, field)
+			case "maxChanges":
+				return ec.fieldContext_InterrogationBudget_maxChanges(ctx, field)
 			case "timeLimitSeconds":
 				return ec.fieldContext_InterrogationBudget_timeLimitSeconds(ctx, field)
 			case "maxRounds":
@@ -75764,20 +75687,14 @@ func (ec *executionContext) fieldContext_Interrogation_changeCounts(_ context.Co
 			switch field.Name {
 			case "total":
 				return ec.fieldContext_InterrogationChangeCounts_total(ctx, field)
-			case "live":
-				return ec.fieldContext_InterrogationChangeCounts_live(ctx, field)
-			case "reverting":
-				return ec.fieldContext_InterrogationChangeCounts_reverting(ctx, field)
-			case "reverted":
-				return ec.fieldContext_InterrogationChangeCounts_reverted(ctx, field)
-			case "expired":
-				return ec.fieldContext_InterrogationChangeCounts_expired(ctx, field)
-			case "failed":
-				return ec.fieldContext_InterrogationChangeCounts_failed(ctx, field)
-			case "denied":
-				return ec.fieldContext_InterrogationChangeCounts_denied(ctx, field)
-			case "nextExpiryAt":
-				return ec.fieldContext_InterrogationChangeCounts_nextExpiryAt(ctx, field)
+			case "active":
+				return ec.fieldContext_InterrogationChangeCounts_active(ctx, field)
+			case "disabled":
+				return ec.fieldContext_InterrogationChangeCounts_disabled(ctx, field)
+			case "enabledByUser":
+				return ec.fieldContext_InterrogationChangeCounts_enabledByUser(ctx, field)
+			case "refused":
+				return ec.fieldContext_InterrogationChangeCounts_refused(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationChangeCounts", field.Name)
 		},
@@ -75828,10 +75745,10 @@ func (ec *executionContext) fieldContext_Interrogation_usage(_ context.Context, 
 				return ec.fieldContext_InterrogationUsage_rounds(ctx, field)
 			case "durationSeconds":
 				return ec.fieldContext_InterrogationUsage_durationSeconds(ctx, field)
-			case "probesUsed":
-				return ec.fieldContext_InterrogationUsage_probesUsed(ctx, field)
-			case "maxProbes":
-				return ec.fieldContext_InterrogationUsage_maxProbes(ctx, field)
+			case "changesUsed":
+				return ec.fieldContext_InterrogationUsage_changesUsed(ctx, field)
+			case "maxChanges":
+				return ec.fieldContext_InterrogationUsage_maxChanges(ctx, field)
 			case "modelCalls":
 				return ec.fieldContext_InterrogationUsage_modelCalls(ctx, field)
 			case "inputTokens":
@@ -76053,8 +75970,8 @@ func (ec *executionContext) fieldContext_Interrogation_changes(_ context.Context
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "id":
-				return ec.fieldContext_InterrogationRunChange_id(ctx, field)
+			case "ruleName":
+				return ec.fieldContext_InterrogationRunChange_ruleName(ctx, field)
 			case "measured":
 				return ec.fieldContext_InterrogationRunChange_measured(ctx, field)
 			}
@@ -76552,8 +76469,8 @@ func (ec *executionContext) fieldContext_InterrogationAnswerReason_transactionId
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationBudget_maxProbes(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationBudget) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationBudget_maxProbes(ctx, field)
+func (ec *executionContext) _InterrogationBudget_maxChanges(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationBudget) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationBudget_maxChanges(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -76566,7 +76483,7 @@ func (ec *executionContext) _InterrogationBudget_maxProbes(ctx context.Context, 
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.MaxProbes, nil
+		return obj.MaxChanges, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -76583,7 +76500,7 @@ func (ec *executionContext) _InterrogationBudget_maxProbes(ctx context.Context, 
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationBudget_maxProbes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationBudget_maxChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationBudget",
 		Field:      field,
@@ -76895,8 +76812,8 @@ func (ec *executionContext) fieldContext_InterrogationBudgetOption_choices(_ con
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationBudgetOptions_maxProbes(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationBudgetOptions) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationBudgetOptions_maxProbes(ctx, field)
+func (ec *executionContext) _InterrogationBudgetOptions_maxChanges(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationBudgetOptions) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationBudgetOptions_maxChanges(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -76909,7 +76826,7 @@ func (ec *executionContext) _InterrogationBudgetOptions_maxProbes(ctx context.Co
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.MaxProbes, nil
+		return obj.MaxChanges, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -76926,7 +76843,7 @@ func (ec *executionContext) _InterrogationBudgetOptions_maxProbes(ctx context.Co
 	return ec.marshalNInterrogationBudgetOption2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationBudgetOption(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationBudgetOptions_maxProbes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationBudgetOptions_maxChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationBudgetOptions",
 		Field:      field,
@@ -77632,8 +77549,8 @@ func (ec *executionContext) fieldContext_InterrogationCase_question(_ context.Co
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChange_id(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_id(ctx, field)
+func (ec *executionContext) _InterrogationChange_ruleName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_ruleName(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -77646,7 +77563,7 @@ func (ec *executionContext) _InterrogationChange_id(ctx context.Context, field g
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.ID, nil
+		return obj.RuleName, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -77663,7 +77580,7 @@ func (ec *executionContext) _InterrogationChange_id(ctx context.Context, field g
 	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChange_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChange_ruleName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChange",
 		Field:      field,
@@ -77775,6 +77692,94 @@ func (ec *executionContext) fieldContext_InterrogationChange_interrogation(_ con
 	return fc, nil
 }
 
+func (ec *executionContext) _InterrogationChange_kind(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_kind(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Kind, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_round(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_round(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Round, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_round(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _InterrogationChange_source(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InterrogationChange_source(ctx, field)
 	if err != nil {
@@ -77827,153 +77832,6 @@ func (ec *executionContext) fieldContext_InterrogationChange_source(_ context.Co
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChange_round(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_round(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Round, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int)
-	fc.Result = res
-	return ec.marshalNInt2int(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_round(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_target(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_target(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Target, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_target(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_probe(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_probe(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Probe, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*model.InterrogationProbe)
-	fc.Result = res
-	return ec.marshalOInterrogationProbe2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationProbe(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_probe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "language":
-				return ec.fieldContext_InterrogationProbe_language(ctx, field)
-			case "className":
-				return ec.fieldContext_InterrogationProbe_className(ctx, field)
-			case "methodName":
-				return ec.fieldContext_InterrogationProbe_methodName(ctx, field)
-			case "packageName":
-				return ec.fieldContext_InterrogationProbe_packageName(ctx, field)
-			case "functionName":
-				return ec.fieldContext_InterrogationProbe_functionName(ctx, field)
-			case "receiverName":
-				return ec.fieldContext_InterrogationProbe_receiverName(ctx, field)
-			case "receiverMethodName":
-				return ec.fieldContext_InterrogationProbe_receiverMethodName(ctx, field)
-			case "signature":
-				return ec.fieldContext_InterrogationProbe_signature(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type InterrogationProbe", field.Name)
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _InterrogationChange_state(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InterrogationChange_state(ctx, field)
 	if err != nil {
@@ -78018,8 +77876,8 @@ func (ec *executionContext) fieldContext_InterrogationChange_state(_ context.Con
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChange_lifetime(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_lifetime(ctx, field)
+func (ec *executionContext) _InterrogationChange_inEffect(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_inEffect(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78032,7 +77890,51 @@ func (ec *executionContext) _InterrogationChange_lifetime(ctx context.Context, f
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Lifetime, nil
+		return obj.InEffect, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_inEffect(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_createdAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CreatedAt, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78049,306 +77951,7 @@ func (ec *executionContext) _InterrogationChange_lifetime(ctx context.Context, f
 	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChange_lifetime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_reason(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_reason(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Reason, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_category(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_category(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Category, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_category(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_checks(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_checks(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Checks, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]string)
-	fc.Result = res
-	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_checks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_denyReason(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_denyReason(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.DenyReason, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_denyReason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_blockReason(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_blockReason(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.BlockReason, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_blockReason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_actions(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_actions(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Actions, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]string)
-	fc.Result = res
-	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_actions(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_proposedAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_proposedAt(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ProposedAt, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_proposedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChange_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChange",
 		Field:      field,
@@ -78402,8 +78005,8 @@ func (ec *executionContext) fieldContext_InterrogationChange_appliedAt(_ context
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChange_expiresAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_expiresAt(ctx, field)
+func (ec *executionContext) _InterrogationChange_settled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_settled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78416,7 +78019,7 @@ func (ec *executionContext) _InterrogationChange_expiresAt(ctx context.Context, 
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.ExpiresAt, nil
+		return obj.Settled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78430,7 +78033,7 @@ func (ec *executionContext) _InterrogationChange_expiresAt(ctx context.Context, 
 	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChange_expiresAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChange_settled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChange",
 		Field:      field,
@@ -78443,8 +78046,8 @@ func (ec *executionContext) fieldContext_InterrogationChange_expiresAt(_ context
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChange_keptAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_keptAt(ctx, field)
+func (ec *executionContext) _InterrogationChange_settledAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_settledAt(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78457,7 +78060,7 @@ func (ec *executionContext) _InterrogationChange_keptAt(ctx context.Context, fie
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.KeptAt, nil
+		return obj.SettledAt, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78471,48 +78074,7 @@ func (ec *executionContext) _InterrogationChange_keptAt(ctx context.Context, fie
 	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChange_keptAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChange",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChange_keptBy(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChange_keptBy(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.KeptBy, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChange_keptBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChange_settledAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChange",
 		Field:      field,
@@ -78607,6 +78169,363 @@ func (ec *executionContext) fieldContext_InterrogationChange_endReason(_ context
 	return fc, nil
 }
 
+func (ec *executionContext) _InterrogationChange_enabledBy(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_enabledBy(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.EnabledBy, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_enabledBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_enabledAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_enabledAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.EnabledAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_enabledAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_probe(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_probe(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Probe, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.InterrogationProbe)
+	fc.Result = res
+	return ec.marshalOInterrogationProbe2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationProbe(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_probe(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "language":
+				return ec.fieldContext_InterrogationProbe_language(ctx, field)
+			case "target":
+				return ec.fieldContext_InterrogationProbe_target(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InterrogationProbe", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_args(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_args(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Args, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_args(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_reason(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_reason(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Reason, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_refused(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_refused(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Refused, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_refused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_refusedDetail(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_refusedDetail(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.RefusedDetail, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_refusedDetail(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _InterrogationChange_measured(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChange_measured(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Measured, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.InterrogationChangeMeasured)
+	fc.Result = res
+	return ec.marshalOInterrogationChangeMeasured2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationChangeMeasured(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_InterrogationChange_measured(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "InterrogationChange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "windowSeconds":
+				return ec.fieldContext_InterrogationChangeMeasured_windowSeconds(ctx, field)
+			case "measuredAt":
+				return ec.fieldContext_InterrogationChangeMeasured_measuredAt(ctx, field)
+			case "spans":
+				return ec.fieldContext_InterrogationChangeMeasured_spans(ctx, field)
+			case "errors":
+				return ec.fieldContext_InterrogationChangeMeasured_errors(ctx, field)
+			case "avgMs":
+				return ec.fieldContext_InterrogationChangeMeasured_avgMs(ctx, field)
+			case "p95Ms":
+				return ec.fieldContext_InterrogationChangeMeasured_p95Ms(ctx, field)
+			case "maxMs":
+				return ec.fieldContext_InterrogationChangeMeasured_maxMs(ctx, field)
+			case "selfAvgMs":
+				return ec.fieldContext_InterrogationChangeMeasured_selfAvgMs(ctx, field)
+			case "topErrors":
+				return ec.fieldContext_InterrogationChangeMeasured_topErrors(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type InterrogationChangeMeasured", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _InterrogationChangeCounts_total(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_InterrogationChangeCounts_total(ctx, field)
 	if err != nil {
@@ -78651,8 +78570,8 @@ func (ec *executionContext) fieldContext_InterrogationChangeCounts_total(_ conte
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangeCounts_live(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_live(ctx, field)
+func (ec *executionContext) _InterrogationChangeCounts_active(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangeCounts_active(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78665,7 +78584,7 @@ func (ec *executionContext) _InterrogationChangeCounts_live(ctx context.Context,
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Live, nil
+		return obj.Active, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78682,7 +78601,7 @@ func (ec *executionContext) _InterrogationChangeCounts_live(ctx context.Context,
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_live(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangeCounts_active(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangeCounts",
 		Field:      field,
@@ -78695,8 +78614,8 @@ func (ec *executionContext) fieldContext_InterrogationChangeCounts_live(_ contex
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangeCounts_reverting(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_reverting(ctx, field)
+func (ec *executionContext) _InterrogationChangeCounts_disabled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangeCounts_disabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78709,7 +78628,7 @@ func (ec *executionContext) _InterrogationChangeCounts_reverting(ctx context.Con
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Reverting, nil
+		return obj.Disabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78726,7 +78645,7 @@ func (ec *executionContext) _InterrogationChangeCounts_reverting(ctx context.Con
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_reverting(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangeCounts_disabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangeCounts",
 		Field:      field,
@@ -78739,8 +78658,8 @@ func (ec *executionContext) fieldContext_InterrogationChangeCounts_reverting(_ c
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangeCounts_reverted(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_reverted(ctx, field)
+func (ec *executionContext) _InterrogationChangeCounts_enabledByUser(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangeCounts_enabledByUser(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78753,7 +78672,7 @@ func (ec *executionContext) _InterrogationChangeCounts_reverted(ctx context.Cont
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Reverted, nil
+		return obj.EnabledByUser, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78770,7 +78689,7 @@ func (ec *executionContext) _InterrogationChangeCounts_reverted(ctx context.Cont
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_reverted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangeCounts_enabledByUser(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangeCounts",
 		Field:      field,
@@ -78783,8 +78702,8 @@ func (ec *executionContext) fieldContext_InterrogationChangeCounts_reverted(_ co
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangeCounts_expired(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_expired(ctx, field)
+func (ec *executionContext) _InterrogationChangeCounts_refused(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangeCounts_refused(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -78797,7 +78716,7 @@ func (ec *executionContext) _InterrogationChangeCounts_expired(ctx context.Conte
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Expired, nil
+		return obj.Refused, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -78814,7 +78733,7 @@ func (ec *executionContext) _InterrogationChangeCounts_expired(ctx context.Conte
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_expired(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangeCounts_refused(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangeCounts",
 		Field:      field,
@@ -78822,135 +78741,6 @@ func (ec *executionContext) fieldContext_InterrogationChangeCounts_expired(_ con
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChangeCounts_failed(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_failed(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Failed, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int)
-	fc.Result = res
-	return ec.marshalNInt2int(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_failed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChangeCounts",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChangeCounts_denied(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_denied(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Denied, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int)
-	fc.Result = res
-	return ec.marshalNInt2int(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_denied(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChangeCounts",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChangeCounts_nextExpiryAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangeCounts) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangeCounts_nextExpiryAt(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.NextExpiryAt, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChangeCounts_nextExpiryAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChangeCounts",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -79669,8 +79459,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesByKind_kind(_ conte
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesByKind_live(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesByKind) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesByKind_live(ctx, field)
+func (ec *executionContext) _InterrogationChangesByKind_enabled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesByKind) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesByKind_enabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -79683,7 +79473,7 @@ func (ec *executionContext) _InterrogationChangesByKind_live(ctx context.Context
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Live, nil
+		return obj.Enabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -79700,7 +79490,7 @@ func (ec *executionContext) _InterrogationChangesByKind_live(ctx context.Context
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesByKind_live(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesByKind_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesByKind",
 		Field:      field,
@@ -79765,8 +79555,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesBySource_source(_ c
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesBySource_language(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesBySource_language(ctx, field)
+func (ec *executionContext) _InterrogationChangesBySource_total(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesBySource_total(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -79779,51 +79569,7 @@ func (ec *executionContext) _InterrogationChangesBySource_language(ctx context.C
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Language, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChangesBySource_language(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChangesBySource",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChangesBySource_live(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesBySource_live(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Live, nil
+		return obj.Total, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -79840,7 +79586,7 @@ func (ec *executionContext) _InterrogationChangesBySource_live(ctx context.Conte
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesBySource_live(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesBySource_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesBySource",
 		Field:      field,
@@ -79853,8 +79599,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesBySource_live(_ con
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesBySource_probes(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesBySource_probes(ctx, field)
+func (ec *executionContext) _InterrogationChangesBySource_enabled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesBySource_enabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -79867,7 +79613,7 @@ func (ec *executionContext) _InterrogationChangesBySource_probes(ctx context.Con
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Probes, nil
+		return obj.Enabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -79884,7 +79630,7 @@ func (ec *executionContext) _InterrogationChangesBySource_probes(ctx context.Con
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesBySource_probes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesBySource_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesBySource",
 		Field:      field,
@@ -79897,8 +79643,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesBySource_probes(_ c
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesBySource_maxProbes(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesBySource_maxProbes(ctx, field)
+func (ec *executionContext) _InterrogationChangesBySource_disabled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesBySource) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesBySource_disabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -79911,7 +79657,7 @@ func (ec *executionContext) _InterrogationChangesBySource_maxProbes(ctx context.
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.MaxProbes, nil
+		return obj.Disabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -79928,7 +79674,7 @@ func (ec *executionContext) _InterrogationChangesBySource_maxProbes(ctx context.
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesBySource_maxProbes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesBySource_disabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesBySource",
 		Field:      field,
@@ -79941,8 +79687,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesBySource_maxProbes(
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesSummary_live(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesSummary_live(ctx, field)
+func (ec *executionContext) _InterrogationChangesSummary_total(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesSummary_total(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -79955,7 +79701,7 @@ func (ec *executionContext) _InterrogationChangesSummary_live(ctx context.Contex
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Live, nil
+		return obj.Total, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -79972,7 +79718,7 @@ func (ec *executionContext) _InterrogationChangesSummary_live(ctx context.Contex
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesSummary_live(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesSummary_total(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesSummary",
 		Field:      field,
@@ -79985,8 +79731,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesSummary_live(_ cont
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesSummary_temporary(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesSummary_temporary(ctx, field)
+func (ec *executionContext) _InterrogationChangesSummary_enabled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesSummary_enabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -79999,7 +79745,7 @@ func (ec *executionContext) _InterrogationChangesSummary_temporary(ctx context.C
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Temporary, nil
+		return obj.Enabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -80016,7 +79762,7 @@ func (ec *executionContext) _InterrogationChangesSummary_temporary(ctx context.C
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesSummary_temporary(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesSummary_enabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesSummary",
 		Field:      field,
@@ -80029,8 +79775,8 @@ func (ec *executionContext) fieldContext_InterrogationChangesSummary_temporary(_
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationChangesSummary_permanent(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesSummary_permanent(ctx, field)
+func (ec *executionContext) _InterrogationChangesSummary_disabled(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationChangesSummary_disabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -80043,7 +79789,7 @@ func (ec *executionContext) _InterrogationChangesSummary_permanent(ctx context.C
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.Permanent, nil
+		return obj.Disabled, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -80060,7 +79806,7 @@ func (ec *executionContext) _InterrogationChangesSummary_permanent(ctx context.C
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationChangesSummary_permanent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationChangesSummary_disabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationChangesSummary",
 		Field:      field,
@@ -80114,92 +79860,10 @@ func (ec *executionContext) fieldContext_InterrogationChangesSummary_byKind(_ co
 			switch field.Name {
 			case "kind":
 				return ec.fieldContext_InterrogationChangesByKind_kind(ctx, field)
-			case "live":
-				return ec.fieldContext_InterrogationChangesByKind_live(ctx, field)
+			case "enabled":
+				return ec.fieldContext_InterrogationChangesByKind_enabled(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationChangesByKind", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChangesSummary_nextExpiryAt(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesSummary_nextExpiryAt(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.NextExpiryAt, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChangesSummary_nextExpiryAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChangesSummary",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationChangesSummary_nextExpiryChangeId(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationChangesSummary) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationChangesSummary_nextExpiryChangeId(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.NextExpiryChangeID, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationChangesSummary_nextExpiryChangeId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationChangesSummary",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -80246,14 +79910,12 @@ func (ec *executionContext) fieldContext_InterrogationChangesSummary_bySource(_ 
 			switch field.Name {
 			case "source":
 				return ec.fieldContext_InterrogationChangesBySource_source(ctx, field)
-			case "language":
-				return ec.fieldContext_InterrogationChangesBySource_language(ctx, field)
-			case "live":
-				return ec.fieldContext_InterrogationChangesBySource_live(ctx, field)
-			case "probes":
-				return ec.fieldContext_InterrogationChangesBySource_probes(ctx, field)
-			case "maxProbes":
-				return ec.fieldContext_InterrogationChangesBySource_maxProbes(ctx, field)
+			case "total":
+				return ec.fieldContext_InterrogationChangesBySource_total(ctx, field)
+			case "enabled":
+				return ec.fieldContext_InterrogationChangesBySource_enabled(ctx, field)
+			case "disabled":
+				return ec.fieldContext_InterrogationChangesBySource_disabled(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationChangesBySource", field.Name)
 		},
@@ -81561,8 +81223,8 @@ func (ec *executionContext) fieldContext_InterrogationOptions_budget(_ context.C
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "maxProbes":
-				return ec.fieldContext_InterrogationBudgetOptions_maxProbes(ctx, field)
+			case "maxChanges":
+				return ec.fieldContext_InterrogationBudgetOptions_maxChanges(ctx, field)
 			case "maxAddedSpansPerMin":
 				return ec.fieldContext_InterrogationBudgetOptions_maxAddedSpansPerMin(ctx, field)
 			case "timeLimitSeconds":
@@ -81756,8 +81418,8 @@ func (ec *executionContext) fieldContext_InterrogationProbe_language(_ context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationProbe_className(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_className(ctx, field)
+func (ec *executionContext) _InterrogationProbe_target(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationProbe_target(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -81770,267 +81432,24 @@ func (ec *executionContext) _InterrogationProbe_className(ctx context.Context, f
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.ClassName, nil
+		return obj.Target, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
 		return graphql.Null
 	}
 	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationProbe_className(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationProbe",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationProbe_methodName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_methodName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
 		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.MethodName, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
 		return graphql.Null
 	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
+	res := resTmp.(string)
 	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationProbe_methodName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationProbe",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationProbe_packageName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_packageName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.PackageName, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationProbe_packageName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationProbe",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationProbe_functionName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_functionName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.FunctionName, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationProbe_functionName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationProbe",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationProbe_receiverName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_receiverName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ReceiverName, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationProbe_receiverName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationProbe",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationProbe_receiverMethodName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_receiverMethodName(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ReceiverMethodName, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationProbe_receiverMethodName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationProbe",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationProbe_signature(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationProbe) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationProbe_signature(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Signature, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationProbe_signature(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationProbe_target(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationProbe",
 		Field:      field,
@@ -83056,8 +82475,8 @@ func (ec *executionContext) fieldContext_InterrogationRoundNode_leftAt(_ context
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationRunChange_id(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationRunChange) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationRunChange_id(ctx, field)
+func (ec *executionContext) _InterrogationRunChange_ruleName(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationRunChange) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationRunChange_ruleName(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -83070,7 +82489,7 @@ func (ec *executionContext) _InterrogationRunChange_id(ctx context.Context, fiel
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.ID, nil
+		return obj.RuleName, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -83087,7 +82506,7 @@ func (ec *executionContext) _InterrogationRunChange_id(ctx context.Context, fiel
 	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationRunChange_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationRunChange_ruleName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationRunChange",
 		Field:      field,
@@ -84087,18 +83506,14 @@ func (ec *executionContext) fieldContext_InterrogationSummary_changes(_ context.
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "live":
-				return ec.fieldContext_InterrogationChangesSummary_live(ctx, field)
-			case "temporary":
-				return ec.fieldContext_InterrogationChangesSummary_temporary(ctx, field)
-			case "permanent":
-				return ec.fieldContext_InterrogationChangesSummary_permanent(ctx, field)
+			case "total":
+				return ec.fieldContext_InterrogationChangesSummary_total(ctx, field)
+			case "enabled":
+				return ec.fieldContext_InterrogationChangesSummary_enabled(ctx, field)
+			case "disabled":
+				return ec.fieldContext_InterrogationChangesSummary_disabled(ctx, field)
 			case "byKind":
 				return ec.fieldContext_InterrogationChangesSummary_byKind(ctx, field)
-			case "nextExpiryAt":
-				return ec.fieldContext_InterrogationChangesSummary_nextExpiryAt(ctx, field)
-			case "nextExpiryChangeId":
-				return ec.fieldContext_InterrogationChangesSummary_nextExpiryChangeId(ctx, field)
 			case "bySource":
 				return ec.fieldContext_InterrogationChangesSummary_bySource(ctx, field)
 			}
@@ -84964,8 +84379,8 @@ func (ec *executionContext) fieldContext_InterrogationUsage_durationSeconds(_ co
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationUsage_probesUsed(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationUsage) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationUsage_probesUsed(ctx, field)
+func (ec *executionContext) _InterrogationUsage_changesUsed(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationUsage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationUsage_changesUsed(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -84978,7 +84393,7 @@ func (ec *executionContext) _InterrogationUsage_probesUsed(ctx context.Context, 
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.ProbesUsed, nil
+		return obj.ChangesUsed, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -84995,7 +84410,7 @@ func (ec *executionContext) _InterrogationUsage_probesUsed(ctx context.Context, 
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationUsage_probesUsed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationUsage_changesUsed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationUsage",
 		Field:      field,
@@ -85008,8 +84423,8 @@ func (ec *executionContext) fieldContext_InterrogationUsage_probesUsed(_ context
 	return fc, nil
 }
 
-func (ec *executionContext) _InterrogationUsage_maxProbes(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationUsage) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationUsage_maxProbes(ctx, field)
+func (ec *executionContext) _InterrogationUsage_maxChanges(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationUsage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_InterrogationUsage_maxChanges(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -85022,7 +84437,7 @@ func (ec *executionContext) _InterrogationUsage_maxProbes(ctx context.Context, f
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.MaxProbes, nil
+		return obj.MaxChanges, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -85039,7 +84454,7 @@ func (ec *executionContext) _InterrogationUsage_maxProbes(ctx context.Context, f
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_InterrogationUsage_maxProbes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_InterrogationUsage_maxChanges(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "InterrogationUsage",
 		Field:      field,
@@ -101310,7 +100725,7 @@ func (ec *executionContext) _Mutation_stopInterrogation(ctx context.Context, fie
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Mutation().StopInterrogation(rctx, fc.Args["id"].(string), fc.Args["revertChanges"].(*bool))
+		return ec.resolvers.Mutation().StopInterrogation(rctx, fc.Args["id"].(string), fc.Args["changes"].(*string))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -101522,8 +100937,8 @@ func (ec *executionContext) fieldContext_Mutation_extendInterrogation(ctx contex
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_interrogationChangeAction(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Mutation_interrogationChangeAction(ctx, field)
+func (ec *executionContext) _Mutation_setInterrogationChangeEnabled(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_setInterrogationChangeEnabled(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -101536,7 +100951,7 @@ func (ec *executionContext) _Mutation_interrogationChangeAction(ctx context.Cont
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Mutation().InterrogationChangeAction(rctx, fc.Args["changeId"].(string), fc.Args["action"].(string))
+		return ec.resolvers.Mutation().SetInterrogationChangeEnabled(rctx, fc.Args["interrogationId"].(string), fc.Args["ruleName"].(string), fc.Args["enabled"].(bool))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -101553,7 +100968,7 @@ func (ec *executionContext) _Mutation_interrogationChangeAction(ctx context.Cont
 	return ec.marshalNInterrogationChange2ᚖgithubᚗcomᚋodigosᚑioᚋodigosᚋfrontendᚋgraphᚋmodelᚐInterrogationChange(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_Mutation_interrogationChangeAction(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_setInterrogationChangeEnabled(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -101561,50 +100976,50 @@ func (ec *executionContext) fieldContext_Mutation_interrogationChangeAction(ctx 
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
-			case "id":
-				return ec.fieldContext_InterrogationChange_id(ctx, field)
+			case "ruleName":
+				return ec.fieldContext_InterrogationChange_ruleName(ctx, field)
 			case "interrogationId":
 				return ec.fieldContext_InterrogationChange_interrogationId(ctx, field)
 			case "interrogation":
 				return ec.fieldContext_InterrogationChange_interrogation(ctx, field)
-			case "source":
-				return ec.fieldContext_InterrogationChange_source(ctx, field)
+			case "kind":
+				return ec.fieldContext_InterrogationChange_kind(ctx, field)
 			case "round":
 				return ec.fieldContext_InterrogationChange_round(ctx, field)
-			case "target":
-				return ec.fieldContext_InterrogationChange_target(ctx, field)
-			case "probe":
-				return ec.fieldContext_InterrogationChange_probe(ctx, field)
+			case "source":
+				return ec.fieldContext_InterrogationChange_source(ctx, field)
 			case "state":
 				return ec.fieldContext_InterrogationChange_state(ctx, field)
-			case "lifetime":
-				return ec.fieldContext_InterrogationChange_lifetime(ctx, field)
-			case "reason":
-				return ec.fieldContext_InterrogationChange_reason(ctx, field)
-			case "category":
-				return ec.fieldContext_InterrogationChange_category(ctx, field)
-			case "checks":
-				return ec.fieldContext_InterrogationChange_checks(ctx, field)
-			case "denyReason":
-				return ec.fieldContext_InterrogationChange_denyReason(ctx, field)
-			case "blockReason":
-				return ec.fieldContext_InterrogationChange_blockReason(ctx, field)
-			case "actions":
-				return ec.fieldContext_InterrogationChange_actions(ctx, field)
-			case "proposedAt":
-				return ec.fieldContext_InterrogationChange_proposedAt(ctx, field)
+			case "inEffect":
+				return ec.fieldContext_InterrogationChange_inEffect(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_InterrogationChange_createdAt(ctx, field)
 			case "appliedAt":
 				return ec.fieldContext_InterrogationChange_appliedAt(ctx, field)
-			case "expiresAt":
-				return ec.fieldContext_InterrogationChange_expiresAt(ctx, field)
-			case "keptAt":
-				return ec.fieldContext_InterrogationChange_keptAt(ctx, field)
-			case "keptBy":
-				return ec.fieldContext_InterrogationChange_keptBy(ctx, field)
+			case "settled":
+				return ec.fieldContext_InterrogationChange_settled(ctx, field)
+			case "settledAt":
+				return ec.fieldContext_InterrogationChange_settledAt(ctx, field)
 			case "endedAt":
 				return ec.fieldContext_InterrogationChange_endedAt(ctx, field)
 			case "endReason":
 				return ec.fieldContext_InterrogationChange_endReason(ctx, field)
+			case "enabledBy":
+				return ec.fieldContext_InterrogationChange_enabledBy(ctx, field)
+			case "enabledAt":
+				return ec.fieldContext_InterrogationChange_enabledAt(ctx, field)
+			case "probe":
+				return ec.fieldContext_InterrogationChange_probe(ctx, field)
+			case "args":
+				return ec.fieldContext_InterrogationChange_args(ctx, field)
+			case "reason":
+				return ec.fieldContext_InterrogationChange_reason(ctx, field)
+			case "refused":
+				return ec.fieldContext_InterrogationChange_refused(ctx, field)
+			case "refusedDetail":
+				return ec.fieldContext_InterrogationChange_refusedDetail(ctx, field)
+			case "measured":
+				return ec.fieldContext_InterrogationChange_measured(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationChange", field.Name)
 		},
@@ -101616,15 +101031,15 @@ func (ec *executionContext) fieldContext_Mutation_interrogationChangeAction(ctx 
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_interrogationChangeAction_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_setInterrogationChangeEnabled_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_revertAllInterrogationChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Mutation_revertAllInterrogationChanges(ctx, field)
+func (ec *executionContext) _Mutation_disableAllInterrogationChanges(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_disableAllInterrogationChanges(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -101637,7 +101052,7 @@ func (ec *executionContext) _Mutation_revertAllInterrogationChanges(ctx context.
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Mutation().RevertAllInterrogationChanges(rctx, fc.Args["source"].(*model.K8sWorkloadIDInput))
+		return ec.resolvers.Mutation().DisableAllInterrogationChanges(rctx, fc.Args["source"].(*model.K8sWorkloadIDInput))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -101654,7 +101069,7 @@ func (ec *executionContext) _Mutation_revertAllInterrogationChanges(ctx context.
 	return ec.marshalNInt2int(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_Mutation_revertAllInterrogationChanges(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_disableAllInterrogationChanges(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
@@ -101671,7 +101086,7 @@ func (ec *executionContext) fieldContext_Mutation_revertAllInterrogationChanges(
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_revertAllInterrogationChanges_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_disableAllInterrogationChanges_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -121613,20 +121028,20 @@ func (ec *executionContext) unmarshalInputInterrogationBudgetInput(ctx context.C
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"maxProbes", "timeLimitSeconds"}
+	fieldsInOrder := [...]string{"maxChanges", "timeLimitSeconds"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "maxProbes":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("maxProbes"))
+		case "maxChanges":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("maxChanges"))
 			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.MaxProbes = data
+			it.MaxChanges = data
 		case "timeLimitSeconds":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("timeLimitSeconds"))
 			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
@@ -136261,8 +135676,8 @@ func (ec *executionContext) _InterrogationBudget(ctx context.Context, sel ast.Se
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("InterrogationBudget")
-		case "maxProbes":
-			out.Values[i] = ec._InterrogationBudget_maxProbes(ctx, field, obj)
+		case "maxChanges":
+			out.Values[i] = ec._InterrogationBudget_maxChanges(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -136360,8 +135775,8 @@ func (ec *executionContext) _InterrogationBudgetOptions(ctx context.Context, sel
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("InterrogationBudgetOptions")
-		case "maxProbes":
-			out.Values[i] = ec._InterrogationBudgetOptions_maxProbes(ctx, field, obj)
+		case "maxChanges":
+			out.Values[i] = ec._InterrogationBudgetOptions_maxChanges(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -136573,8 +135988,8 @@ func (ec *executionContext) _InterrogationChange(ctx context.Context, sel ast.Se
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("InterrogationChange")
-		case "id":
-			out.Values[i] = ec._InterrogationChange_id(ctx, field, obj)
+		case "ruleName":
+			out.Values[i] = ec._InterrogationChange_ruleName(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -136585,8 +136000,8 @@ func (ec *executionContext) _InterrogationChange(ctx context.Context, sel ast.Se
 			}
 		case "interrogation":
 			out.Values[i] = ec._InterrogationChange_interrogation(ctx, field, obj)
-		case "source":
-			out.Values[i] = ec._InterrogationChange_source(ctx, field, obj)
+		case "kind":
+			out.Values[i] = ec._InterrogationChange_kind(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -136595,61 +136010,55 @@ func (ec *executionContext) _InterrogationChange(ctx context.Context, sel ast.Se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "target":
-			out.Values[i] = ec._InterrogationChange_target(ctx, field, obj)
+		case "source":
+			out.Values[i] = ec._InterrogationChange_source(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "probe":
-			out.Values[i] = ec._InterrogationChange_probe(ctx, field, obj)
 		case "state":
 			out.Values[i] = ec._InterrogationChange_state(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "lifetime":
-			out.Values[i] = ec._InterrogationChange_lifetime(ctx, field, obj)
+		case "inEffect":
+			out.Values[i] = ec._InterrogationChange_inEffect(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "reason":
-			out.Values[i] = ec._InterrogationChange_reason(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "category":
-			out.Values[i] = ec._InterrogationChange_category(ctx, field, obj)
-		case "checks":
-			out.Values[i] = ec._InterrogationChange_checks(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "denyReason":
-			out.Values[i] = ec._InterrogationChange_denyReason(ctx, field, obj)
-		case "blockReason":
-			out.Values[i] = ec._InterrogationChange_blockReason(ctx, field, obj)
-		case "actions":
-			out.Values[i] = ec._InterrogationChange_actions(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "proposedAt":
-			out.Values[i] = ec._InterrogationChange_proposedAt(ctx, field, obj)
+		case "createdAt":
+			out.Values[i] = ec._InterrogationChange_createdAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "appliedAt":
 			out.Values[i] = ec._InterrogationChange_appliedAt(ctx, field, obj)
-		case "expiresAt":
-			out.Values[i] = ec._InterrogationChange_expiresAt(ctx, field, obj)
-		case "keptAt":
-			out.Values[i] = ec._InterrogationChange_keptAt(ctx, field, obj)
-		case "keptBy":
-			out.Values[i] = ec._InterrogationChange_keptBy(ctx, field, obj)
+		case "settled":
+			out.Values[i] = ec._InterrogationChange_settled(ctx, field, obj)
+		case "settledAt":
+			out.Values[i] = ec._InterrogationChange_settledAt(ctx, field, obj)
 		case "endedAt":
 			out.Values[i] = ec._InterrogationChange_endedAt(ctx, field, obj)
 		case "endReason":
 			out.Values[i] = ec._InterrogationChange_endReason(ctx, field, obj)
+		case "enabledBy":
+			out.Values[i] = ec._InterrogationChange_enabledBy(ctx, field, obj)
+		case "enabledAt":
+			out.Values[i] = ec._InterrogationChange_enabledAt(ctx, field, obj)
+		case "probe":
+			out.Values[i] = ec._InterrogationChange_probe(ctx, field, obj)
+		case "args":
+			out.Values[i] = ec._InterrogationChange_args(ctx, field, obj)
+		case "reason":
+			out.Values[i] = ec._InterrogationChange_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "refused":
+			out.Values[i] = ec._InterrogationChange_refused(ctx, field, obj)
+		case "refusedDetail":
+			out.Values[i] = ec._InterrogationChange_refusedDetail(ctx, field, obj)
+		case "measured":
+			out.Values[i] = ec._InterrogationChange_measured(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -136689,38 +136098,26 @@ func (ec *executionContext) _InterrogationChangeCounts(ctx context.Context, sel 
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "live":
-			out.Values[i] = ec._InterrogationChangeCounts_live(ctx, field, obj)
+		case "active":
+			out.Values[i] = ec._InterrogationChangeCounts_active(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "reverting":
-			out.Values[i] = ec._InterrogationChangeCounts_reverting(ctx, field, obj)
+		case "disabled":
+			out.Values[i] = ec._InterrogationChangeCounts_disabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "reverted":
-			out.Values[i] = ec._InterrogationChangeCounts_reverted(ctx, field, obj)
+		case "enabledByUser":
+			out.Values[i] = ec._InterrogationChangeCounts_enabledByUser(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "expired":
-			out.Values[i] = ec._InterrogationChangeCounts_expired(ctx, field, obj)
+		case "refused":
+			out.Values[i] = ec._InterrogationChangeCounts_refused(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "failed":
-			out.Values[i] = ec._InterrogationChangeCounts_failed(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "denied":
-			out.Values[i] = ec._InterrogationChangeCounts_denied(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "nextExpiryAt":
-			out.Values[i] = ec._InterrogationChangeCounts_nextExpiryAt(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -136900,8 +136297,8 @@ func (ec *executionContext) _InterrogationChangesByKind(ctx context.Context, sel
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "live":
-			out.Values[i] = ec._InterrogationChangesByKind_live(ctx, field, obj)
+		case "enabled":
+			out.Values[i] = ec._InterrogationChangesByKind_enabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -136944,23 +136341,18 @@ func (ec *executionContext) _InterrogationChangesBySource(ctx context.Context, s
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "language":
-			out.Values[i] = ec._InterrogationChangesBySource_language(ctx, field, obj)
+		case "total":
+			out.Values[i] = ec._InterrogationChangesBySource_total(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "live":
-			out.Values[i] = ec._InterrogationChangesBySource_live(ctx, field, obj)
+		case "enabled":
+			out.Values[i] = ec._InterrogationChangesBySource_enabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "probes":
-			out.Values[i] = ec._InterrogationChangesBySource_probes(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "maxProbes":
-			out.Values[i] = ec._InterrogationChangesBySource_maxProbes(ctx, field, obj)
+		case "disabled":
+			out.Values[i] = ec._InterrogationChangesBySource_disabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -136998,18 +136390,18 @@ func (ec *executionContext) _InterrogationChangesSummary(ctx context.Context, se
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("InterrogationChangesSummary")
-		case "live":
-			out.Values[i] = ec._InterrogationChangesSummary_live(ctx, field, obj)
+		case "total":
+			out.Values[i] = ec._InterrogationChangesSummary_total(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "temporary":
-			out.Values[i] = ec._InterrogationChangesSummary_temporary(ctx, field, obj)
+		case "enabled":
+			out.Values[i] = ec._InterrogationChangesSummary_enabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "permanent":
-			out.Values[i] = ec._InterrogationChangesSummary_permanent(ctx, field, obj)
+		case "disabled":
+			out.Values[i] = ec._InterrogationChangesSummary_disabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -137018,10 +136410,6 @@ func (ec *executionContext) _InterrogationChangesSummary(ctx context.Context, se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "nextExpiryAt":
-			out.Values[i] = ec._InterrogationChangesSummary_nextExpiryAt(ctx, field, obj)
-		case "nextExpiryChangeId":
-			out.Values[i] = ec._InterrogationChangesSummary_nextExpiryChangeId(ctx, field, obj)
 		case "bySource":
 			out.Values[i] = ec._InterrogationChangesSummary_bySource(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -137477,20 +136865,11 @@ func (ec *executionContext) _InterrogationProbe(ctx context.Context, sel ast.Sel
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "className":
-			out.Values[i] = ec._InterrogationProbe_className(ctx, field, obj)
-		case "methodName":
-			out.Values[i] = ec._InterrogationProbe_methodName(ctx, field, obj)
-		case "packageName":
-			out.Values[i] = ec._InterrogationProbe_packageName(ctx, field, obj)
-		case "functionName":
-			out.Values[i] = ec._InterrogationProbe_functionName(ctx, field, obj)
-		case "receiverName":
-			out.Values[i] = ec._InterrogationProbe_receiverName(ctx, field, obj)
-		case "receiverMethodName":
-			out.Values[i] = ec._InterrogationProbe_receiverMethodName(ctx, field, obj)
-		case "signature":
-			out.Values[i] = ec._InterrogationProbe_signature(ctx, field, obj)
+		case "target":
+			out.Values[i] = ec._InterrogationProbe_target(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -137710,8 +137089,8 @@ func (ec *executionContext) _InterrogationRunChange(ctx context.Context, sel ast
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("InterrogationRunChange")
-		case "id":
-			out.Values[i] = ec._InterrogationRunChange_id(ctx, field, obj)
+		case "ruleName":
+			out.Values[i] = ec._InterrogationRunChange_ruleName(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -138202,13 +137581,13 @@ func (ec *executionContext) _InterrogationUsage(ctx context.Context, sel ast.Sel
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "probesUsed":
-			out.Values[i] = ec._InterrogationUsage_probesUsed(ctx, field, obj)
+		case "changesUsed":
+			out.Values[i] = ec._InterrogationUsage_changesUsed(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "maxProbes":
-			out.Values[i] = ec._InterrogationUsage_maxProbes(ctx, field, obj)
+		case "maxChanges":
+			out.Values[i] = ec._InterrogationUsage_maxChanges(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -142779,16 +142158,16 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "interrogationChangeAction":
+		case "setInterrogationChangeEnabled":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_interrogationChangeAction(ctx, field)
+				return ec._Mutation_setInterrogationChangeEnabled(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "revertAllInterrogationChanges":
+		case "disableAllInterrogationChanges":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_revertAllInterrogationChanges(ctx, field)
+				return ec._Mutation_disableAllInterrogationChanges(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++

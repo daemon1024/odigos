@@ -2,14 +2,9 @@ package insights
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"strconv"
 )
-
-// InterrogationChangeActions are the per-change actions the API accepts, each a
-// POST /api/v1/interrogation-changes/{id}/{action}.
-var InterrogationChangeActions = map[string]bool{"keep": true, "revert": true, "remove": true}
 
 // ListInterrogations returns a page of interrogations, newest first, without
 // answer and rounds (GET /api/v1/interrogations). `before` is the id of the last
@@ -105,7 +100,7 @@ func (c *Client) ListInterrogationChanges(ctx context.Context, limit *int) ([]In
 	return doList[InterrogationChange](ctx, c, http.MethodGet, endpoint, nil)
 }
 
-// GetInterrogationChangesSummary returns the totals of the live changes
+// GetInterrogationChangesSummary returns the totals of the changes in the cluster
 // (GET /api/v1/interrogation-changes/summary).
 func (c *Client) GetInterrogationChangesSummary(ctx context.Context) (*InterrogationChangesSummary, error) {
 	var result InterrogationChangesSummary
@@ -115,24 +110,27 @@ func (c *Client) GetInterrogationChangesSummary(ctx context.Context) (*Interroga
 	return &result, nil
 }
 
-// InterrogationChangeAction runs one action on a change
-// (POST /api/v1/interrogation-changes/{id}/{action}) and returns the change.
-func (c *Client) InterrogationChangeAction(ctx context.Context, changeID, action string, body InterrogationChangeActionBody) (*InterrogationChange, error) {
-	if !InterrogationChangeActions[action] {
-		return nil, fmt.Errorf("%w: unknown change action %q", ErrBadRequest, action)
+// SetInterrogationChangeEnabled enables or disables one rule of an ended run
+// (POST /api/v1/interrogations/{id}/changes/{rule_name}/enable or /disable) and
+// returns the change. The API answers 409 run_open while the run is open.
+func (c *Client) SetInterrogationChangeEnabled(ctx context.Context, interrogationID, ruleName string, enabled bool, body InterrogationChangeActionBody) (*InterrogationChange, error) {
+	action := "disable"
+	if enabled {
+		action = "enable"
 	}
 	var result InterrogationChange
-	if err := c.do(ctx, http.MethodPost, c.apiEndpoint("interrogation-changes", changeID, action), body, &result); err != nil {
+	if err := c.do(ctx, http.MethodPost, c.apiEndpoint("interrogations", interrogationID, "changes", ruleName, action), body, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-// RevertAllInterrogationChanges ends every live temporary change, on one source
-// when the body names it (POST /api/v1/interrogation-changes/revert-all).
-func (c *Client) RevertAllInterrogationChanges(ctx context.Context, body InterrogationRevertAllBody) (int, error) {
-	var result InterrogationRevertAllResult
-	if err := c.do(ctx, http.MethodPost, c.apiEndpoint("interrogation-changes", "revert-all"), body, &result); err != nil {
+// DisableAllInterrogationChanges disables every enabled rule of the ended runs,
+// on one source when the body names it, and returns how many it disabled
+// (POST /api/v1/interrogation-changes/disable-all).
+func (c *Client) DisableAllInterrogationChanges(ctx context.Context, body InterrogationDisableAllBody) (int, error) {
+	var result InterrogationDisableAllResult
+	if err := c.do(ctx, http.MethodPost, c.apiEndpoint("interrogation-changes", "disable-all"), body, &result); err != nil {
 		return 0, err
 	}
 	return result.Count, nil

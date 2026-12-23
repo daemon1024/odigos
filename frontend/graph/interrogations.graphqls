@@ -7,7 +7,8 @@
 # REST field of the same name in camelCase.
 
 type InterrogationBudget {
-  maxProbes: Int!
+  "Most rules the run may create, of every kind together."
+  maxChanges: Int!
   "As requested; extensions are in Interrogation.extendedSeconds."
   timeLimitSeconds: Int!
   maxRounds: Int!
@@ -21,7 +22,7 @@ type InterrogationTrigger {
 
 type InterrogationStop {
   requestedAt: String!
-  "keep or revert."
+  "keep or disable: what the run's end does with its rules."
   changes: String!
   actor: String
 }
@@ -63,21 +64,24 @@ type InterrogationAnswer {
 }
 
 type InterrogationChangeCounts {
+  "Every change of the run, refused ones included."
   total: Int!
-  live: Int!
-  reverting: Int!
-  reverted: Int!
-  expired: Int!
-  failed: Int!
-  denied: Int!
-  nextExpiryAt: String
+  "Rules enabled while the run is open, or kept by its stop."
+  active: Int!
+  "Rules disabled, when the run ended or by a person, or deleted."
+  disabled: Int!
+  "Rules a person enabled after the run ended."
+  enabledByUser: Int!
+  refused: Int!
 }
 
 type InterrogationUsage {
   rounds: Int!
   durationSeconds: Int!
-  probesUsed: Int!
-  maxProbes: Int!
+  "Rules the run created, of every kind."
+  changesUsed: Int!
+  "0 when the run could make no change."
+  maxChanges: Int!
   modelCalls: Int!
   inputTokens: Int!
   outputTokens: Int!
@@ -104,7 +108,7 @@ type InterrogationAnswerReason {
   text: String!
   "measured: rests on what the probes or the entry spans measured. inferred: the model's reasoning from the call graph or elimination."
   basis: String!
-  "The run's changes on the functions it cites (ids of Interrogation.changes)."
+  "The run's probes on the functions it cites (ruleName of Interrogation.changes)."
   changeIds: [String!]!
   "The scope's transactions whose timings it cites."
   transactionIds: [String!]!
@@ -128,9 +132,9 @@ type InterrogationRound {
   nodes: [InterrogationRoundNode!]!
   observed: InterrogationCallGraphReading
   reply: InterrogationModelReply
-  "Change ids proposed this round, accepted or denied."
+  "ruleName of every change the run made or refused this round."
   proposed: [String!]!
-  "Change ids that reached the cluster this round."
+  "ruleName of the rules that took effect this round."
   applied: [String!]!
   observedAfter: InterrogationCallGraphReading
   """
@@ -164,7 +168,7 @@ type InterrogationErrorCount {
 
 "What a probe's spans measured in the transactions in scope. Times are milliseconds."
 type InterrogationChangeMeasured {
-  "From the round's first applied probe to measuredAt."
+  "From when the round's last rule took effect to measuredAt."
   windowSeconds: Int!
   measuredAt: String!
   "Of the sampled requests: 0 when none of them called the function."
@@ -181,13 +185,10 @@ type InterrogationChangeMeasured {
   topErrors: [InterrogationErrorCount!]!
 }
 
-"""
-A change as its run reports it, with what it measured. Its actions and who
-kept it come from interrogationRunChanges.
-"""
+"A change as its run reports it, with what it measured. The rest is in interrogationRunChanges."
 type InterrogationRunChange {
-  id: String!
-  "Absent until observe read the change's spans, and when none could be read."
+  ruleName: String!
+  "For a probe, once observe has read its spans."
   measured: InterrogationChangeMeasured
 }
 
@@ -224,19 +225,14 @@ type Interrogation {
   answer: InterrogationAnswer
   "Absent in the list."
   rounds: [InterrogationRound!]
-  "Absent in the list. The run's changes, denied proposals included, with what each measured."
+  "Absent in the list. The run's changes, refused ones included, with what each measured."
   changes: [InterrogationRunChange!]
 }
 
 type InterrogationProbe {
   language: String!
-  className: String
-  methodName: String
-  packageName: String
-  functionName: String
-  receiverName: String
-  receiverMethodName: String
-  signature: String
+  "The function, Class.method."
+  target: String!
 }
 
 "The interrogation that made a change, enough for a row. Absent once the run aged out."
@@ -249,54 +245,60 @@ type InterrogationChangeRef {
   trigger: InterrogationTrigger!
 }
 
+"An InstrumentationRule a run created, as the cluster has it now, or a change the run refused."
 type InterrogationChange {
-  id: String!
+  "The rule's name; for a refused change an id of its own."
+  ruleName: String!
   interrogationId: String!
   interrogation: InterrogationChangeRef
-  source: K8sWorkloadId!
+  kind: String!
+  "Round that made it; the next one examines it."
   round: Int!
-  target: String!
-  probe: InterrogationProbe
+  source: K8sWorkloadId!
+  "active, disabled, enabled_by_user, refused, given_up or deleted."
   state: String!
-  lifetime: String!
-  reason: String!
-  category: String
-  checks: [String!]!
-  denyReason: String
-  blockReason: String
-  "The actions valid right now: keep, revert, remove, undo."
-  actions: [String!]!
-  proposedAt: String!
+  "Took effect on the source while the run is open; always false once it has ended (read state and appliedAt then)."
+  inEffect: Boolean!
+  createdAt: String!
   appliedAt: String
-  expiresAt: String
-  keptAt: String
-  keptBy: String
+  "keep or disable: what the run's end did with the rule. Absent while the run is open."
+  settled: String
+  settledAt: String
   endedAt: String
   endReason: String
+  "Who last enabled or disabled it after the run."
+  enabledBy: String
+  enabledAt: String
+  "For custom_instrumentation."
+  probe: InterrogationProbe
+  "For the other kinds, the JSON object of the arguments the rule was made from."
+  args: String
+  reason: String!
+  refused: String
+  refusedDetail: String
+  measured: InterrogationChangeMeasured
 }
 
 type InterrogationChangesByKind {
   kind: String!
-  live: Int!
+  "Enabled rules of the kind."
+  enabled: Int!
 }
 
 type InterrogationChangesBySource {
   source: K8sWorkloadId!
-  language: String!
-  live: Int!
-  "Live interrogation changes on the workload."
-  probes: Int!
-  "The per-workload cap over every rule."
-  maxProbes: Int!
+  total: Int!
+  enabled: Int!
+  disabled: Int!
 }
 
+"The rules interrogations made that are in the cluster now."
 type InterrogationChangesSummary {
-  live: Int!
-  temporary: Int!
-  permanent: Int!
+  total: Int!
+  "Of open runs, kept by a stop, or enabled by a person."
+  enabled: Int!
+  disabled: Int!
   byKind: [InterrogationChangesByKind!]!
-  nextExpiryAt: String
-  nextExpiryChangeId: String
   bySource: [InterrogationChangesBySource!]!
 }
 
@@ -356,7 +358,7 @@ type InterrogationBudgetOption {
 }
 
 type InterrogationBudgetOptions {
-  maxProbes: InterrogationBudgetOption!
+  maxChanges: InterrogationBudgetOption!
   maxAddedSpansPerMin: InterrogationBudgetOption!
   timeLimitSeconds: InterrogationBudgetOption!
 }
@@ -393,23 +395,20 @@ extend type Insights {
   interrogations(limit: Int, before: String): [Interrogation!]!
   "One interrogation with its answer and rounds. Safe to poll every 2-3 s while it is open."
   interrogation(id: String!): Interrogation
-  "Every change of one run in any state, oldest first, denied proposals included."
+  "Every change of one run, oldest first: its rules and the changes it refused."
   interrogationRunChanges(id: String!): [InterrogationChange!]!
   "Counters for the list page and the nav badge."
   interrogationSummary: InterrogationSummary!
   "The start form's option sets, defaults and limits, and whether interrogations are enabled."
   interrogationOptions: InterrogationOptions!
-  """
-  The changes in the cluster now (requested, blocked, active, reverting) across
-  runs: soonest expiry first, permanent ones last.
-  """
+  "The rules interrogations made that are in the cluster now, enabled or disabled, oldest first."
   interrogationChanges(limit: Int): [InterrogationChange!]!
-  "Totals of the live changes, by kind and by source."
+  "Totals of those rules, by kind and by source."
   interrogationChangesSummary: InterrogationChangesSummary!
 }
 
 input InterrogationBudgetInput {
-  maxProbes: Int
+  maxChanges: Int
   timeLimitSeconds: Int
 }
 
@@ -437,14 +436,17 @@ extend type Mutation {
   """
   startInterrogation(input: StartInterrogationInput!): Interrogation!
   """
-  Stop a run. With revertChanges its temporary changes are removed now; otherwise
-  they stay until they expire. On an ended run, revertChanges still reverts them.
+  Stop a run. `changes` says what its end does with the rules it made: disable
+  (the default) or keep them enabled. On an ended run it changes nothing.
   """
-  stopInterrogation(id: String!, revertChanges: Boolean): Interrogation!
-  "Move a run's deadline, and its temporary changes' expiry, later by `seconds`."
+  stopInterrogation(id: String!, changes: String): Interrogation!
+  "Move a run's deadline later by `seconds`."
   extendInterrogation(id: String!, seconds: Int!): Interrogation!
-  "Run one of a change's actions (keep, revert, remove, undo); its `actions` says which are valid."
-  interrogationChangeAction(changeId: String!, action: String!): InterrogationChange!
-  "End every live temporary change, on one source or across the cluster. Returns how many ended."
-  revertAllInterrogationChanges(source: K8sWorkloadIdInput): Int!
+  """
+  Enable or disable one rule of an ended run. While the run is open the error's
+  extensions.reason is run_open.
+  """
+  setInterrogationChangeEnabled(interrogationId: String!, ruleName: String!, enabled: Boolean!): InterrogationChange!
+  "Disable every enabled rule of the ended runs, on one source or across the cluster. Returns how many it disabled."
+  disableAllInterrogationChanges(source: K8sWorkloadIdInput): Int!
 }

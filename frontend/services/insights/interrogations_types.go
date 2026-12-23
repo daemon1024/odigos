@@ -1,5 +1,7 @@
 package insights
 
+import "encoding/json"
+
 // Wire types of the Insights interrogations API (/api/v1/interrogations and
 // /api/v1/interrogation-changes), as insights/api/openapi.yaml defines them. Only
 // the fields the UI reads are decoded; the enums are open sets, so they stay
@@ -18,18 +20,14 @@ type InterrogationK8sSource struct {
 	Name      string `json:"name"`
 }
 
-// InterrogationChanges are the kinds of change a run may make; with none it is
+// InterrogationChanges are the kinds of change a run may make, keyed by kind: a
+// present kind is allowed. The kinds have no settings yet. With none the run is
 // read-only.
-type InterrogationChanges struct {
-	CustomInstrumentation *InterrogationProbeChanges `json:"custom_instrumentation,omitempty"`
-}
-
-type InterrogationProbeChanges struct {
-	MaxProbes int `json:"max_probes,omitempty"`
-}
+type InterrogationChanges map[string]struct{}
 
 type InterrogationBudget struct {
 	TimeLimitSeconds int `json:"time_limit_seconds,omitempty"`
+	MaxChanges       int `json:"max_changes,omitempty"`
 	MaxRounds        int `json:"max_rounds,omitempty"`
 }
 
@@ -84,21 +82,18 @@ type InterrogationAnswerReason struct {
 }
 
 type InterrogationChangeCounts struct {
-	Total        int     `json:"total"`
-	Live         int     `json:"live"`
-	Reverting    int     `json:"reverting"`
-	Reverted     int     `json:"reverted"`
-	Expired      int     `json:"expired"`
-	Failed       int     `json:"failed"`
-	Denied       int     `json:"denied"`
-	NextExpiryAt *string `json:"next_expiry_at,omitempty"`
+	Total         int `json:"total"`
+	Active        int `json:"active"`
+	Disabled      int `json:"disabled"`
+	EnabledByUser int `json:"enabled_by_user"`
+	Refused       int `json:"refused"`
 }
 
 type InterrogationUsage struct {
 	Rounds          int    `json:"rounds"`
 	DurationSeconds int    `json:"duration_seconds"`
-	ProbesUsed      int    `json:"probes_used"`
-	MaxProbes       int    `json:"max_probes"`
+	ChangesUsed     int    `json:"changes_used"`
+	MaxChanges      int    `json:"max_changes"`
 	ModelCalls      int    `json:"model_calls"`
 	InputTokens     int64  `json:"input_tokens"`
 	OutputTokens    int64  `json:"output_tokens"`
@@ -174,9 +169,9 @@ type InterrogationChangeMeasured struct {
 }
 
 // InterrogationRunChange is a change as the run's detail embeds it. Only what
-// /changes doesn't return is read: what it measured.
+// it measured is read; /changes has the rest.
 type InterrogationRunChange struct {
-	ID       string                       `json:"id"`
+	RuleName string                       `json:"rule_name"`
 	Measured *InterrogationChangeMeasured `json:"measured,omitempty"`
 }
 
@@ -212,14 +207,8 @@ type Interrogation struct {
 }
 
 type InterrogationProbe struct {
-	Language           string `json:"language"`
-	ClassName          string `json:"class_name,omitempty"`
-	MethodName         string `json:"method_name,omitempty"`
-	PackageName        string `json:"package_name,omitempty"`
-	FunctionName       string `json:"function_name,omitempty"`
-	ReceiverName       string `json:"receiver_name,omitempty"`
-	ReceiverMethodName string `json:"receiver_method_name,omitempty"`
-	Signature          string `json:"signature,omitempty"`
+	Language string `json:"language"`
+	Target   string `json:"target"`
 }
 
 type InterrogationChangeRef struct {
@@ -231,47 +220,46 @@ type InterrogationChangeRef struct {
 	Trigger   InterrogationTrigger `json:"trigger"`
 }
 
+// InterrogationChange is an InstrumentationRule a run created, or a change it
+// refused (Refused set, RuleName an id of its own).
 type InterrogationChange struct {
-	ID              string                  `json:"id"`
-	InterrogationID string                  `json:"interrogation_id"`
-	Interrogation   *InterrogationChangeRef `json:"interrogation,omitempty"`
-	Source          InterrogationSource     `json:"source"`
-	Target          string                  `json:"target"`
-	Probe           *InterrogationProbe     `json:"probe,omitempty"`
-	Category        string                  `json:"category,omitempty"`
-	Round           int                     `json:"round"`
-	Reason          string                  `json:"reason"`
-	Checks          []string                `json:"checks"`
-	State           string                  `json:"state"`
-	Lifetime        string                  `json:"lifetime"`
-	DenyReason      string                  `json:"deny_reason,omitempty"`
-	BlockReason     string                  `json:"block_reason,omitempty"`
-	EndReason       string                  `json:"end_reason,omitempty"`
-	ProposedAt      string                  `json:"proposed_at"`
-	AppliedAt       *string                 `json:"applied_at,omitempty"`
-	ExpiresAt       *string                 `json:"expires_at,omitempty"`
-	KeptAt          *string                 `json:"kept_at,omitempty"`
-	KeptBy          string                  `json:"kept_by,omitempty"`
-	EndedAt         *string                 `json:"ended_at,omitempty"`
-	Actions         []string                `json:"actions"`
+	RuleName        string                       `json:"rule_name"`
+	InterrogationID string                       `json:"interrogation_id"`
+	Interrogation   *InterrogationChangeRef      `json:"interrogation,omitempty"`
+	Kind            string                       `json:"kind"`
+	Round           int                          `json:"round"`
+	Source          InterrogationSource          `json:"source"`
+	State           string                       `json:"state"`
+	InEffect        bool                         `json:"in_effect"`
+	CreatedAt       string                       `json:"created_at"`
+	AppliedAt       *string                      `json:"applied_at,omitempty"`
+	Settled         string                       `json:"settled,omitempty"`
+	SettledAt       *string                      `json:"settled_at,omitempty"`
+	EndedAt         *string                      `json:"ended_at,omitempty"`
+	EndReason       string                       `json:"end_reason,omitempty"`
+	EnabledBy       string                       `json:"enabled_by,omitempty"`
+	EnabledAt       *string                      `json:"enabled_at,omitempty"`
+	Probe           *InterrogationProbe          `json:"probe,omitempty"`
+	Args            json.RawMessage              `json:"args,omitempty"`
+	Reason          string                       `json:"reason"`
+	Refused         string                       `json:"refused,omitempty"`
+	RefusedDetail   string                       `json:"refused_detail,omitempty"`
+	Measured        *InterrogationChangeMeasured `json:"measured,omitempty"`
 }
 
 type InterrogationChangesBySource struct {
-	Source    InterrogationSource `json:"source"`
-	Language  string              `json:"language"`
-	Live      int                 `json:"live"`
-	Probes    int                 `json:"probes"`
-	MaxProbes int                 `json:"max_probes"`
+	Source   InterrogationSource `json:"source"`
+	Total    int                 `json:"total"`
+	Enabled  int                 `json:"enabled"`
+	Disabled int                 `json:"disabled"`
 }
 
 type InterrogationChangesSummary struct {
-	Live               int                            `json:"live"`
-	Temporary          int                            `json:"temporary"`
-	Permanent          int                            `json:"permanent"`
-	ByKind             map[string]int                 `json:"by_kind"`
-	NextExpiryAt       *string                        `json:"next_expiry_at,omitempty"`
-	NextExpiryChangeID string                         `json:"next_expiry_change_id,omitempty"`
-	BySource           []InterrogationChangesBySource `json:"by_source"`
+	Total    int                            `json:"total"`
+	Enabled  int                            `json:"enabled"`
+	Disabled int                            `json:"disabled"`
+	ByKind   map[string]int                 `json:"by_kind"`
+	BySource []InterrogationChangesBySource `json:"by_source"`
 }
 
 type InterrogationModelUsage struct {
@@ -325,15 +313,12 @@ type InterrogationOptions struct {
 }
 
 type InterrogationChangeOptions struct {
-	CustomInstrumentation InterrogationProbeChangeOptions `json:"custom_instrumentation"`
-}
-
-type InterrogationProbeChangeOptions struct {
-	MaxProbes InterrogationBudgetOption `json:"max_probes"`
+	Kinds []string `json:"kinds"`
 }
 
 type InterrogationBudgetOptions struct {
 	TimeLimitSeconds InterrogationBudgetOption `json:"time_limit_seconds"`
+	MaxChanges       InterrogationBudgetOption `json:"max_changes"`
 }
 
 type InterrogationExtendOptions struct {
@@ -345,18 +330,18 @@ type InterrogationExtendOptions struct {
 // the browser.
 
 type InterrogationStartRequest struct {
-	Source         InterrogationSource   `json:"source"`
-	Case           string                `json:"case,omitempty"`
-	Question       string                `json:"question,omitempty"`
-	TransactionIDs []int64               `json:"transaction_ids,omitempty"`
-	ScopeBy        string                `json:"scope_by,omitempty"`
-	Changes        *InterrogationChanges `json:"changes,omitempty"`
-	Budget         *InterrogationBudget  `json:"budget,omitempty"`
-	Actor          string                `json:"actor,omitempty"`
+	Source         InterrogationSource  `json:"source"`
+	Case           string               `json:"case,omitempty"`
+	Question       string               `json:"question,omitempty"`
+	TransactionIDs []int64              `json:"transaction_ids,omitempty"`
+	ScopeBy        string               `json:"scope_by,omitempty"`
+	Changes        InterrogationChanges `json:"changes,omitempty"`
+	Budget         *InterrogationBudget `json:"budget,omitempty"`
+	Actor          string               `json:"actor,omitempty"`
 }
 
 type InterrogationStopBody struct {
-	// "keep" or "revert".
+	// "keep" or "disable".
 	Changes string `json:"changes,omitempty"`
 	Actor   string `json:"actor,omitempty"`
 }
@@ -370,11 +355,11 @@ type InterrogationChangeActionBody struct {
 	Actor string `json:"actor,omitempty"`
 }
 
-type InterrogationRevertAllBody struct {
+type InterrogationDisableAllBody struct {
 	Source *InterrogationSource `json:"source,omitempty"`
 	Actor  string               `json:"actor,omitempty"`
 }
 
-type InterrogationRevertAllResult struct {
+type InterrogationDisableAllResult struct {
 	Count int `json:"count"`
 }

@@ -632,10 +632,10 @@
   resolved "https://registry.npmjs.org/@nolyfill/is-core-module/-/is-core-module-1.0.39.tgz"
   integrity sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA==
 
-"@odigos/ui-kit@npm:@odigos-io/ui-kit@0.0.347":
-  version "0.0.347"
-  resolved "https://npm.pkg.github.com/download/@odigos-io/ui-kit/0.0.347/857cdc30a16418d4344c55c99d0fa59731c73a40#857cdc30a16418d4344c55c99d0fa59731c73a40"
-  integrity sha512-SqzagM8aqJ0EfyO5NPk49SI5naAwjeD9057x3JvcMwUwapEt91eZyjz1521xqxPS0gRLkqOdnlRMLAeUmvZGEQ==
+"@odigos/ui-kit@npm:@odigos-io/ui-kit@0.0.348":
+  version "0.0.348"
+  resolved "https://npm.pkg.github.com/download/@odigos-io/ui-kit/0.0.348/33d7cad42130b7b82ba97aab62e499529366040c#33d7cad42130b7b82ba97aab62e499529366040c"
+  integrity sha512-n4Ac3JgrSvJpNIQadXS68tDUw0+QUTLjC0Dl2EncrID/9cAIqDNtNCCllzrurOoGwo8Dj5YcS2wua/qPVCcH5A==
   dependencies:
     "@base-ui/react" "^1.8.0"
     "@xyflow/react" "^12.12.0"

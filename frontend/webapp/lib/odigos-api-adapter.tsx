@@ -143,8 +143,8 @@ import {
   START_INTERROGATION,
   STOP_INTERROGATION,
   EXTEND_INTERROGATION,
-  APPLY_INTERROGATION_CHANGE_ACTION,
-  REVERT_ALL_INTERROGATION_CHANGES,
+  SET_INTERROGATION_CHANGE_ENABLED,
+  DISABLE_ALL_INTERROGATION_CHANGES,
   GET_GATEWAY_INFO,
   GET_GATEWAY_PODS,
   GET_NODE_COLLECTOR_INFO,
@@ -325,13 +325,13 @@ const operations: OdigosApiOperations & { PERSIST_SOURCES_AND_NAMESPACES: { docu
   START_INTERROGATION: { document: START_INTERROGATION, transformResult: (raw: unknown) => (raw as { startInterrogation?: Interrogation } | null | undefined)?.startInterrogation },
   STOP_INTERROGATION: { document: STOP_INTERROGATION, transformResult: (raw: unknown) => (raw as { stopInterrogation?: Interrogation } | null | undefined)?.stopInterrogation },
   EXTEND_INTERROGATION: { document: EXTEND_INTERROGATION, transformResult: (raw: unknown) => (raw as { extendInterrogation?: Interrogation } | null | undefined)?.extendInterrogation },
-  APPLY_INTERROGATION_CHANGE_ACTION: {
-    document: APPLY_INTERROGATION_CHANGE_ACTION,
-    transformResult: (raw: unknown) => (raw as { interrogationChangeAction?: InterrogationChange } | null | undefined)?.interrogationChangeAction,
+  SET_INTERROGATION_CHANGE_ENABLED: {
+    document: SET_INTERROGATION_CHANGE_ENABLED,
+    transformResult: (raw: unknown) => (raw as { setInterrogationChangeEnabled?: InterrogationChange } | null | undefined)?.setInterrogationChangeEnabled,
   },
-  REVERT_ALL_INTERROGATION_CHANGES: {
-    document: REVERT_ALL_INTERROGATION_CHANGES,
-    transformResult: (raw: unknown) => (raw as { revertAllInterrogationChanges?: number } | null | undefined)?.revertAllInterrogationChanges,
+  DISABLE_ALL_INTERROGATION_CHANGES: {
+    document: DISABLE_ALL_INTERROGATION_CHANGES,
+    transformResult: (raw: unknown) => (raw as { disableAllInterrogationChanges?: number } | null | undefined)?.disableAllInterrogationChanges,
   },
   GET_SOURCE: { document: GET_SOURCE },
   GET_SOURCE_LIBRARIES: { document: GET_SOURCE_LIBRARIES },

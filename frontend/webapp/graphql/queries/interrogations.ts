@@ -29,7 +29,7 @@ const INTERROGATION_FIELDS = `
   question
   transactionIds
   allowChanges
-  budget { maxProbes timeLimitSeconds maxRounds }
+  budget { maxChanges timeLimitSeconds maxRounds }
   trigger { ${TRIGGER} }
   status
   endReason
@@ -43,8 +43,8 @@ const INTERROGATION_FIELDS = `
   scope { transactionId operation kind selectedBy }
   progress { round maxRounds node wait { reason since deadlineAt } }
   certainty
-  changeCounts { total live reverting reverted expired failed denied nextExpiryAt }
-  usage { rounds durationSeconds probesUsed maxProbes modelCalls inputTokens outputTokens model }
+  changeCounts { total active disabled enabledByUser refused }
+  usage { rounds durationSeconds changesUsed maxChanges modelCalls inputTokens outputTokens model }
   lastSequence
 `;
 
@@ -53,6 +53,18 @@ const READING = `
   functions
   edges
   newEdges
+`;
+
+const MEASURED = `
+  windowSeconds
+  measuredAt
+  spans
+  errors
+  avgMs
+  p95Ms
+  maxMs
+  selfAvgMs
+  topErrors { message count }
 `;
 
 const INTERROGATION_DETAIL_FIELDS = `
@@ -73,45 +85,39 @@ const INTERROGATION_DETAIL_FIELDS = `
     observedAfter { ${READING} }
     timings { transactionId windowSeconds requests errors avgMs p95Ms maxMs avgSpans uncoveredAvgMs }
   }
-  changes {
-    id
-    measured { windowSeconds measuredAt spans errors avgMs p95Ms maxMs selfAvgMs topErrors { message count } }
-  }
 `;
 
 export const INTERROGATION_CHANGE_FIELDS = `
-  id
+  ruleName
   interrogationId
   interrogation { id displayId title status round trigger { ${TRIGGER} } }
-  source { ${SOURCE} }
+  kind
   round
-  target
-  probe { language className methodName packageName functionName receiverName receiverMethodName signature }
+  source { ${SOURCE} }
   state
-  lifetime
-  reason
-  category
-  checks
-  denyReason
-  blockReason
-  actions
-  proposedAt
+  inEffect
+  createdAt
   appliedAt
-  expiresAt
-  keptAt
-  keptBy
+  settled
+  settledAt
   endedAt
   endReason
+  enabledBy
+  enabledAt
+  probe { language target }
+  args
+  reason
+  refused
+  refusedDetail
+  measured { ${MEASURED} }
 `;
 
 const CHANGES_SUMMARY_FIELDS = `
-  live
-  temporary
-  permanent
-  byKind { kind live }
-  nextExpiryAt
-  nextExpiryChangeId
-  bySource { source { ${SOURCE} } language live probes maxProbes }
+  total
+  enabled
+  disabled
+  byKind { kind enabled }
+  bySource { source { ${SOURCE} } total enabled disabled }
 `;
 
 const BUDGET_OPTION = `
@@ -175,7 +181,7 @@ export const GET_INTERROGATION_OPTIONS = gql`
         changeKinds { value supported default }
         scopeBy { value defaultWithCase defaultWithQuestion }
         budget {
-          maxProbes { ${BUDGET_OPTION} }
+          maxChanges { ${BUDGET_OPTION} }
           maxAddedSpansPerMin { ${BUDGET_OPTION} }
           timeLimitSeconds { ${BUDGET_OPTION} }
         }

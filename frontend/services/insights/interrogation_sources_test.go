@@ -12,7 +12,7 @@ import (
 
 func TestListInterrogationSources(t *testing.T) {
 	client, captured := newCapturingClient(t, `{"count":1,"items":[{"namespace":"claims-demo","kind":"Deployment","name":"claims-intake",
-		"language":"java","transactions":6,"busy":true,"probes":2,"max_probes":20}]}`)
+		"language":"java","transactions":6,"busy":true}]}`)
 
 	got, err := client.ListInterrogationSources(context.Background())
 	require.NoError(t, err)
