@@ -74,21 +74,6 @@ func intArg(req mcp.CallToolRequest, key string, def int) int {
 	return def
 }
 
-// int64ArgPtr returns a *int64 only if the caller explicitly provided key.
-func int64ArgPtr(req mcp.CallToolRequest, key string) *int64 {
-	argMap := getToolRequestArgument(req)
-	if argMap == nil {
-		return nil
-	}
-	if v, ok := argMap[key]; ok {
-		if f, ok := v.(float64); ok {
-			i := int64(f)
-			return &i
-		}
-	}
-	return nil
-}
-
 // floatArg returns the float64 argument named key, or def if it is absent.
 func floatArg(req mcp.CallToolRequest, key string, def float64) float64 {
 	argMap := getToolRequestArgument(req)

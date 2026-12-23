@@ -11,9 +11,9 @@ import (
 	"k8s.io/client-go/util/retry"
 
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
-	"github.com/odigos-io/odigos/common/api/instrumentationrules"
 	"github.com/odigos-io/odigos/frontend/kube"
 	"github.com/odigos-io/odigos/k8sutils/pkg/env"
+	"github.com/odigos-io/odigos/k8sutils/pkg/rulebuilder"
 )
 
 // rules_write.go owns the create / update handlers and their shared parsers:
@@ -39,7 +39,8 @@ func createInstrumentationRuleHandler() server.ToolHandlerFunc {
 		// rule_type-keyed sub-config (validates required params for each kind).
 		if err := replaceRuleSubConfig(req, ruleType, &spec); err != nil {
 			return errorWithOptions(err.Error(), []string{
-				"headers", "payload", "code_attributes", "trace_config", "ebpf_log_capture",
+				rulebuilder.RuleTypeHeaders, rulebuilder.RuleTypePayload,
+				rulebuilder.RuleTypeCodeAttributes, rulebuilder.RuleTypeTraceConfig, rulebuilder.RuleTypeEbpfLogCapture,
 			})
 		}
 
@@ -160,64 +161,11 @@ func updateInstrumentationRuleHandler() server.ToolHandlerFunc {
 // validation rules stay identical.
 func replaceRuleSubConfig(req mcp.CallToolRequest, ruleType string, spec *odigosv1.InstrumentationRuleSpec) error {
 	switch ruleType {
-	case "headers":
-		keys := stringSliceArg(req, "header_keys")
-		if len(keys) == 0 {
-			return fmt.Errorf("headers requires non-empty header_keys")
-		}
-		spec.HeadersCollection = &instrumentationrules.HttpHeadersCollection{HeaderKeys: keys}
-	case "payload":
-		httpReq := boolArg(req, "http_request", false)
-		httpResp := boolArg(req, "http_response", false)
-		dbQuery := boolArg(req, "db_query", false)
-		messaging := boolArg(req, "messaging", false)
-		if !httpReq && !httpResp && !dbQuery && !messaging {
-			return fmt.Errorf("payload requires at least one of http_request, http_response, db_query, messaging")
-		}
-		maxLen := int64ArgPtr(req, "max_payload_length")
-		pc := &instrumentationrules.PayloadCollection{}
-		if httpReq {
-			pc.HttpRequest = &instrumentationrules.HttpPayloadCollection{MaxPayloadLength: maxLen}
-		}
-		if httpResp {
-			pc.HttpResponse = &instrumentationrules.HttpPayloadCollection{MaxPayloadLength: maxLen}
-		}
-		if dbQuery {
-			pc.DbQuery = &instrumentationrules.DbQueryPayloadCollection{MaxPayloadLength: maxLen}
-		}
-		if messaging {
-			pc.Messaging = &instrumentationrules.MessagingPayloadCollection{MaxPayloadLength: maxLen}
-		}
-		spec.PayloadCollection = pc
-	case "code_attributes":
-		ca := &instrumentationrules.CodeAttributes{
-			Column:     boolArgPtr(req, "code_column"),
-			FilePath:   boolArgPtr(req, "code_filepath"),
-			Function:   boolArgPtr(req, "code_function"),
-			LineNumber: boolArgPtr(req, "code_lineno"),
-			Namespace:  boolArgPtr(req, "code_namespace"),
-			Stacktrace: boolArgPtr(req, "code_stacktrace"),
-		}
-		if ca.Column == nil && ca.FilePath == nil && ca.Function == nil && ca.LineNumber == nil && ca.Namespace == nil && ca.Stacktrace == nil {
-			return fmt.Errorf("code_attributes requires at least one code_* flag")
-		}
-		spec.CodeAttributes = ca
-	case "trace_config":
-		disabled := boolArgPtr(req, "trace_disabled")
-		if disabled == nil {
-			return fmt.Errorf("trace_config requires trace_disabled")
-		}
-		spec.TraceConfig = &instrumentationrules.TraceConfig{Disabled: disabled}
-	case "ebpf_log_capture":
-		enabled := boolArgPtr(req, "ebpf_log_capture_enabled")
-		if enabled == nil {
-			return fmt.Errorf("ebpf_log_capture requires ebpf_log_capture_enabled")
-		}
-		spec.EbpfLogCapture = &instrumentationrules.EbpfLogCapture{Enabled: enabled}
-	default:
-		return fmt.Errorf("unknown rule_type %q (one of: headers, payload, code_attributes, trace_config, ebpf_log_capture)", ruleType)
+	case rulebuilder.RuleTypeHeaders, rulebuilder.RuleTypePayload,
+		rulebuilder.RuleTypeCodeAttributes, rulebuilder.RuleTypeTraceConfig, rulebuilder.RuleTypeEbpfLogCapture:
+		return rulebuilder.ApplyRuleType(req.GetArguments(), ruleType, spec)
 	}
-	return nil
+	return fmt.Errorf("unknown rule_type %q (one of: headers, payload, code_attributes, trace_config, ebpf_log_capture)", ruleType)
 }
 
 // applyRuleAdvancedFields handles the three orthogonal-to-rule_type fields:
@@ -228,41 +176,5 @@ func replaceRuleSubConfig(req mcp.CallToolRequest, ruleType string, spec *odigos
 // (notably update) can tell whether an advanced-field-only request actually
 // mutated the spec and must be persisted. changed may be nil for create.
 func applyRuleAdvancedFields(req mcp.CallToolRequest, spec *odigosv1.InstrumentationRuleSpec, changed map[string]any) error {
-	mark := func(k string, v any) {
-		if changed != nil {
-			changed[k] = v
-		}
-	}
-	// instrumentation_libraries (scoping)
-	var libs []odigosv1.InstrumentationLibraryGlobalId
-	if ok, err := decodeArg(req, "instrumentation_libraries", &libs); err != nil {
-		return err
-	} else if ok {
-		copyLibs := libs
-		spec.InstrumentationLibraries = &copyLibs
-		mark("instrumentationLibraries", len(libs))
-	}
-	// otel_distros
-	if names := stringSliceArg(req, "otel_distros"); len(names) > 0 {
-		spec.OtelDistros = &instrumentationrules.OtelDistros{OtelDistroNames: names}
-		mark("otelDistros", names)
-	}
-	// trace_verbosity_* (combined into one TraceVerbosity).
-	var disabled, enabled []instrumentationrules.InstrumentationLibrary
-	hasDis, hasEna := false, false
-	if ok, err := decodeArg(req, "trace_verbosity_disabled_libraries", &disabled); err != nil {
-		return err
-	} else if ok {
-		hasDis = true
-	}
-	if ok, err := decodeArg(req, "trace_verbosity_enabled_libraries", &enabled); err != nil {
-		return err
-	} else if ok {
-		hasEna = true
-	}
-	if hasDis || hasEna {
-		spec.TraceVerbosity = &instrumentationrules.TraceVerbosity{DisabledLibraries: disabled, EnabledLibraries: enabled}
-		mark("traceVerbosity", true)
-	}
-	return nil
+	return rulebuilder.ApplyAdvancedFields(req.GetArguments(), spec, changed)
 }
