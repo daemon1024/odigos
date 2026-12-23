@@ -9,6 +9,7 @@ import (
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/instrumentation"
+	"github.com/odigos-io/odigos/odiglet/pkg/ebpf"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.30.0"
 )
@@ -31,7 +32,7 @@ func (f *factory) CreateInstrumentation(_ context.Context, pid int, s instrument
 		inst:    f.inst,
 		pid:     pid,
 		attrs:   append(slices.Clone(s.ResourceAttributes), semconv.ServiceName(s.ServiceName)),
-		initial: kernelConfig(s.InitialConfig),
+		initial: s.InitialConfig,
 	}, nil
 }
 
@@ -39,8 +40,10 @@ type processInstrumentation struct {
 	inst    *kernel.Instrumentation
 	pid     int
 	attrs   []attribute.KeyValue
-	initial kernel.Config
+	initial instrumentation.Config
 	process *kernel.Process
+	// spanAttrs are the additional span attributes the process was created with.
+	spanAttrs []attribute.KeyValue
 }
 
 func (i *processInstrumentation) Load(ctx context.Context) (instrumentation.Status, error) {
@@ -54,7 +57,7 @@ func (i *processInstrumentation) Run(context.Context) error {
 }
 
 func (i *processInstrumentation) ApplyConfig(ctx context.Context, cfg instrumentation.Config) error {
-	_, err := i.apply(ctx, kernelConfig(cfg))
+	_, err := i.apply(ctx, cfg)
 	return err
 }
 
@@ -62,9 +65,17 @@ func (i *processInstrumentation) Close(ctx context.Context) error {
 	return i.closeProcess(ctx)
 }
 
-func (i *processInstrumentation) apply(ctx context.Context, cfg kernel.Config) (map[string]error, error) {
+func (i *processInstrumentation) apply(ctx context.Context, c instrumentation.Config) (map[string]error, error) {
+	cfg := kernelConfig(c)
 	if cfg == (kernel.Config{}) {
 		return nil, i.closeProcess(ctx)
+	}
+	spanAttrs := additionalSpanAttributes(c)
+	// Resource attributes are fixed when the process is created.
+	if i.process != nil && !slices.Equal(i.spanAttrs, spanAttrs) {
+		if err := i.closeProcess(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if i.process != nil {
 		statuses, err := i.process.ApplyConfig(ctx, cfg)
@@ -72,7 +83,8 @@ func (i *processInstrumentation) apply(ctx context.Context, cfg kernel.Config) (
 		return statuses, err
 	}
 
-	process, err := i.inst.NewProcess(i.pid, kernel.WithResourceAttributes(i.attrs...))
+	attrs := append(slices.Clone(i.attrs), spanAttrs...)
+	process, err := i.inst.NewProcess(i.pid, kernel.WithResourceAttributes(attrs...))
 	if err != nil {
 		return nil, err
 	}
@@ -81,6 +93,7 @@ func (i *processInstrumentation) apply(ctx context.Context, cfg kernel.Config) (
 		return nil, errors.Join(err, process.Close(ctx))
 	}
 	i.process = process
+	i.spanAttrs = spanAttrs
 	i.warnNotTraced(statuses)
 	return statuses, nil
 }
@@ -124,4 +137,14 @@ func kernelConfig(c instrumentation.Config) kernel.Config {
 		cfg.CPUDelay = &kernel.CPUDelayConfig{}
 	}
 	return cfg
+}
+
+// additionalSpanAttributes go on kernel spans as resource attributes, since the kernel
+// instrumentation takes no span attributes.
+func additionalSpanAttributes(c instrumentation.Config) []attribute.KeyValue {
+	cc, ok := c.(*odigosv1.ContainerAgentConfig)
+	if !ok || cc == nil || cc.Traces == nil {
+		return nil
+	}
+	return ebpf.SpanAttributeKeyValues(cc.Traces.AdditionalSpanAttributes)
 }

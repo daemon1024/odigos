@@ -12,6 +12,7 @@ import (
 	"github.com/odigos-io/odigos/common/configprovider"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/instrumentation"
+	"github.com/odigos-io/odigos/odiglet/pkg/ebpf"
 	"github.com/odigos-io/odigos/procdiscovery/pkg/process"
 	"go.opentelemetry.io/collector/consumer"
 
@@ -155,7 +156,7 @@ func nodejsEbpfConfig(conf instrumentation.Config) (nodejsebpf.Config, error) {
 		(containerConfig.Logs != nil && containerConfig.Logs.EbpfLogCapture != nil && booleanValueWithDefault(containerConfig.Logs.EbpfLogCapture.Enabled))
 	if traces := containerConfig.Traces; traces != nil {
 		cfg.HeadSampling = convertPythonEbpfHeadSampling(traces.HeadSampling)
-		cfg.AdditionalSpanAttributes = spanAttributeKeyValues(traces.AdditionalSpanAttributes)
+		cfg.AdditionalSpanAttributes = ebpf.SpanAttributeKeyValues(traces.AdditionalSpanAttributes)
 		if tv := traces.TraceVerbosity; tv != nil {
 			cfg.DisabledLibraries = libraryNames(tv.DisabledLibraries)
 			cfg.EnabledLibraries = libraryNames(tv.EnabledLibraries)

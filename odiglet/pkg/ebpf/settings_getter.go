@@ -10,6 +10,7 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
+	"github.com/odigos-io/odigos/common/api/agentsignalconfig"
 	"github.com/odigos-io/odigos/common/consts"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/distros/distro"
@@ -132,6 +133,28 @@ func appendUniqueAttributes(existing []attribute.KeyValue, new []attribute.KeyVa
 	}
 
 	return existing
+}
+
+// SpanAttributeKeyValues converts the agent config's additional span attributes to OpenTelemetry attributes.
+func SpanAttributeKeyValues(attrs []agentsignalconfig.SpanAttribute) []attribute.KeyValue {
+	var out []attribute.KeyValue
+	for _, a := range attrs {
+		switch {
+		case a.StringValue != nil:
+			out = append(out, attribute.String(a.Key, *a.StringValue))
+		case a.IntValue != nil:
+			out = append(out, attribute.Int64(a.Key, *a.IntValue))
+		case a.DoubleValue != nil:
+			out = append(out, attribute.Float64(a.Key, *a.DoubleValue))
+		case a.BoolValue != nil:
+			out = append(out, attribute.Bool(a.Key, *a.BoolValue))
+		case a.StringArrayValue != nil:
+			out = append(out, attribute.StringSlice(a.Key, a.StringArrayValue))
+		case a.IntArrayValue != nil:
+			out = append(out, attribute.Int64Slice(a.Key, a.IntArrayValue))
+		}
+	}
+	return out
 }
 
 func getResourceAttributes(kd *K8sProcessDetails) ([]attribute.KeyValue, error) {

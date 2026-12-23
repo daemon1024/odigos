@@ -13,7 +13,6 @@ import (
 	"time"
 
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
-	"github.com/odigos-io/odigos/common/api/agentsignalconfig"
 	"github.com/odigos-io/odigos/common/api/instrumentationrules"
 	"github.com/odigos-io/odigos/common/configprovider"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
@@ -21,7 +20,6 @@ import (
 	"github.com/odigos-io/odigos/odiglet/pkg/ebpf"
 	"github.com/odigos-io/odigos/procdiscovery/pkg/process"
 	"go.opentelemetry.io/collector/consumer"
-	"go.opentelemetry.io/otel/attribute"
 
 	javaebpf "github.com/odigos-io/experimental-instrumentations/java-ebpf"
 )
@@ -176,7 +174,7 @@ func javaEbpfConfig(conf instrumentation.Config) (javaebpf.Config, error) {
 				cfg.Probes = append(cfg.Probes, javaebpf.Probe{Class: p.ClassName, Method: p.MethodName})
 			}
 		}
-		cfg.AdditionalSpanAttributes = spanAttributeKeyValues(traces.AdditionalSpanAttributes)
+		cfg.AdditionalSpanAttributes = ebpf.SpanAttributeKeyValues(traces.AdditionalSpanAttributes)
 		if pc := traces.PayloadCollection; pc != nil && pc.DbQuery != nil {
 			cfg.DBQueryPayload = &javaebpf.DBQueryPayload{}
 			if pc.DbQuery.MaxPayloadLength != nil {
@@ -204,27 +202,6 @@ func libraryNames(libs []instrumentationrules.InstrumentationLibrary) []string {
 	var out []string
 	for _, l := range libs {
 		out = append(out, l.LibraryName)
-	}
-	return out
-}
-
-func spanAttributeKeyValues(attrs []agentsignalconfig.SpanAttribute) []attribute.KeyValue {
-	var out []attribute.KeyValue
-	for _, a := range attrs {
-		switch {
-		case a.StringValue != nil:
-			out = append(out, attribute.String(a.Key, *a.StringValue))
-		case a.IntValue != nil:
-			out = append(out, attribute.Int64(a.Key, *a.IntValue))
-		case a.DoubleValue != nil:
-			out = append(out, attribute.Float64(a.Key, *a.DoubleValue))
-		case a.BoolValue != nil:
-			out = append(out, attribute.Bool(a.Key, *a.BoolValue))
-		case a.StringArrayValue != nil:
-			out = append(out, attribute.StringSlice(a.Key, a.StringArrayValue))
-		case a.IntArrayValue != nil:
-			out = append(out, attribute.Int64Slice(a.Key, a.IntArrayValue))
-		}
 	}
 	return out
 }
