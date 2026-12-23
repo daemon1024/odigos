@@ -443,9 +443,27 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target || '' }}
 
+      # Only releases (vX.Y.Z) and release candidates (vX.Y.Z-rcN) are signed. The
+      # signing certificate in the public Rekor log carries the pushed tag, so
+      # signing feature, pre-release or other builds would publish their names.
+      # vX.Y.0 is promoted from its last RC (same digest), so it keeps that RC's
+      # signature.
+      - name: Decide whether to sign
+        id: sign
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || steps.extract_tag.outputs.tag }}
+        run: |
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+            echo "sign=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sign=false" >> "$GITHUB_OUTPUT"
+            echo "Not signing $TAG: only vX.Y.Z and vX.Y.Z-rcN are signed"
+          fi
+
       # Runs in this job so it inherits the registry logins above. Signing is
       # fail-closed: a signing failure fails this publish job.
       - name: Sign image and attach SBOM
+        if: steps.sign.outputs.sign == 'true'
         uses: odigos-io/ci-core/sign-oci@main
         with:
           refs: us-central1-docker.pkg.dev/odigos-cloud/components-private/${{ matrix.image }}
