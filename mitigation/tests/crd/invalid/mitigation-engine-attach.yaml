@@ -1,0 +1,14 @@
+# expect: unknown field "spec.rules[0].attach"
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      attach: { symbol: main.runTool }
+      function: main.runTool
+      then: { audit: {} }

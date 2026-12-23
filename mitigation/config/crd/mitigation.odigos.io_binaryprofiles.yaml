@@ -1,0 +1,518 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  name: binaryprofiles.mitigation.odigos.io
+spec:
+  group: mitigation.odigos.io
+  names:
+    categories:
+    - odigos-mitigation
+    kind: BinaryProfile
+    listKind: BinaryProfileList
+    plural: binaryprofiles
+    singular: binaryprofile
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.architecture
+      name: Arch
+      type: string
+    - jsonPath: .spec.goVersion
+      name: Go
+      type: string
+    - jsonPath: .spec.digest
+      name: Digest
+      priority: 1
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          BinaryProfile holds facts about one binary build, shared by every process
+          that runs it, on any node. The agent writes it from the executable it
+          reads through /proc/<pid>/exe (K3); the controller builds against it (K4).
+
+          Its name is "sha256-" and the first 32 hex digits of its digest (see
+          BinaryProfileName), so agents on different nodes that find the same binary
+          write one object. The full digest is in spec.
+
+          Owners: every Mitigation whose classifier matched a process running this
+          binary, as plain owner references. Kubernetes deletes the profile when the
+          last of them is gone.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              BinaryProfileSpec is the facts about one binary build. The identity fields
+              (digest, architecture, build ID) never change; facts about functions are
+              added as Mitigations reference more of them.
+            properties:
+              architecture:
+                description: Architecture of the executable.
+                enum:
+                - amd64
+                - arm64
+                type: string
+                x-kubernetes-validations:
+                - message: architecture is immutable
+                  rule: self == oldSelf
+              buildID:
+                description: |-
+                  BuildID is the Go build ID, or the GNU build ID when there is no Go
+                  one. Empty when the binary has neither.
+                maxLength: 256
+                type: string
+                x-kubernetes-validations:
+                - message: buildID is immutable
+                  rule: self == oldSelf
+              constants:
+                description: |-
+                  Constants are the named integer constants of the packages those
+                  functions are in, such as main.RoleAdmin.
+                items:
+                  description: ConstantFacts is one named constant.
+                  properties:
+                    name:
+                      description: Name with its package, for example main.RoleAdmin.
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    type:
+                      description: Type of the constant, as Go names it.
+                      maxLength: 512
+                      minLength: 1
+                      type: string
+                    value:
+                      description: |-
+                        Value of the constant. An unsigned constant above 2^63-1 is stored
+                        with the same 64 bits.
+                      format: int64
+                      type: integer
+                  required:
+                  - name
+                  - type
+                  - value
+                  type: object
+                maxItems: 256
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              debugInfo:
+                description: |-
+                  DebugInfo says whether the binary carries DWARF. Without it (go build
+                  -ldflags=-w) a rule can name a function, but not its parameters,
+                  fields or constants.
+                enum:
+                - DWARF
+                - None
+                type: string
+              digest:
+                description: |-
+                  Digest is the SHA-256 of the executable's content. It is the binary's
+                  identity: builds are bound to it, and the agent checks it again just
+                  before attaching.
+                pattern: ^sha256:[0-9a-f]{64}$
+                type: string
+                x-kubernetes-validations:
+                - message: digest is immutable
+                  rule: self == oldSelf
+              functions:
+                description: |-
+                  Functions holds facts for the functions that matching Mitigations
+                  reference, and only those: never the whole symbol table.
+                items:
+                  description: FunctionFacts is what the binary says about one function.
+                  properties:
+                    address:
+                      description: Address is the symbol's virtual address.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    enclosing:
+                      description: |-
+                        Enclosing is, for a closure, the function its func literal is in, as
+                        a rule names it. With Line it names the closure across builds of one
+                        version of the source, where Name, its linker name, may change.
+                      maxLength: 1024
+                      type: string
+                    line:
+                      description: |-
+                        Line is the source line the function is declared on, from DWARF. A
+                        closure is found by its enclosing function and this line.
+                      format: int32
+                      minimum: 0
+                      type: integer
+                    name:
+                      description: Name is the function's symbol, as a rule's function
+                        names it.
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    params:
+                      description: Params are the parameters in order, the receiver
+                        first, from DWARF.
+                      items:
+                        description: VariableFacts is one parameter or result.
+                        properties:
+                          kind:
+                            description: |-
+                              Kind is the Go kind of Type, as TypeFacts.Kind names it, from DWARF. It
+                              places the value in registers when Types has no room for its layout, as
+                              for the many instantiations of a generic function.
+                            maxLength: 32
+                            pattern: ^[a-zA-Z0-9.]*$
+                            type: string
+                          name:
+                            description: Name as in the source; empty for an unnamed
+                              result or parameter.
+                            maxLength: 256
+                            type: string
+                          type:
+                            description: |-
+                              Type as Go names it, for example string, int64, []uint8 or
+                              *main.Session.
+                            maxLength: 512
+                            minLength: 1
+                            type: string
+                        required:
+                        - type
+                        type: object
+                      maxItems: 16
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    present:
+                      description: |-
+                        Present is false when the binary has no such symbol, for example
+                        because the function was inlined or the binary is stripped. A rule on
+                        a missing function is refused with that reason.
+                      type: boolean
+                    results:
+                      description: Results are the results in order, from DWARF.
+                      items:
+                        description: VariableFacts is one parameter or result.
+                        properties:
+                          kind:
+                            description: |-
+                              Kind is the Go kind of Type, as TypeFacts.Kind names it, from DWARF. It
+                              places the value in registers when Types has no room for its layout, as
+                              for the many instantiations of a generic function.
+                            maxLength: 32
+                            pattern: ^[a-zA-Z0-9.]*$
+                            type: string
+                          name:
+                            description: Name as in the source; empty for an unnamed
+                              result or parameter.
+                            maxLength: 256
+                            type: string
+                          type:
+                            description: |-
+                              Type as Go names it, for example string, int64, []uint8 or
+                              *main.Session.
+                            maxLength: 512
+                            minLength: 1
+                            type: string
+                        required:
+                        - type
+                        type: object
+                      maxItems: 8
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    size:
+                      description: Size is the function's size in bytes.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                  required:
+                  - name
+                  - present
+                  type: object
+                maxItems: 256
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              globals:
+                description: |-
+                  Globals holds facts for the package-level variables that matching
+                  Mitigations name, and only those: a skip that returns a copy of one,
+                  such as an error (docs/skip-error.md).
+                items:
+                  description: GlobalFacts is what the binary says about one package-level
+                    variable.
+                  properties:
+                    address:
+                      description: Address is the symbol's virtual address.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    name:
+                      description: |-
+                        Name is the variable's symbol, as a rule names it, for example
+                        os.ErrInvalid or example.com/store.ErrForbidden.
+                      maxLength: 1024
+                      minLength: 1
+                      type: string
+                    present:
+                      description: |-
+                        Present is false when the binary has no such symbol, for example
+                        because the linker dropped the unused variable.
+                      type: boolean
+                    size:
+                      description: Size is the variable's size in bytes.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    type:
+                      description: |-
+                        Type is the variable's type as Go names it, from DWARF, for example
+                        error. Empty without DWARF.
+                      maxLength: 512
+                      type: string
+                  required:
+                  - name
+                  - present
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+              goVersion:
+                description: |-
+                  GoVersion is the Go release that built the binary, from its build
+                  information, for example go1.24.4.
+                maxLength: 64
+                type: string
+              goroutineIDOffset:
+                description: |-
+                  GoroutineIDOffset is where runtime.g keeps the goroutine's id (goid),
+                  from DWARF: how rules that remember a fact per goroutine tell
+                  goroutines apart (S6). Absent without DWARF.
+                format: int64
+                minimum: 0
+                type: integer
+              types:
+                description: |-
+                  Types are the layouts of the types those functions' parameters and
+                  results use, and of the types those lead to, a few steps deep: what a
+                  rule needs to reach a field such as s.Role.
+                items:
+                  description: TypeFacts is the layout of one type.
+                  properties:
+                    elem:
+                      description: Elem is the element type of a pointer, slice, array,
+                        channel or map.
+                      maxLength: 512
+                      type: string
+                    fields:
+                      description: |-
+                        Fields of a struct, and of the structs Go lays out strings, slices and
+                        interfaces as, in memory order.
+                      items:
+                        description: FieldFacts is one field of a struct.
+                        properties:
+                          embedded:
+                            description: |-
+                              Embedded is true for an embedded field, whose fields a rule may name
+                              directly.
+                            type: boolean
+                          name:
+                            description: Name of the field.
+                            maxLength: 256
+                            minLength: 1
+                            type: string
+                          offset:
+                            description: Offset of the field from the start of the
+                              struct, in bytes.
+                            format: int64
+                            minimum: 0
+                            type: integer
+                          type:
+                            description: Type of the field, as Go names it.
+                            maxLength: 512
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        - offset
+                        - type
+                        type: object
+                      maxItems: 32
+                      type: array
+                      x-kubernetes-list-type: atomic
+                    kind:
+                      description: |-
+                        Kind is the Go kind, as reflect names it: int64, string, slice, ptr,
+                        struct, interface and so on.
+                      maxLength: 32
+                      minLength: 1
+                      pattern: ^[a-zA-Z0-9.]+$
+                      type: string
+                    map:
+                      description: |-
+                        Map is where the Go runtime keeps a map's entries, for a rule that
+                        looks a key up. Only a map type has it, and only when its key is a
+                        string.
+                      properties:
+                        count:
+                          description: |-
+                            Count is the offset of the number of entries in the map header: used
+                            (Swiss) or count (Buckets).
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        directory:
+                          description: |-
+                            Directory is the offset of dirPtr (Swiss) or buckets (Buckets) in the
+                            map header.
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        directoryLen:
+                          description: |-
+                            DirectoryLen is the offset of dirLen (Swiss) or B, the log2 of the
+                            number of buckets (Buckets), in the map header.
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        elemStride:
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        elems:
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        flags:
+                          description: |-
+                            Flags and OldBuckets are the offsets of flags and oldbuckets in the
+                            map header (Buckets only).
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        groupSize:
+                          description: |-
+                            GroupSize is the size of a group (Swiss) or a bucket (Buckets), whose
+                            first 8 bytes hold one control (tophash) byte per slot. A bucket's
+                            overflow pointer is its last word.
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        key:
+                          description: Key is the key type, as Go names it.
+                          maxLength: 512
+                          minLength: 1
+                          type: string
+                        keyStride:
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        keys:
+                          description: |-
+                            Keys and Elems are the offsets of slot 0's key and element in a
+                            group; KeyStride and ElemStride the distance from one slot's to the
+                            next's.
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        layout:
+                          description: MapLayout is how a Go release lays out a map.
+                          enum:
+                          - Swiss
+                          - Buckets
+                          type: string
+                        oldBuckets:
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        tableDepth:
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        tableGroups:
+                          description: |-
+                            TableGroups, TableMask and TableDepth are the offsets of groups.data,
+                            groups.lengthMask and localDepth in a table (Swiss only).
+                          format: int64
+                          minimum: 0
+                          type: integer
+                        tableMask:
+                          format: int64
+                          minimum: 0
+                          type: integer
+                      required:
+                      - count
+                      - directory
+                      - directoryLen
+                      - elemStride
+                      - elems
+                      - groupSize
+                      - key
+                      - keyStride
+                      - keys
+                      - layout
+                      type: object
+                    name:
+                      description: Name as Go names it.
+                      maxLength: 512
+                      minLength: 1
+                      type: string
+                    omittedFields:
+                      description: |-
+                        OmittedFields is how many fields of a struct with more than MaxFields
+                        Fields leaves out. Which registers such a struct takes, passed by
+                        value, cannot be counted from Fields.
+                      format: int32
+                      minimum: 0
+                      type: integer
+                    size:
+                      description: Size in bytes.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                  required:
+                  - kind
+                  - name
+                  - size
+                  type: object
+                maxItems: 64
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+            required:
+            - architecture
+            - digest
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: metadata.name must be sha256- and the first 32 hex digits of spec.digest
+          rule: self.metadata.name == 'sha256-' + self.spec.digest.substring(7, 39)
+    served: true
+    storage: true
+    subresources: {}

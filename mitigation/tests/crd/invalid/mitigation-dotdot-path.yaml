@@ -1,0 +1,13 @@
+# expect: binaryPath must not contain . or .. segments
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/../etc/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

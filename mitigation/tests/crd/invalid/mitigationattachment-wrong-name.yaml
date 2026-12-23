@@ -1,0 +1,8 @@
+# expect: metadata.name must be <mitigation>.<node>
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: MitigationAttachment
+metadata:
+  name: tool-injection.other-node
+spec:
+  mitigation: { name: tool-injection }
+  nodeName: kind-control-plane

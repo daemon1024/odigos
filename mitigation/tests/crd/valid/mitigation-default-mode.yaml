@@ -1,0 +1,13 @@
+# No mode: the API server fills in audit. No at on the rule: it fills in entry.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: default-mode
+spec:
+  match:
+    - binaryPath: /usr/local/bin/demoapp
+  rules:
+    - id: 9001
+      name: audit-only
+      function: main.runTool
+      then: { audit: {} }

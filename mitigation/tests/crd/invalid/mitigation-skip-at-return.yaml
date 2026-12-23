@@ -1,0 +1,14 @@
+# expect: a return rule cannot skip: the function has already run
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.decode
+      at: return
+      then: { skip: { return: "" } }

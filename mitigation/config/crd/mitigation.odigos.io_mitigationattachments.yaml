@@ -1,0 +1,249 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  name: mitigationattachments.mitigation.odigos.io
+spec:
+  group: mitigation.odigos.io
+  names:
+    categories:
+    - odigos-mitigation
+    kind: MitigationAttachment
+    listKind: MitigationAttachmentList
+    plural: mitigationattachments
+    singular: mitigationattachment
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.mitigation.name
+      name: Mitigation
+      type: string
+    - jsonPath: .spec.nodeName
+      name: Node
+      type: string
+    - jsonPath: .status.processes.matched
+      name: Matched
+      type: integer
+    - jsonPath: .status.processes.enforcing
+      name: Enforcing
+      type: integer
+    - jsonPath: .status.processes.auditing
+      name: Auditing
+      type: integer
+    - jsonPath: .status.processes.refused
+      name: Refused
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          MitigationAttachment reports, for one Mitigation on one node, every
+          matched process and its state. The agent on that node writes it (K5); the
+          controller sums all of them into the Mitigation's status (K6). The node's
+          heartbeat is a Lease, not this object, so it is written only when
+          something changes.
+
+          Its name is <mitigation>.<node> (see AttachmentName).
+
+          Owner: its Mitigation, as the controller owner reference. Deleting the
+          Mitigation deletes it. The controller deletes attachments of nodes that no
+          longer exist.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MitigationAttachmentSpec says which Mitigation and node this
+              is.
+            properties:
+              mitigation:
+                description: Mitigation this attachment reports on.
+                properties:
+                  generation:
+                    description: Generation of the Mitigation this object was made
+                      from or acted on.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  name:
+                    description: Name of the Mitigation.
+                    maxLength: 63
+                    minLength: 1
+                    type: string
+                  uid:
+                    description: |-
+                      UID of the Mitigation, so that a Mitigation deleted and created again
+                      under the same name is not mistaken for the old one.
+                    type: string
+                required:
+                - name
+                type: object
+              nodeName:
+                description: NodeName is the node whose agent writes this attachment.
+                maxLength: 189
+                minLength: 1
+                type: string
+            required:
+            - mitigation
+            - nodeName
+            type: object
+            x-kubernetes-validations:
+            - message: mitigation and nodeName are immutable
+              rule: self.mitigation.name == oldSelf.mitigation.name && self.nodeName
+                == oldSelf.nodeName
+          status:
+            description: MitigationAttachmentStatus is what one node's agent observed.
+            properties:
+              attached:
+                description: Attached lists this node's matched processes, one entry
+                  per process.
+                items:
+                  description: ProcessAttachment is one matched process and its state.
+                  properties:
+                    binaryProfile:
+                      description: BinaryProfile is the name of the process's BinaryProfile,
+                        once known.
+                      maxLength: 63
+                      type: string
+                    build:
+                      description: Build is the name of the MitigationBuild loaded
+                        into the process.
+                      maxLength: 253
+                      type: string
+                    containerID:
+                      description: ContainerID is the process's container, when it
+                        runs in one.
+                      maxLength: 256
+                      type: string
+                    message:
+                      description: Message explains the reason for a person.
+                      maxLength: 1024
+                      type: string
+                    pid:
+                      description: PID in the host's PID namespace.
+                      format: int32
+                      minimum: 1
+                      type: integer
+                    reason:
+                      description: |-
+                        Reason is a CamelCase reason for the state, required when Refused, and
+                        set when a node fell back to audit.
+                      maxLength: 128
+                      pattern: ^([A-Z][A-Za-z0-9]*)?$
+                      type: string
+                    since:
+                      description: Since is when the process entered this state.
+                      format: date-time
+                      type: string
+                    startTime:
+                      description: |-
+                        StartTime is when the process started, in clock ticks since boot
+                        (field 22 of /proc/<pid>/stat). With the PID it tells a process apart
+                        from a later one that reuses the PID.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    state:
+                      description: State of the process.
+                      enum:
+                      - Matched
+                      - Auditing
+                      - Enforcing
+                      - Refused
+                      type: string
+                  required:
+                  - pid
+                  - startTime
+                  - state
+                  type: object
+                  x-kubernetes-validations:
+                  - message: a Refused process needs a reason
+                    rule: self.state != 'Refused' || has(self.reason)
+                maxItems: 1024
+                type: array
+                x-kubernetes-list-map-keys:
+                - pid
+                x-kubernetes-list-type: map
+              mitigationGeneration:
+                description: |-
+                  MitigationGeneration is the generation of the Mitigation the agent last
+                  acted on.
+                format: int64
+                type: integer
+              processes:
+                description: Processes counts this node's matched processes by state.
+                properties:
+                  auditing:
+                    description: |-
+                      Auditing processes run the rules in audit mode: reported, not protected.
+                      This includes a node that fell back to audit because it cannot enforce.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  enforcing:
+                    description: Enforcing processes run the rules and are protected.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  matched:
+                    description: Matched is every process a classifier matched.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  refused:
+                    description: Refused processes run nothing, with a reason in their
+                      attachment.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  unknown:
+                    description: |-
+                      Unknown processes are on nodes whose agent stopped reporting (K6).
+                      Only a Mitigation's status sets it.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                required:
+                - auditing
+                - enforcing
+                - matched
+                - refused
+                type: object
+              truncated:
+                description: |-
+                  Truncated is true when the node has more matched processes than
+                  attached can list. The counts in processes are still complete.
+                type: boolean
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: metadata.name must be <mitigation>.<node>
+          rule: self.metadata.name == self.spec.mitigation.name + '.' + self.spec.nodeName
+    selectableFields:
+    - jsonPath: .spec.nodeName
+    - jsonPath: .spec.mitigation.name
+    served: true
+    storage: true
+    subresources:
+      status: {}

@@ -1,0 +1,43 @@
+# The demo app's binary, as an agent would publish it: symbols (K3) and
+# facts from DWARF (L2) for the functions two rules attach to.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: BinaryProfile
+metadata:
+  name: sha256-fca420239638cc8bfa899a549b6eb175
+spec:
+  digest: sha256:fca420239638cc8bfa899a549b6eb1759f5a7b4c8bb0fe308bda0df3a9b12db7
+  architecture: arm64
+  buildID: "go-build-id/demo"
+  goVersion: go1.24.4
+  debugInfo: DWARF
+  functions:
+    - name: main.authorize
+      present: true
+      address: 685424
+      size: 16
+      line: 116
+      params: [{ name: s, type: "*main.Session" }, { name: need, type: int64 }]
+      results: [{ type: bool }]
+    - name: main.runTool
+      present: true
+      address: 4826112
+      size: 412
+      line: 89
+      params: [{ name: name, type: string }, { name: arg, type: string }]
+      results: [{ type: int }]
+    - { name: main.notInThisBuild, present: false }
+  types:
+    - { name: "*main.Session", kind: ptr, size: 8, elem: main.Session }
+    - name: main.Session
+      kind: struct
+      size: 24
+      fields: [{ name: User, type: string, offset: 0 }, { name: Role, type: int64, offset: 16 }]
+    - { name: int64, kind: int64, size: 8 }
+    - name: string
+      kind: string
+      size: 16
+      fields: [{ name: str, type: "*uint8", offset: 0 }, { name: len, type: int, offset: 8 }]
+  constants:
+    - { name: main.RoleAdmin, type: int64, value: 2 }
+    - { name: main.RoleGuest, type: int64, value: 0 }
+    - { name: main.RoleUser, type: int64, value: 1 }

@@ -1,0 +1,13 @@
+# expect: metadata.name must be a DNS label
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: tool.injection
+spec:
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

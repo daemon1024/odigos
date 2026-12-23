@@ -1,0 +1,14 @@
+# expect: spec.cves[0]: Invalid value
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  cves: [cve-2024-1]
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

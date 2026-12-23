@@ -1,0 +1,19 @@
+# kill: end the process, with no register write and no WASP handshake. The
+# function is a method of a versioned third-party module path, and the
+# condition a prefix test on a path. The cves id is the API's own example.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: kill
+spec:
+  cves: [CVE-2024-24790]
+  mode: enforce
+  match:
+    - binaryPath: /usr/local/bin/killtarget
+  rules:
+    - id: 1
+      name: kill-on-dotgit-write
+      function: github.com/go-git/go-git/v5.(*Worktree).checkoutChangeRegularFile
+      when: 'name.startsWith(".git/")'
+      then:
+        kill: {}

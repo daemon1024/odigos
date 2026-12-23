@@ -1,0 +1,13 @@
+# expect: set exactly one action: skip, set, kill, audit, remember or forget
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {}, forget: upload }

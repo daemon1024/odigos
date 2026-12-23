@@ -1,0 +1,33 @@
+# skip in the forms the catalog (mitigations/) does not use: no results, nil
+# for a pointer or interface result, and false, each with a report. The first
+# condition looks for an escaped double quote.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: skip-forms
+spec:
+  mode: enforce
+  match:
+    - binaryPath: /usr/local/bin/skipforms
+  rules:
+    - id: 1
+      name: skip-without-results
+      function: github.com/gin-gonic/gin.(*Context).FileAttachment
+      when: 'filename.contains("\"")'
+      then:
+        skip: {}
+        report: size(filename)
+    - id: 2
+      name: skip-returning-nil
+      function: github.com/go-git/go-git/v5.(*Worktree).checkoutChangeRegularFile
+      when: 'name.startsWith(".git/")'
+      then:
+        skip: { return: nil }
+        report: size(name)
+    - id: 3
+      name: skip-returning-false
+      function: main.verifySignature
+      when: alg == "none"
+      then:
+        skip: { return: false }
+        report: size(alg)

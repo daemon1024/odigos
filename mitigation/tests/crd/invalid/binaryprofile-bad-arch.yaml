@@ -1,0 +1,8 @@
+# expect: Unsupported value: "riscv64"
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: BinaryProfile
+metadata:
+  name: sha256-fca420239638cc8bfa899a549b6eb175
+spec:
+  digest: sha256:fca420239638cc8bfa899a549b6eb1759f5a7b4c8bb0fe308bda0df3a9b12db7
+  architecture: riscv64

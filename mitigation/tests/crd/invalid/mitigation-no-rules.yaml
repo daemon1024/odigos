@@ -1,0 +1,8 @@
+# expect: spec.rules: Required value
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/demoapp

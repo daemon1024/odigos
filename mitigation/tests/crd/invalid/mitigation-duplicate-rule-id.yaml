@@ -1,0 +1,17 @@
+# expect: rule ids must be unique within a Mitigation
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }
+    - id: 1
+      name: r2
+      function: main.runTool
+      then: { audit: {} }

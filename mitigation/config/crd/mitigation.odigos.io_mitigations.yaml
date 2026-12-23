@@ -1,0 +1,534 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  name: mitigations.mitigation.odigos.io
+spec:
+  group: mitigation.odigos.io
+  names:
+    categories:
+    - odigos-mitigation
+    kind: Mitigation
+    listKind: MitigationList
+    plural: mitigations
+    singular: mitigation
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.mode
+      name: Mode
+      type: string
+    - jsonPath: .status.processes.matched
+      name: Matched
+      type: integer
+    - jsonPath: .status.processes.enforcing
+      name: Enforcing
+      type: integer
+    - jsonPath: .status.processes.auditing
+      name: Auditing
+      type: integer
+    - jsonPath: .status.processes.refused
+      name: Refused
+      type: integer
+    - jsonPath: .status.processes.unknown
+      name: Unknown
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          Mitigation stops exploitation of one or more vulnerabilities in matching
+          processes, without restarting them. A user writes it; later, Odigos ships
+          it as a release artifact. Who may apply one is decided by Kubernetes RBAC
+          on this resource.
+
+          The agent on each node matches processes against the classifiers in match,
+          compiles the rules against each matched process's binary build and
+          attaches the programs. Later the controller builds them once per binary
+          build (MitigationBuild) from the same rules.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MitigationSpec is what a Mitigation does and to which processes.
+            properties:
+              cves:
+                description: |-
+                  CVEs lists the vulnerabilities this Mitigation addresses, for example
+                  CVE-2024-24790. Demo ids such as DEMO-0003 are accepted too.
+                items:
+                  description: CVEID names a vulnerability, for example CVE-2024-24790
+                    or GHSA-xxxx-xxxx-xxxx.
+                  maxLength: 64
+                  minLength: 3
+                  pattern: ^[A-Z][A-Z0-9]*-[0-9A-Za-z-]+$
+                  type: string
+                maxItems: 32
+                type: array
+                x-kubernetes-list-type: set
+              description:
+                description: Description says what the vulnerability is and how the
+                  rules stop it.
+                maxLength: 4096
+                type: string
+              match:
+                description: |-
+                  Match selects the processes the rules apply to. A process matches when
+                  any classifier matches it. The agent evaluates them.
+                items:
+                  description: |-
+                    Classifier matches processes by one property. Exactly one field is set.
+                    v1alpha1 has binaryPath only; binary hash, regex, Odigos definitions and
+                    PID lists come later as further fields.
+                  properties:
+                    binaryPath:
+                      description: |-
+                        BinaryPath is the executable's absolute, clean path as the process sees
+                        it: relative to /proc/<pid>/root, so a container's own path, not the
+                        host's. Path alone is accepted for now: any binary at this path that
+                        has a rule's function gets the rule.
+                      maxLength: 4096
+                      pattern: ^(/[^/]+)+$
+                      type: string
+                      x-kubernetes-validations:
+                      - message: binaryPath must not contain . or .. segments
+                        rule: '!self.matches(''/[.][.]?(/|$)'')'
+                  type: object
+                  x-kubernetes-validations:
+                  - message: set exactly one classifier type
+                    rule: '[has(self.binaryPath)].filter(x, x).size() == 1'
+                maxItems: 16
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: atomic
+              mode:
+                default: audit
+                description: |-
+                  Mode is audit or enforce. Enforcement is an explicit switch, so the
+                  default is audit.
+                enum:
+                - audit
+                - enforce
+                type: string
+              rules:
+                description: |-
+                  Rules are the probes. Rules of one Mitigation share state; two
+                  Mitigations do not.
+                items:
+                  description: |-
+                    Rule is one probe, written in the rule language (pkg/rulelang): the
+                    function it runs at, a condition and one action. Names in the condition and
+                    the action are the function's parameters or results, the fields they lead
+                    to, and the constants of its package. They resolve against each binary
+                    build the rule runs in, through that build's facts (BinaryProfile), so one
+                    rule fits every build that has its function.
+
+                    The API server checks the rule's shape. The rule language checks the rest,
+                    and a rule that does not compile against a build is refused there.
+                  properties:
+                    at:
+                      default: entry
+                      description: |-
+                        At is where in the function the rule runs: at entry, where its names
+                        are the parameters, or at return, where they are the results.
+                      enum:
+                      - entry
+                      - return
+                      type: string
+                    closure:
+                      description: |-
+                        Closure names a func literal inside Function by the line it starts on:
+                        a closure's linker name changes with the Go version and with inlining.
+                      format: int32
+                      maximum: 2147483647
+                      minimum: 1
+                      type: integer
+                    description:
+                      description: Description says what the rule does.
+                      maxLength: 1024
+                      type: string
+                    fallback:
+                      description: |-
+                        Fallback is the variants to try, in order, when Then does not load on a
+                        node. The agent selects the first that loads, reports Degraded when it is
+                        not Then, and refuses when none load (S8). Each variant is one enforcing
+                        action or audit; audit always loads, so it ends the ladder. Empty means
+                        Then is the only variant.
+                      items:
+                        description: |-
+                          Action is what a rule does: exactly one of skip, set, kill, audit, remember
+                          and forget. A Mitigation in audit mode turns skip, set and kill into events
+                          that say what would have changed.
+                        properties:
+                          audit:
+                            description: |-
+                              Audit changes nothing; the event reports that the condition held.
+                              Written audit: {}.
+                            type: object
+                          forget:
+                            description: Forget clears a named fact for the current
+                              goroutine.
+                            maxLength: 63
+                            pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                            type: string
+                          kill:
+                            description: |-
+                              Kill ends the process with a signal (SIGKILL by default). Unlike skip and
+                              set it writes no registers and needs no WASP handshake with the target,
+                              only bpf_send_signal (Linux 5.3); it is blunt and fails closed. Written
+                              kill: {} or kill: { signal: SIGTERM }.
+                            properties:
+                              signal:
+                                description: |-
+                                  Signal is the signal to send: SIGKILL (the default, and the only one a
+                                  process cannot catch), SIGABRT, SIGTERM, or a number from 1 to 64.
+                                maxLength: 16
+                                pattern: ^(SIG[A-Z]+|[1-9][0-9]?)$
+                                type: string
+                            type: object
+                          remember:
+                            description: |-
+                              Remember records a named fact for the current goroutine, which a later
+                              rule of this Mitigation reads with remembered("name").
+                            maxLength: 63
+                            pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                            type: string
+                          report:
+                            description: |-
+                              Report is an integer expression, the "before" value of a skip's or an
+                              audit's event, for example size(name). Without it the event reports 0.
+                            maxLength: 1024
+                            minLength: 1
+                            type: string
+                          set:
+                            additionalProperties:
+                              description: |-
+                                SetValue is one value a set writes: an integer, or a string holding an
+                                expression. It is an int-or-string so that the CRD's own rules can see the
+                                set (a field without a type is out of their reach), and it is kept as
+                                written, so a 64-bit integer stays whole.
+                              x-kubernetes-int-or-string: true
+                            description: |-
+                              Set writes parameters (registers) and at most one field (memory). A key
+                              is a parameter (claimed) or a field behind a pointer (s.Role). A value
+                              is an integer, or a string holding an expression in the rule language:
+                              size(payload), RoleGuest, "false", "nil". A string is never a string
+                              literal: write a literal in CEL quotes ('"x"'). The empty string "" is
+                              the one exception: it stands for the empty string literal.
+                            maxProperties: 8
+                            minProperties: 1
+                            type: object
+                          skip:
+                            description: Skip returns to the caller without running
+                              the function.
+                            properties:
+                              return:
+                                description: |-
+                                  Return is the function's results: one constant, or a list with one
+                                  constant per result. A constant is an integer, true, false, "" or nil;
+                                  strings, slices and pointers return only "" or nil. The last result,
+                                  when it is an interface such as error, may instead name a package-level
+                                  variable of exactly its type by its linker name
+                                  (example.com/store.ErrForbidden): the caller gets a copy of it. Left out
+                                  for a function without results.
+                                x-kubernetes-preserve-unknown-fields: true
+                            type: object
+                        type: object
+                        x-kubernetes-validations:
+                        - message: 'set exactly one action: skip, set, kill, audit,
+                            remember or forget'
+                          rule: '[has(self.skip), has(self.set), has(self.kill), has(self.audit),
+                            has(self.remember), has(self.forget)].filter(x, x).size()
+                            == 1'
+                        - message: report is only for skip, audit and kill
+                          rule: '!has(self.report) || has(self.skip) || has(self.audit)
+                            || has(self.kill)'
+                      maxItems: 4
+                      type: array
+                      x-kubernetes-validations:
+                      - message: each fallback variant is exactly one of skip, set,
+                          kill or audit
+                        rule: self.all(v, [has(v.skip), has(v.set), has(v.kill), has(v.audit)].filter(x,
+                          x).size() == 1 && !has(v.remember) && !has(v.forget) &&
+                          !has(v.report))
+                    function:
+                      description: |-
+                        Function is where the rule attaches, written as Go's stack traces print
+                        it, for example main.(*Store).ReadFile. A generic function takes [...]
+                        for its type arguments (main.Max[...]) and the rule runs in every
+                        instantiation.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[^\s]+$
+                      type: string
+                    id:
+                      description: ID is the number reported in this rule's events.
+                      format: int64
+                      maximum: 4294967295
+                      minimum: 1
+                      type: integer
+                    name:
+                      description: Name identifies the rule within its Mitigation.
+                      maxLength: 63
+                      minLength: 1
+                      pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                      type: string
+                    then:
+                      description: Then is what the rule does when the condition holds.
+                      properties:
+                        audit:
+                          description: |-
+                            Audit changes nothing; the event reports that the condition held.
+                            Written audit: {}.
+                          type: object
+                        forget:
+                          description: Forget clears a named fact for the current
+                            goroutine.
+                          maxLength: 63
+                          pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                          type: string
+                        kill:
+                          description: |-
+                            Kill ends the process with a signal (SIGKILL by default). Unlike skip and
+                            set it writes no registers and needs no WASP handshake with the target,
+                            only bpf_send_signal (Linux 5.3); it is blunt and fails closed. Written
+                            kill: {} or kill: { signal: SIGTERM }.
+                          properties:
+                            signal:
+                              description: |-
+                                Signal is the signal to send: SIGKILL (the default, and the only one a
+                                process cannot catch), SIGABRT, SIGTERM, or a number from 1 to 64.
+                              maxLength: 16
+                              pattern: ^(SIG[A-Z]+|[1-9][0-9]?)$
+                              type: string
+                          type: object
+                        remember:
+                          description: |-
+                            Remember records a named fact for the current goroutine, which a later
+                            rule of this Mitigation reads with remembered("name").
+                          maxLength: 63
+                          pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+                          type: string
+                        report:
+                          description: |-
+                            Report is an integer expression, the "before" value of a skip's or an
+                            audit's event, for example size(name). Without it the event reports 0.
+                          maxLength: 1024
+                          minLength: 1
+                          type: string
+                        set:
+                          additionalProperties:
+                            description: |-
+                              SetValue is one value a set writes: an integer, or a string holding an
+                              expression. It is an int-or-string so that the CRD's own rules can see the
+                              set (a field without a type is out of their reach), and it is kept as
+                              written, so a 64-bit integer stays whole.
+                            x-kubernetes-int-or-string: true
+                          description: |-
+                            Set writes parameters (registers) and at most one field (memory). A key
+                            is a parameter (claimed) or a field behind a pointer (s.Role). A value
+                            is an integer, or a string holding an expression in the rule language:
+                            size(payload), RoleGuest, "false", "nil". A string is never a string
+                            literal: write a literal in CEL quotes ('"x"'). The empty string "" is
+                            the one exception: it stands for the empty string literal.
+                          maxProperties: 8
+                          minProperties: 1
+                          type: object
+                        skip:
+                          description: Skip returns to the caller without running
+                            the function.
+                          properties:
+                            return:
+                              description: |-
+                                Return is the function's results: one constant, or a list with one
+                                constant per result. A constant is an integer, true, false, "" or nil;
+                                strings, slices and pointers return only "" or nil. The last result,
+                                when it is an interface such as error, may instead name a package-level
+                                variable of exactly its type by its linker name
+                                (example.com/store.ErrForbidden): the caller gets a copy of it. Left out
+                                for a function without results.
+                              x-kubernetes-preserve-unknown-fields: true
+                          type: object
+                      type: object
+                      x-kubernetes-validations:
+                      - message: 'set exactly one action: skip, set, kill, audit,
+                          remember or forget'
+                        rule: '[has(self.skip), has(self.set), has(self.kill), has(self.audit),
+                          has(self.remember), has(self.forget)].filter(x, x).size()
+                          == 1'
+                      - message: report is only for skip, audit and kill
+                        rule: '!has(self.report) || has(self.skip) || has(self.audit)
+                          || has(self.kill)'
+                    when:
+                      description: |-
+                        When is the condition, in the rule language's subset of CEL, for
+                        example name.contains(".."). Without it the action runs on every call.
+                      maxLength: 4096
+                      minLength: 1
+                      type: string
+                  required:
+                  - function
+                  - id
+                  - name
+                  - then
+                  type: object
+                  x-kubernetes-validations:
+                  - message: 'a return rule cannot skip: the function has already
+                      run'
+                    rule: '!(has(self.at) && self.at == ''return'' && has(self.then.skip))'
+                maxItems: 32
+                minItems: 1
+                type: array
+                x-kubernetes-list-map-keys:
+                - name
+                x-kubernetes-list-type: map
+                x-kubernetes-validations:
+                - message: rule ids must be unique within a Mitigation
+                  rule: self.all(r, self.exists_one(o, o.id == r.id))
+            required:
+            - match
+            - rules
+            type: object
+          status:
+            description: MitigationStatus is what the controller observed, summed
+              over nodes.
+            properties:
+              conditions:
+                description: 'Conditions: Valid and Degraded.'
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              observedGeneration:
+                description: ObservedGeneration is the generation the controller last
+                  acted on.
+                format: int64
+                type: integer
+              processes:
+                description: |-
+                  Processes counts matched processes by state over all nodes, from the
+                  MitigationAttachments, plus Unknown for nodes that stopped reporting.
+                properties:
+                  auditing:
+                    description: |-
+                      Auditing processes run the rules in audit mode: reported, not protected.
+                      This includes a node that fell back to audit because it cannot enforce.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  enforcing:
+                    description: Enforcing processes run the rules and are protected.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  matched:
+                    description: Matched is every process a classifier matched.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  refused:
+                    description: Refused processes run nothing, with a reason in their
+                      attachment.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  unknown:
+                    description: |-
+                      Unknown processes are on nodes whose agent stopped reporting (K6).
+                      Only a Mitigation's status sets it.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                required:
+                - auditing
+                - enforcing
+                - matched
+                - refused
+                type: object
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: 'metadata.name must be a DNS label: at most 63 characters, lowercase
+            letters, digits and ''-'''
+          rule: self.metadata.name.matches('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$') && size(self.metadata.name)
+            <= 63
+    served: true
+    storage: true
+    subresources:
+      status: {}

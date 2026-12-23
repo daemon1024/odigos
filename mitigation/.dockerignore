@@ -1,0 +1,2 @@
+# Ignore local build and test outputs.
+build/

@@ -1,0 +1,13 @@
+# expect: set exactly one classifier type
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - {}
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

@@ -1,0 +1,24 @@
+# expect: metadata.name must be <mitigation>.<binary profile>.<inputs>
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: MitigationBuild
+metadata:
+  name: other.sha256-fca420239638cc8bfa899a549b6eb175.32381523e63197c9
+  labels:
+    mitigation.odigos.io/mitigation: tool-injection
+    mitigation.odigos.io/binary-profile: sha256-fca420239638cc8bfa899a549b6eb175
+spec:
+  mitigation: { name: tool-injection, generation: 1 }
+  binaryProfile: { name: sha256-fca420239638cc8bfa899a549b6eb175, digest: "sha256:fca420239638cc8bfa899a549b6eb1759f5a7b4c8bb0fe308bda0df3a9b12db7" }
+  architecture: arm64
+  inputs:
+    rulesDigest: sha256:6c621d1a05138a7888d37d9269a9da8e2e11e4aced2f6cfd24b05ab1b9e61bb0
+    legoBundleVersion: v0.0.0-demo
+    legoBundleDigest: sha256:839984abdef5ce5ba52672ee2aa2bbc13659f9747e10245accefdbff22f275e0
+    engineVersion: v0.0.0-demo
+    digest: sha256:32381523e63197c929b67f793a8098bed0ae3a6fa902634fdbcc6fa4567f3346
+  artifact:
+    format: placeholder/v0
+    encoding: gzip
+    digest: sha256:8cba023c7f0e3eba418f623d58f10d4bbb9495de5ef34c728fc676464f6a85c0
+    size: 49
+    data: H4sIAAAAAAAC/yvISUxOzcjPSUktUkgsKslMS0wusVJwNVVISU3LzEstVijJSFUoSk3MUUjLL8pNLOECACuyNyQxAAAA

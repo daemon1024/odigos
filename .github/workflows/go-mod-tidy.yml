@@ -21,6 +21,7 @@ jobs:
         with:
           pairs: |
             odigos-io/ebpf-core:ro
+            odigos-io/lego-ebpf:ro
             odigos-io/ebpf-java-instrumentation:enterprise-ro
             odigos-io/ebpf-nodejs-instrumentation:enterprise-ro
             odigos-io/ebpf-generic-instrumentation:enterprise-ro
@@ -55,6 +56,7 @@ jobs:
         with:
           pairs: |
             odigos-io/ebpf-core:ro
+            odigos-io/lego-ebpf:ro
             odigos-io/ebpf-java-instrumentation:enterprise-ro
             odigos-io/ebpf-nodejs-instrumentation:enterprise-ro
             odigos-io/ebpf-generic-instrumentation:enterprise-ro

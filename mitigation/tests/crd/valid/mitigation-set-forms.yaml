@@ -1,0 +1,23 @@
+# set in the forms the catalog (mitigations/) does not use: a slice set to nil,
+# and a negated prefix test.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: set-forms
+spec:
+  mode: enforce
+  match:
+    - binaryPath: /usr/local/bin/setforms
+  rules:
+    - id: 1
+      name: drop-env-args
+      function: github.com/unknwon/com.ExecCmd
+      when: cmdName == "env"
+      then:
+        set: { args: "nil" }
+    - id: 2
+      name: empty-path-outside-root
+      function: github.com/mholt/archiver/v3.writeNewFile
+      when: '!fpath.startsWith("/work/out/")'
+      then:
+        set: { fpath: "" }

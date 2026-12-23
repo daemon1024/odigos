@@ -1,0 +1,11 @@
+# expect: spec.match: Required value
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

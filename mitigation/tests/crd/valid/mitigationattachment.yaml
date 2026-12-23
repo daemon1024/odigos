@@ -1,0 +1,27 @@
+# tool-injection on one node, as that node's agent would report it (K5).
+# The API server drops status on create; the kind check sets it through the
+# status subresource.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: MitigationAttachment
+metadata:
+  name: tool-injection.kind-control-plane
+  labels:
+    mitigation.odigos.io/mitigation: tool-injection
+spec:
+  mitigation: { name: tool-injection, generation: 1 }
+  nodeName: kind-control-plane
+status:
+  mitigationGeneration: 1
+  processes: { matched: 2, enforcing: 0, auditing: 1, refused: 1 }
+  attached:
+    - pid: 4211
+      startTime: 991823
+      binaryProfile: sha256-fca420239638cc8bfa899a549b6eb175
+      build: tool-injection.sha256-fca420239638cc8bfa899a549b6eb175.32381523e63197c9
+      state: Auditing
+    - pid: 4388
+      startTime: 992007
+      binaryProfile: sha256-fca420239638cc8bfa899a549b6eb175
+      state: Refused
+      reason: FunctionNotFound
+      message: main.runTool is not in this binary

@@ -1,0 +1,16 @@
+# expect: unknown field "spec.rules[0].steps"
+# Rules are written in the rule language; lego steps are the compiler's output.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - binaryPath: /app/demoapp
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }
+      steps:
+        - { call: lego_emit, args: ["$rule_id", "LEGO_ACT_AUDIT", 0, 0] }

@@ -1,0 +1,300 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.19.0
+  name: mitigationbuilds.mitigation.odigos.io
+spec:
+  group: mitigation.odigos.io
+  names:
+    categories:
+    - odigos-mitigation
+    kind: MitigationBuild
+    listKind: MitigationBuildList
+    plural: mitigationbuilds
+    singular: mitigationbuild
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.mitigation.name
+      name: Mitigation
+      type: string
+    - jsonPath: .spec.binaryProfile.name
+      name: Profile
+      type: string
+    - jsonPath: .spec.architecture
+      name: Arch
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Succeeded")].status
+      name: Succeeded
+      type: string
+    - jsonPath: .status.conditions[?(@.type=="Succeeded")].reason
+      name: Reason
+      priority: 1
+      type: string
+    - jsonPath: .spec.artifact.size
+      name: Bytes
+      type: integer
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          MitigationBuild holds the compiled programs for one Mitigation and one
+          BinaryProfile. Only the controller writes it; R1 decides how that is
+          enforced. The agent loads it into processes running that binary (K5).
+
+          The bytes live inline, compressed, in spec.artifact: a few kilobytes per
+          rule do not justify a second store, and the object carries them through
+          the same RBAC and watch as everything else.
+
+          The spec is immutable. Changed inputs make a new build with a new name
+          (see BuildName); the controller deletes the old one once it is stale, so
+          an agent can switch from one to the other without a gap.
+
+          Owner: its Mitigation, as the controller owner reference. Deleting the
+          Mitigation deletes its builds.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: MitigationBuildSpec is what a build was made from and what
+              it produced.
+            properties:
+              architecture:
+                description: 'Architecture the programs are built for: the profile''s.'
+                enum:
+                - amd64
+                - arm64
+                type: string
+              artifact:
+                description: |-
+                  Artifact is the compiled programs. Absent when the build failed; the
+                  Succeeded condition says why.
+                properties:
+                  data:
+                    description: |-
+                      Data is the encoded artifact in standard base64: at most 256 KiB,
+                      349,528 characters in the object.
+                    maxLength: 349528
+                    pattern: ^[A-Za-z0-9+/]*={0,2}$
+                    type: string
+                  digest:
+                    description: |-
+                      Digest is the SHA-256 of the artifact before encoding. The agent checks
+                      it after decoding.
+                    pattern: ^sha256:[0-9a-f]{64}$
+                    type: string
+                  encoding:
+                    description: Encoding of data.
+                    enum:
+                    - gzip
+                    type: string
+                  format:
+                    description: Format names the artifact format and its version,
+                      as E5 defines it.
+                    maxLength: 128
+                    minLength: 1
+                    type: string
+                  size:
+                    description: Size is the artifact's size in bytes before encoding.
+                    format: int64
+                    maximum: 4194304
+                    minimum: 1
+                    type: integer
+                required:
+                - data
+                - digest
+                - encoding
+                - format
+                - size
+                type: object
+              binaryProfile:
+                description: BinaryProfile this build is bound to.
+                properties:
+                  digest:
+                    description: |-
+                      Digest of the executable. A build is bound to this executable identity:
+                      the agent loads it only into processes whose executable has this digest.
+                    pattern: ^sha256:[0-9a-f]{64}$
+                    type: string
+                  name:
+                    description: Name of the BinaryProfile.
+                    maxLength: 63
+                    minLength: 1
+                    type: string
+                required:
+                - digest
+                - name
+                type: object
+              inputs:
+                description: |-
+                  Inputs identify everything the build was made from. Equal inputs give
+                  an equal artifact digest (E5).
+                properties:
+                  digest:
+                    description: |-
+                      Digest is the SHA-256 of all inputs together: the fields above, the
+                      binary profile's digest and the architecture. The build's name ends in
+                      its first 16 hex digits.
+                    pattern: ^sha256:[0-9a-f]{64}$
+                    type: string
+                  engineVersion:
+                    description: EngineVersion is the version of the engine that linked
+                      the programs.
+                    maxLength: 128
+                    minLength: 1
+                    type: string
+                  legoBundleDigest:
+                    description: LegoBundleDigest is the SHA-256 of that lego bundle.
+                    pattern: ^sha256:[0-9a-f]{64}$
+                    type: string
+                  legoBundleVersion:
+                    description: |-
+                      LegoBundleVersion is the version of the lego bundle the controller
+                      holds (K8).
+                    maxLength: 128
+                    minLength: 1
+                    type: string
+                  rulesDigest:
+                    description: RulesDigest is the SHA-256 of the Mitigation's rules
+                      in canonical form.
+                    pattern: ^sha256:[0-9a-f]{64}$
+                    type: string
+                required:
+                - digest
+                - engineVersion
+                - legoBundleDigest
+                - legoBundleVersion
+                - rulesDigest
+                type: object
+              mitigation:
+                description: Mitigation this build is for, at the generation it was
+                  built from.
+                properties:
+                  generation:
+                    description: Generation of the Mitigation this object was made
+                      from or acted on.
+                    format: int64
+                    minimum: 0
+                    type: integer
+                  name:
+                    description: Name of the Mitigation.
+                    maxLength: 63
+                    minLength: 1
+                    type: string
+                  uid:
+                    description: |-
+                      UID of the Mitigation, so that a Mitigation deleted and created again
+                      under the same name is not mistaken for the old one.
+                    type: string
+                required:
+                - name
+                type: object
+            required:
+            - architecture
+            - binaryProfile
+            - inputs
+            - mitigation
+            type: object
+            x-kubernetes-validations:
+            - message: 'a build is immutable: changed inputs make a new build'
+              rule: self == oldSelf
+          status:
+            description: MitigationBuildStatus is the outcome of a build.
+            properties:
+              conditions:
+                description: |-
+                  Conditions: Succeeded. False carries the reason the build failed, for
+                  example a missing function or two rules changing one function (S5).
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: metadata.name must be <mitigation>.<binary profile>.<inputs>
+          rule: self.metadata.name.startsWith(self.spec.mitigation.name + '.' + self.spec.binaryProfile.name
+            + '.')
+    selectableFields:
+    - jsonPath: .spec.mitigation.name
+    - jsonPath: .spec.binaryProfile.name
+    served: true
+    storage: true
+    subresources:
+      status: {}

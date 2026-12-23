@@ -1,0 +1,273 @@
+package agent
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/odigos-io/lego-ebpf/pkg/apis/mitigation/v1alpha1"
+	"github.com/odigos-io/lego-ebpf/pkg/engine"
+	"github.com/odigos-io/odigos/mitigation/pkg/discovery"
+)
+
+// An attach error that wraps os.ErrNotExist, for a process that still runs,
+// is a failure like any other: logged and retried, not dropped.
+func TestNotExistOfALiveProcessIsRetried(t *testing.T) {
+	f := &fakeTarget{ready: true, fail: fmt.Errorf("WASP handshake with pid 7: %w", os.ErrNotExist)}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	if _, ok := e.nextRetry(); !ok || !strings.Contains(log.String(), "cannot attach the mitigation") {
+		t.Fatalf("dropped without a log:\n%s", log.String())
+	}
+	advance(e, clock, e.retryInterval)
+	if f.attaches != 2 {
+		t.Errorf("%d attaches, want 2", f.attaches)
+	}
+}
+
+// fakeTarget stands in for the engine: whether the process is ready for the
+// WASP handshake, and what an attach returns.
+type fakeTarget struct {
+	ready    bool
+	gone     bool
+	fail     error // returned by every attach that is not refused as not ready
+	attaches int
+	owners   []v1alpha1.Mitigation // of the last attach
+}
+
+func (f *fakeTarget) attach(_ discovery.Process, owners []v1alpha1.Mitigation) (*attachment, error) {
+	f.attaches++
+	f.owners = owners
+	switch {
+	case f.gone:
+		return nil, fmt.Errorf("profile: %w", os.ErrNotExist)
+	case !f.ready:
+		return nil, fmt.Errorf("WASP handshake with pid 7: %w", engine.ErrTargetNotReady)
+	case f.fail != nil:
+		return nil, f.fail
+	}
+	return &attachment{}, nil
+}
+
+func (f *fakeTarget) isReady(int) (bool, error) {
+	if f.gone {
+		return false, fmt.Errorf("status: %w", os.ErrNotExist)
+	}
+	return f.ready, nil
+}
+
+// fakeEnforcer's proc root holds pid 7 to 9 until a test removes them.
+func fakeEnforcer(t *testing.T, f *fakeTarget, log *bytes.Buffer) (*enforcer, *time.Time) {
+	proc := t.TempDir()
+	for _, pid := range []string{"7", "8", "9"} {
+		if err := os.Mkdir(filepath.Join(proc, pid), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := newEnforcer(nil, nil, proc, slog.New(slog.NewTextHandler(log, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	clock := time.Unix(1000, 0)
+	e.now = func() time.Time { return clock }
+	e.attachFn = f.attach
+	e.readyFn = f.isReady
+	e.retryInterval = 5 * time.Second
+	return e, &clock
+}
+
+func process(pid int) discovery.Process {
+	return discovery.Process{Image: discovery.Image{PID: pid, ExePath: "/app"}, Mitigations: []string{"m"}}
+}
+
+// advance moves the clock by d in readyPoll steps, running what is due.
+func advance(e *enforcer, clock *time.Time, d time.Duration) {
+	for end := clock.Add(d); clock.Before(end); {
+		*clock = clock.Add(readyPoll)
+		if next, ok := e.nextRetry(); ok && !clock.Before(next) {
+			e.retry(*clock)
+		}
+	}
+}
+
+func TestAttachWaitsForTheRuntime(t *testing.T) {
+	f := &fakeTarget{}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	if _, ok := e.nextRetry(); !ok || f.attaches != 1 {
+		t.Fatalf("not waiting after a not-ready attach (%d attaches)", f.attaches)
+	}
+
+	// While not ready, the process is checked, not attached again.
+	advance(e, clock, time.Second)
+	if f.attaches != 1 {
+		t.Errorf("%d attaches while the process was not ready, want 1", f.attaches)
+	}
+	// The same Mitigations again (a reconcile) do not attach while waiting.
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	if f.attaches != 1 {
+		t.Errorf("ensure attached again while waiting: %d attaches", f.attaches)
+	}
+
+	f.ready = true
+	advance(e, clock, readyPoll)
+	if f.attaches != 2 || e.on[7] == nil {
+		t.Fatalf("%d attaches, attached=%v; want attached on the first check after ready", f.attaches, e.on[7] != nil)
+	}
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting after the attach")
+	}
+	if n := strings.Count(log.String(), "waiting for the process to install its SIGUSR1 handler"); n != 1 {
+		t.Errorf("logged waiting %d times, want once:\n%s", n, log.String())
+	}
+}
+
+func TestAttachGivesUpOnARuntimeThatNeverGetsReady(t *testing.T) {
+	f := &fakeTarget{}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	advance(e, clock, readyTimeout+time.Second)
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting after the timeout")
+	}
+	if n := strings.Count(log.String(), "gave up attaching the mitigation"); n != 1 || !strings.Contains(log.String(), "pid=7") || !strings.Contains(log.String(), "SIGUSR1") {
+		t.Errorf("want one error naming the pid and the reason:\n%s", log.String())
+	}
+}
+
+func TestWaitingProcessThatGoesIsDropped(t *testing.T) {
+	f := &fakeTarget{}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	f.gone = true
+	if err := os.Remove(filepath.Join(e.procRoot, "7")); err != nil {
+		t.Fatal(err)
+	}
+	advance(e, clock, readyPoll)
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting for a process that is gone")
+	}
+
+	// And the Gone event drops it too.
+	f.gone = false
+	e.ensure(process(8), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	e.remove(8)
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting after remove")
+	}
+	if strings.Contains(log.String(), "level=ERROR") {
+		t.Errorf("logged an error for a process that went:\n%s", log.String())
+	}
+}
+
+func TestFailedAttachIsRetriedBounded(t *testing.T) {
+	f := &fakeTarget{ready: true, fail: errors.New("open /proc/7/exe: permission denied")}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+
+	// Retried once per retryInterval, not sooner.
+	advance(e, clock, e.retryInterval-readyPoll)
+	if f.attaches != 1 {
+		t.Errorf("%d attaches before the retry interval, want 1", f.attaches)
+	}
+	advance(e, clock, readyPoll)
+	if f.attaches != 2 {
+		t.Errorf("%d attaches after the retry interval, want 2", f.attaches)
+	}
+
+	advance(e, clock, time.Duration(maxAttempts)*e.retryInterval)
+	if f.attaches != maxAttempts {
+		t.Errorf("%d attaches, want %d", f.attaches, maxAttempts)
+	}
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting after the last attempt")
+	}
+	errs := strings.Count(log.String(), "level=ERROR")
+	if errs != 2 || !strings.Contains(log.String(), "gave up attaching the mitigation") {
+		t.Errorf("%d errors logged, want the first failure and giving up:\n%s", errs, log.String())
+	}
+
+	// A process whose attach works is attached at once.
+	f.fail = nil
+	f.attaches = 0
+	e.ensure(process(9), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	if e.on[9] == nil {
+		t.Error("not attached")
+	}
+}
+
+// A Mitigation removed while its process waits for the runtime: the reconcile
+// that follows stops the wait, and nothing attaches once the runtime is ready.
+func TestRemovedMitigationStopsTheWait(t *testing.T) {
+	f := &fakeTarget{}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+
+	e.reconcile([]discovery.Process{process(7)}, func([]string) []v1alpha1.Mitigation { return nil })
+	if _, ok := e.nextRetry(); ok {
+		t.Fatal("still waiting after its Mitigation was removed")
+	}
+	f.ready = true
+	e.retry(clock.Add(time.Second))
+	if f.attaches != 1 || e.on[7] != nil {
+		t.Errorf("%d attaches, attached=%v; want the first attempt only", f.attaches, e.on[7] != nil)
+	}
+}
+
+// A Mitigation changed while its process waits: the wait carries the new
+// Mitigation, which is attached once, when the runtime is ready.
+func TestChangedMitigationReplacesTheWait(t *testing.T) {
+	f := &fakeTarget{}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	old := mitigation("m", "/app")
+	old.ResourceVersion = "1"
+	e.ensure(process(7), []v1alpha1.Mitigation{old})
+
+	changed := mitigation("m", "/app")
+	changed.ResourceVersion = "2"
+	changed.Spec.Mode = v1alpha1.ModeEnforce
+	ownersOf := func([]string) []v1alpha1.Mitigation { return []v1alpha1.Mitigation{changed} }
+	e.reconcile([]discovery.Process{process(7)}, ownersOf)
+	w := e.waiting[7]
+	if w == nil || w.sig != signature([]v1alpha1.Mitigation{changed}) || w.owners[0].ResourceVersion != "2" {
+		t.Fatalf("waiting entry %+v, want the changed Mitigation", w)
+	}
+
+	f.ready = true
+	attachesBefore := f.attaches
+	advance(e, clock, time.Second)
+	e.reconcile([]discovery.Process{process(7)}, ownersOf)
+	if got := f.attaches - attachesBefore; got != 1 {
+		t.Errorf("%d attaches once ready, want 1", got)
+	}
+	if e.on[7] == nil || e.on[7].sig != signature([]v1alpha1.Mitigation{changed}) {
+		t.Error("not attached with the changed Mitigation")
+	}
+	if len(f.owners) != 1 || f.owners[0].ResourceVersion != "2" || f.owners[0].Spec.Mode != v1alpha1.ModeEnforce {
+		t.Errorf("attached %+v, want the changed Mitigation", f.owners)
+	}
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting after the attach")
+	}
+}
+
+func TestCloseAllStopsWaiting(t *testing.T) {
+	f := &fakeTarget{}
+	var log bytes.Buffer
+	e, _ := fakeEnforcer(t, f, &log)
+	e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app")})
+	e.closeAll()
+	if _, ok := e.nextRetry(); ok {
+		t.Error("still waiting after closeAll")
+	}
+}
