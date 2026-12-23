@@ -11,6 +11,7 @@ DURATION="${DURATION:-}"
 SLEEP_MS="${SLEEP_MS:-}"
 ENDPOINT="${ENDPOINT:-}"
 TENANTS="${TENANTS:-}"
+REGISTRY_HOST="${REGISTRY_HOST:-p0xd21zf5r.registry.depot.dev}"
 
 usage() {
 	cat <<'EOF'
@@ -24,8 +25,11 @@ Env overrides (optional):
   ENDPOINT    OTLP gRPC host:port
   TENANTS     distinct service.namespace values (scales transaction count)
 
+Required for start:
+  DEPOT_PULL_TOKEN  Depot pull token; the k6 image is in the private Depot registry
+
 Examples:
-  ./run.sh start
+  DEPOT_PULL_TOKEN=... ./run.sh start
   VUS=20 SLEEP_MS=10 ./run.sh start
   TENANTS=10 ./run.sh start
   ./run.sh stop
@@ -37,6 +41,16 @@ require_kubectl() {
 		echo "kubectl not found" >&2
 		exit 1
 	}
+}
+
+apply_pull_secret() {
+	[ -n "${DEPOT_PULL_TOKEN:-}" ] || {
+		echo "DEPOT_PULL_TOKEN is required to pull the k6 image from ${REGISTRY_HOST}" >&2
+		exit 1
+	}
+	kubectl -n "$NS" create secret docker-registry insights-k6-pull \
+		--docker-server="$REGISTRY_HOST" --docker-username=x-token --docker-password="$DEPOT_PULL_TOKEN" \
+		--dry-run=client -o yaml | kubectl apply -f -
 }
 
 apply_script_configmap() {
@@ -86,6 +100,7 @@ PY
 cmd_start() {
 	require_kubectl
 	kubectl apply -f "${ROOT}/k8s/namespace.yaml"
+	apply_pull_secret
 	apply_script_configmap
 	apply_deployment
 	kubectl -n "$NS" rollout status "deploy/${DEPLOY}" --timeout=120s

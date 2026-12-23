@@ -27,9 +27,12 @@ spec:
       labels:
         app: insights-k6
     spec:
+      # Created by run.sh start from DEPOT_PULL_TOKEN.
+      imagePullSecrets:
+        - name: insights-k6-pull
       containers:
         - name: k6-tracing
-          image: public.ecr.aws/e1u7m2k3/insights-k6-runner:v0.0.3
+          image: p0xd21zf5r.registry.depot.dev/test/insights-k6-runner:v0.0.3
           imagePullPolicy: Always
           args:
             - run

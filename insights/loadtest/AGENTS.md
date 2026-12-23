@@ -30,7 +30,7 @@ Two traps that cost us a run:
 - An unset `http.response.status_code` is filled randomly from `{200,201,202,204}`, and it is a transaction identity dimension - so every endpoint silently becomes 4 transactions, each learning from a quarter of the traffic. Pin it on every entry span.
 
 To verify a `script.js` change, run k6 against a local collector with a file exporter and confirm the distinct D1/D2/D6 sets are the same at 100 traces and at 10k.
-- Image: `public.ecr.aws/e1u7m2k3/insights-k6-runner` (build with `./push.sh`; linux/amd64 by default).
+- Image: `p0xd21zf5r.registry.depot.dev/test/insights-k6-runner` (private; build with `./push.sh`, linux/amd64 by default). `./run.sh start` needs `DEPOT_PULL_TOKEN` for the pull secret.
 
 ## Expected send rate (sanity-check before quoting throughput)
 

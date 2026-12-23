@@ -10,7 +10,7 @@
 # We vendor+patch those to fixed values before the xk6 build. Deliberate
 # anomalies belong in script.js, not in generator randomness.
 #
-# Image: public.ecr.aws/e1u7m2k3/insights-k6-runner
+# Image: p0xd21zf5r.registry.depot.dev/test/insights-k6-runner
 ARG GO_VERSION=1.27.5
 ARG XK6_CLIENT_TRACING_VERSION=v0.0.10
 
