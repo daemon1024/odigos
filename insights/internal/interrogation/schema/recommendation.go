@@ -65,8 +65,8 @@ type Recommendation struct {
 	Function string `json:"function" jsonschema:"required"`
 	Language string `json:"language" jsonschema:"required,enum=java,enum=go,enum=php,enum=cpp"`
 	Probe    Probe  `json:"probe" jsonschema:"required"`
-	// Why must cite evidence (function name and a call-graph edge).
-	Why string `json:"why" jsonschema:"required" jsonschema_description:"1-2 sentences citing the exact function name plus a caller→callee edge from the evidence; say what the identifier and graph position imply. No vague domain filler."`
+	// Reason must cite evidence (function name and a call-graph edge).
+	Reason string `json:"reason" jsonschema:"required" jsonschema_description:"1-2 sentences citing the exact function name plus a caller→callee edge from the evidence; say what the identifier and graph position imply. No vague domain filler."`
 }
 
 // Probe is the language-specific target, matching add_custom_instrumentation.
@@ -91,8 +91,8 @@ func (r Recommendation) validate() error {
 	if strings.TrimSpace(r.Function) == "" {
 		return fmt.Errorf("function is required")
 	}
-	if strings.TrimSpace(r.Why) == "" {
-		return fmt.Errorf("why is required")
+	if strings.TrimSpace(r.Reason) == "" {
+		return fmt.Errorf("reason is required")
 	}
 	ci, err := r.ToCustomInstrumentationsAt(time.Now())
 	if err != nil {
@@ -110,7 +110,7 @@ func (r Recommendation) validate() error {
 }
 
 // ToCustomInstrumentationsAt maps one recommendation onto the rule probe
-// types. Why, category and addedAt are stored on the probe; agents do not
+// types. Reason, category and addedAt are stored on the probe; agents do not
 // receive that metadata. A fixed addedAt makes rebuilding a rule from stored
 // probes yield the same spec.
 func (r Recommendation) ToCustomInstrumentationsAt(addedAt time.Time) (*instrumentationrules.CustomInstrumentationsWithMetadata, error) {
@@ -156,7 +156,7 @@ func (r Recommendation) ToCustomInstrumentationsAt(addedAt time.Time) (*instrume
 
 func (r Recommendation) probeMetadata(addedAt time.Time) instrumentationrules.CustomProbeMetadata {
 	return instrumentationrules.CustomProbeMetadata{
-		Notes:    strings.TrimSpace(r.Why),
+		Notes:    strings.TrimSpace(r.Reason),
 		Category: instrumentationrules.CustomProbeCategory(r.Category),
 		AddedAt:  addedAt.UTC().Format(time.RFC3339),
 	}

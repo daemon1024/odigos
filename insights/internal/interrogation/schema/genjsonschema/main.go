@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/invopop/jsonschema"
@@ -24,7 +25,7 @@ func main() {
 		DoNotReference:             false,
 	}
 
-	root := flattenRootSchema(r.Reflect(&interrogation.Reply{}))
+	root := withoutRecommendations(flattenRootSchema(r.Reflect(&interrogation.Reply{})))
 	root.Version = ""
 	root.ID = ""
 
@@ -39,6 +40,17 @@ func main() {
 		fmt.Fprintf(os.Stderr, "write %s: %v\n", *outJSON, err)
 		os.Exit(1)
 	}
+}
+
+// withoutRecommendations drops the reply's recommendations: the model makes
+// changes with tools, and only a case's block recommends probes.
+func withoutRecommendations(root *jsonschema.Schema) *jsonschema.Schema {
+	root.Properties.Delete("recommendations")
+	root.Required = slices.DeleteFunc(root.Required, func(name string) bool { return name == "recommendations" })
+	for _, def := range []string{"Recommendation", "Probe", "Reply"} {
+		delete(root.Definitions, def)
+	}
+	return root
 }
 
 // flattenRootSchema inlines the root type's $defs entry for OpenAI json_schema (root must be an object schema).

@@ -1,6 +1,6 @@
 // Package controllers runs the controller-runtime manager on the insights
-// leader. Its cache serves the rule writer's reads, and InstrumentationRule
-// events ask the rule writer for a reconcile.
+// leader. Its cache serves the interrogations' reads of InstrumentationRules
+// and InstrumentationConfigs.
 package controllers
 
 import (
@@ -29,9 +29,6 @@ func init() {
 // Options configures the controller-runtime manager.
 type Options struct {
 	Logger logr.Logger
-	// OnRuleChange is called on every InstrumentationRule event. It must not
-	// block.
-	OnRuleChange func()
 }
 
 // CreateManager builds a controller-runtime manager that caches InstrumentationRules
@@ -68,18 +65,13 @@ func CreateManager(opts Options) (ctrl.Manager, error) {
 		return nil, fmt.Errorf("create manager: %w", err)
 	}
 
-	if err := (&InstrumentationRuleReconciler{
-		Client:   mgr.GetClient(),
-		OnChange: opts.OnRuleChange,
-	}).SetupWithManager(mgr); err != nil {
-		return nil, fmt.Errorf("setup InstrumentationRule reconciler: %w", err)
-	}
-
 	// ByObject only selects how a type is watched. GetInformer is what lists
-	// InstrumentationConfigs into the cache when the manager starts. They have
-	// no reconciler, and they live in workload namespaces.
-	if _, err := mgr.GetCache().GetInformer(context.Background(), &odigosv1.InstrumentationConfig{}); err != nil {
-		return nil, fmt.Errorf("instrumentation config informer: %w", err)
+	// each type into the cache when the manager starts: neither has a
+	// reconciler.
+	for _, obj := range []client.Object{&odigosv1.InstrumentationRule{}, &odigosv1.InstrumentationConfig{}} {
+		if _, err := mgr.GetCache().GetInformer(context.Background(), obj); err != nil {
+			return nil, fmt.Errorf("%T informer: %w", obj, err)
+		}
 	}
 
 	return mgr, nil

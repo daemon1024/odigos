@@ -27,11 +27,12 @@ type Resume struct {
 	ModelCall bool `json:"model_call"`
 	// RetryAfter is how many seconds the supervisor waited.
 	RetryAfter int `json:"retry_after"`
+	// CallLimit is whether the invocation made more model calls than it may.
+	CallLimit bool `json:"call_limit,omitempty"`
 }
 
 // applyControl applies to st what ctl says and st does not have yet, and
-// reports whether the run must conclude. It writes nothing outside st: the
-// extend handler moved the probes' expiry when it recorded the extension.
+// reports whether the run must conclude. It writes nothing outside st.
 func applyControl(st *State, ctl Control, now time.Time) (evs []Event, conclude bool) {
 	if ctl.Fail != "" {
 		st.end(EndInterrupted, ctl.Fail)
@@ -44,9 +45,9 @@ func applyControl(st *State, ctl Control, now time.Time) (evs []Event, conclude 
 			st.Stop = &stop
 			st.end(EndStoppedByUser, "")
 			evs = append(evs, stopRequested(st, stop, now))
-		case ctl.Stop.Changes == ChangesRevert && st.Stop.Changes != ChangesRevert:
-			// A later revert overrides an earlier keep, never the reverse.
-			st.Stop.Changes = ChangesRevert
+		case ctl.Stop.Changes == ChangesDisable && st.Stop.Changes != ChangesDisable:
+			// A later disable overrides an earlier keep, never the reverse.
+			st.Stop.Changes = ChangesDisable
 		}
 	}
 	if st.Stop != nil {
@@ -67,6 +68,10 @@ func applyControl(st *State, ctl Control, now time.Time) (evs []Event, conclude 
 		}
 	}
 
+	if r := ctl.Resume; r != nil && r.CallLimit {
+		st.end(EndMaxModelCalls, r.Error)
+		return evs, true
+	}
 	if r := ctl.Resume; r != nil && r.Error != "" {
 		st.StepFailures++
 		st.LastError = r.Error

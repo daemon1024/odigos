@@ -23,9 +23,10 @@ type storedTraces interface {
 	GetObservationByReasonAndTrace(ctx context.Context, transactionID int64, sampleReason, traceID string) (repo.Observation, bool, error)
 }
 
-// maxDecodedRuns is how many runs' rounds InterrogationSamples keeps decoded:
-// every run that can be open, since a parked run still polls its round.
-const maxDecodedRuns = interrogation.MaxOpen
+// maxDecodedRuns is how many runs' rounds InterrogationSamples keeps decoded.
+// Past it the run read least recently is forgotten and decodes its round again
+// on its next poll.
+const maxDecodedRuns = 10
 
 // InterrogationSamples reads the requests an interrogation's rounds sampled:
 // the traces recordInterrogationTraffic stored for them.

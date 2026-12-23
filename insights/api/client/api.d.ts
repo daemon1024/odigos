@@ -1365,7 +1365,7 @@ export interface paths {
         put?: never;
         /**
          * Stop an interrogation
-         * @description No more rounds, model calls or new changes. `changes` says what happens to the changes already made: `keep` (default) leaves them until each expires, `revert` removes them now; changes a person kept stay either way. Idempotent. On a run that has already ended, `revert` still reverts its remaining live temporary changes. A later `revert` overrides an earlier `keep`, never the reverse. 202 = recorded, the run is `stopping`. 200 = the run has ended: it already had, or it was still `queued` and this call ended it as `stopped`. A run that had finished its last node when the stop arrived keeps the status it ended with.
+         * @description No more rounds, model calls or new changes. `changes` says what happens to the rules the run made when it ends: `disable` (default) disables them, as a run that ends on its own does; `keep` leaves them enabled. Idempotent. On a run that has already ended it changes nothing: enable or disable its rules one by one. A later `disable` overrides an earlier `keep`, never the reverse. 202 = recorded, the run is `stopping`. 200 = the run has ended: it already had, or it was still `queued` and this call ended it as `stopped`. A run that had finished its last node when the stop arrived keeps the status it ended with.
          */
         post: operations["stopInterrogation"];
         delete?: never;
@@ -1388,7 +1388,7 @@ export interface paths {
         put?: never;
         /**
          * Give an interrogation more time
-         * @description Moves `deadline_at` and the expiry of the run's live temporary changes later by `seconds`, together; the run records `interrogation.extended` within seconds. `extended_seconds` on the run is the sum of extensions; `budget.time_limit_seconds` stays as requested. Only while the run is `queued` or `running` and its deadline has not passed (409 `not_running` otherwise). `budget.time_limit_seconds` + `extended_seconds` cannot pass `options.extend.max_total_seconds` (422 `invalid_argument`).
+         * @description Moves `deadline_at` later by `seconds`; the run records `interrogation.extended` within seconds. `extended_seconds` on the run is the sum of extensions; `budget.time_limit_seconds` stays as requested. Only while the run is `queued` or `running` and its deadline has not passed (409 `not_running` otherwise). `budget.time_limit_seconds` + `extended_seconds` cannot pass `options.extend.max_total_seconds` (422 `invalid_argument`).
          */
         post: operations["extendInterrogation"];
         delete?: never;
@@ -1409,19 +1409,70 @@ export interface paths {
         };
         /**
          * Changes made by one interrogation
-         * @description Every change of the run in any state, oldest first, including denied
-         *     proposals. Never cut by a limit. The same changes as `changes` on
-         *     `GET /interrogations/{id}`, in the shape of the changes resource.
+         * @description Every change of the run, oldest first: its rules, read from the
+         *     cluster by the run's label and joined with what the run recorded of
+         *     them, and the changes it refused. Never cut by a limit. The same
+         *     changes as `changes` on `GET /interrogations/{id}`.
          *
-         *     **Use for:** the changes of one run with their actions, and resolving
-         *     the ids in `rounds[].proposed` and `rounds[].applied`.
+         *     **Use for:** the changes of one run, and resolving the rule names in
+         *     `rounds[].proposed`, `rounds[].applied` and `change_id` on events.
          *
          *     **Not for:** what is in the cluster now across runs (use
-         *     `GET /interrogation-changes`, which has no denied proposals).
+         *     `GET /interrogation-changes`, which has no refused changes).
          */
         get: operations["listInterrogationRunChanges"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interrogations/{interrogation_id}/changes/{rule_name}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The interrogation's server-assigned id (a UUID), not the display id. */
+                interrogation_id: components["parameters"]["InterrogationId"];
+                /** @description The name of the InstrumentationRule, the change's `rule_name`. */
+                rule_name: components["parameters"]["InterrogationRuleName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable a rule of an ended interrogation
+         * @description Enables the rule and records who did and when (`enabled_by`). Only once the run has ended (409 `run_open` while it is open, when the run owns its rules). 404 when the run has no rule of that name. Idempotent.
+         */
+        post: operations["enableInterrogationChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interrogations/{interrogation_id}/changes/{rule_name}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The interrogation's server-assigned id (a UUID), not the display id. */
+                interrogation_id: components["parameters"]["InterrogationId"];
+                /** @description The name of the InstrumentationRule, the change's `rule_name`. */
+                rule_name: components["parameters"]["InterrogationRuleName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable a rule of an ended interrogation
+         * @description Disables the rule and records who did and when. As enable: only once the run has ended (409 `run_open`), 404 when the run has no rule of that name. Idempotent.
+         */
+        post: operations["disableInterrogationChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1437,17 +1488,15 @@ export interface paths {
         };
         /**
          * List changes across interrogations
-         * @description The changes in the cluster now (`state` `requested`, `blocked`,
-         *     `active` or `reverting`), soonest expiry first, permanent ones last.
-         *     There are no filters: the set is bounded by the caps (open runs,
-         *     probes per source), and the page groups and filters what it loaded;
-         *     `GET /interrogation-changes/summary` has the per-source totals.
-         *     Ended changes and denied proposals are listed under their run.
+         * @description Every rule interrogations made that is in the cluster now, enabled or
+         *     disabled, oldest first. There are no filters: the page groups and
+         *     filters what it loaded; `GET /interrogation-changes/summary` has the
+         *     totals. Refused changes are listed under their run.
          *
-         *     **Use for:** the Active changes page.
+         *     **Use for:** the changes page.
          *
-         *     **Not for:** one run's changes, ended ones and denied proposals
-         *     included (use `GET /interrogations/{id}/changes`).
+         *     **Not for:** one run's changes, refused ones included (use
+         *     `GET /interrogations/{id}/changes`).
          */
         get: operations["listInterrogationChanges"];
         put?: never;
@@ -1466,8 +1515,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Totals of live changes
-         * @description Backs the Active changes banner, the group headers and the list page's changes card.
+         * Totals of the changes in the cluster
+         * @description Backs the changes banner, the group headers and the list page's changes card.
          */
         get: operations["getInterrogationChangesSummary"];
         put?: never;
@@ -1478,7 +1527,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/interrogation-changes/revert-all": {
+    "/api/v1/interrogation-changes/disable-all": {
         parameters: {
             query?: never;
             header?: never;
@@ -1488,102 +1537,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Revert every temporary change
-         * @description Ends every live temporary change, optionally narrowed to one source, of open and ended runs alike. Permanent changes are never touched. Returns how many were ended; the removal from the cluster happens on the next reconcile. A run that is still open is told on its next round. Repeating it ends nothing more.
+         * Disable every enabled change of the ended interrogations
+         * @description Disables every enabled rule of the interrogations that have ended, optionally narrowed to one source. The rules of an open run are left to it; they are disabled when it ends unless its stop keeps them. Returns how many it disabled. Repeating it disables nothing more.
          */
-        post: operations["revertAllInterrogationChanges"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/interrogation-changes/{change_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Get one change
-         * @description A stored change; a denied proposal is not one (404).
-         */
-        get: operations["getInterrogationChange"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/interrogation-changes/{change_id}/keep": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Keep a temporary change permanently
-         * @description The change stops expiring and stays in the source's instrumentation rule, also after its run has ended, until someone removes it. Only for a live temporary change (409 `invalid_change_state` otherwise, with `details.state`). Idempotent: keeping a kept change answers 200 with the change.
-         */
-        post: operations["keepInterrogationChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/interrogation-changes/{change_id}/revert": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Revert a temporary change now
-         * @description Ends the change; it leaves the cluster on the next reconcile, within seconds (`state` goes `reverting` then `reverted`, `end_reason` `revert`). Works while the run is open, which is told on its next round, and after it ended. The run's other changes stay, and the change keeps its place in the run's probe budget. Idempotent. A permanent change needs `remove` (409 `invalid_change_state`).
-         */
-        post: operations["revertInterrogationChange"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/interrogation-changes/{change_id}/remove": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Remove a permanent change
-         * @description Same effect as `revert`, for a change a person kept permanently (`state` goes `reverting` then `reverted`, `end_reason` `remove`). The record stays for the run's history. Idempotent. A temporary change needs `revert` (409 `invalid_change_state`).
-         */
-        post: operations["removeInterrogationChange"];
+        post: operations["disableAllInterrogationChanges"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3671,11 +3628,11 @@ export interface components {
                 details?: components["schemas"]["InterrogationErrorDetails"];
             };
         };
-        /** @description `source_busy` (409): the source has an open run; `interrogation_id` and `display_id` name it. `at_capacity` (503): too many open runs, `open` and `max_open`; or too many runs started in the last 24 hours, `max_per_day`. `not_enabled` (503): interrogation is off; `requires`. `not_ready` (503): tables or the runner are not available yet; retry. `no_evidence` (422): the source has no call-graph evidence. `invalid_argument` (422): `field` names the bad field. `not_running` (409): the run is not open, is stopping, or is past its deadline. `invalid_change_state` (409): the change is not in a state the action accepts; `state` has the current one. Open set. */
+        /** @description `source_busy` (409): the source has an open run; `interrogation_id` and `display_id` name it. `not_enabled` (503): interrogation is off; `requires`. `not_ready` (503): tables or the runner are not available yet; retry. `no_evidence` (422): the source has no call-graph evidence. `invalid_argument` (422): `field` names the bad field. `not_running` (409): the run is not open, is stopping, or is past its deadline. `run_open` (409): the run is still open and owns its rules; enable or disable them once it has ended. Open set. */
         InterrogationErrorReason: string;
         InterrogationErrorDetails: {
             reason: components["schemas"]["InterrogationErrorReason"];
-            /** @description With `invalid_argument`: path of the field in the REST body or query, snake_case (`changes.custom_instrumentation.max_probes`, `transaction_ids`). A GraphQL client maps it to its own input field. */
+            /** @description With `invalid_argument`: path of the field in the REST body or query, snake_case (`budget.max_changes`, `transaction_ids`). A GraphQL client maps it to its own input field. */
             field?: string;
             /** @description With `invalid_argument` on a list: the element at fault, e.g. the unknown id in `transaction_ids`. */
             value?: string;
@@ -3683,41 +3640,34 @@ export interface components {
             display_id?: string;
             state?: string;
             requires?: string;
-            open?: number;
-            max_open?: number;
-            max_per_day?: number;
         } & {
             [key: string]: unknown;
         };
         /** @description `queued`: recorded, waiting for the leader. `running`: rounds in progress. `stopping`: a stop was recorded, the run is winding down. `completed`: ended on its own (`end_reason` says why). `stopped`: ended by a person. `failed`: ended on an error (`error` has the text). Terminal: `completed`, `stopped`, `failed`. Open set: treat an unknown value as non-terminal and keep polling. `queued` normally lasts about 2 s, up to about 20 s after a leader change, and `stopping` a few seconds; past 30 s (from `created_at`, or from `stop.requested_at`) show that it is taking longer than expected. A run that cannot finish is closed as `failed` (`interrupted`) 5 minutes after its deadline. A run that has been `queued` for 5 minutes is ended the same way by the next start on its source. */
         InterrogationStatus: string;
-        /** @description Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `probe_budget`: a limit was reached. `changes_denied`: the model was not done and every probe it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set. */
+        /** @description Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `change_budget`: a limit was reached. `changes_denied`: the model was not done and every change it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set. */
         InterrogationEndReason: string;
         /** @description A question that code answers; `GET /interrogations/options` lists them in `cases`. Open set. */
         InterrogationCase: string;
         /** @description What started the run, not who: `manual` is a request to this API, the only kind today. Open set. */
         InterrogationTriggerKind: string;
-        /** @description A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set. */
+        /** @description A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set. */
         InterrogationChangeKind: string;
-        /** @description `denied`: proposed by the model, refused by validation (`deny_reason`); not a stored change. `requested`: accepted, waiting to be written to the instrumentation rule. `blocked`: accepted, but it cannot be placed in the rule (`block_reason`). `active`: in the rule. `reverting`: ended, still in the rule until the next reconcile. `reverted`: ended by a person, by stop-and-revert or because the source is gone (`end_reason`; `remove` means it was permanent). `expired`: its time ran out (`end_reason` `expired`). `failed`: given up before it took effect (`end_reason` says why). Live = `requested`, `blocked`, `active`. A kept change is live with `lifetime` `permanent`. Open set. */
+        /** @description `active`: the rule is enabled, while the run is open or kept by its stop. `disabled`: the rule is disabled: when its run ended, or by a person. `enabled_by_user`: a person enabled it after its run ended (`enabled_by`). `refused`: the run refused the change (`refused`); no rule was made. `given_up`: the rule did not take effect in time. `deleted`: the rule was deleted from the cluster. Open set. */
         InterrogationChangeState: string;
-        /** @description `temporary` changes have `expires_at`; `permanent` ones were kept by a person. Open set. */
-        InterrogationChangeLifetime: string;
-        /** @description An action the UI may offer on a change. Open set. */
-        InterrogationChangeActionName: string;
-        /** @description Open set. */
-        InterrogationChangeDenyReason: string;
-        /** @description A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call. `record`: validate the reply, record the answer and the changes it proposes. `apply`: validate each proposed change and store the accepted ones. `wait_apply`, `confirm`: wait until the accepted changes are in the instrumentation rule, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is. */
+        /** @description Why the run refused a change. `kind_not_allowed`: the start request did not allow the kind. `final_round`, `run_not_open`: no change can be made any more. `source_not_a_workload`: the source is not a complete workload. `argument_not_allowed`: an argument the kind may not set (`detail` names it). `invalid_arguments`, `unsupported_language`: the call cannot make a rule. Custom instrumentation also: `source_not_instrumented`, `not_in_call_graph`, `not_application_code`, `already_probed` (another enabled rule has the probe), `already_created` (by this run). `budget_used`: the run made `budget.max_changes` changes. Open set. */
+        InterrogationChangeRefusal: string;
+        /** @description A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call, during which its tools make the run's changes. `record`: validate the reply, record the answer and the changes made. `apply`: make the changes a case's code recommended. `wait_apply`, `confirm`: wait until the round's rules are in effect on the source, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is. */
         InterrogationNodeName: string;
         /** @description `running`: the run is in the node. `waiting`: the node is a wait and the run is parked in it. `done`: the run left it. `failed`: the last attempt at it failed; the run retries from its last recorded point. Open set. */
         InterrogationNodeState: string;
-        /** @description `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a requested change is not in the rule yet. `traffic`: the baseline of runs before graph version 2. Open set. */
+        /** @description `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a rule of the round is not in effect yet. `traffic`: the baseline of runs before graph version 2. Open set. */
         InterrogationWaitReason: string;
         /** @description Open set. */
         InterrogationWaitOutcome: string;
         /** @description Open set. */
         InterrogationRoundState: string;
-        /** @description How a completed round ended. `observed`: it ran to the end. `no_change_applied`: nothing it requested reached the rule. `ended`: the run stopped, failed or hit a limit inside the round; nodes it did not reach are not listed and it may have no `reply`. Open set. */
+        /** @description How a completed round ended. `observed`: it ran to the end. `no_change_applied`: none of its rules took effect. `ended`: the run stopped, failed or hit a limit inside the round; nodes it did not reach are not listed and it may have no `reply`. Open set. */
         InterrogationRoundOutcome: string;
         /** @description `user`: from `transaction_ids`. `auto`: picked by the run, by the rule of its `scope_by`. Open set. */
         InterrogationScopeSelection: string;
@@ -3725,13 +3675,7 @@ export interface components {
         InterrogationScopeBy: string;
         /** @description Open set. */
         InterrogationModelCallOutcome: string;
-        /** @description A guardrail a change passed. Open set. */
-        InterrogationChangeCheck: string;
-        /** @description Open set. */
-        InterrogationChangeCategory: string;
-        /** @description Why an accepted change is not in the rule. `rule_disabled`: its interrogation's rule is disabled. Open set. */
-        InterrogationChangeBlockReason: string;
-        /** @description Why a change ended. `revert`: a person reverted a temporary change. `remove`: a person removed a permanent one. `stop`: stop with revert. `expired`: its time ran out. `source_gone`: the source is no longer instrumented. `not_applied_in_time` and the block reasons: the change never took effect (`state` `failed`). Open set. */
+        /** @description Why a rule stopped counting while its run was open. `not_applied_in_time`: it did not take effect (`change.failed`). `deleted`, `disabled`: a person deleted or disabled it (`change.reverted`). Open set. */
         InterrogationChangeEndReason: string;
         /**
          * @description Open set: ignore types you do not know. The schema of `payload` for
@@ -3751,13 +3695,12 @@ export interface components {
          *     | `evidence.collected` | `InterrogationEventEvidencePayload` | `gather` read the call graphs; before graph version 2 `observe` did too |
          *     | `question.routed` | `InterrogationEventQuestionRoutedPayload` | the model said whether the question is one that code answers, and which transaction it names |
          *     | `model.called` | `InterrogationEventModelCalledPayload` | after every model call of a round, success or not |
-         *     | `change.proposed` | `InterrogationEventChangeProposedPayload` | the model named a change |
-         *     | `change.denied` | `InterrogationEventChangeDeniedPayload` | validation refused it |
-         *     | `change.requested` | `InterrogationEventChangeRequestedPayload` | validation passed, stored |
-         *     | `change.applied` | `InterrogationEventChangeAppliedPayload` | the rule carries it |
-         *     | `change.measured` | `InterrogationEventChangeMeasuredPayload` | `observe` read what the change's spans measured |
-         *     | `change.failed` | `InterrogationEventChangeFailedPayload` | not in the rule in time, or blocked |
-         *     | `change.reverted` | `InterrogationEventChangeRevertedPayload` | ended while the run was open |
+         *     | `change.created` | `InterrogationEventChangeCreatedPayload` | the run created a rule |
+         *     | `change.refused` | `InterrogationEventChangeRefusedPayload` | the run refused a change |
+         *     | `change.applied` | `InterrogationEventChangeAppliedPayload` | the rule is in effect on the source |
+         *     | `change.measured` | `InterrogationEventChangeMeasuredPayload` | `observe` read what a probe's spans measured |
+         *     | `change.failed` | `InterrogationEventChangeFailedPayload` | the rule did not take effect in time |
+         *     | `change.reverted` | `InterrogationEventChangeRevertedPayload` | a person deleted or disabled the rule while the run was open |
          *     | `answer.updated` | `InterrogationAnswer` | the running answer changed |
          *     | `error.raised` | `InterrogationEventErrorRaisedPayload` | an attempt at a node failed and is retried |
          */
@@ -3776,19 +3719,23 @@ export interface components {
             kind: string;
             name: string;
         };
-        /** @description The kinds of change a run may make, each with its own limits. An absent kind is one the run may not make; with none the run is read-only and proposes and applies nothing. */
+        /** @description The kinds of change a run may make. A kind that is present is allowed; an absent one is not. With none the run is read-only. `budget.max_changes` bounds them together. */
         InterrogationChanges: {
-            custom_instrumentation?: components["schemas"]["InterrogationProbeChanges"];
+            custom_instrumentation?: components["schemas"]["InterrogationChangeAllowed"];
+            kernel_spans?: components["schemas"]["InterrogationChangeAllowed"];
+            payload_collection?: components["schemas"]["InterrogationChangeAllowed"];
+            headers_collection?: components["schemas"]["InterrogationChangeAllowed"];
+            code_attributes?: components["schemas"]["InterrogationChangeAllowed"];
+            trace_verbosity?: components["schemas"]["InterrogationChangeAllowed"];
         };
-        /** @description The run may add probes (`custom_instrumentation` changes). */
-        InterrogationProbeChanges: {
-            /** @description Most probes the run may add. Default 5. */
-            max_probes?: number;
-        };
+        /** @description Allows one kind of change. It has no settings yet; send `{}`. */
+        InterrogationChangeAllowed: Record<string, never>;
         /** @description Limits of the whole run, whatever it changes. */
         InterrogationBudget: {
             /** @description Wall-clock limit from `started_at`, as requested at start. Default 3600. Extensions are not added here; see `Interrogation.extended_seconds`. */
             time_limit_seconds?: number;
+            /** @description Most rules the run may create, of every kind together. A rule a person deletes or disables during the run still counts. Default 20. */
+            max_changes?: number;
             /** @description Read-only, from server configuration. Ignored on start. */
             readonly max_rounds?: number;
         };
@@ -3808,12 +3755,12 @@ export interface components {
          *         4215
          *       ],
          *       "changes": {
-         *         "custom_instrumentation": {
-         *           "max_probes": 5
-         *         }
+         *         "custom_instrumentation": {},
+         *         "kernel_spans": {}
          *       },
          *       "budget": {
-         *         "time_limit_seconds": 3600
+         *         "time_limit_seconds": 3600,
+         *         "max_changes": 20
          *       },
          *       "actor": "jane.doe"
          *     }
@@ -3846,16 +3793,16 @@ export interface components {
         };
         /**
          * @example {
-         *       "changes": "revert",
+         *       "changes": "keep",
          *       "actor": "jane.doe"
          *     }
          */
         InterrogationStop: {
             /**
-             * @description `keep` (default): leave changes until they expire. `revert`: remove them now.
+             * @description `disable` (default): disable the run's rules when it ends. `keep`: leave them enabled.
              * @enum {string}
              */
-            changes?: "keep" | "revert";
+            changes?: "keep" | "disable";
             actor?: string;
         };
         /**
@@ -3879,7 +3826,7 @@ export interface components {
             /** Format: date-time */
             requested_at: string;
             /** @enum {string} */
-            changes: "keep" | "revert";
+            changes: "keep" | "disable";
             actor?: string;
         };
         InterrogationScopeTransaction: {
@@ -3949,37 +3896,29 @@ export interface components {
              * @enum {string}
              */
             basis: "measured" | "inferred";
-            /** @description Changes of this run on the functions the reason cites; ids of `Interrogation.changes`. Functions without a change of this run are not linked. */
+            /** @description Probes of this run on the functions the reason cites, by `rule_name` of `Interrogation.changes`. Functions without a probe of this run are not linked. */
             change_ids: string[];
             /** @description Transactions in scope whose timings the reason cites, as strings of their 64-bit ids. */
             transaction_ids: string[];
         };
         InterrogationChangeCounts: {
-            /** @description Every change of the run: `live` + `reverting` + `reverted` + `expired` + `failed` + `denied`. */
+            /** @description Every change of the run, refused ones included. */
             total: number;
-            /** @description `requested` + `blocked` + `active`, kept ones included. */
-            live: number;
-            /** @description Ended, still in the rule until the next reconcile. */
-            reverting: number;
-            /** @description Ended by a person, by stop-and-revert, or because the source is gone. */
-            reverted: number;
-            /** @description Left when their time ran out. The normal end of a run's changes. */
-            expired: number;
-            /** @description Accepted, never took effect. */
-            failed: number;
-            denied: number;
-            /**
-             * Format: date-time
-             * @description Soonest expiry among live temporary changes. The list's "Ends" column.
-             */
-            next_expiry_at?: string;
+            /** @description Rules enabled while the run is open, or kept by its stop. A rule the run gave up on counts here while its rule is enabled. */
+            active: number;
+            /** @description Rules disabled, when the run ended or by a person, or deleted. A rule the run gave up on counts here once its rule is disabled or deleted. */
+            disabled: number;
+            /** @description Rules a person enabled after the run ended. */
+            enabled_by_user: number;
+            refused: number;
         };
         InterrogationUsage: {
             rounds: number;
             duration_seconds: number;
-            probes_used: number;
-            /** @description Most probes the run could add; 0 when it could add none. */
-            max_probes: number;
+            /** @description Rules the run created, of every kind. */
+            changes_used: number;
+            /** @description Most rules the run could create; 0 when it could make no change. */
+            max_changes: number;
             model_calls: number;
             /** Format: int64 */
             input_tokens: number;
@@ -4027,7 +3966,7 @@ export interface components {
         };
         /** @description What the spans of a probe measured in the transactions in scope. Times are milliseconds. */
         InterrogationChangeMeasured: {
-            /** @description From the round's first applied probe to `measured_at`. */
+            /** @description From when the round's last rule took effect to `measured_at`. */
             window_seconds: number;
             /** Format: date-time */
             measured_at: string;
@@ -4055,7 +3994,7 @@ export interface components {
             /** @description Its answer on the evidence of this round. */
             text: string;
             certainty: number;
-            /** @description The model decided more probes would not change the answer. */
+            /** @description The model decided more changes would not change the answer. */
             done: boolean;
             /** @description As the answer's `summary`. */
             summary?: string;
@@ -4068,7 +4007,7 @@ export interface components {
             state: components["schemas"]["InterrogationRoundState"];
             /** @description Present once the round is `completed`. */
             outcome?: components["schemas"]["InterrogationRoundOutcome"];
-            /** @description No probe can be added in this round. */
+            /** @description No change can be made in this round. */
             final: boolean;
             /** Format: date-time */
             started_at: string;
@@ -4079,9 +4018,9 @@ export interface components {
             /** @description The call graphs `gather` read before the model call. */
             observed?: components["schemas"]["InterrogationEvidenceCounts"];
             reply?: components["schemas"]["InterrogationRoundReply"];
-            /** @description Ids of every change the model proposed this round, accepted or denied. They are the ids of `Interrogation.changes`, which also lists the denied ones with their reason. */
+            /** @description `rule_name` of every change the run made or refused this round, as `Interrogation.changes` lists them. */
             proposed: string[];
-            /** @description Ids of the changes that reached the cluster this round. */
+            /** @description `rule_name` of the rules that took effect this round. */
             applied: string[];
             /** @description The call graphs `observe` read after the changes ran with traffic, in runs before graph version 2. Later runs read them in the next round's `gather`, as its `observed`. */
             observed_after?: components["schemas"]["InterrogationEvidenceCounts"];
@@ -4104,12 +4043,11 @@ export interface components {
          *       "question": "Why is claim submission slow for some users?",
          *       "transaction_ids": [],
          *       "allowed_changes": {
-         *         "custom_instrumentation": {
-         *           "max_probes": 5
-         *         }
+         *         "custom_instrumentation": {}
          *       },
          *       "budget": {
          *         "time_limit_seconds": 3600,
+         *         "max_changes": 20,
          *         "max_rounds": 5
          *       },
          *       "trigger": {
@@ -4126,18 +4064,16 @@ export interface components {
          *       },
          *       "change_counts": {
          *         "total": 0,
-         *         "live": 0,
-         *         "reverting": 0,
-         *         "reverted": 0,
-         *         "expired": 0,
-         *         "failed": 0,
-         *         "denied": 0
+         *         "active": 0,
+         *         "disabled": 0,
+         *         "enabled_by_user": 0,
+         *         "refused": 0
          *       },
          *       "usage": {
          *         "rounds": 0,
          *         "duration_seconds": 0,
-         *         "probes_used": 0,
-         *         "max_probes": 5,
+         *         "changes_used": 0,
+         *         "max_changes": 20,
          *         "model_calls": 0,
          *         "input_tokens": 0,
          *         "output_tokens": 0
@@ -4191,7 +4127,7 @@ export interface components {
             certainty?: number;
             answer?: components["schemas"]["InterrogationAnswer"];
             change_counts: components["schemas"]["InterrogationChangeCounts"];
-            /** @description Detail only; absent on the list. The run's changes, denied proposals included, oldest `requested_at` first. */
+            /** @description Detail only; absent on the list. The run's changes, refused ones included, oldest `created_at` first. */
             changes?: components["schemas"]["InterrogationChange"][];
             usage: components["schemas"]["InterrogationUsage"];
             /**
@@ -4214,13 +4150,12 @@ export interface components {
          *       "time": "2026-11-17T09:41:07Z",
          *       "round": 1,
          *       "node": "confirm",
-         *       "change_id": "chg_3f9a1c07b2d44e6a8c51",
+         *       "change_id": "interrogation-0b6f6c1e-3f9a1c07b2d44e6a",
          *       "message": "Applied a probe on com.claims.intake.ClaimValidator.validate",
          *       "payload": {
          *         "kind": "custom_instrumentation",
          *         "target": "com.claims.intake.ClaimValidator.validate",
-         *         "rule_name": "interrogation-8b1f2c3a-claims-intake",
-         *         "expires_at": "2026-11-17T10:38:00Z"
+         *         "rule_name": "interrogation-0b6f6c1e-3f9a1c07b2d44e6a"
          *       }
          *     }
          */
@@ -4237,12 +4172,12 @@ export interface components {
             round: number;
             /** @description The node that wrote the event. */
             node?: components["schemas"]["InterrogationNodeName"];
-            /** @description On `change.*` events. */
+            /** @description On `change.*` events: the change's `rule_name`. */
             change_id?: string;
             /** @description One human-readable line for a plain timeline. */
             message: string;
             /** @description Per-type data. `InterrogationEventType` names the schema for each `type`; a type this list does not know yet carries a plain object. */
-            payload: components["schemas"]["InterrogationEventStartedPayload"] | components["schemas"]["InterrogationEventStopRequestedPayload"] | components["schemas"]["InterrogationEventExtendedPayload"] | components["schemas"]["InterrogationEventEndedPayload"] | components["schemas"]["InterrogationEventRoundStartedPayload"] | components["schemas"]["InterrogationEventRoundFinishedPayload"] | components["schemas"]["InterrogationEventNodeFinishedPayload"] | components["schemas"]["InterrogationEventWaitStartedPayload"] | components["schemas"]["InterrogationEventWaitFinishedPayload"] | components["schemas"]["InterrogationEventEvidencePayload"] | components["schemas"]["InterrogationEventQuestionRoutedPayload"] | components["schemas"]["InterrogationEventModelCalledPayload"] | components["schemas"]["InterrogationEventChangeProposedPayload"] | components["schemas"]["InterrogationEventChangeDeniedPayload"] | components["schemas"]["InterrogationEventChangeRequestedPayload"] | components["schemas"]["InterrogationEventChangeAppliedPayload"] | components["schemas"]["InterrogationEventChangeMeasuredPayload"] | components["schemas"]["InterrogationEventChangeFailedPayload"] | components["schemas"]["InterrogationEventChangeRevertedPayload"] | components["schemas"]["InterrogationAnswer"] | components["schemas"]["InterrogationEventErrorRaisedPayload"] | {
+            payload: components["schemas"]["InterrogationEventStartedPayload"] | components["schemas"]["InterrogationEventStopRequestedPayload"] | components["schemas"]["InterrogationEventExtendedPayload"] | components["schemas"]["InterrogationEventEndedPayload"] | components["schemas"]["InterrogationEventRoundStartedPayload"] | components["schemas"]["InterrogationEventRoundFinishedPayload"] | components["schemas"]["InterrogationEventNodeFinishedPayload"] | components["schemas"]["InterrogationEventWaitStartedPayload"] | components["schemas"]["InterrogationEventWaitFinishedPayload"] | components["schemas"]["InterrogationEventEvidencePayload"] | components["schemas"]["InterrogationEventQuestionRoutedPayload"] | components["schemas"]["InterrogationEventModelCalledPayload"] | components["schemas"]["InterrogationEventChangeCreatedPayload"] | components["schemas"]["InterrogationEventChangeRefusedPayload"] | components["schemas"]["InterrogationEventChangeAppliedPayload"] | components["schemas"]["InterrogationEventChangeMeasuredPayload"] | components["schemas"]["InterrogationEventChangeFailedPayload"] | components["schemas"]["InterrogationEventChangeRevertedPayload"] | components["schemas"]["InterrogationAnswer"] | components["schemas"]["InterrogationEventErrorRaisedPayload"] | {
                 [key: string]: unknown;
             };
         };
@@ -4256,7 +4191,7 @@ export interface components {
         };
         InterrogationEventStopRequestedPayload: {
             /** @enum {string} */
-            changes: "keep" | "revert";
+            changes: "keep" | "disable";
             actor?: string;
         };
         InterrogationEventExtendedPayload: {
@@ -4277,7 +4212,7 @@ export interface components {
         };
         InterrogationEventRoundStartedPayload: {
             round: number;
-            /** @description No probe can be added in this round. */
+            /** @description No change can be made in this round. */
             final: boolean;
         };
         InterrogationEventRoundFinishedPayload: {
@@ -4347,48 +4282,45 @@ export interface components {
             /** Format: int64 */
             duration_ms?: number;
         };
-        InterrogationEventChangeProposedPayload: {
+        InterrogationEventChangeCreatedPayload: {
             kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
+            /** @description A probe's function, `Class.method`. */
+            target?: string;
+            rule_name: string;
             probe?: components["schemas"]["InterrogationProbe"];
-            category?: components["schemas"]["InterrogationChangeCategory"];
+            /** @description The call's arguments for a kind other than custom instrumentation. */
+            args?: {
+                [key: string]: unknown;
+            };
+            /** @description Why the run made it. */
             reason?: string;
         };
-        InterrogationEventChangeDeniedPayload: {
+        InterrogationEventChangeRefusedPayload: {
             kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
-            deny_reason: components["schemas"]["InterrogationChangeDenyReason"];
+            target?: string;
+            refused: components["schemas"]["InterrogationChangeRefusal"];
             detail?: string;
-            /** @description The checks passed before the one that refused it. */
-            checks: components["schemas"]["InterrogationChangeCheck"][];
-        };
-        InterrogationEventChangeRequestedPayload: {
-            kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
-            checks: components["schemas"]["InterrogationChangeCheck"][];
+            /** @description Why the run asked for it. */
+            reason?: string;
         };
         InterrogationEventChangeAppliedPayload: {
             kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
-            rule_name?: string;
-            /** Format: date-time */
-            expires_at?: string;
+            target?: string;
+            rule_name: string;
         };
         InterrogationEventChangeMeasuredPayload: components["schemas"]["InterrogationChangeMeasured"] & {
             kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
+            target?: string;
         };
         InterrogationEventChangeFailedPayload: {
             kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
+            target?: string;
             reason: components["schemas"]["InterrogationChangeEndReason"];
         };
         InterrogationEventChangeRevertedPayload: {
             kind: components["schemas"]["InterrogationChangeKind"];
-            target: string;
+            target?: string;
             end_reason: components["schemas"]["InterrogationChangeEndReason"];
-            /** @description Actor of the stop, when it named one. */
-            by?: string;
         };
         InterrogationEventErrorRaisedPayload: {
             node: components["schemas"]["InterrogationNodeName"];
@@ -4406,91 +4338,93 @@ export interface components {
             /** @description True when the run has ended and no event follows `last_sequence`. Stop polling. */
             complete: boolean;
         };
-        /** @description The probe of a `custom_instrumentation` change. Fields used depend on `language`. */
+        /** @description The probe of a `custom_instrumentation` change. */
         InterrogationProbe: {
-            /** @description Open set: `java`, `go`, `php`, `cpp`. */
+            /** @description `java` today. */
             language: string;
-            class_name?: string;
-            method_name?: string;
-            package_name?: string;
-            function_name?: string;
-            receiver_name?: string;
-            receiver_method_name?: string;
-            signature?: string;
-        };
-        /** @description The function a probe instruments. Only the fields its language uses are set. */
-        InterrogationChangeTarget: {
-            class_name?: string;
-            method_name?: string;
-            package_name?: string;
-            function_name?: string;
-            receiver_name?: string;
-            receiver_method_name?: string;
-            signature?: string;
+            /** @description The function, `Class.method`. */
+            target: string;
         };
         /**
-         * @description One change of a run, or a proposal it denied.
+         * @description One change of a run: an InstrumentationRule it created, as the cluster has it now joined with what the run recorded of it, or a change it refused.
          * @example {
-         *       "id": "chg_3f9a1c07b2d44e6a8c51",
+         *       "rule_name": "interrogation-0b6f6c1e-3f9a1c07b2d44e6a",
+         *       "interrogation_id": "0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21",
+         *       "kind": "custom_instrumentation",
          *       "round": 1,
-         *       "language": "java",
-         *       "target": {
-         *         "class_name": "com.claims.intake.ClaimValidator",
-         *         "method_name": "validate"
+         *       "source": {
+         *         "platform": "k8s",
+         *         "k8s": {
+         *           "namespace": "claims-demo",
+         *           "kind": "Deployment",
+         *           "name": "claims-intake"
+         *         }
          *       },
-         *       "state": "active",
-         *       "checks": [
-         *         "changes_allowed",
-         *         "in_call_graph",
-         *         "application_code",
-         *         "not_already_probed",
-         *         "within_workload_cap",
-         *         "within_run_budget"
-         *       ],
-         *       "requested_at": "2026-11-17T09:41:02Z",
+         *       "state": "disabled",
+         *       "in_effect": false,
+         *       "created_at": "2026-11-17T09:41:02Z",
          *       "applied_at": "2026-11-17T09:41:07Z",
-         *       "expires_at": "2026-11-17T10:38:03Z"
+         *       "settled": "disable",
+         *       "settled_at": "2026-11-17T09:52:40Z",
+         *       "probe": {
+         *         "language": "java",
+         *         "target": "com.claims.intake.ClaimValidator.validate"
+         *       },
+         *       "reason": "ClaimValidator.validate is called from ClaimController.submit and sits before FraudClient.score."
          *     }
          */
         InterrogationChange: {
-            /** @description `chg_` + 20 hex characters; the id in `rounds[].proposed`, `rounds[].applied` and `change_id` on events. */
-            id: string;
-            /** @description Round that proposed it. */
+            /** @description The InstrumentationRule's name; for a refused change an id of its own. The name in `rounds[].proposed`, `rounds[].applied` and `change_id` on events. */
+            rule_name: string;
+            interrogation_id: string;
+            /** @description On `GET /interrogation-changes`; absent once the run aged out. */
+            interrogation?: components["schemas"]["InterrogationChangeRef"];
+            kind: components["schemas"]["InterrogationChangeKind"];
+            /** @description Round that made it; the next one examines it. */
             round: number;
-            /** @description `java` today. */
-            language: string;
-            target: components["schemas"]["InterrogationChangeTarget"];
+            source: components["schemas"]["InterrogationSource"];
             state: components["schemas"]["InterrogationChangeState"];
-            deny_reason?: components["schemas"]["InterrogationChangeDenyReason"];
-            block_reason?: components["schemas"]["InterrogationChangeBlockReason"];
-            /** @description Checks passed, in order. All six for a stored change; those before the failing one for a denied proposal. */
-            checks: components["schemas"]["InterrogationChangeCheck"][];
+            /** @description While the run is open: the rule is enabled and the run found it in effect on the source. False for a rule that has not yet, never did, or is disabled, and for every rule once the run has ended, when nothing checks it any more; `applied_at` keeps when the run found it in effect. */
+            in_effect: boolean;
+            /** Format: date-time */
+            created_at: string;
             /**
              * Format: date-time
-             * @description When the model proposed it.
+             * @description When the run found it in effect.
              */
-            requested_at: string;
-            /** Format: date-time */
             applied_at?: string;
             /**
-             * Format: date-time
-             * @description Temporary stored changes only. Never later than the run's `deadline_at`; moved by extend.
+             * @description What the run's end did with the rule: `disable` or `keep`. Absent while the run is open.
+             * @enum {string}
              */
-            expires_at?: string;
+            settled?: "keep" | "disable";
             /**
              * Format: date-time
-             * @description When it left the cluster.
+             * @description When the run ended and settled the rule.
+             */
+            settled_at?: string;
+            /**
+             * Format: date-time
+             * @description When the run found it deleted or disabled by a person, or gave up on it.
              */
             ended_at?: string;
-            /** @description Set once the change is ending or ended. For `failed` it is why the change never took effect. */
             end_reason?: components["schemas"]["InterrogationChangeEndReason"];
-            /** @description Absent until `observe` has read the change's spans, and when none could be read. */
+            /** @description Who last enabled or disabled it after the run, as the caller named them. */
+            enabled_by?: string;
+            /** Format: date-time */
+            enabled_at?: string;
+            /** @description For `custom_instrumentation`. */
+            probe?: components["schemas"]["InterrogationProbe"];
+            /** @description For the other kinds, the arguments the rule was made from. */
+            args?: {
+                [key: string]: unknown;
+            };
+            /** @description Why the run made it, in the model's words, at most 500 characters. */
+            reason: string;
+            refused?: components["schemas"]["InterrogationChangeRefusal"];
+            refused_detail?: string;
+            /** @description For a probe, once `observe` has read its spans. */
             measured?: components["schemas"]["InterrogationChangeMeasured"];
-            /** @description Why the model chose it, in its words, at most 500 characters. */
-            reason?: string;
-            lifetime?: components["schemas"]["InterrogationChangeLifetime"];
-            /** @description Actions valid right now; each is `POST /interrogation-changes/{id}/<action>`. Empty for a denied proposal and an ended change. */
-            actions?: components["schemas"]["InterrogationChangeActionName"][];
         };
         /** @description The interrogation that made the change, enough for a row. Absent once the run aged out. */
         InterrogationChangeRef: {
@@ -4502,107 +4436,9 @@ export interface components {
             round: number;
             trigger: components["schemas"]["InterrogationTrigger"];
         };
-        /**
-         * @description A change as the changes resource serves it, with its run and the actions a person may take on it. The fields it shares with `InterrogationChange` mean the same, but `target`, a string here, and `proposed_at`, which is `requested_at` there.
-         * @example {
-         *       "id": "chg_3f9a1c07b2d44e6a8c51",
-         *       "interrogation_id": "0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21",
-         *       "interrogation": {
-         *         "id": "0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21",
-         *         "display_id": "INT-0B6F6C1E",
-         *         "title": "Why is claim submission slow for some users?",
-         *         "status": "running",
-         *         "round": 2,
-         *         "trigger": {
-         *           "kind": "manual",
-         *           "actor": "jane.doe"
-         *         }
-         *       },
-         *       "source": {
-         *         "platform": "k8s",
-         *         "k8s": {
-         *           "namespace": "claims-demo",
-         *           "kind": "Deployment",
-         *           "name": "claims-intake"
-         *         }
-         *       },
-         *       "target": "com.claims.intake.ClaimValidator.validate",
-         *       "probe": {
-         *         "language": "java",
-         *         "class_name": "com.claims.intake.ClaimValidator",
-         *         "method_name": "validate"
-         *       },
-         *       "category": "observability",
-         *       "round": 1,
-         *       "reason": "ClaimValidator.validate is called from ClaimController.submit and sits before FraudClient.score.",
-         *       "checks": [
-         *         "changes_allowed",
-         *         "in_call_graph",
-         *         "application_code",
-         *         "not_already_probed",
-         *         "within_workload_cap",
-         *         "within_run_budget"
-         *       ],
-         *       "state": "active",
-         *       "lifetime": "temporary",
-         *       "proposed_at": "2026-11-17T09:41:02Z",
-         *       "applied_at": "2026-11-17T09:41:07Z",
-         *       "expires_at": "2026-11-17T10:38:00Z",
-         *       "actions": [
-         *         "keep",
-         *         "revert"
-         *       ]
-         *     }
-         */
-        InterrogationChangeDetail: {
-            /** @description `chg_` + 20 hex characters; the same proposal always gets the same id. */
-            id: string;
-            interrogation_id: string;
-            interrogation?: components["schemas"]["InterrogationChangeRef"];
-            source: components["schemas"]["InterrogationSource"];
-            /** @description What it changes; for a probe the function, e.g. `com.acme.Foo.bar`. */
-            target: string;
-            probe?: components["schemas"]["InterrogationProbe"];
-            category?: components["schemas"]["InterrogationChangeCategory"];
-            /** @description Round that proposed it. */
-            round: number;
-            /** @description Why the model chose it, in its words, at most 500 characters. */
-            reason: string;
-            /** @description Checks passed, in order. All six for a stored change; those before the failing one for a denied proposal. */
-            checks: components["schemas"]["InterrogationChangeCheck"][];
-            state: components["schemas"]["InterrogationChangeState"];
-            lifetime: components["schemas"]["InterrogationChangeLifetime"];
-            deny_reason?: components["schemas"]["InterrogationChangeDenyReason"];
-            block_reason?: components["schemas"]["InterrogationChangeBlockReason"];
-            /** @description Set once the change is ending or ended. For `failed` it is why the change never took effect. */
-            end_reason?: components["schemas"]["InterrogationChangeEndReason"];
-            /**
-             * Format: date-time
-             * @description When the model proposed it.
-             */
-            proposed_at: string;
-            /** Format: date-time */
-            applied_at?: string;
-            /**
-             * Format: date-time
-             * @description Temporary stored changes only. Moved by extend.
-             */
-            expires_at?: string;
-            /** Format: date-time */
-            kept_at?: string;
-            /** @description The actor of the keep, when it named one. */
-            kept_by?: string;
-            /**
-             * Format: date-time
-             * @description When it left the cluster.
-             */
-            ended_at?: string;
-            /** @description Actions valid right now, so the UI does not re-derive the rules. */
-            actions: components["schemas"]["InterrogationChangeActionName"][];
-        };
         InterrogationChangeList: {
             count: number;
-            items: components["schemas"]["InterrogationChangeDetail"][];
+            items: components["schemas"]["InterrogationChange"][];
         };
         /**
          * @example {
@@ -4612,34 +4448,30 @@ export interface components {
         InterrogationChangeAction: {
             actor?: string;
         };
-        InterrogationChangesRevertAll: {
+        InterrogationChangesDisableAll: {
             /** @description Only this source. Absent means the whole cluster. */
             source?: components["schemas"]["InterrogationSource"];
             actor?: string;
         };
-        InterrogationChangesReverted: {
-            /** @description Changes ended by this call. */
+        InterrogationChangesDisabled: {
+            /** @description Rules disabled by this call. */
             count: number;
         };
         InterrogationChangesBySource: {
             source: components["schemas"]["InterrogationSource"];
-            language?: string;
-            live: number;
-            /** @description Live interrogation changes on the workload; probes from other rules are not counted. */
-            probes: number;
-            /** @description The per-workload cap over every rule, enforced when a probe is requested. */
-            max_probes: number;
+            total: number;
+            enabled: number;
+            disabled: number;
         };
         /**
+         * @description The rules interrogations made that are in the cluster now.
          * @example {
-         *       "live": 3,
-         *       "temporary": 2,
-         *       "permanent": 1,
+         *       "total": 3,
+         *       "enabled": 1,
+         *       "disabled": 2,
          *       "by_kind": {
-         *         "custom_instrumentation": 3
+         *         "custom_instrumentation": 1
          *       },
-         *       "next_expiry_at": "2026-11-17T10:38:00Z",
-         *       "next_expiry_change_id": "chg_3f9a1c07b2d44e6a8c51",
          *       "by_source": [
          *         {
          *           "source": {
@@ -4650,30 +4482,22 @@ export interface components {
          *               "name": "claims-intake"
          *             }
          *           },
-         *           "language": "java",
-         *           "live": 3,
-         *           "probes": 3,
-         *           "max_probes": 20
+         *           "total": 3,
+         *           "enabled": 1,
+         *           "disabled": 2
          *         }
          *       ]
          *     }
          */
         InterrogationChangesSummary: {
-            live: number;
-            /** @description Live and temporary. */
-            temporary: number;
-            /** @description Live and kept permanently. */
-            permanent: number;
-            /** @description Live changes per `InterrogationChangeKind`. */
+            total: number;
+            /** @description Enabled now: of open runs, kept by a stop, or enabled by a person. */
+            enabled: number;
+            disabled: number;
+            /** @description Enabled rules per `InterrogationChangeKind`. */
             by_kind: {
                 [key: string]: number;
             };
-            /**
-             * Format: date-time
-             * @description Soonest expiry among live temporary changes.
-             */
-            next_expiry_at?: string;
-            next_expiry_change_id?: string;
             by_source: components["schemas"]["InterrogationChangesBySource"][];
         };
         /** @description Model calls made by the interrogations the server has (30 days). */
@@ -4736,15 +4560,14 @@ export interface components {
          *         }
          *       ],
          *       "changes": {
-         *         "custom_instrumentation": {
-         *           "max_probes": {
-         *             "supported": true,
-         *             "default": 5,
-         *             "min": 1,
-         *             "max": 20,
-         *             "choices": []
-         *           }
-         *         }
+         *         "kinds": [
+         *           "custom_instrumentation",
+         *           "kernel_spans",
+         *           "payload_collection",
+         *           "headers_collection",
+         *           "code_attributes",
+         *           "trace_verbosity"
+         *         ]
          *       },
          *       "scope_by": [
          *         {
@@ -4769,6 +4592,13 @@ export interface components {
          *             3600,
          *             14400
          *           ]
+         *         },
+         *         "max_changes": {
+         *           "supported": true,
+         *           "default": 20,
+         *           "min": 1,
+         *           "max": 50,
+         *           "choices": []
          *         }
          *       },
          *       "max_rounds": 5,
@@ -4776,7 +4606,6 @@ export interface components {
          *         "default_seconds": 1800,
          *         "max_total_seconds": 28800
          *       },
-         *       "max_open": 10,
          *       "max_transaction_ids": 20
          *     }
          */
@@ -4785,16 +4614,15 @@ export interface components {
             /** @description False: no model is configured. A run must name a `case`, so disable the free-text question. */
             model_configured: boolean;
             cases: components["schemas"]["InterrogationCaseOption"][];
-            /** @description The `changes` of the start request, each kind with the bounds of its fields. */
+            /** @description The kinds a start request may allow in `changes`. */
             changes: {
-                custom_instrumentation: {
-                    max_probes: components["schemas"]["InterrogationBudgetOption"];
-                };
+                kinds: components["schemas"]["InterrogationChangeKind"][];
             };
             /** @description Send a value as `scope_by` of the start request. It applies only while no transaction is selected. */
             scope_by: components["schemas"]["InterrogationScopeByOption"][];
             budget: {
                 time_limit_seconds: components["schemas"]["InterrogationBudgetOption"];
+                max_changes: components["schemas"]["InterrogationBudgetOption"];
             };
             max_rounds: number;
             extend: {
@@ -4802,8 +4630,6 @@ export interface components {
                 /** @description Ceiling for the time limit after extensions. */
                 max_total_seconds: number;
             };
-            /** @description Open runs (queued + running) the cluster accepts. */
-            max_open: number;
             max_transaction_ids: number;
         };
         InterrogationPickerSource: {
@@ -4823,10 +4649,6 @@ export interface components {
             busy: boolean;
             active_interrogation_id?: string;
             active_display_id?: string;
-            /** @description Live interrogation changes on the workload; probes from other rules are not counted. */
-            probes?: number;
-            /** @description The per-workload cap over every rule, enforced when a probe is requested. */
-            max_probes?: number;
         };
         InterrogationSourceList: {
             count: number;
@@ -4913,8 +4735,8 @@ export interface components {
         IntegrationId: string;
         /** @description The interrogation's server-assigned id (a UUID), not the display id. */
         InterrogationId: string;
-        /** @description The change's server-assigned id. */
-        InterrogationChangeId: string;
+        /** @description The name of the InstrumentationRule, the change's `rule_name`. */
+        InterrogationRuleName: string;
     };
     requestBodies: never;
     headers: never;
@@ -6670,7 +6492,7 @@ export interface operations {
                 };
             };
             500: components["responses"]["InterrogationError"];
-            /** @description Not enabled, at capacity, or the store is not ready. */
+            /** @description Not enabled, or the store is not ready. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -6938,6 +6760,78 @@ export interface operations {
             503: components["responses"]["InterrogationError"];
         };
     };
+    enableInterrogationChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The interrogation's server-assigned id (a UUID), not the display id. */
+                interrogation_id: components["parameters"]["InterrogationId"];
+                /** @description The name of the InstrumentationRule, the change's `rule_name`. */
+                rule_name: components["parameters"]["InterrogationRuleName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InterrogationChangeAction"];
+            };
+        };
+        responses: {
+            /** @description The change, now enabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterrogationChange"];
+                };
+            };
+            400: components["responses"]["InterrogationError"];
+            404: components["responses"]["InterrogationError"];
+            409: components["responses"]["InterrogationError"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["InterrogationError"];
+            500: components["responses"]["InterrogationError"];
+            503: components["responses"]["InterrogationError"];
+        };
+    };
+    disableInterrogationChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The interrogation's server-assigned id (a UUID), not the display id. */
+                interrogation_id: components["parameters"]["InterrogationId"];
+                /** @description The name of the InstrumentationRule, the change's `rule_name`. */
+                rule_name: components["parameters"]["InterrogationRuleName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InterrogationChangeAction"];
+            };
+        };
+        responses: {
+            /** @description The change, now disabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterrogationChange"];
+                };
+            };
+            400: components["responses"]["InterrogationError"];
+            404: components["responses"]["InterrogationError"];
+            409: components["responses"]["InterrogationError"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["InterrogationError"];
+            500: components["responses"]["InterrogationError"];
+            503: components["responses"]["InterrogationError"];
+        };
+    };
     listInterrogationChanges: {
         parameters: {
             query?: {
@@ -6986,7 +6880,7 @@ export interface operations {
             503: components["responses"]["InterrogationError"];
         };
     };
-    revertAllInterrogationChanges: {
+    disableAllInterrogationChanges: {
         parameters: {
             query?: never;
             header?: never;
@@ -6995,148 +6889,20 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["InterrogationChangesRevertAll"];
+                "application/json": components["schemas"]["InterrogationChangesDisableAll"];
             };
         };
         responses: {
-            /** @description Reverts recorded. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InterrogationChangesReverted"];
-                };
-            };
-            400: components["responses"]["InterrogationError"];
-            413: components["responses"]["Error"];
-            422: components["responses"]["InterrogationError"];
-            500: components["responses"]["InterrogationError"];
-            503: components["responses"]["InterrogationError"];
-        };
-    };
-    getInterrogationChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The change. */
+            /** @description Rules disabled. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InterrogationChangeDetail"];
-                };
-            };
-            404: components["responses"]["InterrogationError"];
-            500: components["responses"]["InterrogationError"];
-            503: components["responses"]["InterrogationError"];
-        };
-    };
-    keepInterrogationChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["InterrogationChangeAction"];
-            };
-        };
-        responses: {
-            /** @description The change, now permanent. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InterrogationChangeDetail"];
+                    "application/json": components["schemas"]["InterrogationChangesDisabled"];
                 };
             };
             400: components["responses"]["InterrogationError"];
-            404: components["responses"]["InterrogationError"];
-            409: components["responses"]["InterrogationError"];
-            413: components["responses"]["Error"];
-            422: components["responses"]["InterrogationError"];
-            500: components["responses"]["InterrogationError"];
-            503: components["responses"]["InterrogationError"];
-        };
-    };
-    revertInterrogationChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["InterrogationChangeAction"];
-            };
-        };
-        responses: {
-            /** @description Revert recorded. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InterrogationChangeDetail"];
-                };
-            };
-            400: components["responses"]["InterrogationError"];
-            404: components["responses"]["InterrogationError"];
-            409: components["responses"]["InterrogationError"];
-            413: components["responses"]["Error"];
-            422: components["responses"]["InterrogationError"];
-            500: components["responses"]["InterrogationError"];
-            503: components["responses"]["InterrogationError"];
-        };
-    };
-    removeInterrogationChange: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The change's server-assigned id. */
-                change_id: components["parameters"]["InterrogationChangeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["InterrogationChangeAction"];
-            };
-        };
-        responses: {
-            /** @description Removal recorded. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InterrogationChangeDetail"];
-                };
-            };
-            400: components["responses"]["InterrogationError"];
-            404: components["responses"]["InterrogationError"];
-            409: components["responses"]["InterrogationError"];
             413: components["responses"]["Error"];
             422: components["responses"]["InterrogationError"];
             500: components["responses"]["InterrogationError"];

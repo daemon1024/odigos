@@ -96,7 +96,7 @@ func (errorBlock) Analyze(req interrogation.Request) (*interrogation.Reply, bool
 		TransactionIDs: []string{tx.Transaction.ID},
 	})
 	for _, c := range candidates {
-		reply.Recommendations = append(reply.Recommendations, c.probe(apschema.CategoryObservability, c.errorWhy(top, failing, tm)))
+		reply.Recommendations = append(reply.Recommendations, c.probe(apschema.CategoryObservability, c.errorReason(top, failing, tm)))
 	}
 	return reply, true, nil
 }
@@ -145,8 +145,8 @@ func errorAnswer(top holder, added []interrogation.AddedProbe) string {
 	return "Most frequent errors of " + top.target + ": " + strings.Join(messages, "; ") + "."
 }
 
-// errorWhy is why the candidate gets a probe.
-func (c candidate) errorWhy(top holder, failing []interrogation.ProbeTiming, tm *interrogation.RequestTimings) string {
+// errorReason is why the candidate gets a probe.
+func (c candidate) errorReason(top holder, failing []interrogation.ProbeTiming, tm *interrogation.RequestTimings) string {
 	switch {
 	case top.kind == inProbedFunction:
 		return fmt.Sprintf("%s → %s: %s failed in %d of its %d spans and no failing function under it has a probe.", c.caller, c.frame, top.target, failing[0].Errors, failing[0].Spans)

@@ -1,5 +1,5 @@
-// Package store reads and writes the interrogation call trees and the probes
-// interrogations request in the insights Postgres. The tables are created by
+// Package store reads and writes the interrogation call trees in the
+// insights Postgres. The tables are created by
 // the insights migrations (see db/postgres/migrate), not here.
 package store
 
@@ -14,8 +14,6 @@ import (
 
 const (
 	callTreeNodesTable = "interrogation_call_tree_nodes"
-	// requestedProbesTable holds the probes on-demand interrogations asked for.
-	requestedProbesTable = "interrogation_requested_probes"
 	// adkSessionsTable is ADK's session table, where an interrogation run lives.
 	adkSessionsTable = "adk.sessions"
 
@@ -35,9 +33,8 @@ func Open(dsn string) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse postgres dsn: %w", err)
 	}
-	// Only the leader uses the pool: the minute tick, the rule reconciler,
-	// which has a goroutine of its own, and the running interrogations, which
-	// request probes and read call trees. Each makes one query at a time.
+	// Only the leader uses the pool: the minute tick and the running
+	// interrogations, which read call trees. Each makes one query at a time.
 	cfg.MaxConns = 8
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
@@ -66,7 +63,7 @@ func (c *Client) SchemaReady(ctx context.Context) error {
 SELECT coalesce(array_agg(t), '{}')
 FROM unnest($1::text[]) AS t
 WHERE to_regclass(t) IS NULL
-`, []string{callTreeNodesTable, requestedProbesTable, adkSessionsTable}).Scan(&missing); err != nil {
+`, []string{callTreeNodesTable, adkSessionsTable}).Scan(&missing); err != nil {
 		return fmt.Errorf("schema not ready: %w", err)
 	}
 	if len(missing) > 0 {

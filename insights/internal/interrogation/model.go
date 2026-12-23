@@ -7,6 +7,7 @@ import (
 	"io"
 	"iter"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/adk/v2/agent/llmagent"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/model/openaimodel"
+	"google.golang.org/adk/v2/tool"
 	"google.golang.org/genai"
 
 	apmodel "github.com/odigos-io/odigos/insights/internal/interrogation/model"
@@ -162,18 +164,20 @@ func errorBody(resp *http.Response) string {
 	return string(b)
 }
 
-// checkResponse refuses a final response that cannot be used: one with no
-// text, or one the model did not finish.
+// checkResponse refuses a response that cannot be used: one with neither
+// text nor a tool call, or one the model did not finish.
 func checkResponse(resp *model.LLMResponse) error {
 	var text strings.Builder
+	calls := false
 	if resp.Content != nil {
 		for _, p := range resp.Content.Parts {
 			if p != nil && !p.Thought {
 				text.WriteString(p.Text)
+				calls = calls || p.FunctionCall != nil
 			}
 		}
 	}
-	if strings.TrimSpace(text.String()) == "" {
+	if strings.TrimSpace(text.String()) == "" && !calls {
 		return fmt.Errorf("%w: empty content", apmodel.ErrInvalidResponse)
 	}
 	if resp.FinishReason != genai.FinishReasonStop {
@@ -182,17 +186,46 @@ func checkResponse(resp *model.LLMResponse) error {
 	return nil
 }
 
-// newAnalyzeAgent is the analyze node's agent: one model call with the
-// request gather built as the only message. The reply comes back as text and
-// record validates it, so a bad reply is a route, not a node failure.
-func newAnalyzeAgent(llm model.LLM) (agent.Agent, error) {
+// replyAfterCalls sends the model no tools once it has made its calls, so its
+// next turn can only be the reply, which the response schema shapes. Through
+// an OpenAI-compatible gateway, a model offered tools and a schema together
+// may answer the turn after its calls in free text. A call to a tool it was
+// not offered gets ADK's tool-not-found result and makes no change.
+func replyAfterCalls(_ agent.Context, req *model.LLMRequest) (*model.LLMResponse, error) {
+	answered := slices.ContainsFunc(req.Contents, func(c *genai.Content) bool {
+		return c != nil && slices.ContainsFunc(c.Parts, func(p *genai.Part) bool { return p != nil && p.FunctionResponse != nil })
+	})
+	if !answered {
+		return nil, nil
+	}
+	req.Tools = nil
+	if req.Config != nil {
+		req.Config.Tools, req.Config.ToolConfig = nil, nil
+	}
+	return nil, nil
+}
+
+// newAnalyzeAgent is the analyze node's agent: the request gather built as
+// the only message, one turn of calls of the tools, which make the run's
+// changes, and the reply. The reply comes back as text and record validates
+// it, so a bad reply is a route, not a node failure. tools is nil without a
+// model.
+func newAnalyzeAgent(llm model.LLM, tools *changeTools) (agent.Agent, error) {
+	var toolsets []tool.Toolset
+	callbacks := []llmagent.BeforeModelCallback{replyAfterCalls}
+	if tools != nil {
+		toolsets = []tool.Toolset{tools}
+		callbacks = append(callbacks, tools.failedCall)
+	}
 	return llmagent.New(llmagent.Config{
-		Name:        "analyze",
-		Description: "Answers the question from call-graph evidence and may recommend probes.",
+		Name:        analyzeNode,
+		Description: "Answers the question from call-graph evidence and may add instrumentation.",
 		Model:       llm,
+		Toolsets:    toolsets,
 		// Instruction would substitute the prompt's {...} from session state.
-		InstructionProvider: func(agent.ReadonlyContext) (string, error) { return Prompt, nil },
-		IncludeContents:     llmagent.IncludeContentsNone,
+		InstructionProvider:  func(agent.ReadonlyContext) (string, error) { return Prompt, nil },
+		IncludeContents:      llmagent.IncludeContentsNone,
+		BeforeModelCallbacks: callbacks,
 		GenerateContentConfig: &genai.GenerateContentConfig{
 			Temperature:        genai.Ptr[float32](0),
 			ResponseJsonSchema: replySchema(),

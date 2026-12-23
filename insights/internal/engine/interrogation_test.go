@@ -109,3 +109,32 @@ func TestInterrogationClientRecordNilSafe(t *testing.T) {
 	var c *interrogation.Client
 	c.Record(interrogation.TraceBatch{})
 }
+
+// Each of a run's rules labels the round after the one that created it, so a
+// span under rules of rounds 2 and 3 lists both: it ran in round 3.
+func TestInterrogationSampleEligibleTakesTheHighestRound(t *testing.T) {
+	span := func(ids, rounds string) *Span {
+		return &Span{SpanAttrs: map[string]string{semconv.InterrogationIDs: ids, semconv.InterrogationRounds: rounds}}
+	}
+	trace := func(spans ...*Span) *Trace { return &Trace{ServiceInvocationSpans: spans} }
+	run := func(round int) interrogation.ActiveInterrogation {
+		return interrogation.ActiveInterrogation{ID: "run-a", Round: round}
+	}
+
+	both := trace(span("other,run-a,run-a", "7,2,3"))
+	if interrogationSampleEligible(both, run(2)) {
+		t.Fatal("a span under the round-3 rule must not count for round 2")
+	}
+	if !interrogationSampleEligible(both, run(3)) {
+		t.Fatal("a span under rules of rounds 2 and 3 must count for round 3")
+	}
+	if interrogationSampleEligible(trace(span("run-a,run-a", "2,3"), span("run-a", "2")), run(3)) {
+		t.Fatal("every span of the invocation must have run in the round")
+	}
+	if interrogationSampleEligible(trace(span("other", "3")), run(3)) {
+		t.Fatal("another run's round must not count")
+	}
+	if !interrogationSampleEligible(trace(), run(1)) {
+		t.Fatal("round 1 keeps every trace")
+	}
+}

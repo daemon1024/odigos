@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/adk/v2/session"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/insights/internal/api/http/apimap"
@@ -24,9 +25,6 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/pgtest"
 	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/interrogation"
-	"github.com/odigos-io/odigos/insights/internal/interrogation/loop"
-	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
-	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
@@ -37,8 +35,9 @@ type interrogationServer struct {
 	api      *API
 	repo     *postgres.Repo
 	sessions *interrogation.Sessions
-	probes   *apstore.Client
-	sql      *pgxpool.Pool
+	// rules stands in for the cluster's InstrumentationRules.
+	rules client.Client
+	sql   *pgxpool.Pool
 	// offset moves the handlers' clock.
 	offset atomic.Int64
 }
@@ -57,11 +56,6 @@ func newInterrogationServer(t *testing.T) *interrogationServer {
 		t.Fatal(err)
 	}
 	t.Cleanup(sessions.Close)
-	probes, err := apstore.Open(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = probes.Close() })
 	pool, err := pgxpool.New(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -70,7 +64,7 @@ func newInterrogationServer(t *testing.T) *interrogationServer {
 
 	commonlogger.Init("error", "insights-test")
 	h, api := NewRouter(r, commonlogger.LoggerCompat())
-	s := &interrogationServer{h: h, api: api, repo: r, sessions: sessions, probes: probes, sql: pool}
+	s := &interrogationServer{h: h, api: api, repo: r, sessions: sessions, rules: newRuleClient(t), sql: pool}
 	s.serve(sessions)
 	return s
 }
@@ -80,6 +74,8 @@ func (s *interrogationServer) serve(sessions InterrogationSessions) {
 		Enabled:         true,
 		ModelConfigured: true,
 		Sessions:        sessions,
+		Rules:           s.rules,
+		RuleWriter:      s.rules,
 		now:             func() time.Time { return time.Now().Add(time.Duration(s.offset.Load())) },
 	})
 }
@@ -250,26 +246,15 @@ func (s *interrogationServer) end(t *testing.T, id string, startedAt time.Time) 
 	}
 }
 
-// probe stores a probe of the run as RequestProbe does.
+// probe creates a rule of the run that probes target on workload name, as
+// the run's tool does.
 func (s *interrogationServer) probe(t *testing.T, id, name, target string) string {
 	t.Helper()
-	class, method, _ := strings.Cut(target, "#")
-	p, err := s.probes.InsertRequestedProbe(context.Background(), apstore.RequestedProbe{
-		Probe: apstore.Probe{
-			Namespace: "ns", WorkloadKind: "Deployment", WorkloadName: name, ContainerName: "app", TransactionID: "1", Target: target,
-			Recommendation: apschema.Recommendation{
-				Language: "java", Function: target, Category: "observability", Why: "called from " + target,
-				Probe: apschema.Probe{ClassName: class, MethodName: method},
-			},
-		},
-		ChangeID:        loop.ChangeID(id, "java", target),
-		InterrogationID: id,
-		Round:           1,
-	}, 5, time.Now())
-	if err != nil {
+	r := probeRule(id, name, target)
+	if err := s.rules.Create(context.Background(), r); err != nil {
 		t.Fatal(err)
 	}
-	return p.ChangeID
+	return r.Name
 }
 
 type errorBody struct {
@@ -335,13 +320,12 @@ func TestInterrogationOptions(t *testing.T) {
     {"value": "slowest", "default_with_case": true, "default_with_question": false},
     {"value": "call_graph", "default_with_case": false, "default_with_question": true}],
   "changes": {
-    "custom_instrumentation": {
-      "max_probes": {"supported": true, "default": 5, "min": 1, "max": 20, "choices": []}}},
+    "kinds": ["custom_instrumentation", "kernel_spans", "payload_collection", "headers_collection", "code_attributes", "trace_verbosity"]},
   "budget": {
+    "max_changes": {"supported": true, "default": 20, "min": 1, "max": 50, "choices": []},
     "time_limit_seconds": {"supported": true, "default": 3600, "min": 300, "max": 14400, "choices": [900, 3600, 14400]}},
   "max_rounds": 5,
   "extend": {"default_seconds": 1800, "max_total_seconds": 28800},
-  "max_open": 10,
   "max_transaction_ids": 20
 }`), &want); err != nil {
 		t.Fatal(err)
@@ -393,32 +377,28 @@ func TestStart_NoModel(t *testing.T) {
 }
 
 // Validation runs in the documented order: bounds, evidence, transaction ids,
-// capacity, then the workload.
+// then the workload.
 func TestStart_ValidationOrder(t *testing.T) {
 	s := newInterrogationServer(t)
 	s.evidence(t, "app", 1)
-	for i := range interrogationMaxOpen {
-		name := fmt.Sprintf("full-%d", i)
-		s.evidence(t, name, 1)
-		s.start(t, name, "")
-	}
+	s.start(t, "app", "")
 	steps := []struct {
 		body   string
 		status int
 		reason string
 	}{
 		// A source on another platform and everything after it.
-		{`{"source":{"platform":"vm"},"changes":{"custom_instrumentation":{"max_probes":30}}}`, 422, reasonInvalidArgument},
-		// A case with a question, no evidence, a full cluster.
+		{`{"source":{"platform":"vm"},"budget":{"max_changes":51}}`, 422, reasonInvalidArgument},
+		// A case with a question and no evidence.
 		{startBody("billing", `,"case":"latency_breakdown","question":"why?"`), 422, reasonInvalidArgument},
-		// A bound, no evidence, a full cluster.
-		{startBody("billing", `,"changes":{"custom_instrumentation":{"max_probes":30}}`), 422, reasonInvalidArgument},
-		// No evidence and a full cluster.
+		// A bound and no evidence.
+		{startBody("billing", `,"budget":{"max_changes":51}`), 422, reasonInvalidArgument},
+		// No evidence.
 		{startBody("billing", `,"transaction_ids":[9]`), 422, reasonNoEvidence},
-		// A transaction without a call graph and a full cluster.
+		// A transaction without a call graph and a busy workload.
 		{startBody("app", `,"transaction_ids":[9]`), 422, reasonInvalidArgument},
-		// A full cluster and a busy workload.
-		{startBody("full-0", ""), http.StatusServiceUnavailable, reasonAtCapacity},
+		// A busy workload.
+		{startBody("app", ""), http.StatusConflict, reasonSourceBusy},
 	}
 	for _, st := range steps {
 		wantError(t, s.do(t, http.MethodPost, "/api/v1/interrogations", st.body), st.status, st.reason)
@@ -430,9 +410,9 @@ func TestStart_ValidationOrder(t *testing.T) {
 func TestStart_QueuedLifecycle(t *testing.T) {
 	s := newInterrogationServer(t)
 	s.evidence(t, "app", 1, 2)
-	run := s.start(t, "app", `,"question":"why?","transaction_ids":[2],"changes":{"custom_instrumentation":{"max_probes":3}},"actor":"jane.doe"`)
+	run := s.start(t, "app", `,"question":"why?","transaction_ids":[2],"changes":{"custom_instrumentation":{}},"budget":{"max_changes":3},"actor":"jane.doe"`)
 	if run.Status != string(repo.InterrogationQueued) || run.Title != "why?" || run.AllowedChanges.CustomInstrumentation == nil ||
-		run.AllowedChanges.CustomInstrumentation.MaxProbes != 3 || run.Usage.MaxProbes != 3 || run.Budget.TimeLimitSeconds != 3600 ||
+		run.AllowedChanges.KernelSpans != nil || run.Usage.MaxChanges != 3 || run.Budget.MaxChanges != 3 || run.Budget.TimeLimitSeconds != 3600 ||
 		run.Budget.MaxRounds != 5 || run.Trigger.Kind != "manual" || run.Trigger.Actor != "jane.doe" || run.StartedAt != nil ||
 		run.DisplayId != apimap.DisplayID(run.Id) {
 		t.Fatalf("started %+v", run)
@@ -456,7 +436,7 @@ func TestStart_QueuedLifecycle(t *testing.T) {
 	}
 	stopped := decodeBody[apitypes.Interrogation](t, w)
 	if stopped.Status != string(repo.InterrogationStopped) || stopped.EndReason != string(repo.InterrogationStoppedByUser) ||
-		stopped.Stop == nil || stopped.Stop.Changes != "keep" || stopped.EndedAt == nil {
+		stopped.Stop == nil || stopped.Stop.Changes != "disable" || stopped.EndedAt == nil {
 		t.Fatalf("stopped %+v", stopped)
 	}
 	w = s.do(t, http.MethodGet, "/api/v1/interrogations/"+run.Id+"/events?after=0", "")
@@ -529,7 +509,7 @@ func TestStart_ReplacesStaleQueuedRun_RacesPickup(t *testing.T) {
 		})
 		wg.Wait()
 
-		got, ok, err := s.repo.GetInterrogation(ctx, old.Id, time.Now())
+		got, ok, err := s.repo.GetInterrogation(ctx, old.Id)
 		if err != nil || !ok {
 			t.Fatalf("race %d: %v %v", i, ok, err)
 		}
@@ -544,8 +524,6 @@ func TestStart_ReplacesStaleQueuedRun_RacesPickup(t *testing.T) {
 				t.Fatalf("race %d: the old run runs and the start answered %d %s", i, w.Code, w.Body.String())
 			}
 			ran++
-			// Leave room under the open-run limit for the next race.
-			s.end(t, old.Id, time.Now())
 		case !got.Open:
 			if w.Code != http.StatusCreated {
 				t.Fatalf("race %d: the old run was closed and the start answered %d %s", i, w.Code, w.Body.String())
@@ -555,85 +533,8 @@ func TestStart_ReplacesStaleQueuedRun_RacesPickup(t *testing.T) {
 		default:
 			t.Fatalf("race %d: the old run is still queued; start %d %s", i, w.Code, w.Body.String())
 		}
-		// And under the daily limit.
-		s.exec(t, `UPDATE adk.sessions SET create_time = create_time - interval '1 day' WHERE state->>'open' = 'false'`)
 	}
 	t.Logf("200 races: replaced %d, ran %d", replaced, ran)
-}
-
-func TestStart_Capacity(t *testing.T) {
-	s := newInterrogationServer(t)
-	for i := range interrogationMaxOpen + 1 {
-		s.evidence(t, fmt.Sprintf("app-%d", i), 1)
-	}
-	for i := range interrogationMaxOpen {
-		s.start(t, fmt.Sprintf("app-%d", i), "")
-	}
-	w := s.do(t, http.MethodPost, "/api/v1/interrogations", startBody(fmt.Sprintf("app-%d", interrogationMaxOpen), ""))
-	d := wantError(t, w, http.StatusServiceUnavailable, reasonAtCapacity).Error.Details
-	if d["open"] != float64(10) || d["max_open"] != float64(10) || w.Header().Get("Retry-After") != "30" {
-		t.Errorf("details %v retry-after %q", d, w.Header().Get("Retry-After"))
-	}
-
-	// With no leader the queued runs go stale; a start on one's workload
-	// takes it and leaves the count as it is.
-	s.offset.Store(int64(interrogationQueueTimeout))
-	first := decodeBody[apitypes.InterrogationList](t, s.do(t, http.MethodGet, "/api/v1/interrogations?limit=200", "")).Items[interrogationMaxOpen-1]
-	s.start(t, "app-0", "")
-	if got := s.get(t, first.Id); got.Status != string(repo.InterrogationFailed) || got.EndReason != string(repo.InterrogationInterrupted) {
-		t.Errorf("old run %s %s", got.Status, got.EndReason)
-	}
-	if n := s.openRuns(t); n != interrogationMaxOpen {
-		t.Errorf("%d open", n)
-	}
-	wantError(t, s.do(t, http.MethodPost, "/api/v1/interrogations", startBody(fmt.Sprintf("app-%d", interrogationMaxOpen), "")),
-		http.StatusServiceUnavailable, reasonAtCapacity)
-}
-
-// Concurrent starts on distinct workloads open no more runs than the cap.
-func TestStart_CapacityConcurrent(t *testing.T) {
-	s := newInterrogationServer(t)
-	const n = 30
-	for i := range n {
-		s.evidence(t, fmt.Sprintf("app-%d", i), 1)
-	}
-	codes := make([]int, n)
-	var wg sync.WaitGroup
-	for i := range n {
-		wg.Go(func() {
-			codes[i] = s.do(t, http.MethodPost, "/api/v1/interrogations", startBody(fmt.Sprintf("app-%d", i), "")).Code
-		})
-	}
-	wg.Wait()
-	created := 0
-	for _, c := range codes {
-		switch c {
-		case http.StatusCreated:
-			created++
-		case http.StatusServiceUnavailable:
-		default:
-			t.Errorf("start answered %d", c)
-		}
-	}
-	if open := s.openRuns(t); created != interrogationMaxOpen || open != interrogationMaxOpen {
-		t.Errorf("%d created, %d open, want %d", created, open, interrogationMaxOpen)
-	}
-}
-
-// Starts are refused once the day's runs reach the limit, however they ended,
-// and accepted again as the oldest leave the last 24 hours.
-func TestStart_DailyLimit(t *testing.T) {
-	s := newInterrogationServer(t)
-	s.evidence(t, "app", 1)
-	s.exec(t, `INSERT INTO adk.sessions (app_name, user_id, id, state, create_time, update_time)
-		SELECT 'interrogation', 'old-' || g, 'old-' || g, '{"open": false}', now() - interval '23 hours', now() - interval '23 hours'
-		FROM generate_series(1, $1::int) g`, interrogationMaxPerDay)
-	w := s.do(t, http.MethodPost, "/api/v1/interrogations", startBody("app", ""))
-	if d := wantError(t, w, http.StatusServiceUnavailable, reasonAtCapacity).Error.Details; d["max_per_day"] != float64(interrogationMaxPerDay) {
-		t.Errorf("details %v", d)
-	}
-	s.exec(t, `UPDATE adk.sessions SET create_time = create_time - interval '1 hour' WHERE id LIKE 'old-%'`)
-	s.start(t, "app", "")
 }
 
 func (s *interrogationServer) stop(t *testing.T, id, body string) (apitypes.Interrogation, int) {
@@ -656,9 +557,9 @@ func TestStop(t *testing.T) {
 		if code != http.StatusAccepted || got.Status != string(repo.InterrogationStopping) || got.Stop == nil || got.Stop.Actor != "jane.doe" {
 			t.Fatalf("%d %+v", code, got)
 		}
-		// A later revert overrides the keep and keeps the first stop's actor.
-		got, code = s.stop(t, run.Id, `{"changes":"revert","actor":"dana"}`)
-		if code != http.StatusAccepted || got.Stop.Changes != "revert" || got.Stop.Actor != "jane.doe" {
+		// A later disable overrides the keep and keeps the first stop's actor.
+		got, code = s.stop(t, run.Id, `{"changes":"disable","actor":"dana"}`)
+		if code != http.StatusAccepted || got.Stop.Changes != "disable" || got.Stop.Actor != "jane.doe" {
 			t.Fatalf("%d %+v", code, got.Stop)
 		}
 		s.end(t, run.Id, time.Now())
@@ -674,42 +575,24 @@ func TestStop(t *testing.T) {
 		}
 	})
 
-	t.Run("revert on an ended run reverts its probes", func(t *testing.T) {
+	t.Run("a stop on an ended run leaves its rules to the person", func(t *testing.T) {
 		run := s.start(t, "app", `,"changes":{"custom_instrumentation":{}}`)
 		s.pickUp(t, run.Id)
 		change := s.probe(t, run.Id, "app", "a.B.c")
 		s.end(t, run.Id, time.Now())
-		got, code := s.stop(t, run.Id, `{"changes":"revert","actor":"jane.doe"}`)
-		if code != http.StatusOK || got.ChangeCounts.Live != 0 || got.ChangeCounts.Reverted != 1 {
+		got, code := s.stop(t, run.Id, `{"changes":"disable","actor":"jane.doe"}`)
+		if code != http.StatusOK || got.ChangeCounts.Active != 1 {
 			t.Fatalf("%d %+v", code, got.ChangeCounts)
 		}
-		c := s.change(t, run.Id, change)
-		if c.State != string(repo.ChangeStateReverted) || c.EndReason != "stop" {
-			t.Errorf("change %s %s", c.State, c.EndReason)
-		}
-	})
-
-	t.Run("a revert stop recorded before the run ended reverts on a later keep", func(t *testing.T) {
-		run := s.start(t, "app", `,"changes":{"custom_instrumentation":{}}`)
-		s.pickUp(t, run.Id)
-		change := s.probe(t, run.Id, "app", "a.B.d")
-		if _, code := s.stop(t, run.Id, `{"changes":"revert","actor":"jane.doe"}`); code != http.StatusAccepted {
-			t.Fatalf("first stop %d", code)
-		}
-		s.end(t, run.Id, time.Now())
-		got, code := s.stop(t, run.Id, `{"changes":"keep","actor":"jane.doe"}`)
-		if code != http.StatusOK || got.ChangeCounts.Live != 0 || got.ChangeCounts.Reverted != 1 {
-			t.Fatalf("%d %+v", code, got.ChangeCounts)
-		}
-		if c := s.change(t, run.Id, change); c.State != string(repo.ChangeStateReverted) || c.EndReason != "stop" {
-			t.Errorf("change %s %s", c.State, c.EndReason)
+		if c := s.change(t, run.Id, change); c.State != "active" {
+			t.Errorf("change %s", c.State)
 		}
 	})
 
 	t.Run("a run stopped while queued keeps its first stop", func(t *testing.T) {
 		run := s.start(t, "app", "")
 		first, _ := s.stop(t, run.Id, `{"changes":"keep","actor":"jane.doe"}`)
-		got, code := s.stop(t, run.Id, `{"changes":"revert","actor":"dana"}`)
+		got, code := s.stop(t, run.Id, `{"changes":"disable","actor":"dana"}`)
 		if code != http.StatusOK || got.Status != string(repo.InterrogationStopped) || got.Stop == nil || *got.Stop != *first.Stop {
 			t.Fatalf("%d %s %+v, first %+v", code, got.Status, got.Stop, first.Stop)
 		}
@@ -766,20 +649,6 @@ func TestInterrogations_RefusedWrites(t *testing.T) {
 		refuse(t, "stop", nil)
 		if got, code := s.stop(t, run.Id, ""); code != http.StatusOK || got.Status != "completed" {
 			t.Errorf("%d %s", code, got.Status)
-		}
-	})
-
-	t.Run("revert on an ended run with no stop recorded", func(t *testing.T) {
-		run := s.start(t, "app", `,"changes":{"custom_instrumentation":{}}`)
-		s.pickUp(t, run.Id)
-		change := s.probe(t, run.Id, "app", "a.B.refused")
-		s.end(t, run.Id, time.Now())
-		refuse(t, "stop", nil)
-		if got, code := s.stop(t, run.Id, `{"changes":"revert","actor":"jane.doe"}`); code != http.StatusOK || got.ChangeCounts.Reverted != 1 {
-			t.Errorf("%d %+v", code, got.ChangeCounts)
-		}
-		if c := s.change(t, run.Id, change); c.State != string(repo.ChangeStateReverted) || c.EndReason != "stop" {
-			t.Errorf("change %s %s", c.State, c.EndReason)
 		}
 	})
 
@@ -882,42 +751,51 @@ func TestExtend(t *testing.T) {
 }
 
 // change is one change of a run, as the run's detail lists it.
-func (s *interrogationServer) change(t *testing.T, runID, id string) apitypes.InterrogationChange {
+func (s *interrogationServer) change(t *testing.T, runID, name string) apitypes.InterrogationChange {
 	t.Helper()
 	for _, c := range s.get(t, runID).Changes {
-		if c.Id == id {
+		if c.RuleName == name {
 			return c
 		}
 	}
-	t.Fatalf("run %s has no change %s", runID, id)
+	t.Fatalf("run %s has no change %s", runID, name)
 	return apitypes.InterrogationChange{}
 }
 
-// The detail lists a run's stored changes and the proposals it denied, which
-// exist only in its state, and counts both.
+// The detail lists a run's rules joined with what its state recorded, and
+// the changes it refused, which exist only in its state, and counts them.
 func TestInterrogationChanges(t *testing.T) {
 	s := newInterrogationServer(t)
 	s.evidence(t, "app", 1)
 	run := s.start(t, "app", `,"changes":{"custom_instrumentation":{}}`)
 	s.pickUp(t, run.Id)
-	stored := s.probe(t, run.Id, "app", "a.B.stored")
-	denied := "chg_denied"
-	st := runState("running", time.Now())
-	st["probes"] = []map[string]any{{
-		"change_id": denied, "language": "java", "target": "a.B.denied", "status": "denied", "deny_reason": "not_application_code",
-		"round": 1, "proposed_at": time.Now(),
-	}}
+	applied := s.probe(t, run.Id, "app", "a.B.applied")
+	now := time.Now().UTC()
+	st := runState("running", now)
+	st["changes"] = []map[string]any{
+		{"name": applied, "kind": "custom_instrumentation", "round": 1, "language": "java", "target": "a.B.applied",
+			"reason": "called on every request", "created_at": now, "applied_at": now},
+		{"name": "refused-1", "kind": "custom_instrumentation", "round": 1, "language": "java", "target": "a.B.refused",
+			"reason": "a guess", "created_at": now.Add(time.Second), "refused": "not_application_code", "detail": "a JDK class"},
+	}
 	if err := s.appendRun(context.Background(), run.Id, map[string]any{"run": st}); err != nil {
 		t.Fatal(err)
 	}
 
 	got := s.get(t, run.Id)
-	if len(got.Changes) != 2 || got.Changes[0].Id != stored || got.Changes[0].State != string(repo.ChangeRequested) ||
-		got.Changes[1].Id != denied || got.Changes[1].DenyReason != "not_application_code" || len(got.Changes[1].Checks) != 2 {
+	if len(got.Changes) != 2 {
 		t.Fatalf("changes %+v", got.Changes)
 	}
-	if got.ChangeCounts.Total != 2 || got.ChangeCounts.Denied != 1 || got.ChangeCounts.Live != 1 {
-		t.Errorf("counts %+v", got.ChangeCounts)
+	a, r := got.Changes[0], got.Changes[1]
+	if a.RuleName != applied || a.State != "active" || !a.InEffect || a.Reason != "called on every request" ||
+		a.Probe == nil || a.Probe.Target != "a.B.applied" || a.Source.K8s == nil || a.Source.K8s.Name != "app" {
+		t.Errorf("applied %+v", a)
+	}
+	if r.RuleName != "refused-1" || r.State != "refused" || r.Refused != "not_application_code" || r.RefusedDetail != "a JDK class" {
+		t.Errorf("refused %+v", r)
+	}
+	if got.ChangeCounts != (apitypes.InterrogationChangeCounts{Total: 2, Active: 1, Refused: 1}) || got.Usage.ChangesUsed != 1 {
+		t.Errorf("counts %+v usage %+v", got.ChangeCounts, got.Usage)
 	}
 }
 

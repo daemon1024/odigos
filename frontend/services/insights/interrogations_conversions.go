@@ -489,7 +489,6 @@ func InterrogationOptionsToModel(options InterrogationOptions) *model.Interrogat
 			DefaultSeconds:  options.Extend.DefaultSeconds,
 			MaxTotalSeconds: options.Extend.MaxTotalSeconds,
 		},
-		MaxOpen:           options.MaxOpen,
 		MaxTransactionIds: options.MaxTxIDs,
 	}
 }

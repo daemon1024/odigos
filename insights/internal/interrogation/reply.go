@@ -20,9 +20,10 @@ import (
 //go:embed reply.schema.json
 var replySchemaJSON []byte
 
-// Reply is the model's reply: the probes it recommends and the answer to the
-// question. No field the model writes is a pointer or omitted when empty, so
-// the strict JSON schema requires every one.
+// Reply is the answer to the question, from the model or a case's block. The
+// model's schema leaves out Recommendations: only a block recommends probes,
+// the model makes changes with its tools. No field the model writes is a
+// pointer or omitted when empty, so the strict JSON schema requires every one.
 type Reply struct {
 	apschema.AnalysisResponse
 	// Summary and Reasons come before Answer so that the model writes them
@@ -143,9 +144,9 @@ func (st *State) answerReasons(rs []ReplyReason) []AnswerReason {
 			// The call graph names a Java method with its return type and
 			// parameters; its probe target has neither.
 			method := interrogation.ClassFromFrameName(cited)
-			for _, p := range st.Probes {
-				if (p.Target == cited || p.Target == method) && !slices.Contains(reason.ChangeIds, p.ChangeID) {
-					reason.ChangeIds = append(reason.ChangeIds, p.ChangeID)
+			for _, p := range st.Changes {
+				if p.Refused == "" && p.Target != "" && (p.Target == cited || p.Target == method) && !slices.Contains(reason.ChangeIds, p.Name) {
+					reason.ChangeIds = append(reason.ChangeIds, p.Name)
 					probed = probed || p.Measured != nil && p.Measured.Spans >= MinMeasuredSpans
 				}
 			}

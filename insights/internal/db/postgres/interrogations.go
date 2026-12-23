@@ -18,7 +18,7 @@ import (
 // session service by the session store and the run's workflow in
 // internal/interrogation; this file only reads them, apart from retention.
 // Every statement of ours that reads ADK's tables, apart from the session
-// store's writes and the probe insert's locks, is in this file. Statements
+// store's writes, is in this file. Statements
 // that compare with the clock take now from the caller.
 
 // interrogationHeadCols reads a run from its session r and its control
@@ -28,35 +28,14 @@ const interrogationHeadCols = `
 	r.state->'request', coalesce(r.state ? 'run', false),
 	coalesce(r.state->'run'->>'status', ''), coalesce(r.state->'run'->>'end_reason', ''),
 	coalesce(r.state->'run'->>'error', ''), coalesce((r.state->'run'->>'seq')::bigint, 0),
-	coalesce((r.state->'run'->>'round')::int, 0), r.state->'closed', c.state`
+	coalesce((r.state->'run'->>'round')::int, 0), r.state->'closed', c.state,
+	coalesce((r.state->'run'->>'ended_at')::timestamptz, '0001-01-01T00:00:00Z')`
 
-// interrogationSelect reads a run from its session r, its control session c
-// and the counts of its changes.
-const interrogationSelect = `SELECT` + interrogationHeadCols + `, r.state->'run',
-	ch.stored, ch.live, ch.reverting, ch.reverted, ch.expired, ch.failed, ch.next_expiry_at
+// interrogationSelect reads a run from its session r and its control session
+// c.
+const interrogationSelect = `SELECT` + interrogationHeadCols + `, r.state->'run'
 FROM adk.sessions r
-LEFT JOIN adk.sessions c ON c.app_name = 'interrogation.ctl' AND c.user_id = r.user_id AND c.id = r.id` +
-	interrogationCountJoin
-
-// interrogationCountJoin counts the run's changes by their wire state at $1;
-// $2 is repo.ChangeFailureReasons. The predicates are those of
-// repo.InterrogationChange.State.
-const interrogationCountJoin = `
-LEFT JOIN LATERAL (
-	SELECT count(*) AS stored,
-		count(*) FILTER (WHERE p.live) AS live,
-		count(*) FILTER (WHERE NOT p.live AND p.in_rule) AS reverting,
-		count(*) FILTER (WHERE p.gone AND p.state = 'reverted' AND NOT p.end_reason = ANY($2)) AS reverted,
-		count(*) FILTER (WHERE p.gone AND p.state = 'approved') AS expired,
-		count(*) FILTER (WHERE p.gone AND p.state = 'reverted' AND p.end_reason = ANY($2)) AS failed,
-		min(p.expires_at) FILTER (WHERE p.live AND p.state = 'approved') AS next_expiry_at
-	FROM (
-		SELECT state, expires_at, in_rule, end_reason,
-			(state = 'kept' OR (state = 'approved' AND expires_at > $1)) AS live,
-			NOT in_rule AND NOT (state = 'kept' OR (state = 'approved' AND expires_at > $1)) AS gone
-		FROM interrogation_requested_probes WHERE interrogation_id = r.id
-	) p
-) ch ON true`
+LEFT JOIN adk.sessions c ON c.app_name = 'interrogation.ctl' AND c.user_id = r.user_id AND c.id = r.id`
 
 // interrogationHead holds what interrogationHeadCols reads before decoding.
 type interrogationHead struct {
@@ -66,7 +45,7 @@ type interrogationHead struct {
 
 func (h *interrogationHead) dest() []any {
 	return []any{&h.in.ID, &h.in.CreatedAt, &h.in.Open, &h.request, &h.in.Started,
-		&h.in.RunStatus, &h.in.RunEndReason, &h.in.RunError, &h.in.Seq, &h.in.Round, &h.closed, &h.control}
+		&h.in.RunStatus, &h.in.RunEndReason, &h.in.RunError, &h.in.Seq, &h.in.Round, &h.closed, &h.control, &h.in.RunEndedAt}
 }
 
 func (h *interrogationHead) decode() (repo.Interrogation, error) {
@@ -92,13 +71,10 @@ func (h *interrogationHead) decode() (repo.Interrogation, error) {
 
 func scanInterrogation(s rowScanner) (repo.Interrogation, error) {
 	var (
-		h          interrogationHead
-		run        []byte
-		c          repo.InterrogationChangeCounts
-		nextExpiry *time.Time
+		h   interrogationHead
+		run []byte
 	)
-	if err := s.Scan(append(h.dest(), &run,
-		&c.Stored, &c.Live, &c.Reverting, &c.Reverted, &c.Expired, &c.Failed, &nextExpiry)...); err != nil {
+	if err := s.Scan(append(h.dest(), &run)...); err != nil {
 		return repo.Interrogation{}, err
 	}
 	in, err := h.decode()
@@ -106,31 +82,26 @@ func scanInterrogation(s rowScanner) (repo.Interrogation, error) {
 		return repo.Interrogation{}, err
 	}
 	in.Run = run
-	if nextExpiry != nil {
-		c.NextExpiryAt = *nextExpiry
-	}
-	in.Changes = c
 	return in, nil
 }
 
-// GetInterrogation returns one run with its change counts at now; ok=false
-// when unknown.
-func (r *Repo) GetInterrogation(ctx context.Context, id string, now time.Time) (repo.Interrogation, bool, error) {
+// GetInterrogation returns one run; ok=false when unknown.
+func (r *Repo) GetInterrogation(ctx context.Context, id string) (repo.Interrogation, bool, error) {
 	return queryRow(ctx, r.pool, "get interrogation",
 		interrogationSelect+`
-WHERE r.app_name = 'interrogation' AND r.user_id = $3 AND r.id = $3`,
-		scanInterrogation, now, repo.ChangeFailureReasons, id)
+WHERE r.app_name = 'interrogation' AND r.user_id = $1 AND r.id = $1`,
+		scanInterrogation, id)
 }
 
 // ListInterrogations returns runs newest first. before is the id of the last
 // run of the previous page; an id that does not exist gives an empty page.
-func (r *Repo) ListInterrogations(ctx context.Context, before string, limit int, now time.Time) ([]repo.Interrogation, error) {
-	q, a := listInterrogationsQuery(before, limit, now)
+func (r *Repo) ListInterrogations(ctx context.Context, before string, limit int) ([]repo.Interrogation, error) {
+	q, a := listInterrogationsQuery(before, limit)
 	return queryRows(ctx, r.pool, "list interrogations", q, scanInterrogation, a...)
 }
 
-func listInterrogationsQuery(before string, limit int, now time.Time) (string, []any) {
-	a := args{now, repo.ChangeFailureReasons}
+func listInterrogationsQuery(before string, limit int) (string, []any) {
+	var a args
 	q := interrogationSelect + `
 WHERE r.app_name = 'interrogation'`
 	if before != "" {
@@ -287,8 +258,8 @@ LIMIT $3`, func(s rowScanner) ([]byte, error) {
 }
 
 // ListInterrogationSources returns the workloads with call-graph evidence,
-// with the open run of each and its live changes at now.
-func (r *Repo) ListInterrogationSources(ctx context.Context, limit int, now time.Time) ([]repo.InterrogationSourceStat, error) {
+// with the open run of each.
+func (r *Repo) ListInterrogationSources(ctx context.Context, limit int) ([]repo.InterrogationSourceStat, error) {
 	return queryRows(ctx, r.pool, "list interrogation sources", `
 WITH t AS (
 	SELECT DISTINCT k.namespace, k.workload_kind, k.workload_name, n.transaction_id
@@ -296,10 +267,7 @@ WITH t AS (
 	JOIN k8s_source_identity k USING (source_id)
 )
 SELECT t.namespace, t.workload_kind, t.workload_name,
-	count(DISTINCT t.transaction_id), coalesce(max(a.last_seen), 'epoch'), coalesce(o.id, ''),
-	(SELECT count(*) FROM interrogation_requested_probes p
-		WHERE p.namespace = t.namespace AND p.workload_kind = t.workload_kind AND p.workload_name = t.workload_name
-			AND (p.state = 'kept' OR (p.state = 'approved' AND p.expires_at > $2)))
+	count(DISTINCT t.transaction_id), coalesce(max(a.last_seen), 'epoch'), coalesce(o.id, '')
 FROM t
 LEFT JOIN transaction_activity a ON a.transaction_id = t.transaction_id
 LEFT JOIN adk.sessions o ON o.app_name = 'interrogation' AND o.state->>'open' = 'true'
@@ -310,10 +278,10 @@ LIMIT $1`,
 		func(s rowScanner) (repo.InterrogationSourceStat, error) {
 			var v repo.InterrogationSourceStat
 			err := s.Scan(append(k8sSourceDest(&v.Source),
-				&v.Transactions, &v.LastSeen, &v.OpenID, &v.LiveChanges)...)
+				&v.Transactions, &v.LastSeen, &v.OpenID)...)
 			v.LastSeen = normalizeEpoch(v.LastSeen)
 			return v, err
-		}, limit, now)
+		}, limit)
 }
 
 // ListInterrogationSourceTransactions returns a workload's transactions that
@@ -363,234 +331,6 @@ func k8sWorkload(s repo.InterrogationSource) (repo.InterrogationK8sSource, error
 	return *s.K8s, nil
 }
 
-// ---------- interrogation changes ----------
-
-const changeCols = `
-	p.change_id, p.interrogation_id, p.round, p.first_seen,
-	p.namespace, p.workload_kind, p.workload_name, p.language, p.target, p.category, p.why,
-	p.class_name, p.method_name, p.package_name, p.function_name, p.receiver_name, p.receiver_method_name, p.signature,
-	p.state, p.expires_at, p.kept_by, p.kept_at, p.end_reason,
-	p.in_rule, p.applied_at, p.removed_at, p.block_reason, p.updated_at`
-
-// changeSelect reads the rows p of from, a table or a statement's RETURNING,
-// with their run's two sessions.
-func changeSelect(from string) string {
-	return `SELECT` + changeCols + `,` + interrogationHeadCols + `
-FROM ` + from + ` p
-LEFT JOIN adk.sessions r ON r.app_name = 'interrogation' AND r.user_id = p.interrogation_id AND r.id = p.interrogation_id
-LEFT JOIN adk.sessions c ON c.app_name = 'interrogation.ctl' AND c.user_id = p.interrogation_id AND c.id = p.interrogation_id`
-}
-
-func changeDest(c *repo.InterrogationChange) []any {
-	dest := []any{&c.ChangeID, &c.InterrogationID, &c.Round, &c.FirstSeen}
-	dest = append(dest, k8sSourceDest(&c.Source)...)
-	return append(dest, &c.Language, &c.Target, &c.Category, &c.Why,
-		&c.ClassName, &c.MethodName, &c.PackageName, &c.FunctionName, &c.ReceiverName, &c.ReceiverMethodName, &c.Signature,
-		&c.Desired, &c.ExpiresAt, &c.KeptBy, &c.KeptAt, &c.EndReason,
-		&c.InRule, &c.AppliedAt, &c.RemovedAt, &c.BlockReason, &c.UpdatedAt)
-}
-
-func normalizeChange(c *repo.InterrogationChange) {
-	for _, t := range []*time.Time{&c.FirstSeen, &c.ExpiresAt, &c.KeptAt, &c.AppliedAt, &c.RemovedAt, &c.UpdatedAt} {
-		*t = normalizeEpoch(*t)
-	}
-}
-
-func scanChange(s rowScanner) (repo.InterrogationChange, error) {
-	var c repo.InterrogationChange
-	if err := s.Scan(changeDest(&c)...); err != nil {
-		return repo.InterrogationChange{}, err
-	}
-	normalizeChange(&c)
-	return c, nil
-}
-
-func scanChangeWithRun(s rowScanner) (repo.InterrogationChange, error) {
-	var (
-		c repo.InterrogationChange
-		h interrogationHead
-	)
-	if err := s.Scan(append(changeDest(&c), h.dest()...)...); err != nil {
-		return repo.InterrogationChange{}, err
-	}
-	normalizeChange(&c)
-	if h.in.ID != "" {
-		in, err := h.decode()
-		if err != nil {
-			return repo.InterrogationChange{}, err
-		}
-		c.Interrogation = &in
-	}
-	return c, nil
-}
-
-// GetInterrogationChange returns one change with its run; ok=false when
-// unknown.
-func (r *Repo) GetInterrogationChange(ctx context.Context, changeID string) (repo.InterrogationChange, bool, error) {
-	return queryRow(ctx, r.pool, "get interrogation change", changeSelect("interrogation_requested_probes")+`
-WHERE p.change_id = $1`, scanChangeWithRun, changeID)
-}
-
-// ListInterrogationChanges returns every stored change of one run, oldest
-// first.
-func (r *Repo) ListInterrogationChanges(ctx context.Context, interrogationID string) ([]repo.InterrogationChange, error) {
-	return queryRows(ctx, r.pool, "list interrogation changes", `SELECT`+changeCols+`
-FROM interrogation_requested_probes p
-WHERE p.interrogation_id = $1
-ORDER BY p.first_seen, p.change_id`, scanChange, interrogationID)
-}
-
-// ListClusterInterrogationChanges returns the changes that are live at now or
-// still in a rule, with their runs, soonest expiry first and kept ones last.
-func (r *Repo) ListClusterInterrogationChanges(ctx context.Context, limit int, now time.Time) ([]repo.InterrogationChange, error) {
-	return queryRows(ctx, r.pool, "list cluster interrogation changes", changeSelect("interrogation_requested_probes")+`
-WHERE p.in_rule OR p.state = 'kept' OR (p.state = 'approved' AND p.expires_at > $2)
-ORDER BY (p.state = 'kept'), p.expires_at, p.change_id
-LIMIT $1`, scanChangeWithRun, limit, now)
-}
-
-// InterrogationChangesSummary counts the changes live at now, in all and per
-// workload and language.
-func (r *Repo) InterrogationChangesSummary(ctx context.Context, now time.Time) (repo.InterrogationChangesSummary, error) {
-	type liveChange struct {
-		id       string
-		source   repo.InterrogationSource
-		language string
-		kept     bool
-		expires  time.Time
-	}
-	rows, err := queryRows(ctx, r.pool, "interrogation changes summary", `
-SELECT change_id, namespace, workload_kind, workload_name, language, state = 'kept', expires_at
-FROM interrogation_requested_probes
-WHERE state = 'kept' OR (state = 'approved' AND expires_at > $1)
-ORDER BY namespace, workload_name, workload_kind, language, expires_at, change_id`,
-		func(s rowScanner) (liveChange, error) {
-			var v liveChange
-			dest := append([]any{&v.id}, k8sSourceDest(&v.source)...)
-			err := s.Scan(append(dest, &v.language, &v.kept, &v.expires)...)
-			return v, err
-		}, now)
-	if err != nil {
-		return repo.InterrogationChangesSummary{}, err
-	}
-	sum := repo.InterrogationChangesSummary{BySource: []repo.InterrogationSourceChanges{}}
-	for _, c := range rows {
-		sum.Live++
-		if c.kept {
-			sum.Permanent++
-		} else {
-			sum.Temporary++
-			if sum.NextExpiryAt.IsZero() || c.expires.Before(sum.NextExpiryAt) ||
-				c.expires.Equal(sum.NextExpiryAt) && c.id < sum.NextExpiryChangeID {
-				sum.NextExpiryAt, sum.NextExpiryChangeID = c.expires, c.id
-			}
-		}
-		if n := len(sum.BySource); n == 0 || sum.BySource[n-1].Source.Workload() != c.source.Workload() || sum.BySource[n-1].Language != c.language {
-			sum.BySource = append(sum.BySource, repo.InterrogationSourceChanges{Source: c.source, Language: c.language})
-		}
-		sum.BySource[len(sum.BySource)-1].Live++
-	}
-	return sum, nil
-}
-
-// EndInterrogationChange ends an approved change that never took effect;
-// reason becomes its end reason.
-func (r *Repo) EndInterrogationChange(ctx context.Context, changeID, reason string, now time.Time) error {
-	if _, err := r.pool.Exec(ctx, `
-UPDATE interrogation_requested_probes
-SET state = 'reverted', end_reason = $2, updated_at = $3
-WHERE change_id = $1 AND state = 'approved'`, changeID, reason, now); err != nil {
-		return fmt.Errorf("end interrogation change: %w", err)
-	}
-	return nil
-}
-
-// updateChange runs update, a statement on interrogation_requested_probes that changes
-// at most one row and returns it (RETURNING *), and reads that row with its
-// run; ok=false when it changed none.
-func (r *Repo) updateChange(ctx context.Context, what, update string, a ...any) (repo.InterrogationChange, bool, error) {
-	return queryRow(ctx, r.pool, what, `WITH u AS (`+update+`)
-`+changeSelect("u"), scanChangeWithRun, a...)
-}
-
-// KeepInterrogationChange keeps a temporary change that is live at now: it
-// no longer expires. ok=false when the change is not live and temporary.
-func (r *Repo) KeepInterrogationChange(ctx context.Context, changeID, actor string, now time.Time) (repo.InterrogationChange, bool, error) {
-	return r.updateChange(ctx, "keep interrogation change", `
-UPDATE interrogation_requested_probes
-SET state = 'kept', expires_at = 'epoch', kept_by = $2, kept_at = $3, updated_at = $3
-WHERE change_id = $1 AND state = 'approved' AND expires_at > $3
-RETURNING *`, changeID, actor, now)
-}
-
-// RevertInterrogationChange ends a live change in state from: a revert of a
-// temporary one (repo.ChangeApproved) or a removal of a kept one
-// (repo.ChangeKept). reason becomes its end reason. ok=false when the change
-// is not live in state from.
-func (r *Repo) RevertInterrogationChange(ctx context.Context, changeID string, from repo.ChangeDesired, reason repo.ChangeAction, now time.Time) (repo.InterrogationChange, bool, error) {
-	return r.updateChange(ctx, "revert interrogation change", `
-UPDATE interrogation_requested_probes
-SET state = 'reverted', end_reason = $3, updated_at = $4
-WHERE change_id = $1 AND state = $2 AND (state = 'kept' OR (state = 'approved' AND expires_at > $4))
-RETURNING *`, changeID, from, reason, now)
-}
-
-// RevertAllInterrogationChanges reverts every temporary change live at now,
-// of one workload unless w is the zero value, and returns how many it
-// reverted. Kept changes are not touched.
-func (r *Repo) RevertAllInterrogationChanges(ctx context.Context, source repo.InterrogationSource, now time.Time) (int64, error) {
-	var w repo.InterrogationK8sSource
-	all := source == (repo.InterrogationSource{})
-	if !all {
-		var err error
-		if w, err = k8sWorkload(source); err != nil {
-			return 0, err
-		}
-	}
-	tag, err := r.pool.Exec(ctx, `
-UPDATE interrogation_requested_probes
-SET state = 'reverted', end_reason = 'revert', updated_at = $4
-WHERE state = 'approved' AND expires_at > $4
-	AND ($5 OR (namespace = $1 AND workload_kind = $2 AND workload_name = $3))`,
-		w.Namespace, w.Kind, w.Name, now, all)
-	if err != nil {
-		return 0, fmt.Errorf("revert all interrogation changes: %w", err)
-	}
-	return tag.RowsAffected(), nil
-}
-
-// RevertInterrogationProbes is a stop with revert: it reverts the run's
-// changes live at now.
-func (r *Repo) RevertInterrogationProbes(ctx context.Context, interrogationID string, now time.Time) error {
-	if _, err := r.pool.Exec(ctx, `
-UPDATE interrogation_requested_probes
-SET state = 'reverted', end_reason = 'stop', updated_at = $2
-WHERE interrogation_id = $1 AND state = 'approved' AND expires_at > $2`, interrogationID, now); err != nil {
-		return fmt.Errorf("revert interrogation probes: %w", err)
-	}
-	return nil
-}
-
-// RevertStoppedInterrogationProbes reverts the changes live at now of every
-// run that is closed and whose stop asked for a revert. The leader
-// runs it on every poll: it remembers nothing, so it also reverts what a
-// process that stopped after the run's closing event meant to, and a repeat
-// changes nothing.
-func (r *Repo) RevertStoppedInterrogationProbes(ctx context.Context, now time.Time) (int64, error) {
-	tag, err := r.pool.Exec(ctx, `
-UPDATE interrogation_requested_probes p
-SET state = 'reverted', end_reason = 'stop', updated_at = $1
-FROM adk.sessions r
-JOIN adk.sessions c ON c.app_name = 'interrogation.ctl' AND c.user_id = r.user_id AND c.id = r.id
-WHERE r.app_name = 'interrogation' AND r.user_id = p.interrogation_id AND r.id = p.interrogation_id
-	AND r.state->>'open' = 'false' AND c.state->'stop'->>'changes' = 'revert'
-	AND p.state = 'approved' AND p.expires_at > $1`, now)
-	if err != nil {
-		return 0, fmt.Errorf("revert stopped interrogation probes: %w", err)
-	}
-	return tag.RowsAffected(), nil
-}
-
 // ---------- retention ----------
 
 // endedRuns selects the run sessions that ended before $1, or before $2 when
@@ -608,10 +348,9 @@ const orphanControls = `SELECT c.user_id, c.id FROM adk.sessions c
 		WHERE r.app_name = 'interrogation' AND r.user_id = c.user_id AND r.id = c.id)`
 
 // pruneInterrogations deletes the ended runs (see endedRuns) with their events
-// and control sessions, and the changes that ended before cutoff and left the
-// rule. A kept change outlives its run. Events are deleted before their
-// sessions so that the cascade, which has no limit, has nothing left to
-// delete.
+// and control sessions. The leader's sweep deletes their disabled rules once
+// they are gone. Events are deleted before their sessions so that the
+// cascade, which has no limit, has nothing left to delete.
 func (r *Repo) pruneInterrogations(ctx context.Context, cutoff, unstartedCutoff time.Time, deleted map[string]int64) error {
 	steps := []struct {
 		key, table, where string
@@ -625,8 +364,6 @@ func (r *Repo) pruneInterrogations(ctx context.Context, cutoff, unstartedCutoff 
 			`app_name = 'interrogation.ctl' AND (user_id, session_id) IN (` + orphanControls + `)`, []any{unstartedCutoff}},
 		{"interrogation_control_sessions", "adk.sessions",
 			`app_name = 'interrogation.ctl' AND (user_id, id) IN (` + orphanControls + `)`, []any{unstartedCutoff}},
-		{"interrogation_changes", "interrogation_requested_probes",
-			`state <> 'kept' AND NOT in_rule AND NOT being_placed AND greatest(updated_at, expires_at) < $1`, []any{cutoff}},
 	}
 	for _, s := range steps {
 		n, err := r.deleteInChunks(ctx, s.table, s.where, s.args...)

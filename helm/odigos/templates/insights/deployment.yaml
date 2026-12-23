@@ -89,8 +89,6 @@ spec:
                   name: {{ include "odigos.litellmMasterKeySecretName" . }}
                   key: {{ include "odigos.litellmMasterKeySecretKey" . }}
             {{- end }}
-            - name: INTERROGATION_MAX_PROBES_PER_WORKLOAD
-              value: {{ .Values.insights.interrogation.maxProbesPerWorkload | default 20 | quote }}
             {{- end }}
           livenessProbe:
             httpGet:

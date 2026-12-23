@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,24 +17,28 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/adk/v2/session"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
+	"github.com/odigos-io/odigos/k8sutils/pkg/env"
+	"github.com/odigos-io/odigos/k8sutils/pkg/workload"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apimap"
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
 	"github.com/odigos-io/odigos/insights/internal/interrogation"
 	"github.com/odigos-io/odigos/insights/internal/interrogation/blocks"
-	"github.com/odigos-io/odigos/insights/internal/interrogation/loop"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/rules"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
 // Limits and defaults of interrogations; GET /interrogations/options serves
 // them to the start form.
 const (
-	interrogationMaxOpen          = interrogation.MaxOpen
-	interrogationMaxPerDay        = interrogation.MaxPerDay
 	interrogationMaxRounds        = 5
 	interrogationMaxTransactions  = 20
-	interrogationDefaultProbes    = 5
-	interrogationMaxProbes        = 20
+	interrogationDefaultChanges   = 20
+	interrogationMaxChanges       = 50
 	interrogationDefaultTimeLimit = 3600
 	interrogationMinTimeLimit     = 300
 	interrogationMaxTimeLimit     = 14400
@@ -47,12 +50,11 @@ const (
 	interrogationMaxActor         = 200
 	// interrogationQueueTimeout is how long a run may wait for a leader to
 	// pick it up before the next start on its workload takes the workload.
-	interrogationQueueTimeout       = 5 * time.Minute
-	defaultInterrogationLimit       = 50
-	maxInterrogationLimit           = 200
-	defaultInterrogationReadLimit   = 200
-	maxInterrogationReadLimit       = 1000
-	interrogationCapacityRetryAfter = "30"
+	interrogationQueueTimeout     = 5 * time.Minute
+	defaultInterrogationLimit     = 50
+	maxInterrogationLimit         = 200
+	defaultInterrogationReadLimit = 200
+	maxInterrogationReadLimit     = 1000
 	// maxInterrogationBody is far above the largest valid request: a 2000
 	// character question, 20 transaction ids and an actor.
 	maxInterrogationBody = 64 << 10
@@ -61,14 +63,12 @@ const (
 // Values of details.reason in an interrogation error.
 const (
 	reasonSourceBusy      = "source_busy"
-	reasonAtCapacity      = "at_capacity"
 	reasonNotEnabled      = "not_enabled"
 	reasonNotReady        = "not_ready"
 	reasonNoEvidence      = "no_evidence"
 	reasonInvalidArgument = "invalid_argument"
 	reasonNotRunning      = "not_running"
-
-	reasonInvalidChangeState = "invalid_change_state"
+	reasonRunOpen         = "run_open"
 )
 
 var interrogationScopeBy = []repo.InterrogationScopeBy{repo.InterrogationScopeBySlowest, repo.InterrogationScopeByCallGraph}
@@ -98,15 +98,19 @@ type InterrogationsConfig struct {
 	// Enabled follows the interrogation feature: interrogations use its model
 	// gateway and its rules.
 	Enabled bool
-	// MaxProbesPerWorkload is the loop's per-workload probe cap; zero means
-	// the loop's default.
-	MaxProbesPerWorkload int
 	// ModelConfigured is whether interrogation has a model. Without one a run
 	// must name a case.
 	ModelConfigured bool
 	// Sessions is the store of runs. Until it is set, the writes of a run
 	// answer 503 not_ready.
 	Sessions InterrogationSessions
+	// Rules reads the InstrumentationRules the runs made: a cache of those
+	// labeled with a run. Without it a run's changes are what its state
+	// recorded, and the reads across runs answer 503 not_ready.
+	Rules client.Reader
+	// RuleWriter enables and disables the runs' rules on the API server.
+	// Without it those writes answer 503 not_ready.
+	RuleWriter client.Client
 
 	now func() time.Time
 }
@@ -114,9 +118,6 @@ type InterrogationsConfig struct {
 // SetInterrogations serves the interrogation endpoints. Until it is called
 // they answer 503 not_ready; with Enabled false, 503 not_enabled.
 func (a *API) SetInterrogations(cfg InterrogationsConfig) {
-	if cfg.MaxProbesPerWorkload < 1 {
-		cfg.MaxProbesPerWorkload = loop.DefaultMaxProbesPerWorkload
-	}
 	if cfg.now == nil {
 		cfg.now = time.Now
 	}
@@ -138,6 +139,7 @@ func (e *interrogationError) Unwrap() error { return e.err }
 var (
 	errInterrogationNotFound       = errors.New("interrogation not found")
 	errInterrogationChangeNotFound = errors.New("interrogation change not found")
+	errRulesNotReady               = errors.New("the interrogations' instrumentation rules cannot be read")
 
 	errInterrogationsNotEnabled = &interrogationError{
 		status:  http.StatusServiceUnavailable,
@@ -211,9 +213,6 @@ func writeInterrogationError(c *gin.Context, err error) {
 	}
 	details := map[string]any{"reason": ie.reason}
 	maps.Copy(details, ie.details)
-	if ie.reason == reasonAtCapacity {
-		c.Header("Retry-After", interrogationCapacityRetryAfter)
-	}
 	c.JSON(ie.status, apitypes.ErrorResponse{Error: apitypes.ErrorBody{
 		Code:    errorCode(ie.status),
 		Message: ie.Error(),
@@ -267,8 +266,12 @@ func (a *API) InterrogationOptions() apitypes.InterrogationOptions {
 			Value: string(rule), DefaultWithCase: rule == defaultScopeBy(true), DefaultWithQuestion: rule == defaultScopeBy(false),
 		}
 	}
-	out.Changes.CustomInstrumentation.MaxProbes = apitypes.InterrogationBudgetOption{
-		Supported: true, Default: intp(interrogationDefaultProbes), Min: intp(1), Max: intp(interrogationMaxProbes), Choices: []int{},
+	out.Changes.Kinds = make([]apitypes.InterrogationChangeKind, len(rules.Kinds))
+	for i, k := range rules.Kinds {
+		out.Changes.Kinds[i] = string(k)
+	}
+	out.Budget.MaxChanges = apitypes.InterrogationBudgetOption{
+		Supported: true, Default: intp(interrogationDefaultChanges), Min: intp(1), Max: intp(interrogationMaxChanges), Choices: []int{},
 	}
 	out.Budget.TimeLimitSeconds = apitypes.InterrogationBudgetOption{
 		Supported: true, Default: intp(interrogationDefaultTimeLimit),
@@ -277,7 +280,6 @@ func (a *API) InterrogationOptions() apitypes.InterrogationOptions {
 	out.MaxRounds = interrogationMaxRounds
 	out.Extend.DefaultSeconds = interrogationDefaultExtend
 	out.Extend.MaxTotalSeconds = interrogationMaxTotalTime
-	out.MaxOpen = interrogationMaxOpen
 	out.MaxTransactionIds = interrogationMaxTransactions
 	return out
 }
@@ -292,12 +294,36 @@ func (a *API) ListInterrogations(ctx context.Context, before string, limit int) 
 	if before != "" && checkInterrogationID(before) != nil {
 		return apitypes.InterrogationList{}, fmt.Errorf("%w: before must be an interrogation id", errBadRequest)
 	}
-	now := cfg.now()
-	runs, err := a.Repo.ListInterrogations(ctx, before, clampTo(limit, defaultInterrogationLimit, maxInterrogationLimit), now)
+	runs, err := a.Repo.ListInterrogations(ctx, before, clampTo(limit, defaultInterrogationLimit, maxInterrogationLimit))
 	if err != nil {
 		return apitypes.InterrogationList{}, err
 	}
-	return apimap.InterrogationList(runs, now)
+	var byRun map[string][]odigosv1.InstrumentationRule
+	if cfg.Rules != nil {
+		all, err := rules.ListAll(ctx, cfg.Rules)
+		if err != nil {
+			return apitypes.InterrogationList{}, err
+		}
+		byRun = map[string][]odigosv1.InstrumentationRule{}
+		for i := range all {
+			id := rules.RunID(&all[i])
+			byRun[id] = append(byRun[id], all[i])
+		}
+	}
+	return apimap.InterrogationList(runs, byRun, cfg.now())
+}
+
+// runRules reads the rules of one run; nil, unlike an empty list, when there
+// is no reader.
+func runRules(ctx context.Context, cfg *InterrogationsConfig, id string) ([]odigosv1.InstrumentationRule, error) {
+	if cfg.Rules == nil {
+		return nil, nil
+	}
+	rs, err := rules.List(ctx, cfg.Rules, id)
+	if rs == nil && err == nil {
+		rs = []odigosv1.InstrumentationRule{}
+	}
+	return rs, err
 }
 
 // GetInterrogation returns one run with its rounds, answer and changes.
@@ -322,25 +348,24 @@ func checkInterrogationID(id string) error {
 }
 
 func (a *API) readInterrogation(ctx context.Context, cfg *InterrogationsConfig, id string) (apitypes.Interrogation, error) {
-	now := cfg.now()
-	in, err := a.loadInterrogation(ctx, id, now)
+	in, err := a.loadInterrogation(ctx, id)
 	if err != nil {
 		return apitypes.Interrogation{}, err
 	}
-	return a.interrogationDetail(ctx, in, now)
+	return a.interrogationDetail(ctx, cfg, in)
 }
 
 // interrogationDetail maps a run for the detail read, with its changes.
-func (a *API) interrogationDetail(ctx context.Context, in repo.Interrogation, now time.Time) (apitypes.Interrogation, error) {
-	changes, err := a.Repo.ListInterrogationChanges(ctx, in.ID)
+func (a *API) interrogationDetail(ctx context.Context, cfg *InterrogationsConfig, in repo.Interrogation) (apitypes.Interrogation, error) {
+	rs, err := runRules(ctx, cfg, in.ID)
 	if err != nil {
 		return apitypes.Interrogation{}, err
 	}
-	return apimap.FromInterrogation(in, changes, true, now)
+	return apimap.FromInterrogation(in, rs, true, cfg.now())
 }
 
-func (a *API) loadInterrogation(ctx context.Context, id string, now time.Time) (repo.Interrogation, error) {
-	in, ok, err := a.Repo.GetInterrogation(ctx, id, now)
+func (a *API) loadInterrogation(ctx context.Context, id string) (repo.Interrogation, error) {
+	in, ok, err := a.Repo.GetInterrogation(ctx, id)
 	if err != nil {
 		return repo.Interrogation{}, err
 	}
@@ -377,22 +402,12 @@ func (a *API) StartInterrogation(ctx context.Context, body apitypes.Interrogatio
 // createInterrogation stores the run. A workload held by a run that has
 // waited longer than interrogationQueueTimeout for a leader is taken from
 // it: that run is closed as interrupted and the start is tried once more.
-// Taking it leaves the open count as it is, so this holds at capacity too,
-// and is how such runs end when there is no leader.
+// This is how such runs end when there is no leader.
 func (a *API) createInterrogation(ctx context.Context, cfg *InterrogationsConfig, id string, req repo.InterrogationRequest) error {
 	workload := req.Source.Workload()
 	for retried := false; ; retried = true {
 		err := cfg.Sessions.Start(ctx, id, req)
-		if errors.Is(err, interrogation.ErrDailyLimit) {
-			return &interrogationError{
-				status:  http.StatusServiceUnavailable,
-				reason:  reasonAtCapacity,
-				details: map[string]any{"max_per_day": interrogationMaxPerDay},
-				err:     fmt.Errorf("too many recent interrogations (at most %d a day); try again later", interrogationMaxPerDay),
-			}
-		}
-		full := errors.Is(err, interrogation.ErrAtCapacity)
-		if !full && !errors.Is(err, interrogation.ErrSourceBusy) {
+		if !errors.Is(err, interrogation.ErrSourceBusy) {
 			return err
 		}
 		holder, ok, stale, err := a.workloadHolder(ctx, cfg, workload)
@@ -400,13 +415,6 @@ func (a *API) createInterrogation(ctx context.Context, cfg *InterrogationsConfig
 			return err
 		}
 		switch {
-		case full && (!stale || retried):
-			return &interrogationError{
-				status:  http.StatusServiceUnavailable,
-				reason:  reasonAtCapacity,
-				details: map[string]any{"open": interrogationMaxOpen, "max_open": interrogationMaxOpen},
-				err:     fmt.Errorf("%d interrogations are already open; try again when one ends", interrogationMaxOpen),
-			}
 		case ok && (!stale || retried):
 			return &interrogationError{
 				status:  http.StatusConflict,
@@ -474,14 +482,9 @@ func interrogationRequest(body apitypes.InterrogationStart) (repo.InterrogationR
 			return repo.InterrogationRequest{}, invalidValue("transaction_ids", strconv.FormatInt(id, 10), "transaction %d is named more than once", id)
 		}
 	}
-	var changes repo.InterrogationChanges
-	if p := body.Changes.CustomInstrumentation; p != nil {
-		maxProbes := cmp.Or(p.MaxProbes, interrogationDefaultProbes)
-		if maxProbes < 1 || maxProbes > interrogationMaxProbes {
-			return repo.InterrogationRequest{}, invalidArgument("changes.custom_instrumentation.max_probes",
-				"changes.custom_instrumentation.max_probes must be between 1 and %d", interrogationMaxProbes)
-		}
-		changes.CustomInstrumentation = &repo.InterrogationProbeChanges{MaxProbes: maxProbes}
+	maxChanges := cmp.Or(body.Budget.MaxChanges, interrogationDefaultChanges)
+	if maxChanges < 1 || maxChanges > interrogationMaxChanges {
+		return repo.InterrogationRequest{}, invalidArgument("budget.max_changes", "budget.max_changes must be between 1 and %d", interrogationMaxChanges)
 	}
 	timeLimit := cmp.Or(body.Budget.TimeLimitSeconds, interrogationDefaultTimeLimit)
 	if timeLimit < interrogationMinTimeLimit || timeLimit > interrogationMaxTimeLimit {
@@ -498,8 +501,8 @@ func interrogationRequest(body apitypes.InterrogationStart) (repo.InterrogationR
 		Question:       body.Question,
 		TransactionIDs: body.TransactionIds,
 		ScopeBy:        scopeBy,
-		Changes:        changes,
-		Budget:         repo.InterrogationBudget{TimeLimitSeconds: timeLimit, MaxRounds: interrogationMaxRounds},
+		Changes:        interrogationChanges(body.Changes),
+		Budget:         repo.InterrogationBudget{TimeLimitSeconds: timeLimit, MaxRounds: interrogationMaxRounds, MaxChanges: maxChanges},
 		Trigger:        repo.InterrogationTrigger{Kind: repo.InterrogationTriggerManual, Actor: body.Actor},
 	}
 	// Stored as [] rather than null: the request is read back as it is.
@@ -507,6 +510,24 @@ func interrogationRequest(body apitypes.InterrogationStart) (repo.InterrogationR
 		req.TransactionIDs = []int64{}
 	}
 	return req, nil
+}
+
+// interrogationChanges are the kinds a start request allows.
+func interrogationChanges(c apitypes.InterrogationChanges) repo.InterrogationChanges {
+	allowed := func(k *apitypes.InterrogationChangeAllowed) *repo.InterrogationChangeKind {
+		if k == nil {
+			return nil
+		}
+		return &repo.InterrogationChangeKind{}
+	}
+	return repo.InterrogationChanges{
+		CustomInstrumentation: allowed(c.CustomInstrumentation),
+		KernelSpans:           allowed(c.KernelSpans),
+		PayloadCollection:     allowed(c.PayloadCollection),
+		HeadersCollection:     allowed(c.HeadersCollection),
+		CodeAttributes:        allowed(c.CodeAttributes),
+		TraceVerbosity:        allowed(c.TraceVerbosity),
+	}
 }
 
 // interrogationSource validates a run's source: a k8s workload, the only
@@ -576,8 +597,7 @@ func (a *API) checkInterrogationEvidence(ctx context.Context, req repo.Interroga
 
 // StopInterrogation stops a run. A queued run is closed here, as stopped; a
 // running one has the stop recorded for the leader, which ends it within
-// seconds (202); a run that has ended keeps how it ended, and a revert still
-// reverts its live changes (200).
+// seconds (202); a run that has ended keeps how it ended (200).
 func (a *API) StopInterrogation(ctx context.Context, id string, body apitypes.InterrogationStop) (apitypes.Interrogation, int, error) {
 	cfg, err := a.interrogationWriterOrErr()
 	if err != nil {
@@ -586,15 +606,15 @@ func (a *API) StopInterrogation(ctx context.Context, id string, body apitypes.In
 	if err := checkInterrogationID(id); err != nil {
 		return apitypes.Interrogation{}, 0, err
 	}
-	changes := cmp.Or(string(body.Changes), interrogation.ChangesKeep)
-	if changes != interrogation.ChangesKeep && changes != interrogation.ChangesRevert {
-		return apitypes.Interrogation{}, 0, invalidArgument("changes", "changes must be %q or %q", interrogation.ChangesKeep, interrogation.ChangesRevert)
+	changes := cmp.Or(string(body.Changes), interrogation.ChangesDisable)
+	if changes != interrogation.ChangesKeep && changes != interrogation.ChangesDisable {
+		return apitypes.Interrogation{}, 0, invalidArgument("changes", "changes must be %q or %q", interrogation.ChangesKeep, interrogation.ChangesDisable)
 	}
 	if err := checkActor(body.Actor); err != nil {
 		return apitypes.Interrogation{}, 0, err
 	}
 	now := cfg.now()
-	in, err := a.loadInterrogation(ctx, id, now)
+	in, err := a.loadInterrogation(ctx, id)
 	if err != nil {
 		return apitypes.Interrogation{}, 0, err
 	}
@@ -610,7 +630,7 @@ func (a *API) StopInterrogation(ctx context.Context, id string, body apitypes.In
 			out, err := a.readInterrogation(ctx, cfg, id)
 			return out, http.StatusOK, err
 		}
-		if in, err = a.loadInterrogation(ctx, id, now); err != nil {
+		if in, err = a.loadInterrogation(ctx, id); err != nil {
 			return apitypes.Interrogation{}, 0, err
 		}
 	}
@@ -627,7 +647,7 @@ func (a *API) StopInterrogation(ctx context.Context, id string, body apitypes.In
 			}
 			// A stop that kept losing to other writes has done its job when a
 			// stop is recorded or the run has ended anyway.
-			in, rerr := a.loadInterrogation(ctx, id, now)
+			in, rerr := a.loadInterrogation(ctx, id)
 			if rerr != nil {
 				return apitypes.Interrogation{}, 0, rerr
 			}
@@ -637,7 +657,7 @@ func (a *API) StopInterrogation(ctx context.Context, id string, body apitypes.In
 		}
 	}
 
-	in, err = a.loadInterrogation(ctx, id, cfg.now())
+	in, err = a.loadInterrogation(ctx, id)
 	if err != nil {
 		return apitypes.Interrogation{}, 0, err
 	}
@@ -646,23 +666,16 @@ func (a *API) StopInterrogation(ctx context.Context, id string, body apitypes.In
 		// nothing acts on the stop yet.
 		return apitypes.Interrogation{}, 0, notReady(fmt.Errorf("interrogation %s is still queued", id))
 	}
+	status := http.StatusOK
 	if in.Open {
-		// The run reverts its changes itself when it ends: it could still
-		// request one after a revert made here.
-		out, err := a.interrogationDetail(ctx, in, cfg.now())
-		return out, http.StatusAccepted, err
+		// The run settles its rules itself when it ends.
+		status = http.StatusAccepted
 	}
-	if changes == interrogation.ChangesRevert || in.Control.Stop != nil && in.Control.Stop.Changes == interrogation.ChangesRevert {
-		if err := a.Repo.RevertInterrogationProbes(ctx, id, cfg.now()); err != nil {
-			return apitypes.Interrogation{}, 0, err
-		}
-	}
-	out, err := a.readInterrogation(ctx, cfg, id)
-	return out, http.StatusOK, err
+	out, err := a.interrogationDetail(ctx, cfg, in)
+	return out, status, err
 }
 
-// ExtendInterrogation moves an open run's deadline later, with the expiry of
-// its live changes.
+// ExtendInterrogation moves an open run's deadline later.
 func (a *API) ExtendInterrogation(ctx context.Context, id string, body apitypes.InterrogationExtend) (apitypes.Interrogation, error) {
 	cfg, err := a.interrogationWriterOrErr()
 	if err != nil {
@@ -686,7 +699,7 @@ func (a *API) ExtendInterrogation(ctx context.Context, id string, body apitypes.
 	case errors.Is(err, interrogation.ErrOverTotal):
 		return apitypes.Interrogation{}, invalidArgument("seconds", "the time limit with every extension cannot pass %ds", interrogationMaxTotalTime)
 	case writeRefused(err):
-		in, rerr := a.loadInterrogation(ctx, id, cfg.now())
+		in, rerr := a.loadInterrogation(ctx, id)
 		if rerr != nil {
 			return apitypes.Interrogation{}, rerr
 		}
@@ -737,24 +750,25 @@ func (a *API) InterrogationSummary(ctx context.Context) (apitypes.InterrogationS
 	if err != nil {
 		return apitypes.InterrogationSummary{}, err
 	}
-	changes, err := a.Repo.InterrogationChangesSummary(ctx, cfg.now())
-	if err != nil {
-		return apitypes.InterrogationSummary{}, err
+	var all []odigosv1.InstrumentationRule
+	if cfg.Rules != nil {
+		if all, err = rules.ListAll(ctx, cfg.Rules); err != nil {
+			return apitypes.InterrogationSummary{}, err
+		}
 	}
-	return apimap.FromInterrogationSummary(s, changes, cfg.MaxProbesPerWorkload), nil
+	return apimap.FromInterrogationSummary(s, apimap.FromInterrogationChangesSummary(all)), nil
 }
 
 // InterrogationSources lists the workloads that can be interrogated.
 func (a *API) InterrogationSources(ctx context.Context, limit int) (apitypes.InterrogationSourceList, error) {
-	cfg, err := a.interrogationsOrErr()
+	if _, err := a.interrogationsOrErr(); err != nil {
+		return apitypes.InterrogationSourceList{}, err
+	}
+	sources, err := a.Repo.ListInterrogationSources(ctx, clampTo(limit, defaultInterrogationReadLimit, maxInterrogationReadLimit))
 	if err != nil {
 		return apitypes.InterrogationSourceList{}, err
 	}
-	sources, err := a.Repo.ListInterrogationSources(ctx, clampTo(limit, defaultInterrogationReadLimit, maxInterrogationReadLimit), cfg.now())
-	if err != nil {
-		return apitypes.InterrogationSourceList{}, err
-	}
-	return apimap.InterrogationSourceList(sources, cfg.MaxProbesPerWorkload), nil
+	return apimap.InterrogationSourceList(sources), nil
 }
 
 // InterrogationSourceTransactions lists a workload's transactions with a call
@@ -782,8 +796,8 @@ func (a *API) InterrogationSourceTransactions(ctx context.Context, params apityp
 
 // ---------- changes ----------
 
-// InterrogationRunChanges returns every change of one run, the proposals it
-// denied included.
+// InterrogationRunChanges returns every change of one run, the ones it
+// refused included.
 func (a *API) InterrogationRunChanges(ctx context.Context, id string) (apitypes.InterrogationChangeList, error) {
 	cfg, err := a.interrogationsOrErr()
 	if err != nil {
@@ -792,154 +806,214 @@ func (a *API) InterrogationRunChanges(ctx context.Context, id string) (apitypes.
 	if err := checkInterrogationID(id); err != nil {
 		return apitypes.InterrogationChangeList{}, err
 	}
-	now := cfg.now()
-	in, err := a.loadInterrogation(ctx, id, now)
+	in, err := a.loadInterrogation(ctx, id)
 	if err != nil {
 		return apitypes.InterrogationChangeList{}, err
 	}
-	changes, err := a.Repo.ListInterrogationChanges(ctx, id)
+	rs, err := runRules(ctx, cfg, id)
 	if err != nil {
 		return apitypes.InterrogationChangeList{}, err
 	}
-	return apimap.InterrogationRunChanges(in, changes, now)
+	return apimap.InterrogationRunChanges(in, rs)
 }
 
-// ListInterrogationChanges returns the changes in the cluster now.
+// clusterRules reads the rules of every run. These reads answer from the
+// cluster alone, so without a reader they are not ready.
+func clusterRules(ctx context.Context, cfg *InterrogationsConfig) ([]odigosv1.InstrumentationRule, error) {
+	if cfg.Rules == nil {
+		return nil, notReady(errRulesNotReady)
+	}
+	return rules.ListAll(ctx, cfg.Rules)
+}
+
+// ListInterrogationChanges returns the rules every run made that are in the
+// cluster now, each with its run while the server still has it.
 func (a *API) ListInterrogationChanges(ctx context.Context, limit int) (apitypes.InterrogationChangeList, error) {
 	cfg, err := a.interrogationsOrErr()
 	if err != nil {
 		return apitypes.InterrogationChangeList{}, err
 	}
-	now := cfg.now()
-	changes, err := a.Repo.ListClusterInterrogationChanges(ctx, clampTo(limit, defaultInterrogationReadLimit, maxInterrogationReadLimit), now)
+	all, err := clusterRules(ctx, cfg)
 	if err != nil {
 		return apitypes.InterrogationChangeList{}, err
 	}
-	return apimap.InterrogationChangeList(changes, now), nil
+	runs := map[string]repo.Interrogation{}
+	read := map[string]bool{}
+	for i := range all {
+		id := rules.RunID(&all[i])
+		if read[id] || checkInterrogationID(id) != nil {
+			continue
+		}
+		read[id] = true
+		// A run that cannot be read does not fail the page: its rules are
+		// listed from the cluster alone.
+		in, ok, err := a.Repo.GetInterrogation(ctx, id)
+		if err == nil && ok {
+			runs[id] = in
+		}
+	}
+	// The newest are kept: the list is sorted by when each change was made,
+	// which the run's state records.
+	list := apimap.ClusterChangeList(all, runs)
+	list.Items = list.Items[max(len(list.Items)-clampTo(limit, defaultInterrogationReadLimit, maxInterrogationReadLimit), 0):]
+	list.Count = len(list.Items)
+	return list, nil
 }
 
-// InterrogationChangesSummary returns the totals of the live changes.
+// InterrogationChangesSummary returns the totals of the rules in the cluster.
 func (a *API) InterrogationChangesSummary(ctx context.Context) (apitypes.InterrogationChangesSummary, error) {
 	cfg, err := a.interrogationsOrErr()
 	if err != nil {
 		return apitypes.InterrogationChangesSummary{}, err
 	}
-	s, err := a.Repo.InterrogationChangesSummary(ctx, cfg.now())
+	all, err := clusterRules(ctx, cfg)
 	if err != nil {
 		return apitypes.InterrogationChangesSummary{}, err
 	}
-	return apimap.FromInterrogationChangesSummary(s, cfg.MaxProbesPerWorkload), nil
+	return apimap.FromInterrogationChangesSummary(all), nil
 }
 
-// GetInterrogationChange returns one stored change. A denied proposal is not
-// one.
-func (a *API) GetInterrogationChange(ctx context.Context, changeID string) (apitypes.InterrogationChangeDetail, error) {
+// SetInterrogationChangeEnabled enables or disables a rule of an ended run
+// for a person. The run owns its rules while it is open: 409 run_open. A
+// rule outlives its run when it was kept, so one whose run retention deleted
+// can be enabled or disabled too.
+func (a *API) SetInterrogationChangeEnabled(ctx context.Context, id, ruleName string, enabled bool, actor string) (apitypes.InterrogationChange, error) {
 	cfg, err := a.interrogationsOrErr()
 	if err != nil {
-		return apitypes.InterrogationChangeDetail{}, err
+		return apitypes.InterrogationChange{}, err
 	}
-	c, err := a.loadInterrogationChange(ctx, changeID)
-	if err != nil {
-		return apitypes.InterrogationChangeDetail{}, err
+	if cfg.RuleWriter == nil {
+		return apitypes.InterrogationChange{}, notReady(errRulesNotReady)
 	}
-	return apimap.FromInterrogationChange(c, cfg.now()), nil
-}
-
-// changeIDPattern is the form of every change id (loop.ChangeID).
-var changeIDPattern = regexp.MustCompile(`^chg_[0-9a-f]{20}$`)
-
-func (a *API) loadInterrogationChange(ctx context.Context, changeID string) (repo.InterrogationChange, error) {
-	if !changeIDPattern.MatchString(changeID) {
-		return repo.InterrogationChange{}, errInterrogationChangeNotFound
-	}
-	c, ok, err := a.Repo.GetInterrogationChange(ctx, changeID)
-	if err != nil {
-		return repo.InterrogationChange{}, err
-	}
-	if !ok {
-		return repo.InterrogationChange{}, errInterrogationChangeNotFound
-	}
-	return c, nil
-}
-
-// ActOnInterrogationChange keeps, reverts or removes a change (action is
-// repo.ChangeKeep, ChangeRevert or ChangeRemove) and returns it with the
-// action's success status. Each is one conditional write of the change's
-// row, which any replica may make whether or not its run is still open: the
-// reconciler applies it, and a run still open reads it on its next round.
-// Repeating an action that took effect succeeds; an action the change's
-// state does not allow answers 409.
-func (a *API) ActOnInterrogationChange(ctx context.Context, changeID string, action repo.ChangeAction, actor string) (apitypes.InterrogationChangeDetail, int, error) {
-	cfg, err := a.interrogationsOrErr()
-	if err != nil {
-		return apitypes.InterrogationChangeDetail{}, 0, err
+	if err := checkInterrogationID(id); err != nil {
+		return apitypes.InterrogationChange{}, err
 	}
 	if err := checkActor(actor); err != nil {
-		return apitypes.InterrogationChangeDetail{}, 0, err
+		return apitypes.InterrogationChange{}, err
 	}
-	now := cfg.now()
-	c, err := a.loadInterrogationChange(ctx, changeID)
+	in, runFound, err := a.Repo.GetInterrogation(ctx, id)
 	if err != nil {
-		return apitypes.InterrogationChangeDetail{}, 0, err
+		return apitypes.InterrogationChange{}, err
 	}
-	if slices.Contains(c.Actions(now), action) {
-		var wrote bool
-		switch action {
-		case repo.ChangeKeep:
-			c, wrote, err = a.Repo.KeepInterrogationChange(ctx, changeID, actor, now)
-		case repo.ChangeRevert:
-			c, wrote, err = a.Repo.RevertInterrogationChange(ctx, changeID, repo.ChangeApproved, repo.ChangeRevert, now)
-		case repo.ChangeRemove:
-			c, wrote, err = a.Repo.RevertInterrogationChange(ctx, changeID, repo.ChangeKept, repo.ChangeRemove, now)
-		}
-		if err != nil {
-			return apitypes.InterrogationChangeDetail{}, 0, err
-		}
-		// Another write got there first: answer from the row as it is now.
-		if !wrote {
-			if c, err = a.loadInterrogationChange(ctx, changeID); err != nil {
-				return apitypes.InterrogationChangeDetail{}, 0, err
-			}
+	if _, err := runRule(ctx, cfg.RuleWriter, id, ruleName); err != nil {
+		return apitypes.InterrogationChange{}, err
+	}
+	if in.Open {
+		return apitypes.InterrogationChange{}, &interrogationError{
+			status: http.StatusConflict,
+			reason: reasonRunOpen,
+			err:    fmt.Errorf("interrogation %s is still open; its rules can be enabled or disabled once it ends", id),
 		}
 	}
-	status := http.StatusAccepted
-	done := c.Desired == repo.ChangeReverted && c.EndReason == string(action)
-	if action == repo.ChangeKeep {
-		status, done = http.StatusOK, c.Desired == repo.ChangeKept
+	// The sweep settles the rules of a gone run as disabled.
+	settle := rules.Disable
+	if runFound {
+		settle = in.ChangesOnEnd()
 	}
-	if !done {
-		state := c.State(now)
-		return apitypes.InterrogationChangeDetail{}, 0, &interrogationError{
-			status:  http.StatusConflict,
-			reason:  reasonInvalidChangeState,
-			details: map[string]any{"state": state},
-			err:     fmt.Errorf("change %s is %s; %s does not apply", changeID, state, action),
-		}
+	found, err := rules.SetEnabled(ctx, cfg.RuleWriter, ruleName, enabled, settle, actor, cfg.now())
+	if err != nil {
+		return apitypes.InterrogationChange{}, err
 	}
-	return apimap.FromInterrogationChange(c, now), status, nil
+	if !found {
+		return apitypes.InterrogationChange{}, errInterrogationChangeNotFound
+	}
+	r, err := runRule(ctx, cfg.RuleWriter, id, ruleName)
+	if err != nil {
+		return apitypes.InterrogationChange{}, err
+	}
+	if !runFound {
+		return apimap.RunlessRuleChange(r), nil
+	}
+	return apimap.RuleChange(in, r)
 }
 
-// RevertAllInterrogationChanges reverts every live temporary change, of one
-// source when it is given.
-func (a *API) RevertAllInterrogationChanges(ctx context.Context, body apitypes.InterrogationChangesRevertAll) (apitypes.InterrogationChangesReverted, error) {
+// runRule reads the rule name of the run id from the API server. A rule
+// that is not labeled with the run is not found.
+func runRule(ctx context.Context, c client.Reader, id, name string) (*odigosv1.InstrumentationRule, error) {
+	var r odigosv1.InstrumentationRule
+	err := c.Get(ctx, client.ObjectKey{Namespace: env.GetCurrentNamespace(), Name: name}, &r)
+	switch {
+	case apierrors.IsNotFound(err), err == nil && rules.RunID(&r) != id:
+		return nil, errInterrogationChangeNotFound
+	case err != nil:
+		return nil, err
+	}
+	return &r, nil
+}
+
+// DisableAllInterrogationChanges disables every enabled rule of the runs
+// that have ended or are gone, of one source when it is given. The rules of
+// an open run are left to it.
+func (a *API) DisableAllInterrogationChanges(ctx context.Context, body apitypes.InterrogationChangesDisableAll) (apitypes.InterrogationChangesDisabled, error) {
 	cfg, err := a.interrogationsOrErr()
 	if err != nil {
-		return apitypes.InterrogationChangesReverted{}, err
+		return apitypes.InterrogationChangesDisabled{}, err
+	}
+	if cfg.RuleWriter == nil {
+		return apitypes.InterrogationChangesDisabled{}, notReady(errRulesNotReady)
 	}
 	var src repo.InterrogationSource
 	if body.Source != (apitypes.InterrogationSource{}) {
 		if src, err = interrogationSource(body.Source); err != nil {
-			return apitypes.InterrogationChangesReverted{}, err
+			return apitypes.InterrogationChangesDisabled{}, err
 		}
 	}
 	if err := checkActor(body.Actor); err != nil {
-		return apitypes.InterrogationChangesReverted{}, err
+		return apitypes.InterrogationChangesDisabled{}, err
 	}
-	n, err := a.Repo.RevertAllInterrogationChanges(ctx, src, cfg.now())
+	all, err := rules.ListAll(ctx, cfg.RuleWriter)
 	if err != nil {
-		return apitypes.InterrogationChangesReverted{}, err
+		return apitypes.InterrogationChangesDisabled{}, err
 	}
-	return apitypes.InterrogationChangesReverted{Count: int(n)}, nil
+	now := cfg.now()
+	n := 0
+	// settle is how each run settles its rules when it ends, by id; empty
+	// while it is open.
+	settle := map[string]string{}
+	for i := range all {
+		r := &all[i]
+		if r.Spec.Disabled || !onSource(r, src) {
+			continue
+		}
+		id := rules.RunID(r)
+		how, read := settle[id]
+		if !read {
+			how = rules.Disable
+			if checkInterrogationID(id) == nil {
+				in, found, err := a.Repo.GetInterrogation(ctx, id)
+				switch {
+				case err != nil:
+					return apitypes.InterrogationChangesDisabled{}, err
+				case found && in.Open:
+					how = ""
+				case found:
+					how = in.ChangesOnEnd()
+				}
+			}
+			settle[id] = how
+		}
+		if how == "" {
+			continue
+		}
+		found, err := rules.SetEnabled(ctx, cfg.RuleWriter, r.Name, false, how, body.Actor, now)
+		if err != nil {
+			return apitypes.InterrogationChangesDisabled{}, err
+		}
+		if found {
+			n++
+		}
+	}
+	return apitypes.InterrogationChangesDisabled{Count: n}, nil
+}
+
+// onSource is whether r is scoped to src; every rule is when src is zero.
+func onSource(r *odigosv1.InstrumentationRule, src repo.InterrogationSource) bool {
+	if src.K8s == nil {
+		return true
+	}
+	w, ok := rules.Workload(r)
+	return ok && w.Namespace == src.K8s.Namespace && w.Name == src.K8s.Name &&
+		w.Kind == workload.WorkloadKindFromString(src.K8s.Kind)
 }
 
 func clampTo(limit, def, maxLimit int) int {
@@ -1133,21 +1207,12 @@ func (a *API) getInterrogationChangesSummary(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-func (a *API) revertAllInterrogationChanges(c *gin.Context) {
-	var body apitypes.InterrogationChangesRevertAll
+func (a *API) disableAllInterrogationChanges(c *gin.Context) {
+	var body apitypes.InterrogationChangesDisableAll
 	if !bindOptionalJSON(c, &body) {
 		return
 	}
-	out, err := a.RevertAllInterrogationChanges(c.Request.Context(), body)
-	if err != nil {
-		writeInterrogationError(c, err)
-		return
-	}
-	c.JSON(http.StatusAccepted, out)
-}
-
-func (a *API) getInterrogationChange(c *gin.Context) {
-	out, err := a.GetInterrogationChange(c.Request.Context(), c.Param("change_id"))
+	out, err := a.DisableAllInterrogationChanges(c.Request.Context(), body)
 	if err != nil {
 		writeInterrogationError(c, err)
 		return
@@ -1155,18 +1220,19 @@ func (a *API) getInterrogationChange(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-// interrogationChangeAction serves POST /interrogation-changes/{id}/<action>.
-func (a *API) interrogationChangeAction(action repo.ChangeAction) gin.HandlerFunc {
+// setInterrogationChangeEnabled serves POST
+// /interrogations/{id}/changes/{rule_name}/enable and /disable.
+func (a *API) setInterrogationChangeEnabled(enabled bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body apitypes.InterrogationChangeAction
 		if !bindOptionalJSON(c, &body) {
 			return
 		}
-		out, status, err := a.ActOnInterrogationChange(c.Request.Context(), c.Param("change_id"), action, body.Actor)
+		out, err := a.SetInterrogationChangeEnabled(c.Request.Context(), c.Param("interrogation_id"), c.Param("rule_name"), enabled, body.Actor)
 		if err != nil {
 			writeInterrogationError(c, err)
 			return
 		}
-		c.JSON(status, out)
+		c.JSON(http.StatusOK, out)
 	}
 }

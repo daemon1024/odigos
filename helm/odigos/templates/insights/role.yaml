@@ -13,8 +13,8 @@ rules:
     resources: ["configmaps"]
     verbs: ["get"]
   {{- if include "odigos.interrogationEnabled" . }}
-  # Interrogation caches InstrumentationRules and applies its requested probes
-  # as InstrumentationRules.
+  # An interrogation's changes are InstrumentationRules it creates, and that
+  # the run, the API and the leader's sweep enable, disable or delete.
   - apiGroups: ["odigos.io"]
     resources: ["instrumentationrules"]
     verbs: ["get", "list", "watch", "create", "update", "delete"]

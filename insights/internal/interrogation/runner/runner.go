@@ -1,10 +1,10 @@
 // Package runner runs the interrogation feature on the insights leader: the
-// loop, which keeps call trees up to date and reconciles InstrumentationRules
-// to the probes interrogations request, and the supervisor, which runs the
-// interrogations someone starts.
+// loop, which keeps call trees up to date and sweeps the rules of ended
+// interrogations, and the supervisor, which runs the interrogations someone
+// starts.
 //
-// The caller runs this only on the insights leader replica, so rule writes
-// stay single-writer. This package does not elect a leader.
+// The caller runs this only on the insights leader replica, so one replica
+// runs the interrogations and the sweep. This package does not elect a leader.
 package runner
 
 import (
@@ -43,11 +43,7 @@ type Options struct {
 	// LiteLLMMasterKey authenticates to odigos-litellm. When empty,
 	// interrogations answer only the cases code answers.
 	LiteLLMMasterKey string
-	// MaxProbesPerWorkload caps distinct custom probes per workload. Zero uses
-	// the loop default (20).
-	MaxProbesPerWorkload int
-	// Repo is the insights repository: the open interrogations, their probe
-	// rows and the revert sweep.
+	// Repo is the insights repository: the interrogations, open and ended.
 	Repo repo.Repository
 	// Sessions returns the interrogation session store, nil until it is
 	// open. Interrogations do not run without it.
@@ -77,27 +73,27 @@ func Run(ctx context.Context, opts Options) error {
 		}
 	}()
 
-	// Buffered by one so a burst of rule events coalesces into one reconcile.
-	ruleEvents := make(chan struct{}, 1)
 	mgr, err := controllers.CreateManager(controllers.Options{ //nolint:contextcheck // the manager runs on groupCtx through mgr.Start
 		Logger: commonlogger.ToLogr(),
-		OnRuleChange: func() {
-			select {
-			case ruleEvents <- struct{}{}:
-			default:
-			}
-		},
 	})
 	if err != nil {
 		return fmt.Errorf("interrogation: create manager: %w", err)
 	}
+	// A run's own rules are read from the API server: its budget counts the
+	// rules it created a moment ago, which the cache may not have yet.
+	direct, err := controllers.NewDirectClient(mgr.GetConfig())
+	if err != nil {
+		return fmt.Errorf("interrogation: create client: %w", err)
+	}
 
 	loopMgr := &loop.Manager{
-		Client:               mgr.GetClient(),
-		Store:                st,
-		Log:                  log,
-		MaxProbesPerWorkload: opts.MaxProbesPerWorkload,
-		RuleEvents:           ruleEvents,
+		Client: mgr.GetClient(),
+		Direct: direct,
+		Store:  st,
+		Log:    log,
+	}
+	if opts.Repo != nil {
+		loopMgr.Runs = opts.Repo
 	}
 	if strings.TrimSpace(opts.LiteLLMMasterKey) != "" {
 		log.Info("interrogation litellm configured",
@@ -136,7 +132,7 @@ func Run(ctx context.Context, opts Options) error {
 		} else {
 			log.Warn("interrogation redis endpoint or call tree store unset; call tree flusher disabled")
 		}
-		// Started once the store is ready: interrogations write requested probes.
+		// Started once the store is ready: interrogations read call trees.
 		g.Go(func() error {
 			return runInterrogations(groupCtx, log, interrogationSetup(opts, loopMgr, st))
 		})
@@ -208,7 +204,7 @@ func interrogationSetup(opts Options, loopMgr *loop.Manager, st *store.Client) f
 		if sessions == nil || opts.Repo == nil {
 			return nil, errors.New("interrogation session store is not open")
 		}
-		deps := interrogation.Deps{Loop: loopMgr, Samples: opts.Samples, Store: st, Changes: opts.Repo, Cases: blocks.Cases()}
+		deps := interrogation.Deps{Loop: loopMgr, Samples: opts.Samples, Store: st, Cases: blocks.Cases()}
 		// Without a key the workflow gets no model.
 		if strings.TrimSpace(opts.LiteLLMMasterKey) != "" {
 			if llm == nil {

@@ -3,7 +3,6 @@ package loop
 import (
 	"context"
 	"fmt"
-	"slices"
 	"sort"
 
 	"github.com/odigos-io/odigos/api/k8sconsts"
@@ -13,17 +12,18 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-// CustomProbe is one probe already configured for a source, with the rule name.
+// CustomProbe is one probe already configured for a source, with the rule's
+// name as people read it and its object name.
 type CustomProbe struct {
 	RuleName string
+	Object   string
 	Language string
 	Target   string
 }
 
 // listCustomProbesForSource returns probes from enabled rules that apply to
-// the source, skipping the rule objects named in excludeObjects (pass the
-// interrogation rules' names to see only probes other rules provide).
-func listCustomProbesForSource(ctx context.Context, c client.Client, source store.SourceKey, excludeObjects ...string) ([]CustomProbe, error) {
+// the source.
+func listCustomProbesForSource(ctx context.Context, c client.Client, source store.SourceKey) ([]CustomProbe, error) {
 	if c == nil {
 		return nil, nil
 	}
@@ -41,9 +41,6 @@ func listCustomProbesForSource(ctx context.Context, c client.Client, source stor
 	var out []CustomProbe
 	for i := range list.Items {
 		rule := &list.Items[i]
-		if slices.Contains(excludeObjects, rule.Name) {
-			continue
-		}
 		if rule.Spec.Disabled || rule.Spec.CustomInstrumentations == nil {
 			continue
 		}
@@ -54,7 +51,10 @@ func listCustomProbesForSource(ctx context.Context, c client.Client, source stor
 		if ruleLabel == "" {
 			ruleLabel = rule.Name
 		}
-		out = append(out, probesFromCustomInstrumentations(ruleLabel, rule.Spec.CustomInstrumentations)...)
+		for _, p := range probesFromCustomInstrumentations(ruleLabel, rule.Spec.CustomInstrumentations) {
+			p.Object = rule.Name
+			out = append(out, p)
+		}
 	}
 
 	sortCustomProbes(out)
@@ -108,6 +108,13 @@ func ruleAffectsSource(rule *odigosv1.InstrumentationRule, pw k8sconsts.PodWorkl
 	return true
 }
 
+// ProbesInEffect returns the probes every enabled rule applies to the
+// workload, the run's own among them. It is what an interrogation tells the
+// model already exists, and what it checks a new probe against.
+func (m *Manager) ProbesInEffect(ctx context.Context, w store.SourceKey) ([]CustomProbe, error) {
+	return listCustomProbesForSource(ctx, m.Client, w)
+}
+
 func probesFromCustomInstrumentations(ruleName string, ci *instrumentationrules.CustomInstrumentationsWithMetadata) []CustomProbe {
 	if ci == nil {
 		return nil
@@ -133,13 +140,4 @@ func formatGolangProbe(p instrumentationrules.GolangCustomProbe) string {
 		return fmt.Sprintf("%s.%s", p.PackageName, p.FunctionName)
 	}
 	return fmt.Sprintf("%s.(*%s).%s", p.PackageName, p.ReceiverName, p.ReceiverMethodName)
-}
-
-// uniqueProbeCount returns distinct language|target probes affecting the source.
-func uniqueProbeCount(probes []CustomProbe) int {
-	seen := make(map[string]bool, len(probes))
-	for _, p := range probes {
-		seen[p.Language+"|"+p.Target] = true
-	}
-	return len(seen)
 }

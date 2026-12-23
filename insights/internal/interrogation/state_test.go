@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
-	"time"
 
 	"google.golang.org/adk/v2/session"
 
@@ -41,7 +40,7 @@ func TestStoredRun_ReadByRepo(t *testing.T) {
 	for _, ev := range s.events[:half] {
 		appendEvent(ev)
 	}
-	run, ok, err := r.GetInterrogation(ctx, testRunID, time.Now())
+	run, ok, err := r.GetInterrogation(ctx, testRunID)
 	if err != nil || !ok {
 		t.Fatalf("GetInterrogation: %v, found %v", err, ok)
 	}
@@ -53,7 +52,7 @@ func TestStoredRun_ReadByRepo(t *testing.T) {
 	for _, ev := range s.events[half:] {
 		appendEvent(ev)
 	}
-	run, ok, err = r.GetInterrogation(ctx, testRunID, time.Now())
+	run, ok, err = r.GetInterrogation(ctx, testRunID)
 	if err != nil || !ok {
 		t.Fatalf("GetInterrogation: %v, found %v", err, ok)
 	}

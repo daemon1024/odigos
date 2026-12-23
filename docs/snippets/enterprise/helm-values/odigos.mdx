@@ -1538,14 +1538,11 @@ insights:
       apiBase:
 
     # @schema
-    # type: integer
-    # minimum: 1
+    # type: [integer, "null"]
     # description: |-
-    #   Maximum number of custom function probes that may apply to a single
-    #   workload (across all InstrumentationRules that affect it). An
-    #   interrogation cannot add a probe past this cap.
+    #   Deprecated. Ignored: an interrogation's changes are bounded by its own max_changes.
     # @schema
-    maxProbesPerWorkload: 20
+    maxProbesPerWorkload:
 
     # @schema
     # description: |-

@@ -15,7 +15,6 @@ import (
 	"os"
 	"os/signal"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,6 +32,7 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/migrate"
 	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/interrogation"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/controllers"
 	"github.com/odigos-io/odigos/insights/internal/interrogation/runner"
 	"github.com/odigos-io/odigos/insights/internal/leader"
 	"github.com/odigos-io/odigos/insights/internal/metrics"
@@ -42,6 +42,9 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/repo"
 	"github.com/odigos-io/odigos/odigosauth"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/client/config"
+	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 )
 
 const (
@@ -74,9 +77,8 @@ const (
 	// value, turns on the call-tree writer, which reads profile stacks from
 	// odigos-cache in the insights namespace, the interrogation endpoints and
 	// the leader's interrogation loop and supervisor.
-	envInterrogationEnabled              = "INTERROGATION_ENABLED"
-	envInterrogationLiteLLMMasterKey     = "INTERROGATION_LITELLM_MASTER_KEY"
-	envInterrogationMaxProbesPerWorkload = "INTERROGATION_MAX_PROBES_PER_WORKLOAD"
+	envInterrogationEnabled          = "INTERROGATION_ENABLED"
+	envInterrogationLiteLLMMasterKey = "INTERROGATION_LITELLM_MASTER_KEY"
 )
 
 // getLogLevel reads ODIGOS_LOG_LEVEL, defaulting to "info" when unset.
@@ -153,9 +155,13 @@ func main() {
 	var activeInterrogations interrogation.ActiveInterrogations
 	if icfg.enabled {
 		cfg := apihttp.InterrogationsConfig{
-			Enabled:              true,
-			ModelConfigured:      icfg.liteLLMMasterKey != "",
-			MaxProbesPerWorkload: icfg.maxProbesPerWorkload,
+			Enabled:         true,
+			ModelConfigured: icfg.liteLLMMasterKey != "",
+		}
+		if rules, writer, err := interrogationRuleClients(rootCtx, log); err != nil {
+			log.Warn("interrogation rules unavailable; the reads and writes of them answer not ready", "error", err)
+		} else {
+			cfg.Rules, cfg.RuleWriter = rules, writer
 		}
 		apiHandle.SetInterrogations(cfg)
 		go openInterrogationSessions(rootCtx, log, dsn, &sessions, func(s *interrogation.Sessions) {
@@ -347,31 +353,41 @@ func main() {
 type interrogationConfig struct {
 	enabled          bool
 	liteLLMMasterKey string
-	// maxProbesPerWorkload is zero when unset or invalid: the loop's default.
-	maxProbesPerWorkload int
 }
 
 func interrogationFromEnv() interrogationConfig {
 	_, enabled := os.LookupEnv(envInterrogationEnabled)
 	return interrogationConfig{
-		enabled:              enabled,
-		liteLLMMasterKey:     strings.TrimSpace(os.Getenv(envInterrogationLiteLLMMasterKey)),
-		maxProbesPerWorkload: envPositiveInt(os.Getenv(envInterrogationMaxProbesPerWorkload)),
+		enabled:          enabled,
+		liteLLMMasterKey: strings.TrimSpace(os.Getenv(envInterrogationLiteLLMMasterKey)),
 	}
 }
 
-// envPositiveInt parses v as an int > 0. Empty or invalid values return 0 so
-// callers can fall back to their own default.
-func envPositiveInt(v string) int {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return 0
+// interrogationRuleClients starts, on this replica, the cache the API reads
+// the runs' InstrumentationRules from, and returns it with the client the
+// API enables and disables them through. The leader's manager has a cache
+// of its own; this one is label-selected so the UI's polls never list the
+// API server.
+func interrogationRuleClients(ctx context.Context, log *commonlogger.OdigosLogger) (client.Reader, client.Client, error) {
+	rc, err := ctrlconfig.GetConfig()
+	if err != nil {
+		return nil, nil, err
 	}
-	n, err := strconv.Atoi(v)
-	if err != nil || n < 1 {
-		return 0
+	ctrllog.SetLogger(commonlogger.ToLogr())
+	c, err := controllers.NewRuleCache(ctx, rc)
+	if err != nil {
+		return nil, nil, err
 	}
-	return n
+	w, err := controllers.NewDirectClient(rc)
+	if err != nil {
+		return nil, nil, err
+	}
+	go func() {
+		if err := c.Start(ctx); err != nil {
+			log.Error("interrogation rule cache stopped", "error", err)
+		}
+	}()
+	return c, w, nil
 }
 
 // DB connection retry policy. The backoff grows by dbRetryStep each failed
@@ -585,15 +601,14 @@ func runLeaderJobs(ctx context.Context, log *commonlogger.OdigosLogger, r repo.R
 	jobs := []func(context.Context){dispatcher.Run, eng.RunRecommendationMiner, retention}
 	if icfg.enabled {
 		opts := runner.Options{
-			Log:                  log,
-			PostgresDSN:          dsn,
-			RedisEndpoint:        k8sconsts.OdigosCacheEndpoint(env.GetCurrentNamespace()),
-			CallTreeStore:        pg,
-			LiteLLMMasterKey:     icfg.liteLLMMasterKey,
-			MaxProbesPerWorkload: icfg.maxProbesPerWorkload,
-			Repo:                 r,
-			Sessions:             sessions,
-			Samples:              engine.NewInterrogationSamples(r),
+			Log:              log,
+			PostgresDSN:      dsn,
+			RedisEndpoint:    k8sconsts.OdigosCacheEndpoint(env.GetCurrentNamespace()),
+			CallTreeStore:    pg,
+			LiteLLMMasterKey: icfg.liteLLMMasterKey,
+			Repo:             r,
+			Sessions:         sessions,
+			Samples:          engine.NewInterrogationSamples(r),
 		}
 		jobs = append(jobs, func(ctx context.Context) { runInterrogationRunner(ctx, log, opts) })
 	}

@@ -30,7 +30,7 @@ func TestSchemaReady_NamesMissingObject(t *testing.T) {
 	for _, tc := range []struct {
 		drop, missing string
 	}{
-		{"DROP TABLE interrogation_requested_probes", "interrogation_requested_probes"},
+		{"DROP TABLE interrogation_call_tree_nodes", "interrogation_call_tree_nodes"},
 		{"DROP SCHEMA adk CASCADE", "adk.sessions"},
 	} {
 		t.Run(tc.missing, func(t *testing.T) {

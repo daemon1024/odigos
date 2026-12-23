@@ -9,7 +9,6 @@ import (
 
 	"google.golang.org/adk/v2/session"
 
-	"github.com/odigos-io/odigos/insights/internal/interrogation/loop"
 	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
@@ -30,27 +29,26 @@ type Event struct {
 
 // Event types.
 const (
-	EventStarted         = "interrogation.started"
-	EventStopRequested   = "interrogation.stop_requested"
-	EventExtended        = "interrogation.extended"
-	EventEnded           = "interrogation.ended"
-	EventRoundStarted    = "round.started"
-	EventRoundFinished   = "round.finished"
-	EventNodeFinished    = "node.finished"
-	EventWaitStarted     = "wait.started"
-	EventWaitFinished    = "wait.finished"
-	EventEvidence        = "evidence.collected"
-	EventModelCalled     = "model.called"
-	EventQuestionRouted  = "question.routed"
-	EventAnswerUpdated   = "answer.updated"
-	EventChangeProposed  = "change.proposed"
-	EventChangeDenied    = "change.denied"
-	EventChangeRequested = "change.requested"
-	EventChangeApplied   = "change.applied"
-	EventChangeMeasured  = "change.measured"
-	EventChangeFailed    = "change.failed"
-	EventChangeReverted  = "change.reverted"
-	EventErrorRaised     = "error.raised"
+	EventStarted        = "interrogation.started"
+	EventStopRequested  = "interrogation.stop_requested"
+	EventExtended       = "interrogation.extended"
+	EventEnded          = "interrogation.ended"
+	EventRoundStarted   = "round.started"
+	EventRoundFinished  = "round.finished"
+	EventNodeFinished   = "node.finished"
+	EventWaitStarted    = "wait.started"
+	EventWaitFinished   = "wait.finished"
+	EventEvidence       = "evidence.collected"
+	EventModelCalled    = "model.called"
+	EventQuestionRouted = "question.routed"
+	EventAnswerUpdated  = "answer.updated"
+	EventChangeCreated  = "change.created"
+	EventChangeRefused  = "change.refused"
+	EventChangeApplied  = "change.applied"
+	EventChangeMeasured = "change.measured"
+	EventChangeFailed   = "change.failed"
+	EventChangeReverted = "change.reverted"
+	EventErrorRaised    = "error.raised"
 )
 
 // Keys of a node event's custom metadata: the events it carries and the
@@ -61,7 +59,6 @@ const (
 )
 
 const (
-	changeKind   = "custom_instrumentation"
 	evidenceKind = "call_graph"
 	// maxSamples caps the edges an evidence event lists.
 	maxSamples = 50
@@ -453,44 +450,47 @@ func answerUpdated(st *State, t time.Time) Event {
 	return newEvent(st, EventAnswerUpdated, t, fmt.Sprintf("Answer updated, certainty %d", a.Certainty), p)
 }
 
-func changeEvent(st *State, typ string, p *Probe, t time.Time, message string, payload map[string]any) Event {
-	payload["kind"] = changeKind
-	payload["target"] = p.Target
+func changeEvent(st *State, typ string, c *Change, t time.Time, message string, payload map[string]any) Event {
+	payload["kind"] = c.Kind
+	if c.Target != "" {
+		payload["target"] = c.Target
+	}
 	ev := newEvent(st, typ, t, message, payload)
-	ev.ChangeID = p.ChangeID
+	ev.ChangeID = c.Name
 	return ev
 }
 
-func changeProposed(st *State, p *Probe, t time.Time) Event {
-	return changeEvent(st, EventChangeProposed, p, t, "Proposed a probe on "+p.Target, map[string]any{
-		"probe":    probePayload(p),
-		"category": p.Category,
-		"reason":   p.Why,
+// changeSubject names a change in an event's message.
+func changeSubject(c *Change) string {
+	if c.Target != "" {
+		return "a probe on " + c.Target
+	}
+	return "a " + string(c.Kind) + " rule"
+}
+
+func changeCreated(st *State, c *Change, t time.Time) Event {
+	payload := map[string]any{"rule_name": c.Name, "reason": c.Reason}
+	if c.Target != "" {
+		payload["probe"] = map[string]any{"language": c.Language, "target": c.Target}
+	} else if len(c.Args) > 0 {
+		payload["args"] = c.Args
+	}
+	return changeEvent(st, EventChangeCreated, c, t, "Created "+changeSubject(c), payload)
+}
+
+func changeRefused(st *State, c *Change, t time.Time) Event {
+	return changeEvent(st, EventChangeRefused, c, t, fmt.Sprintf("Refused %s: %s", changeSubject(c), c.Refused), map[string]any{
+		"refused": c.Refused,
+		"detail":  c.Detail,
+		"reason":  c.Reason,
 	})
 }
 
-func changeDenied(st *State, p *Probe, t time.Time) Event {
-	return changeEvent(st, EventChangeDenied, p, t, fmt.Sprintf("Denied a probe on %s: %s", p.Target, p.DenyReason), map[string]any{
-		"deny_reason": p.DenyReason,
-		"detail":      p.Detail,
-		"checks":      loop.PassedChecks(loop.DenyReason(p.DenyReason)),
-	})
+func changeApplied(st *State, c *Change, t time.Time) Event {
+	return changeEvent(st, EventChangeApplied, c, t, "Applied "+changeSubject(c), map[string]any{"rule_name": c.Name})
 }
 
-func changeRequested(st *State, p *Probe, t time.Time) Event {
-	return changeEvent(st, EventChangeRequested, p, t, "Probe on "+p.Target+" passed the checks", map[string]any{
-		"checks": loop.PassedChecks(""),
-	})
-}
-
-func changeApplied(st *State, p *Probe, ruleName string, t time.Time) Event {
-	return changeEvent(st, EventChangeApplied, p, t, "Applied a probe on "+p.Target, map[string]any{
-		"rule_name":  ruleName,
-		"expires_at": p.ExpiresAt,
-	})
-}
-
-func changeMeasured(st *State, p *Probe, m Measured, t time.Time) Event {
+func changeMeasured(st *State, c *Change, m Measured, t time.Time) Event {
 	payload := map[string]any{
 		"window_seconds": m.WindowSeconds,
 		"measured_at":    m.MeasuredAt,
@@ -504,21 +504,21 @@ func changeMeasured(st *State, p *Probe, m Measured, t time.Time) Event {
 	if m.P95Ms > 0 {
 		payload["p95_ms"] = m.P95Ms
 	}
-	return changeEvent(st, EventChangeMeasured, p, t, fmt.Sprintf("Probe on %s: %d spans", p.Target, m.Spans), payload)
+	return changeEvent(st, EventChangeMeasured, c, t, fmt.Sprintf("Probe on %s: %d spans", c.Target, m.Spans), payload)
 }
 
-func changeFailed(st *State, p *Probe, t time.Time) Event {
-	return changeEvent(st, EventChangeFailed, p, t, fmt.Sprintf("Probe on %s failed: %s", p.Target, p.EndReason), map[string]any{
-		"reason": p.EndReason,
+func changeFailed(st *State, c *Change, reason string, t time.Time) Event {
+	return changeEvent(st, EventChangeFailed, c, t, fmt.Sprintf("%s did not take effect: %s", changeSubject(c), reason), map[string]any{
+		"reason": reason,
 	})
 }
 
-func changeReverted(st *State, p *Probe, by string, t time.Time) Event {
-	payload := map[string]any{"end_reason": p.EndReason}
-	if by != "" {
-		payload["by"] = by
-	}
-	return changeEvent(st, EventChangeReverted, p, t, fmt.Sprintf("Probe on %s reverted: %s", p.Target, p.EndReason), payload)
+// changeEnded reports a rule of the run that a person deleted or disabled
+// while the run was open.
+func changeEnded(st *State, c *Change, reason string, t time.Time) Event {
+	return changeEvent(st, EventChangeReverted, c, t, fmt.Sprintf("Rule %s %s", c.Name, reason), map[string]any{
+		"end_reason": reason,
+	})
 }
 
 // errorRaised reports a failed attempt at node that is retried in retryIn
@@ -529,26 +529,6 @@ func errorRaised(st *State, node, errText string, retryIn int, t time.Time) Even
 		"error":            errText,
 		"retry_in_seconds": retryIn,
 	})
-}
-
-// probePayload is the probe of a recommendation in the API's shape
-// (InterrogationProbe): the language and the fields it uses.
-func probePayload(p *Probe) map[string]any {
-	out := map[string]any{"language": p.Language}
-	for k, v := range map[string]string{
-		"class_name":           p.Rec.Probe.ClassName,
-		"method_name":          p.Rec.Probe.MethodName,
-		"package_name":         p.Rec.Probe.PackageName,
-		"function_name":        p.Rec.Probe.FunctionName,
-		"receiver_name":        p.Rec.Probe.ReceiverName,
-		"receiver_method_name": p.Rec.Probe.ReceiverMethodName,
-		"signature":            p.Rec.Probe.Signature,
-	} {
-		if v != "" {
-			out[k] = v
-		}
-	}
-	return out
 }
 
 // nonNil is s, or an empty slice for nil, so it is written as [] and not

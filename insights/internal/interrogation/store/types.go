@@ -1,7 +1,7 @@
 package store
 
 // SourceKey identifies one workload container that has call trees. Keys for a
-// whole workload (requested probes, rules) leave ContainerName empty.
+// whole workload leave ContainerName empty.
 type SourceKey struct {
 	Namespace     string
 	WorkloadKind  string

@@ -1167,11 +1167,14 @@
               "title": "litellm"
             },
             "maxProbesPerWorkload": {
-              "default": 20,
-              "description": "Maximum number of custom function probes that may apply to a single\nworkload (across all InstrumentationRules that affect it). An\ninterrogation cannot add a probe past this cap.",
-              "minimum": 1,
+              "default": "",
+              "description": "Deprecated. Ignored: an interrogation's changes are bounded by its own max_changes.",
+              "required": [],
               "title": "maxProbesPerWorkload",
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "model": {
               "additionalProperties": false,

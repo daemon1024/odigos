@@ -134,16 +134,16 @@ func (h holder) reason(transactionID string, tm *interrogation.RequestTimings) i
 
 // recommendation asks for a probe on the candidate.
 func (c candidate) recommendation(top holder) apschema.Recommendation {
-	var why string
+	var reason string
 	switch {
 	case top.kind == inProbedFunction:
-		why = fmt.Sprintf("%s → %s: %s holds %s ms per request that no probe under it covers.", c.caller, c.frame, top.target, ms(top.ms))
+		reason = fmt.Sprintf("%s → %s: %s holds %s ms per request that no probe under it covers.", c.caller, c.frame, top.target, ms(top.ms))
 	case c.caller != "":
-		why = fmt.Sprintf("%s → %s: the first function of the workload on this path, and %s ms per request is outside every probed function.", c.caller, c.frame, ms(top.ms))
+		reason = fmt.Sprintf("%s → %s: the first function of the workload on this path, and %s ms per request is outside every probed function.", c.caller, c.frame, ms(top.ms))
 	default:
-		why = fmt.Sprintf("Nothing in the call graph calls %s, and %s ms per request is outside every probed function.", c.target, ms(top.ms))
+		reason = fmt.Sprintf("Nothing in the call graph calls %s, and %s ms per request is outside every probed function.", c.target, ms(top.ms))
 	}
-	return c.probe(apschema.CategoryPerformance, why)
+	return c.probe(apschema.CategoryPerformance, reason)
 }
 
 func ms(v float64) string {

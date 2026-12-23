@@ -78,7 +78,7 @@ func TestLatencyBlock(t *testing.T) {
 			name: "a final round with nothing left to probe is done, whatever made it final",
 			req:  latencyRequest(5, site(submitFn, 5), site(validateFn, 20), site(findFn, 70)),
 			edit: func(r *interrogation.Request) {
-				r.Final, r.FinalReason = true, interrogation.EndProbeBudget
+				r.Final, r.FinalReason = true, interrogation.EndChangeBudget
 			},
 			done:      true,
 			certainty: 70,
@@ -94,9 +94,9 @@ func TestLatencyBlock(t *testing.T) {
 		{
 			name:      "the final round adds no probe and ends with the limit that made it final",
 			req:       latencyRequest(5, site(submitFn, 95)),
-			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndProbeBudget },
+			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndChangeBudget },
 			done:      true,
-			endReason: interrogation.EndProbeBudget,
+			endReason: interrogation.EndChangeBudget,
 			certainty: 95,
 			summary:   "or functions it calls that have no probe",
 		},
@@ -104,7 +104,7 @@ func TestLatencyBlock(t *testing.T) {
 			name: "a denied probe is not asked for again",
 			req:  latencyRequest(5, site(submitFn, 95)),
 			edit: func(r *interrogation.Request) {
-				r.AddedProbes = []interrogation.AddedProbe{{Language: apschema.LangJava, Target: validateFn, State: string(interrogation.ProbeDenied)}}
+				r.AddedProbes = []interrogation.AddedProbe{{Language: apschema.LangJava, Target: validateFn, State: "denied"}}
 			},
 			done:      true,
 			certainty: 95,
@@ -169,8 +169,8 @@ func TestLatencyBlock_SkipsFramework(t *testing.T) {
 	if len(reply.Recommendations) != 1 || reply.Recommendations[0].Probe.ClassName+"."+reply.Recommendations[0].Probe.MethodName != submitFn {
 		t.Fatalf("recommended %+v, want %s", reply.Recommendations, submitFn)
 	}
-	if why := reply.Recommendations[0].Why; !strings.Contains(why, "DispatcherServlet.doDispatch") {
-		t.Errorf("why %q, want the calling framework function named", why)
+	if reason := reply.Recommendations[0].Reason; !strings.Contains(reason, "DispatcherServlet.doDispatch") {
+		t.Errorf("reason %q, want the calling framework function named", reason)
 	}
 }
 

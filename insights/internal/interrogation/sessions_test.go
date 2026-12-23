@@ -23,10 +23,7 @@ import (
 	"google.golang.org/adk/v2/session"
 	"gorm.io/gorm"
 
-	"github.com/odigos-io/odigos/insights/internal/db/postgres/migrate"
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/pgtest"
-	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
-	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
@@ -56,7 +53,6 @@ func openTestSessions(t *testing.T, dsn string) *Sessions {
 		t.Fatalf("open sessions: %v", err)
 	}
 	t.Cleanup(s.Close)
-	s.maxOpen, s.maxPerDay = math.MaxInt32, math.MaxInt32
 	return s
 }
 
@@ -275,8 +271,8 @@ func (d testDB) sessions(t *testing.T, id string) (runs, controls int) {
 func testRequest(name string, limitSeconds int) repo.InterrogationRequest {
 	return repo.InterrogationRequest{
 		Source:  repo.InterrogationSource{Platform: repo.SourcePlatformK8s, K8s: &repo.InterrogationK8sSource{Namespace: "ns", Kind: "Deployment", Name: name}},
-		Changes: repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationProbeChanges{MaxProbes: 5}},
-		Budget:  repo.InterrogationBudget{TimeLimitSeconds: limitSeconds, MaxRounds: 5},
+		Changes: repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationChangeKind{}},
+		Budget:  repo.InterrogationBudget{TimeLimitSeconds: limitSeconds, MaxRounds: 5, MaxChanges: 5},
 		Trigger: repo.InterrogationTrigger{Kind: repo.InterrogationTriggerManual, Actor: "alice"},
 	}
 }
@@ -511,10 +507,10 @@ func TestStop(t *testing.T) {
 		{Stop{Changes: ChangesKeep, Actor: "alice", At: first}, Stop{Changes: ChangesKeep, Actor: "alice", At: first}},
 		// A second keep changes nothing.
 		{Stop{Changes: ChangesKeep, Actor: "bob", At: later}, Stop{Changes: ChangesKeep, Actor: "alice", At: first}},
-		// A revert overrides the keep and keeps the first stop's time and actor.
-		{Stop{Changes: ChangesRevert, Actor: "bob", At: later}, Stop{Changes: ChangesRevert, Actor: "alice", At: first}},
-		// A keep does not override a revert.
-		{Stop{Changes: ChangesKeep, Actor: "carol", At: later}, Stop{Changes: ChangesRevert, Actor: "alice", At: first}},
+		// A disable overrides the keep and keeps the first stop's time and actor.
+		{Stop{Changes: ChangesDisable, Actor: "bob", At: later}, Stop{Changes: ChangesDisable, Actor: "alice", At: first}},
+		// A keep does not override a disable.
+		{Stop{Changes: ChangesKeep, Actor: "carol", At: later}, Stop{Changes: ChangesDisable, Actor: "alice", At: first}},
 	}
 	for i, step := range steps {
 		if err := s.Stop(ctx, "run", step.stop); err != nil {
@@ -530,207 +526,38 @@ func TestStop(t *testing.T) {
 		t.Errorf("run state = %v, want it open and untouched", state)
 	}
 
-	t.Run("revert first", func(t *testing.T) {
-		mustStart(t, ctx, s, "revert", 3600)
-		if err := s.Stop(ctx, "revert", Stop{Changes: ChangesRevert, Actor: "alice", At: first}); err != nil {
+	t.Run("disable first", func(t *testing.T) {
+		mustStart(t, ctx, s, "disable", 3600)
+		if err := s.Stop(ctx, "disable", Stop{Changes: ChangesDisable, Actor: "alice", At: first}); err != nil {
 			t.Fatal(err)
 		}
-		if got := db.control(t, "revert").Stop; got == nil || got.Changes != ChangesRevert {
+		if got := db.control(t, "disable").Stop; got == nil || got.Changes != ChangesDisable {
 			t.Errorf("control stop = %+v", got)
 		}
 	})
-}
 
-// requestedProbe is a probe for the run's workload as RequestProbe stores it.
-func requestedProbe(id, target string) apstore.RequestedProbe {
-	return apstore.RequestedProbe{
-		Probe: apstore.Probe{
-			Namespace: "ns", WorkloadKind: "Deployment", WorkloadName: id, ContainerName: "app", TransactionID: "42", Target: target,
-			Recommendation: apschema.Recommendation{Language: "java", Function: target},
-		},
-		ChangeID:        "chg_" + id + "_" + target,
-		InterrogationID: id,
-		Round:           1,
-	}
-}
-
-func openProbeStore(t *testing.T, dsn string) *apstore.Client {
-	t.Helper()
-	c, err := apstore.Open(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = c.Close() })
-	return c
-}
-
-// wrongExpiries counts the run's approved probes whose expiry is not the
-// run's deadline: started_at + the time limit + the extension.
-func (d testDB) wrongExpiries(t *testing.T, id string) int {
-	t.Helper()
-	return d.count(t, `
-SELECT count(*) FROM interrogation_requested_probes p
-JOIN adk.sessions r ON r.app_name = 'interrogation' AND r.user_id = p.interrogation_id AND r.id = p.interrogation_id
-JOIN adk.sessions c ON c.app_name = 'interrogation.ctl' AND c.user_id = r.user_id AND c.id = r.id
-WHERE p.interrogation_id = $1 AND p.state = 'approved'
-	AND p.expires_at <> (r.state->'run'->>'started_at')::timestamptz
-		+ make_interval(secs => (r.state->'request'->'budget'->>'time_limit_seconds')::int
-			+ coalesce((c.state->>'extend_seconds')::int, 0))`, id)
-}
-
-func TestExtend_MovesProbesWithDeadline(t *testing.T) {
-	db := newTestDB(t)
-	s := db.replica(t)
-	probes := openProbeStore(t, db.dsn)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
-	mustStart(t, ctx, s, "run", 600)
-	markStarted(t, s, "run", now)
-	for _, target := range []string{"a.B.c", "a.B.d"} {
-		if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("run", target), 5, now); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// A probe the user reverted keeps its expiry.
-	if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("run", "a.B.e"), 5, now); err != nil {
-		t.Fatal(err)
-	}
-	db.exec(t, `UPDATE interrogation_requested_probes SET state = 'reverted' WHERE change_id = 'chg_run_a.B.e'`)
-
-	for i := 1; i <= 3; i++ {
-		if err := s.Extend(ctx, "run", 60, 28800, now); err != nil {
-			t.Fatalf("extend %d: %v", i, err)
-		}
-		if got := db.control(t, "run").ExtendSeconds; got != 60*i {
-			t.Errorf("after extend %d: extend_seconds = %d, want %d", i, got, 60*i)
-		}
-		if n := db.wrongExpiries(t, "run"); n != 0 {
-			t.Errorf("after extend %d: %d probes off the run's deadline", i, n)
-		}
-		// One transaction wrote the extension and the probes.
-		if n := db.count(t, `
-SELECT count(DISTINCT x) FROM (
-	SELECT xmin::text AS x FROM adk.sessions WHERE app_name = 'interrogation.ctl' AND id = 'run'
-	UNION ALL SELECT xmin::text FROM interrogation_requested_probes WHERE interrogation_id = 'run' AND state = 'approved') t`); n != 1 {
-			t.Errorf("after extend %d: control session and probes written by %d transactions", i, n)
-		}
-	}
-	var reverted time.Time
-	if err := db.sql.QueryRow(ctx, `SELECT expires_at FROM interrogation_requested_probes WHERE change_id = 'chg_run_a.B.e'`).Scan(&reverted); err != nil {
-		t.Fatal(err)
-	}
-	if want := now.Add(600 * time.Second); !reverted.Equal(want) {
-		t.Errorf("reverted probe expires at %v, want %v unchanged", reverted, want)
-	}
-
-	expiresAt := func(t *testing.T, changeID string) time.Time {
-		t.Helper()
-		var at time.Time
-		if err := db.sql.QueryRow(ctx, `SELECT expires_at FROM interrogation_requested_probes WHERE change_id = $1`, changeID).Scan(&at); err != nil {
-			t.Fatal(err)
-		}
-		return at
-	}
-
-	// A probe already expired has been or is being removed: it is not given
-	// the run's time again.
-	t.Run("expired probe", func(t *testing.T) {
-		mustStart(t, ctx, s, "expired", 600)
-		markStarted(t, s, "expired", now)
-		if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("expired", "a.B.c"), 5, now); err != nil {
-			t.Fatal(err)
-		}
-		expired := now.Add(-time.Minute)
-		db.exec(t, `UPDATE interrogation_requested_probes SET expires_at = $1 WHERE change_id = 'chg_expired_a.B.c'`, expired)
-		if err := s.Extend(ctx, "expired", 60, 28800, now); err != nil {
-			t.Fatal(err)
-		}
-		if got := expiresAt(t, "chg_expired_a.B.c"); !got.Equal(expired) {
-			t.Errorf("expired probe expires at %v, want %v unchanged", got, expired)
+	// A stop a binary before disable stored reads as disable.
+	t.Run("stored revert", func(t *testing.T) {
+		var stop Stop
+		if err := json.Unmarshal([]byte(`{"changes":"revert","at":"2026-11-18T09:00:00Z"}`), &stop); err != nil || stop.Changes != ChangesDisable {
+			t.Errorf("stored revert reads as %+v (%v), want disable", stop, err)
 		}
 	})
-
-	t.Run("deadline over a day away", func(t *testing.T) {
-		mustStart(t, ctx, s, "long", 600)
-		markStarted(t, s, "long", now)
-		if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("long", "a.B.c"), 5, now); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.Extend(ctx, "long", 90000, 100000, now); err != nil {
-			t.Fatal(err)
-		}
-		if got, want := expiresAt(t, "chg_long_a.B.c"), now.Add(24*time.Hour); !got.Equal(want) {
-			t.Errorf("probe expires at %v, want %v", got, want)
-		}
-	})
-}
-
-// The insights tables are found through the search_path the database or the
-// role sets, which the DSN does not name.
-func TestExtend_DatabaseSearchPath(t *testing.T) {
-	for name, set := range map[string]string{
-		"database": `ALTER DATABASE %I SET search_path = ins`,
-		"role":     `ALTER ROLE current_user IN DATABASE %I SET search_path = ins`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			dsn := pgtest.NewEmptyDatabase(t)
-			ctx := context.Background()
-			conn := observer(t, dsn)
-			for _, q := range []string{
-				`CREATE SCHEMA ins`,
-				`DO $$ BEGIN EXECUTE format('` + set + `', current_database()); END $$`,
-			} {
-				if _, err := conn.Exec(ctx, q); err != nil {
-					t.Fatalf("%s: %v", q, err)
-				}
-			}
-			if err := migrate.Apply(dsn); err != nil {
-				t.Fatalf("migrate: %v", err)
-			}
-			s := openTestSessions(t, dsn)
-			probes := openProbeStore(t, dsn)
-			now := time.Now().UTC().Truncate(time.Microsecond)
-
-			mustStart(t, ctx, s, "run", 600)
-			markStarted(t, s, "run", now)
-			if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("run", "a.B.c"), 5, now); err != nil {
-				t.Fatal(err)
-			}
-			if err := s.Extend(ctx, "run", 60, 28800, now); err != nil {
-				t.Fatalf("extend: %v", err)
-			}
-			var expiresAt time.Time
-			if err := conn.QueryRow(ctx, `SELECT expires_at FROM ins.interrogation_requested_probes WHERE change_id = 'chg_run_a.B.c'`).Scan(&expiresAt); err != nil {
-				t.Fatal(err)
-			}
-			if want := now.Add(660 * time.Second); !expiresAt.Equal(want) {
-				t.Errorf("probe expires at %v, want %v", expiresAt, want)
-			}
-		})
-	}
 }
 
 func TestExtend_RefusedAfterDeadline(t *testing.T) {
 	db := newTestDB(t)
 	s := db.replica(t)
-	probes := openProbeStore(t, db.dsn)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
 	mustStart(t, ctx, s, "run", 600)
 	markStarted(t, s, "run", now.Add(-600*time.Second))
-	if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("run", "a.B.c"), 5, now.Add(-time.Minute)); err != nil {
-		t.Fatal(err)
-	}
 	if err := s.Extend(ctx, "run", 60, 28800, now); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("extend at the deadline: %v, want ErrNotRunning", err)
 	}
 	if got := db.control(t, "run").ExtendSeconds; got != 0 {
 		t.Errorf("extend_seconds = %d, want 0", got)
-	}
-	if n := db.wrongExpiries(t, "run"); n != 0 {
-		t.Errorf("%d probes moved", n)
 	}
 	if err := s.Extend(ctx, "run", 60, 28800, now.Add(-time.Second)); err != nil {
 		t.Errorf("extend a second before the deadline: %v", err)

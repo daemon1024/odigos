@@ -233,13 +233,13 @@ func (g callGraph) deepestFirst(probes []interrogation.ProbeTiming, size func(in
 
 // probe asks for a probe on the candidate. Call trees are recorded for Java
 // only, so the target is a class and a method.
-func (c candidate) probe(category, why string) apschema.Recommendation {
+func (c candidate) probe(category, reason string) apschema.Recommendation {
 	i := strings.LastIndexByte(c.target, '.')
 	return apschema.Recommendation{
 		Category: category,
 		Function: c.frame,
 		Language: apschema.LangJava,
 		Probe:    apschema.Probe{ClassName: c.target[:i], MethodName: c.target[i+1:]},
-		Why:      why,
+		Reason:   reason,
 	}
 }

@@ -119,14 +119,14 @@ func (st *State) scopeHasTraces(tm measure.Timings, n int) bool {
 	return true
 }
 
-// evidenceRound is the round whose stored traces ran with the probes in
-// effect, and when those applied. The rule labels the spans with the round
-// after the newest one that has a probe applied; with none, round 1's traces
-// before any probe are the evidence.
+// evidenceRound is the round whose stored traces ran with the changes in
+// effect, and when those applied. A rule labels the spans with the round
+// after the one that created it, so the newest round with a change in effect
+// is the evidence; with none, round 1's traces before any change are.
 func (st *State) evidenceRound() (int, time.Time) {
 	round, since := 1, st.StartedAt
-	for _, p := range st.Probes {
-		if p.Status != ProbeApplied {
+	for _, p := range st.Changes {
+		if p.Refused != "" || p.AppliedAt.IsZero() || !p.EndedAt.IsZero() {
 			continue
 		}
 		switch {

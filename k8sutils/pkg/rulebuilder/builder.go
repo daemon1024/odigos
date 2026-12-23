@@ -1,6 +1,6 @@
 // Package rulebuilder turns the arguments of a tool call that creates an
-// InstrumentationRule into the parts of its spec. The Odigos MCP server
-// builds rules with it.
+// InstrumentationRule into the parts of its spec. The Odigos MCP server and
+// the Insights interrogation agent both build rules with it.
 package rulebuilder
 
 import (
@@ -28,6 +28,8 @@ const (
 	RuleTypeCodeAttributes = "code_attributes"
 	RuleTypeTraceConfig    = "trace_config"
 	RuleTypeEbpfLogCapture = "ebpf_log_capture"
+	RuleTypeKernelTraces   = "kernel_traces"
+	RuleTypeTraceVerbosity = "trace_verbosity"
 )
 
 // ErrUnknownLanguage is a probe language BuildCustomInstrumentation does not
@@ -169,6 +171,26 @@ func ApplyRuleType(args map[string]any, ruleType string, spec *odigosv1.Instrume
 			return errors.New("ebpf_log_capture requires ebpf_log_capture_enabled")
 		}
 		spec.EbpfLogCapture = &instrumentationrules.EbpfLogCapture{Enabled: enabled}
+	case RuleTypeKernelTraces:
+		kt := &instrumentationrules.KernelTraces{}
+		if boolArg(args, "kernel_cpu_delay") {
+			kt.CPUDelay = &instrumentationrules.KernelCPUDelayTraces{}
+		}
+		if boolArg(args, "kernel_filesystem") {
+			kt.Filesystem = &instrumentationrules.KernelFilesystemTraces{}
+		}
+		if boolArg(args, "kernel_subprocesses") {
+			kt.Subprocesses = &instrumentationrules.KernelSubprocessTraces{RecordCommandArgs: boolArgPtr(args, "kernel_record_command_args")}
+		}
+		if kt.CPUDelay == nil && kt.Filesystem == nil && kt.Subprocesses == nil {
+			return errors.New("kernel_traces requires at least one of kernel_cpu_delay, kernel_filesystem, kernel_subprocesses")
+		}
+		spec.KernelTraces = kt
+	case RuleTypeTraceVerbosity:
+		// ApplyAdvancedFields writes the libraries; the type only names them.
+		if args["trace_verbosity_enabled_libraries"] == nil && args["trace_verbosity_disabled_libraries"] == nil {
+			return errors.New("trace_verbosity requires trace_verbosity_enabled_libraries or trace_verbosity_disabled_libraries")
+		}
 	default:
 		return fmt.Errorf("unknown rule_type %q", ruleType)
 	}

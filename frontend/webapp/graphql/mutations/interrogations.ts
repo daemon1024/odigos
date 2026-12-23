@@ -3,7 +3,7 @@ import { INTERROGATION_CHANGE_FIELDS } from '../queries/interrogations';
 
 // The pages refetch after each of these, so the result only needs the id and what changed.
 
-// Errors carry the API's reason (source_busy, no_evidence, at_capacity, …) and details in extensions.
+// Errors carry the API's reason (source_busy, no_evidence, …) and details in extensions.
 export const START_INTERROGATION = gql`
   mutation StartInterrogation($input: StartInterrogationInput!) {
     startInterrogation(input: $input) {

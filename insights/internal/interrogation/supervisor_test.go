@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/adk/v2/agent"
 	"google.golang.org/adk/v2/model"
 	"google.golang.org/adk/v2/platform"
 	"google.golang.org/adk/v2/runner"
@@ -19,34 +20,32 @@ import (
 	"google.golang.org/adk/v2/workflow"
 	"google.golang.org/genai"
 
+	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
+	commonlogger "github.com/odigos-io/odigos/common/logger"
+
 	"github.com/odigos-io/odigos/insights/internal/db/postgres"
-	"github.com/odigos-io/odigos/insights/internal/interrogation/loop"
-	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/rules"
 	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
 var _ Runs = (repo.Repository)(nil)
 
-// pgLoop stands in for *loop.Manager on a test database. RequestProbe stores
-// the row through the interrogation store as the real one does after its checks.
+// pgLoop stands in for *loop.Manager beside a test database: the cluster's
+// rules as fakeLoop keeps them, each in effect from the first read.
 type pgLoop struct {
-	*loop.Manager
-	probes *apstore.Client
-	clock  *testClock
+	*fakeLoop
 
-	mu        sync.Mutex
-	calls     map[string]int // Instrumented calls by workload name
-	requests  int
-	onInstr   func(workload string, n int)
-	onRequest func()
+	imu     sync.Mutex
+	calls   map[string]int // Instrumented calls by workload name
+	onInstr func(workload string, n int)
 }
 
 func (l *pgLoop) Instrumented(_ context.Context, source apstore.SourceKey) (bool, error) {
-	l.mu.Lock()
+	l.imu.Lock()
 	l.calls[source.WorkloadName]++
 	n, hook := l.calls[source.WorkloadName], l.onInstr
-	l.mu.Unlock()
+	l.imu.Unlock()
 	if hook != nil {
 		hook(source.WorkloadName, n)
 	}
@@ -54,47 +53,14 @@ func (l *pgLoop) Instrumented(_ context.Context, source apstore.SourceKey) (bool
 }
 
 func (l *pgLoop) instrumented(workload string) int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	l.imu.Lock()
+	defer l.imu.Unlock()
 	return l.calls[workload]
 }
 
-func (l *pgLoop) ProbesInEffect(context.Context, apstore.SourceKey) ([]loop.CustomProbe, error) {
-	return nil, nil
-}
-
-func (l *pgLoop) RequestProbe(ctx context.Context, req loop.ProbeRequest) (apstore.RequestedProbe, error) {
-	rec := req.Recommendation
-	target := loop.ProbeTarget(rec)
-	id := loop.ChangeID(req.InterrogationID, rec.Language, target)
-	now := l.clock.Now()
-	if prev, ok, err := l.probes.GetRequestedProbe(ctx, id); err != nil || ok && prev.Live(now) {
-		return prev, err
-	}
-	row, err := l.probes.InsertRequestedProbe(ctx, apstore.RequestedProbe{
-		Probe: apstore.Probe{
-			Namespace: req.Source.Namespace, WorkloadKind: req.Source.WorkloadKind, WorkloadName: req.Source.WorkloadName,
-			ContainerName: req.Transactions[0].ContainerName, TransactionID: req.Transactions[0].TransactionID, Target: target,
-			Recommendation: apschema.Recommendation{
-				Language: rec.Language, Function: target, Probe: apschema.Probe{ClassName: rec.Probe.ClassName, MethodName: rec.Probe.MethodName},
-			},
-		},
-		ChangeID:        id,
-		InterrogationID: req.InterrogationID,
-		Round:           req.Round,
-	}, req.RunMaxProbes, now)
-	l.mu.Lock()
-	l.requests++
-	hook := l.onRequest
-	l.mu.Unlock()
-	if err == nil && hook != nil {
-		hook()
-	}
-	return row, err
-}
-
 // roundModel answers by the round the request names, so a call lost to a
-// killed leader does not shift the script: a probe in round 1, done after.
+// killed leader does not shift the script: in round 1 a probe, then the
+// reply once the tool answered; done after.
 type roundModel struct {
 	clock  *testClock
 	t      *testing.T
@@ -124,14 +90,23 @@ func (m *roundModel) GenerateContent(ctx context.Context, req *model.LLMRequest,
 			return
 		}
 		var r Request
-		_ = json.Unmarshal([]byte(req.Contents[len(req.Contents)-1].Parts[0].Text), &r)
+		_ = json.Unmarshal([]byte(req.Contents[0].Parts[0].Text), &r)
 		edit := done(80)
 		if r.Round == 1 {
 			edit = nil
 		}
+		reply := replyJSON(m.t, edit)
+		content := genai.NewContentFromText(reply.text, genai.RoleModel)
+		last := req.Contents[len(req.Contents)-1]
+		answered := slices.ContainsFunc(last.Parts, func(p *genai.Part) bool { return p.FunctionResponse != nil })
+		if len(reply.calls) > 0 && !answered && slices.Contains(declaredTools(req), reply.calls[0].Name) {
+			call := *reply.calls[0]
+			call.ID = fmt.Sprintf("call-%d", n)
+			content = &genai.Content{Role: genai.RoleModel, Parts: []*genai.Part{{FunctionCall: &call}}}
+		}
 		m.clock.Advance(20 * time.Second)
 		yield(&model.LLMResponse{
-			Content:      genai.NewContentFromText(replyJSON(m.t, edit).text, genai.RoleModel),
+			Content:      content,
 			FinishReason: genai.FinishReasonStop,
 			TurnComplete: true,
 		}, nil)
@@ -174,15 +149,14 @@ func eventNode(ev *session.Event) string {
 }
 
 // pgHarness runs interrogations on a test database with the real session
-// store, repo and probe store, the leader's supervisor, and fakes for the
-// cluster, the evidence and the model.
+// store and repo, the leader's supervisor, and fakes for the cluster, the
+// evidence and the model.
 type pgHarness struct {
-	t      *testing.T
-	db     testDB
-	api    *Sessions
-	repo   *postgres.Repo
-	probes *apstore.Client
-	clock  *testClock
+	t     *testing.T
+	db    testDB
+	api   *Sessions
+	repo  *postgres.Repo
+	clock *testClock
 	// ctx stamps ADK's events with the test clock.
 	ctx   context.Context
 	model model.LLM
@@ -198,13 +172,12 @@ func newPGHarness(t *testing.T) *pgHarness {
 	clock := &testClock{t: time.Now().UTC().Truncate(time.Microsecond)}
 	h := &pgHarness{
 		t: t, db: db, clock: clock, id: testRunID,
-		api:    db.replica(t),
-		repo:   openRepo(t, db.dsn),
-		probes: openProbeStore(t, db.dsn),
-		ctx:    platform.WithTimeProvider(context.Background(), clock.Now),
-		store:  newFakeStore(),
+		api:   db.replica(t),
+		repo:  openRepo(t, db.dsn),
+		ctx:   platform.WithTimeProvider(context.Background(), clock.Now),
+		store: newFakeStore(),
 	}
-	h.loop = &pgLoop{Manager: &loop.Manager{}, probes: h.probes, clock: clock, calls: map[string]int{}}
+	h.loop = &pgLoop{fakeLoop: &fakeLoop{clock: clock, reads: map[string]int{}, placeAfter: 1}, calls: map[string]int{}}
 	h.round = &roundModel{clock: clock, t: t}
 	h.model = h.round
 	h.store.add(testNamespace, testKind, testWorkload, "app", apstore.Transaction{ID: "8841", RootSpanName: "POST /claims", RootSpanKind: "server"}, testEdges...)
@@ -219,7 +192,7 @@ func (h *pgHarness) start() {
 }
 
 func (h *pgHarness) deps() Deps {
-	return Deps{Model: h.model, Loop: h.loop, Store: h.store, Changes: h.repo, MaxModelCalls: maxModelCalls, Now: h.clock.Now}
+	return Deps{Model: h.model, Loop: h.loop, Store: h.store, MaxModelCalls: maxModelCalls, Now: h.clock.Now}
 }
 
 // leader is a new leader on its own session store. wrap, when set, wraps the
@@ -254,11 +227,6 @@ func (h *pgHarness) step(ctx context.Context, s *Supervisor) {
 	}
 }
 
-// place puts every approved probe in the rule, as the reconciler would.
-func (h *pgHarness) place() {
-	h.db.exec(h.t, `UPDATE interrogation_requested_probes SET in_rule = true, applied_at = $1 WHERE state = 'approved' AND NOT in_rule`, h.clock.Now())
-}
-
 // state is the run's stored workflow state, nil while queued, and whether
 // the run is open.
 func (h *pgHarness) state() (*State, bool) {
@@ -281,7 +249,6 @@ func (h *pgHarness) state() (*State, bool) {
 func (h *pgHarness) drive(ctx context.Context, s *Supervisor, stop func(*State) bool) *State {
 	h.t.Helper()
 	for range 100 {
-		h.place()
 		st, open := h.state()
 		if !open || ctx.Err() != nil || st != nil && stop != nil && stop(st) {
 			return st
@@ -307,37 +274,33 @@ func (h *pgHarness) killable() (context.Context, context.CancelFunc) {
 	return context.WithCancel(h.ctx)
 }
 
-// runOutcome is what an interrupted run must end with to equal an uninterrupted
-// one: how it ended, its rounds, its probes and their stored rows.
+// runOutcome is what an interrupted run must end with to equal an
+// uninterrupted one: how it ended, its rounds, its probes and their rules. A
+// rule's name hashes the invocation that made it, so both go by target; a
+// call a new leader repeated is refused, and not compared.
 type runOutcome struct {
 	Status    Status
 	EndReason EndReason
 	Rounds    int
 	Probes    []string
-	Rows      []string
+	Rules     []string
 	Answer    string
 }
 
 func (h *pgHarness) outcome(st *State) runOutcome {
 	h.t.Helper()
 	o := runOutcome{Status: st.Status, EndReason: st.EndReason, Rounds: len(st.Rounds)}
-	for _, p := range st.Probes {
-		o.Probes = append(o.Probes, p.ChangeID+":"+string(p.Status))
+	for _, c := range st.Changes {
+		if c.Refused == "" {
+			o.Probes = append(o.Probes, fmt.Sprintf("%s:round %d:applied %v", c.Target, c.Round, !c.AppliedAt.IsZero()))
+		}
 	}
 	if st.Answer != nil {
 		o.Answer = fmt.Sprintf("%s %d final=%v", st.Answer.Text, st.Answer.Certainty, st.Answer.Final)
 	}
-	rows, err := h.db.sql.Query(h.ctx, `SELECT change_id || ':' || state || ':' || end_reason FROM interrogation_requested_probes WHERE interrogation_id = $1 ORDER BY change_id`, h.id)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var r string
-		if err := rows.Scan(&r); err != nil {
-			h.t.Fatal(err)
-		}
-		o.Rows = append(o.Rows, r)
+	rs, _ := h.loop.RunRules(h.ctx, h.id)
+	for i := range rs {
+		o.Rules = append(o.Rules, fmt.Sprintf("%v:%s:disabled %v", rules.JavaTargets(&rs[i]), rules.Settled(&rs[i]), rs[i].Spec.Disabled))
 	}
 	return o
 }
@@ -387,7 +350,7 @@ func uninterrupted(t *testing.T) (runOutcome, int) {
 // due: no node runs again.
 func TestResume_AtWait(t *testing.T) {
 	want, wantInstrumented := uninterrupted(t)
-	if want.Status != StatusCompleted || want.EndReason != EndDone || want.Rounds != 2 || len(want.Rows) != 1 {
+	if want.Status != StatusCompleted || want.EndReason != EndDone || want.Rounds != 2 || len(want.Rules) != 1 {
 		t.Fatalf("uninterrupted run %+v", want)
 	}
 
@@ -406,7 +369,7 @@ func TestResume_AtWait(t *testing.T) {
 			ctx, kill := h.killable()
 			h.drive(ctx, h.leader(nil), wait.parked)
 			kill()
-			calls, requests := h.round.count(), h.loop.requests
+			calls, creates := h.round.count(), h.loop.createCount()
 
 			st := h.drive(h.ctx, h.leader(nil), nil)
 			if got := h.outcome(st); !equalOutcome(got, want) {
@@ -415,9 +378,9 @@ func TestResume_AtWait(t *testing.T) {
 			if n := h.loop.instrumented(testWorkload); n != wantInstrumented {
 				t.Errorf("Instrumented called %d times, want %d", n, wantInstrumented)
 			}
-			if st.ModelCalls != 2 || h.round.count() != 2 || h.loop.requests != 1 {
-				t.Errorf("model calls %d (%d sent, %d before the new leader), probe requests %d (%d before); want 2 and 1",
-					st.ModelCalls, h.round.count(), calls, h.loop.requests, requests)
+			if st.ModelCalls != 3 || h.round.count() != 3 || h.loop.createCount() != 1 {
+				t.Errorf("model calls %d (%d sent, %d before the new leader), rules created %d (%d before); want 3 and 1",
+					st.ModelCalls, h.round.count(), calls, h.loop.createCount(), creates)
 			}
 			if n := len(h.apiEvents(EventErrorRaised)); n != 0 {
 				t.Errorf("%d error.raised events", n)
@@ -428,12 +391,12 @@ func TestResume_AtWait(t *testing.T) {
 
 func equalOutcome(a, b runOutcome) bool {
 	return a.Status == b.Status && a.EndReason == b.EndReason && a.Rounds == b.Rounds &&
-		slices.Equal(a.Probes, b.Probes) && slices.Equal(a.Rows, b.Rows) && a.Answer == b.Answer
+		slices.Equal(a.Probes, b.Probes) && slices.Equal(a.Rules, b.Rules) && a.Answer == b.Answer
 }
 
 // The old leader dies inside a step. The new leader resumes the run from its
 // recorded step 20 s after its last update; the step repeats and the run ends
-// as an uninterrupted one does, with no probe row twice.
+// as an uninterrupted one does, with no rule twice.
 func TestResume_MidStep(t *testing.T) {
 	want, _ := uninterrupted(t)
 
@@ -467,9 +430,12 @@ func TestResume_MidStep(t *testing.T) {
 			}
 			return nil
 		}},
-		{name: "between RequestProbe and its event", arm: func(h *pgHarness, kill func()) func(session.Service) session.Service {
+		{name: "between the create and record", arm: func(h *pgHarness, kill func()) func(session.Service) session.Service {
 			var once sync.Once
-			h.loop.onRequest = func() { once.Do(kill) }
+			h.loop.onCreate = func(context.Context, *odigosv1.InstrumentationRule) error {
+				once.Do(kill)
+				return nil
+			}
 			return nil
 		}},
 		{name: "during conclude", arm: func(h *pgHarness, kill func()) func(session.Service) session.Service {
@@ -511,15 +477,15 @@ func TestResume_MidStep(t *testing.T) {
 			if _, open := h.state(); open == tc.closed {
 				t.Fatalf("open = %v after the kill, want %v", open, !tc.closed)
 			}
-			h.round.onCall, h.loop.onRequest = nil, nil
+			h.round.onCall, h.loop.onCreate = nil, nil
 
 			h.leaderLost()
 			st := h.drive(h.ctx, h.leader(nil), nil)
 			if got := h.outcome(st); !equalOutcome(got, want) {
 				t.Errorf("outcome %+v, want %+v", got, want)
 			}
-			if n := h.db.count(t, `SELECT count(*) FROM interrogation_requested_probes WHERE interrogation_id = $1`, h.id); n != 1 {
-				t.Errorf("%d probe rows, want 1", n)
+			if rs, _ := h.loop.RunRules(h.ctx, h.id); len(rs) != 1 {
+				t.Errorf("%d rules, want 1", len(rs))
 			}
 			if n := len(h.apiEvents(EventEnded)); n != 1 {
 				t.Errorf("%d interrogation.ended events, want 1", n)
@@ -589,8 +555,8 @@ func TestResume_AnswerConsumed(t *testing.T) {
 		if answers, _ := h.answersTo(interrupt); answers != 2 {
 			t.Errorf("%d answers to %s, want the old leader's and the new one's", answers, interrupt)
 		}
-		if n := len(h.apiEvents(EventStarted)); n != 1 || h.round.count() != 2 {
-			t.Errorf("%d started events, %d model calls; want 1 and 2", n, h.round.count())
+		if n := len(h.apiEvents(EventStarted)); n != 1 || h.round.count() != 3 {
+			t.Errorf("%d started events, %d model calls; want 1 and 3", n, h.round.count())
 		}
 	})
 
@@ -618,13 +584,13 @@ func TestResume_AnswerConsumed(t *testing.T) {
 			t.Fatalf("%d answers to %s stored, want 2", answers, passed.InterruptID)
 		}
 		after, open := h.state()
-		if !open || after.Seq != before.Seq || after.Wait == nil || *after.Wait != *before.Wait || h.round.count() != 1 {
+		if !open || after.Seq != before.Seq || after.Wait == nil || *after.Wait != *before.Wait || h.round.count() != 2 {
 			t.Fatalf("the stale answer changed the run: seq %d -> %d, wait %+v -> %+v, model calls %d",
 				before.Seq, after.Seq, before.Wait, after.Wait, h.round.count())
 		}
 		st = h.drive(h.ctx, s, nil)
-		if st.Status != StatusCompleted || st.EndReason != EndDone || h.round.count() != 2 || h.loop.requests != 1 {
-			t.Errorf("run ended %s/%s, %d model calls, %d probe requests; want done, 2, 1", st.Status, st.EndReason, h.round.count(), h.loop.requests)
+		if st.Status != StatusCompleted || st.EndReason != EndDone || h.round.count() != 3 || h.loop.createCount() != 1 {
+			t.Errorf("run ended %s/%s, %d model calls, %d rules created; want done, 3, 1", st.Status, st.EndReason, h.round.count(), h.loop.createCount())
 		}
 	})
 }
@@ -639,7 +605,7 @@ func TestStop_FromOtherReplica(t *testing.T) {
 		h.drive(h.ctx, s, parkedInRound("wait_observe", 2))
 		other := h.db.replica(t)
 		ahead := platform.WithTimeProvider(context.Background(), func() time.Time { return h.clock.Now().Add(2 * time.Second) })
-		if err := other.Stop(ahead, h.id, Stop{Changes: ChangesRevert, Actor: "alice", At: h.clock.Now()}); err != nil {
+		if err := other.Stop(ahead, h.id, Stop{Changes: ChangesDisable, Actor: "alice", At: h.clock.Now()}); err != nil {
 			t.Fatal(err)
 		}
 		h.step(h.ctx, s)
@@ -647,11 +613,8 @@ func TestStop_FromOtherReplica(t *testing.T) {
 		if open || st.Status != StatusStopped || st.EndReason != EndStoppedByUser {
 			t.Fatalf("after one poll: open %v, %s/%s", open, st.Status, st.EndReason)
 		}
-		if p := st.Probes; len(p) != 1 || p[0].Status != ProbeReverted {
-			t.Errorf("probes %+v, want the probe reverted", p)
-		}
-		if n := h.db.liveApproved(t, h.id, h.clock.Now()); n != 0 {
-			t.Errorf("%d live probes", n)
+		if o := h.outcome(st); len(o.Rules) != 1 || !strings.HasSuffix(o.Rules[0], ":disable:disabled true") {
+			t.Errorf("rules %v, want the probe's disabled", o.Rules)
 		}
 	})
 
@@ -716,7 +679,7 @@ func TestSupervisor_ClosesOverdueRun(t *testing.T) {
 			st := h.drive(h.ctx, s, parkedInRound("wait_observe", 2))
 			failing = true
 			if stopped {
-				if err := h.api.Stop(h.ctx, h.id, Stop{Changes: ChangesRevert, Actor: "alice", At: h.clock.Now()}); err != nil {
+				if err := h.api.Stop(h.ctx, h.id, Stop{Changes: ChangesKeep, Actor: "alice", At: h.clock.Now()}); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -753,14 +716,18 @@ func TestSupervisor_ClosesOverdueRun(t *testing.T) {
 			if err != nil || !events.Complete {
 				t.Errorf("events complete %v (%v)", events.Complete, err)
 			}
-			in, _, err := h.repo.GetInterrogation(h.ctx, h.id, h.clock.Now())
+			in, _, err := h.repo.GetInterrogation(h.ctx, h.id)
 			if status, _, _ := in.Status(); err != nil || status == repo.InterrogationRunning {
 				t.Errorf("status %s (%v)", status, err)
 			}
+			// The close settles the run's rules as its stop says, else
+			// disables them.
+			want := testRunID + ":" + ChangesDisable
 			if stopped {
-				if n := h.db.liveApproved(t, h.id, h.clock.Now()); n != 0 {
-					t.Errorf("%d live probes after the poll's sweep", n)
-				}
+				want = testRunID + ":" + ChangesKeep
+			}
+			if !slices.Equal(h.loop.settles, []string{want}) {
+				t.Errorf("settled %v, want %s", h.loop.settles, want)
 			}
 			if err := h.api.Start(h.ctx, "next-run", newScript().st.Request); err != nil {
 				t.Errorf("the workload is not free: %v", err)
@@ -769,36 +736,104 @@ func TestSupervisor_ClosesOverdueRun(t *testing.T) {
 	}
 }
 
-// A run stopped with revert while it concludes for another reason, whose
-// leader dies right after the closing event: the next leader's first poll
-// finds no open run, and its sweep reverts the probe.
-func TestSupervisor_SweepAfterCloserDeath(t *testing.T) {
-	h := newPGHarness(t)
-	h.start()
-	ctx, kill := h.killable()
-	old := h.leader(func(svc session.Service) session.Service {
-		return hookedService{Service: svc,
-			before: func(_ context.Context, ev *session.Event) error {
-				if eventNode(ev) == "conclude" {
-					return h.api.Stop(h.ctx, h.id, Stop{Changes: ChangesRevert, Actor: "alice", At: h.clock.Now()})
-				}
-				return nil
-			},
-			after: func(ev *session.Event) {
-				if eventNode(ev) == "conclude" {
-					kill()
-				}
-			}}
+type fakeCloser struct {
+	err    error
+	closed []Closed
+}
+
+func (f *fakeCloser) CloseOverdue(_ context.Context, _ string, c Closed) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.closed = append(f.closed, c)
+	return nil
+}
+
+// openRunAt is an open run as ListOpenInterrogations reads it: started at
+// start with a 600 s limit, and stop in its control session when not nil.
+func openRunAt(t *testing.T, start time.Time, stop *Stop) repo.OpenInterrogation {
+	t.Helper()
+	state, err := json.Marshal(map[string]any{
+		"request": repo.InterrogationRequest{Budget: repo.InterrogationBudget{TimeLimitSeconds: 600}},
+		"run":     map[string]any{"v": StateVersion, "graph": GraphVersion, "started_at": start, "deadline_at": start.Add(600 * time.Second)},
 	})
-	st := h.drive(ctx, old, nil)
-	if st.EndReason != EndDone || ctx.Err() == nil {
-		t.Fatalf("run ended %s, leader killed %v", st.EndReason, ctx.Err() != nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if n := h.db.liveApproved(t, h.id, h.clock.Now()); n != 1 {
-		t.Fatalf("%d live probes before the next leader, want the one the run left", n)
+	ctl, err := json.Marshal(control{Stop: stop})
+	if err != nil {
+		t.Fatal(err)
 	}
-	h.step(h.ctx, h.leader(nil))
-	if n := h.db.liveApproved(t, h.id, h.clock.Now()); n != 0 {
-		t.Errorf("%d live probes one poll after the next leader started", n)
+	return repo.OpenInterrogation{ID: testRunID, State: state, UpdateTime: start, Control: ctl}
+}
+
+// The supervisor settles the rules of a run it closes as
+// repo.Interrogation.ChangesOnEnd says, which the API and the sweep read too;
+// a close that fails settles nothing.
+func TestSupervisor_SettlesOnOverdueClose(t *testing.T) {
+	commonlogger.Init("error", "insights-test")
+	start := testStart
+	deadline := start.Add(600 * time.Second)
+	tests := []struct {
+		name     string
+		stop     *Stop
+		now      time.Time
+		closeErr error
+		want     []string
+	}{
+		{name: "past its deadline", now: deadline.Add(closeGrace), want: []string{testRunID + ":" + ChangesDisable}},
+		{name: "past its deadline, a keep stop recorded", stop: &Stop{Changes: ChangesKeep, At: deadline.Add(closeGrace - time.Second)},
+			now: deadline.Add(closeGrace), want: []string{testRunID + ":" + ChangesKeep}},
+		{name: "stopped with keep", stop: &Stop{Changes: ChangesKeep, At: start}, now: start.Add(closeGrace), want: []string{testRunID + ":" + ChangesKeep}},
+		{name: "stopped with disable", stop: &Stop{Changes: ChangesDisable, At: start}, now: start.Add(closeGrace), want: []string{testRunID + ":" + ChangesDisable}},
+		{name: "close failed", now: deadline.Add(closeGrace), closeErr: errors.New("connection reset")},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := &fakeLoop{}
+			s := &Supervisor{
+				closer: &fakeCloser{err: tt.closeErr}, loop: l, log: commonlogger.LoggerCompat(),
+				running: map[string]activeRun{}, retries: map[string]*retry{},
+			}
+			s.decide(context.Background(), []repo.OpenInterrogation{openRunAt(t, start, tt.stop)}, tt.now)
+			if !slices.Equal(l.settles, tt.want) {
+				t.Errorf("settled %v, want %v", l.settles, tt.want)
+			}
+		})
+	}
+}
+
+// An invocation that made more model calls than it may ends the run with
+// max_model_calls: the supervisor's next message says so.
+func TestSupervisor_CallLimitEndsRun(t *testing.T) {
+	commonlogger.Init("error", "insights-test")
+	h := newHarness(t)
+	h.runConfig = agent.RunConfig{MaxLLMCalls: 3}
+	h.reply(modelReply{calls: []*genai.FunctionCall{{Name: toolListChanges, Args: map[string]any{}}}, keepCalling: true})
+	for range 50 {
+		if h.step() || len(h.errs) > 0 {
+			break
+		}
+	}
+	var err error
+	if len(h.errs) > 0 {
+		err = h.errs[0]
+	}
+	if !errors.Is(err, agent.ErrLLMCallsLimitExceeded) {
+		t.Fatalf("invocation error %v, want the call limit", err)
+	}
+
+	s := &Supervisor{log: commonlogger.LoggerCompat(), now: h.clock.Now, running: map[string]activeRun{}, retries: map[string]*retry{}}
+	s.finished(result{id: h.id, err: err})
+	rt := s.retries[h.id]
+	if rt == nil || rt.resume == nil || !rt.resume.CallLimit {
+		t.Fatalf("retry %+v, want a resume with the call limit", rt)
+	}
+	h.resume = rt.resume
+	h.failed(h.send(plainMessage("resume")))
+	st, open := h.state()
+	if open {
+		t.Fatal("the run is still open")
+	}
+	h.checkEnded(st, StatusCompleted, EndMaxModelCalls)
 }

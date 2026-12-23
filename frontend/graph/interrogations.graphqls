@@ -381,7 +381,6 @@ type InterrogationOptions {
   budget: InterrogationBudgetOptions!
   maxRounds: Int!
   extend: InterrogationExtendOptions!
-  maxOpen: Int!
   maxTransactionIds: Int!
 }
 
@@ -433,8 +432,8 @@ input StartInterrogationInput {
 extend type Mutation {
   """
   Start an interrogation; it comes back queued. Errors carry the API's reason in
-  extensions.reason (source_busy, at_capacity, no_evidence, not_supported_yet,
-  invalid_argument, not_enabled, not_ready) and its details in extensions.details.
+  extensions.reason (source_busy, no_evidence, not_supported_yet, invalid_argument,
+  not_enabled, not_ready) and its details in extensions.details.
   """
   startInterrogation(input: StartInterrogationInput!): Interrogation!
   """

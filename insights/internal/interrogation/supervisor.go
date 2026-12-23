@@ -38,7 +38,8 @@ const (
 	// writer overtook the session.
 	retryStale = 2 * time.Second
 
-	// maxModelCalls bounds the model calls of one run, every attempt counted.
+	// maxModelCalls bounds the model calls of one run, every attempt and
+	// every turn of tool calls counted.
 	maxModelCalls = 12
 
 	graphChanged = "graph version changed"
@@ -51,9 +52,6 @@ const (
 // Runs is the part of the Insights repo the supervisor uses.
 type Runs interface {
 	ListOpenInterrogations(ctx context.Context) ([]repo.OpenInterrogation, error)
-	// RevertStoppedInterrogationProbes reverts the live temporary probes of
-	// closed runs whose stop asked for a revert. Safe to repeat.
-	RevertStoppedInterrogationProbes(ctx context.Context, now time.Time) (int64, error)
 }
 
 // SupervisorConfig is what the leader gives the supervisor.
@@ -75,6 +73,8 @@ type Supervisor struct {
 		CloseOverdue(ctx context.Context, id string, c Closed) error
 	}
 	runs Runs
+	// loop settles the rules of a run closed without the graph.
+	loop Loop
 	log  *commonlogger.OdigosLogger
 	now  func() time.Time
 	poll time.Duration
@@ -142,6 +142,7 @@ func NewSupervisor(cfg SupervisorConfig) (*Supervisor, error) {
 		runner:  r,
 		closer:  cfg.Sessions,
 		runs:    cfg.Runs,
+		loop:    cfg.Deps.Loop,
 		log:     cfg.Log,
 		now:     cfg.Deps.Now,
 		poll:    pollInterval,
@@ -180,23 +181,14 @@ func (s *Supervisor) stopAll() {
 	}
 }
 
-// pollOnce reads the open runs, acts on each, then sweeps the probes of runs
-// stopped with revert.
+// pollOnce reads the open runs and acts on each.
 func (s *Supervisor) pollOnce(ctx context.Context) {
-	now := s.now()
 	runs, err := s.runs.ListOpenInterrogations(ctx)
 	if err != nil {
 		s.log.Warn("failed to list open interrogations", "error", err)
-	} else {
-		s.decide(ctx, runs, now)
+		return
 	}
-	// The sweep runs whatever the poll found: a run closed before this leader
-	// started is not among the open ones.
-	if n, err := s.runs.RevertStoppedInterrogationProbes(ctx, now); err != nil {
-		s.log.Warn("failed to revert the probes of stopped interrogations", "error", err)
-	} else if n > 0 {
-		s.log.Info("reverted the probes of stopped interrogations", "probes", n)
-	}
+	s.decide(ctx, runs, s.now())
 }
 
 func (s *Supervisor) decide(ctx context.Context, runs []repo.OpenInterrogation, now time.Time) {
@@ -223,6 +215,10 @@ func (s *Supervisor) decide(ctx context.Context, runs []repo.OpenInterrogation, 
 				continue
 			}
 			s.log.Info("closed overdue interrogation", "interrogation", o.ID, "reason", act.closed.Reason, "error", act.closed.Error)
+			// The loop's sweep settles them when this fails.
+			if err := s.loop.SettleRules(ctx, o.ID, changesOnEnd(&act.closed, r.ctl.Stop)); err != nil {
+				s.log.Warn("failed to settle the rules of a closed interrogation", "interrogation", o.ID, "error", err)
+			}
 		default:
 			if len(s.running) < maxRunning {
 				s.launch(ctx, r, act)
@@ -286,7 +282,10 @@ func (s *Supervisor) invoke(ctx context.Context, id string, msg *genai.Content, 
 			err = fmt.Errorf("invocation panicked: %v", p)
 		}
 	}()
-	cfg := agent.RunConfig{MaxLLMCalls: maxReplyAttempts + 1}
+	// An invocation analyzes one round, as apply parks it: each of the
+	// round's replies with its turn of calls. The route call does not go
+	// through ADK's agent, so it is not counted.
+	cfg := agent.RunConfig{MaxLLMCalls: maxReplyAttempts * maxAnalyzeCalls}
 	for _, e := range s.runner.Run(ctx, id, id, msg, cfg, runner.WithStateDelta(map[string]any{ctlKey: ctl})) {
 		if e != nil {
 			err = e
@@ -321,6 +320,11 @@ func (s *Supervisor) finished(res result) {
 		// this interrupt lost its wait node's event, and a run that has left
 		// it was answered from an old read.
 		*rt = retry{at: now, unmatched: res.answered}
+		return
+	case errors.Is(err, agent.ErrLLMCallsLimitExceeded):
+		// The analyze agent kept calling tools: the run ends on the next
+		// message.
+		*rt = retry{at: now, lastErr: err.Error(), resume: &Resume{Error: err.Error(), CallLimit: true}}
 		return
 	case errors.As(err, &callErr) && callErr.Paused:
 		// Not a failure of the step: gate sees the pause and parks the run in
@@ -410,7 +414,7 @@ func (r openRun) deadline() time.Time {
 // not applied.
 func (r openRun) stopPending() bool {
 	s := r.ctl.Stop
-	return s != nil && (r.run.Stop == nil || s.Changes == ChangesRevert && r.run.Stop.Changes != ChangesRevert)
+	return s != nil && (r.run.Stop == nil || s.Changes == ChangesDisable && r.run.Stop.Changes != ChangesDisable)
 }
 
 // controlPending reports whether the control would change the run's state.

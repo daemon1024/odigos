@@ -8,6 +8,7 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/rules"
 	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
@@ -15,10 +16,10 @@ import (
 const (
 	// StateVersion is the version of State this binary writes. A binary
 	// reads states up to its own version.
-	StateVersion = 1
+	StateVersion = 2
 	// GraphVersion changes when a node that can be waiting or recorded as a
 	// step is renamed or removed, or a step changes meaning.
-	GraphVersion = 2
+	GraphVersion = 3
 
 	// maxStepFailures ends a run whose invocations failed this many times in
 	// a row at one step.
@@ -58,7 +59,7 @@ const (
 	EndMaxRounds        EndReason = "max_rounds"
 	EndMaxModelCalls    EndReason = "max_model_calls"
 	EndTimeLimit        EndReason = "time_limit"
-	EndProbeBudget      EndReason = "probe_budget"
+	EndChangeBudget     EndReason = "change_budget"
 	EndChangesDenied    EndReason = "changes_denied"
 	EndNoEvidence       EndReason = "no_evidence"
 	EndStoppedByUser    EndReason = repo.InterrogationStoppedByUser
@@ -98,19 +99,6 @@ const (
 	WaitSatisfied = "satisfied"
 	WaitTimedOut  = "timed_out"
 	WaitStopped   = "stopped"
-)
-
-// ProbeStatus is what became of a probe the model asked for, as this run
-// sees it. The change's own state is derived from its stored row.
-type ProbeStatus string
-
-const (
-	ProbePending   ProbeStatus = "pending"
-	ProbeRequested ProbeStatus = "requested"
-	ProbeApplied   ProbeStatus = "applied"
-	ProbeDenied    ProbeStatus = "denied"
-	ProbeFailed    ProbeStatus = "failed"
-	ProbeReverted  ProbeStatus = "reverted"
 )
 
 // Round states and how a round ended.
@@ -184,18 +172,27 @@ type State struct {
 	// Previous is Transactions as the round before this one left them: every
 	// reading of this round, a retry's too, is compared with it.
 	Previous []TransactionSummary `json:"previous"`
-	Probes   []Probe              `json:"probes"`
-	// Final is whether no probe can be added in the current round.
+	// Changes are the rules the run created and the calls it refused. The
+	// cluster holds the rules; nodes that read it add a rule the state does
+	// not have yet.
+	Changes []Change `json:"changes"`
+	// Pending are the probes a block recommended this round, which apply
+	// creates.
+	Pending []apschema.Recommendation `json:"pending,omitempty"`
+	// Final is whether no change can be made in the current round.
 	Final bool `json:"final"`
 
 	ModelCalls int `json:"model_calls"`
 	// RoundModelCalls counts the calls sent in the current round: the attempt
 	// a model.called event reports.
-	RoundModelCalls int    `json:"round_model_calls"`
-	ParseFailures   int    `json:"parse_failures"`
-	InputTokens     int64  `json:"input_tokens"`
-	OutputTokens    int64  `json:"output_tokens"`
-	Model           string `json:"model"` // as the gateway reported it
+	RoundModelCalls int `json:"round_model_calls"`
+	ParseFailures   int `json:"parse_failures"`
+	// ReplyError is why the round's last reply was rejected, for the retry
+	// to tell the model; empty once a reply is used.
+	ReplyError   string `json:"reply_error,omitempty"`
+	InputTokens  int64  `json:"input_tokens"`
+	OutputTokens int64  `json:"output_tokens"`
+	Model        string `json:"model"` // as the gateway reported it
 
 	// Scope, Rounds and Answer are stored in the API's shape and served as
 	// they are, but for Scope's ids.
@@ -242,8 +239,6 @@ type Round struct {
 	Nodes         []NodeRun       `json:"nodes"`
 	Observed      *EvidenceCounts `json:"observed,omitempty"`
 	Reply         *RoundReply     `json:"reply,omitempty"`
-	Proposed      []string        `json:"proposed"`
-	Applied       []string        `json:"applied"`
 	ObservedAfter *EvidenceCounts `json:"observed_after,omitempty"`
 	// Timings are the entry timings of the scope as the round last read them.
 	Timings []TxTiming `json:"timings,omitempty"`
@@ -320,27 +315,33 @@ type TransactionSummary struct {
 	Truncated bool   `json:"truncated"`
 }
 
-// Probe is one function the model asked for and what became of it. A denied
-// proposal exists only here; a requested one also has a row in
-// interrogation_requested_probes with the same ChangeID.
-type Probe struct {
-	ChangeID string `json:"change_id"`
-	Language string `json:"language"`
-	Target   string `json:"target"`
-	Category string `json:"category"`
-	Why      string `json:"why"`
-	// Rec is the recommendation as the model sent it.
-	Rec         apschema.Recommendation `json:"rec"`
-	Round       int                     `json:"round"`
-	Status      ProbeStatus             `json:"status"`
-	DenyReason  string                  `json:"deny_reason"`
-	Detail      string                  `json:"detail"`
-	EndReason   string                  `json:"end_reason"`
-	ProposedAt  time.Time               `json:"proposed_at"`
-	RequestedAt time.Time               `json:"requested_at"`
-	AppliedAt   time.Time               `json:"applied_at"`
-	EndedAt     time.Time               `json:"ended_at"`
-	ExpiresAt   time.Time               `json:"expires_at"`
+// Change is a rule the run created, or a call or recommendation it refused.
+// It keeps what a rule deleted meanwhile would take with it, and what the
+// cluster does not hold.
+type Change struct {
+	// Name is the rule's name, or a generated id for a refusal.
+	Name string     `json:"name"`
+	Kind rules.Kind `json:"kind"`
+	// Round is the round that created it; the next round examines it.
+	Round int `json:"round"`
+	// Language and Target are a probe's.
+	Language string `json:"language,omitempty"`
+	Target   string `json:"target,omitempty"`
+	// Args are the call's arguments for other kinds, as the model sent them.
+	Args      map[string]any `json:"args,omitempty"`
+	Reason    string         `json:"reason"`
+	CreatedAt time.Time      `json:"created_at"`
+	// Refused is why the change was refused, with Detail; empty for a rule.
+	Refused string `json:"refused,omitempty"`
+	Detail  string `json:"detail,omitempty"`
+	// AppliedAt is when confirm found the rule in effect on the workload.
+	AppliedAt time.Time `json:"applied_at,omitzero"`
+	// GivenUpAt is when confirm stopped waiting for it to take effect.
+	GivenUpAt time.Time `json:"given_up_at,omitzero"`
+	// EndedAt is when the run found the rule deleted or disabled by a person,
+	// which EndReason says.
+	EndedAt   time.Time `json:"ended_at,omitzero"`
+	EndReason string    `json:"end_reason,omitempty"`
 	// Measured is nil until observe has read the probe's spans.
 	Measured *Measured `json:"measured,omitempty"`
 }
@@ -350,22 +351,27 @@ type Probe struct {
 // state yet and gets a fresh one that starts at prepare. A state a newer
 // binary wrote is refused.
 func load(sess session.Session) (*State, Control, error) {
+	return loadState(sess.State(), sess.ID())
+}
+
+// loadState is load from the session's state, as a tool reads it.
+func loadState(state session.ReadonlyState, id string) (*State, Control, error) {
 	var keys struct {
 		Run     json.RawMessage           `json:"run"`
 		Request repo.InterrogationRequest `json:"request"`
 		Ctl     Control                   `json:"ctl"`
 	}
-	if err := decodeState(sess, &keys); err != nil {
-		return nil, Control{}, fmt.Errorf("load interrogation %s: %w", sess.ID(), err)
+	if err := decodeStateOf(state, &keys); err != nil {
+		return nil, Control{}, fmt.Errorf("load interrogation %s: %w", id, err)
 	}
 	var st *State
 	if keys.Run != nil {
 		if err := DecodeRun(keys.Run, &st); err != nil {
-			return nil, Control{}, fmt.Errorf("load interrogation %s: %w", sess.ID(), err)
+			return nil, Control{}, fmt.Errorf("load interrogation %s: %w", id, err)
 		}
 	}
 	if st == nil {
-		st = &State{V: StateVersion, ID: sess.ID(), Step: StepPrepare}
+		st = &State{V: StateVersion, ID: id, Step: StepPrepare}
 	}
 	st.Request = keys.Request
 	return st, keys.Ctl, nil
@@ -401,7 +407,7 @@ func (st *State) end(reason EndReason, errText string) {
 // terminalStatus is the status the run ends with.
 func (st *State) terminalStatus() Status {
 	switch st.EndReason {
-	case EndDone, EndMaxRounds, EndMaxModelCalls, EndTimeLimit, EndProbeBudget, EndChangesDenied, EndNoEvidence, EndCaseUnanswered:
+	case EndDone, EndMaxRounds, EndMaxModelCalls, EndTimeLimit, EndChangeBudget, EndChangesDenied, EndNoEvidence, EndCaseUnanswered:
 		return StatusCompleted
 	case EndStoppedByUser:
 		return StatusStopped
@@ -419,7 +425,7 @@ func (st *State) currentRound() *Round {
 }
 
 // openRound starts the next round and returns its event. final says whether
-// no probe can be added in it.
+// no change can be made in it.
 func (st *State) openRound(final bool, t time.Time) Event {
 	st.Round++
 	st.Previous = st.Transactions
@@ -430,8 +436,6 @@ func (st *State) openRound(final bool, t time.Time) Event {
 		Final:     final,
 		StartedAt: t,
 		Nodes:     []NodeRun{},
-		Proposed:  []string{},
-		Applied:   []string{},
 	})
 	return roundStarted(st, final, t)
 }

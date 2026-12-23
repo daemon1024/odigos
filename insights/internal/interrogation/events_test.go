@@ -13,6 +13,7 @@ import (
 	"google.golang.org/adk/v2/session"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/rules"
 	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
@@ -63,8 +64,8 @@ func newScript() *script {
 			Source: repo.InterrogationSource{Platform: repo.SourcePlatformK8s,
 				K8s: &repo.InterrogationK8sSource{Namespace: "claims-demo", Kind: "Deployment", Name: "claims-intake"}},
 			Question: "Why is intake slow?",
-			Changes:  repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationProbeChanges{MaxProbes: 5}},
-			Budget:   repo.InterrogationBudget{TimeLimitSeconds: 3600, MaxRounds: 5},
+			Changes:  repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationChangeKind{}},
+			Budget:   repo.InterrogationBudget{TimeLimitSeconds: 3600, MaxRounds: 5, MaxChanges: 5},
 			Trigger:  repo.InterrogationTrigger{Kind: repo.InterrogationTriggerManual, Actor: "alice"},
 		}},
 		t: testStart,
@@ -100,17 +101,12 @@ func (s *script) wake(name, step string, evs func(st *State, t time.Time) []Even
 	s.node(name, step, "ok", evs)
 }
 
-var testProbe = Probe{
-	ChangeID: "chg_3f9a1c07b2d44e6a8c51",
+var testChange = Change{
+	Name:     "interrogation-0b6f6c1e-3f9a1c07b2d44e6a",
+	Kind:     rules.KindCustomInstrumentation,
 	Language: "java",
 	Target:   "com.claims.IntakeService.validate",
-	Category: "observability",
-	Why:      "IntakeService.validate is called from ClaimController.submit.",
-	Rec: apschema.Recommendation{
-		Category: "observability", Function: "com.claims.IntakeService.validate", Language: "java",
-		Probe: apschema.Probe{ClassName: "com.claims.IntakeService", MethodName: "validate"},
-		Why:   "IntakeService.validate is called from ClaimController.submit.",
-	},
+	Reason:   "IntakeService.validate is called from ClaimController.submit.",
 }
 
 // scriptedRun is a run of two rounds: the first goes through every node and
@@ -164,18 +160,16 @@ func scriptedRun() *script {
 	s.node("gather", "", "", gather)
 	s.t = s.t.Add(20 * time.Second)
 	s.node("record", StepApply, "apply", func(st *State, t time.Time) []Event {
+		c := testChange
+		c.Round, c.CreatedAt = st.Round, t
+		st.Changes = append(st.Changes, c)
+		evs := []Event{changeCreated(st, &st.Changes[0], t), modelCalled(st, usage{Model: "gpt-4o-mini", In: 16240, Out: 820}, OutcomeOK, "", t)}
 		st.answer(reply(30, false), t)
-		p := testProbe
-		p.Round, p.Status, p.ProposedAt = st.Round, ProbePending, t
-		st.Probes = append(st.Probes, p)
-		st.currentRound().Proposed = append(st.currentRound().Proposed, p.ChangeID)
-		return []Event{modelCalled(st, usage{Model: "gpt-4o-mini", In: 8120, Out: 410}, OutcomeOK, "", t), answerUpdated(st, t), changeProposed(st, &st.Probes[0], t)}
+		return append(evs, answerUpdated(st, t))
 	})
 	s.node("apply", StepConfirm, "wait", func(st *State, t time.Time) []Event {
-		p := &st.Probes[0]
-		p.Status, p.RequestedAt, p.ExpiresAt = ProbeRequested, t, st.DeadlineAt
 		st.ApplyStarted = t
-		return []Event{changeRequested(st, p, t), waitStarted(st, WaitApply, t.Add(time.Minute), t)}
+		return []Event{waitStarted(st, WaitApply, t.Add(time.Minute), t)}
 	})
 	s.park("wait_apply", WaitApply, s.t.Add(5*time.Second))
 	s.wake("wait_apply", "", nil)
@@ -183,11 +177,10 @@ func scriptedRun() *script {
 	s.park("wait_apply", WaitApply, s.t.Add(5*time.Second))
 	s.wake("wait_apply", "", nil)
 	s.node("confirm", StepObserve, "observe", func(st *State, t time.Time) []Event {
-		p := &st.Probes[0]
-		p.Status, p.AppliedAt = ProbeApplied, t
-		st.currentRound().Applied = append(st.currentRound().Applied, p.ChangeID)
+		c := &st.Changes[0]
+		c.AppliedAt = t
 		return []Event{
-			changeApplied(st, p, "odig-int-claims-demo-claims-intake", t),
+			changeApplied(st, c, t),
 			waitFinished(st, WaitApply, WaitSatisfied, t),
 			st.closeRound(RoundObserved, t),
 			st.openRound(false, t),
@@ -198,7 +191,7 @@ func scriptedRun() *script {
 	s.t = s.t.Add(time.Minute)
 	s.wake("wait_observe", StepObserve, nil)
 	s.node("observe", StepGate, "next", func(st *State, t time.Time) []Event {
-		p := &st.Probes[0]
+		p := &st.Changes[0]
 		m := Measured{WindowSeconds: 60, MeasuredAt: t, Spans: 20, Errors: 1, AvgMs: 4, P95Ms: 8, MaxMs: 9, SelfAvgMs: 3,
 			TopErrors: []ErrorCount{{Message: "timeout", Count: 1}}}
 		p.Measured = &m
@@ -229,27 +222,26 @@ func apiEvents(ev *session.Event) []Event {
 
 // payloadTypes is the generated type of each event type's payload.
 var payloadTypes = map[string]func() any{
-	EventStarted:         func() any { return &apitypes.InterrogationEventStartedPayload{} },
-	EventStopRequested:   func() any { return &apitypes.InterrogationEventStopRequestedPayload{} },
-	EventExtended:        func() any { return &apitypes.InterrogationEventExtendedPayload{} },
-	EventEnded:           func() any { return &apitypes.InterrogationEventEndedPayload{} },
-	EventRoundStarted:    func() any { return &apitypes.InterrogationEventRoundStartedPayload{} },
-	EventRoundFinished:   func() any { return &apitypes.InterrogationEventRoundFinishedPayload{} },
-	EventNodeFinished:    func() any { return &apitypes.InterrogationEventNodeFinishedPayload{} },
-	EventWaitStarted:     func() any { return &apitypes.InterrogationEventWaitStartedPayload{} },
-	EventWaitFinished:    func() any { return &apitypes.InterrogationEventWaitFinishedPayload{} },
-	EventEvidence:        func() any { return &apitypes.InterrogationEventEvidencePayload{} },
-	EventModelCalled:     func() any { return &apitypes.InterrogationEventModelCalledPayload{} },
-	EventQuestionRouted:  func() any { return &apitypes.InterrogationEventQuestionRoutedPayload{} },
-	EventAnswerUpdated:   func() any { return &apitypes.InterrogationAnswer{} },
-	EventChangeProposed:  func() any { return &apitypes.InterrogationEventChangeProposedPayload{} },
-	EventChangeDenied:    func() any { return &apitypes.InterrogationEventChangeDeniedPayload{} },
-	EventChangeRequested: func() any { return &apitypes.InterrogationEventChangeRequestedPayload{} },
-	EventChangeApplied:   func() any { return &apitypes.InterrogationEventChangeAppliedPayload{} },
-	EventChangeMeasured:  func() any { return &apitypes.InterrogationEventChangeMeasuredPayload{} },
-	EventChangeFailed:    func() any { return &apitypes.InterrogationEventChangeFailedPayload{} },
-	EventChangeReverted:  func() any { return &apitypes.InterrogationEventChangeRevertedPayload{} },
-	EventErrorRaised:     func() any { return &apitypes.InterrogationEventErrorRaisedPayload{} },
+	EventStarted:        func() any { return &apitypes.InterrogationEventStartedPayload{} },
+	EventStopRequested:  func() any { return &apitypes.InterrogationEventStopRequestedPayload{} },
+	EventExtended:       func() any { return &apitypes.InterrogationEventExtendedPayload{} },
+	EventEnded:          func() any { return &apitypes.InterrogationEventEndedPayload{} },
+	EventRoundStarted:   func() any { return &apitypes.InterrogationEventRoundStartedPayload{} },
+	EventRoundFinished:  func() any { return &apitypes.InterrogationEventRoundFinishedPayload{} },
+	EventNodeFinished:   func() any { return &apitypes.InterrogationEventNodeFinishedPayload{} },
+	EventWaitStarted:    func() any { return &apitypes.InterrogationEventWaitStartedPayload{} },
+	EventWaitFinished:   func() any { return &apitypes.InterrogationEventWaitFinishedPayload{} },
+	EventEvidence:       func() any { return &apitypes.InterrogationEventEvidencePayload{} },
+	EventModelCalled:    func() any { return &apitypes.InterrogationEventModelCalledPayload{} },
+	EventQuestionRouted: func() any { return &apitypes.InterrogationEventQuestionRoutedPayload{} },
+	EventAnswerUpdated:  func() any { return &apitypes.InterrogationAnswer{} },
+	EventChangeCreated:  func() any { return &apitypes.InterrogationEventChangeCreatedPayload{} },
+	EventChangeRefused:  func() any { return &apitypes.InterrogationEventChangeRefusedPayload{} },
+	EventChangeApplied:  func() any { return &apitypes.InterrogationEventChangeAppliedPayload{} },
+	EventChangeMeasured: func() any { return &apitypes.InterrogationEventChangeMeasuredPayload{} },
+	EventChangeFailed:   func() any { return &apitypes.InterrogationEventChangeFailedPayload{} },
+	EventChangeReverted: func() any { return &apitypes.InterrogationEventChangeRevertedPayload{} },
+	EventErrorRaised:    func() any { return &apitypes.InterrogationEventErrorRaisedPayload{} },
 }
 
 // decodeStrict decodes raw into v and refuses a field v does not have.

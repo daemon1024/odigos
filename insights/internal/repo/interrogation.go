@@ -2,7 +2,6 @@ package repo
 
 import (
 	"encoding/json"
-	"slices"
 	"strconv"
 	"time"
 )
@@ -25,15 +24,41 @@ type InterrogationRequest struct {
 	ScopeBy        InterrogationScopeBy `json:"scope_by,omitempty"`
 }
 
-// InterrogationChanges are the changes a run may make. A nil field is a kind
-// it may not make.
+// InterrogationChanges are the kinds of change a run may make. A nil field is
+// a kind it may not make. Requests stored by earlier releases held limits in
+// custom_instrumentation; they are ignored.
 type InterrogationChanges struct {
-	CustomInstrumentation *InterrogationProbeChanges `json:"custom_instrumentation,omitempty"`
+	CustomInstrumentation *InterrogationChangeKind `json:"custom_instrumentation,omitempty"`
+	KernelSpans           *InterrogationChangeKind `json:"kernel_spans,omitempty"`
+	PayloadCollection     *InterrogationChangeKind `json:"payload_collection,omitempty"`
+	HeadersCollection     *InterrogationChangeKind `json:"headers_collection,omitempty"`
+	CodeAttributes        *InterrogationChangeKind `json:"code_attributes,omitempty"`
+	TraceVerbosity        *InterrogationChangeKind `json:"trace_verbosity,omitempty"`
 }
 
-// InterrogationProbeChanges bounds the probes a run may add.
-type InterrogationProbeChanges struct {
-	MaxProbes int `json:"max_probes"`
+// InterrogationChangeKind allows one kind of change. It has no settings yet.
+type InterrogationChangeKind struct{}
+
+// Allowed lists the kinds the run may make by their JSON names, in the
+// order of the fields.
+func (c InterrogationChanges) Allowed() []string {
+	var out []string
+	for _, k := range []struct {
+		name    string
+		allowed bool
+	}{
+		{"custom_instrumentation", c.CustomInstrumentation != nil},
+		{"kernel_spans", c.KernelSpans != nil},
+		{"payload_collection", c.PayloadCollection != nil},
+		{"headers_collection", c.HeadersCollection != nil},
+		{"code_attributes", c.CodeAttributes != nil},
+		{"trace_verbosity", c.TraceVerbosity != nil},
+	} {
+		if k.allowed {
+			out = append(out, k.name)
+		}
+	}
+	return out
 }
 
 // InterrogationScopeBy is how a run picks its transactions when its request
@@ -127,6 +152,8 @@ func (s InterrogationSource) Workload() string {
 type InterrogationBudget struct {
 	TimeLimitSeconds int `json:"time_limit_seconds"`
 	MaxRounds        int `json:"max_rounds"`
+	// MaxChanges is how many rules the run may create, of any kind.
+	MaxChanges int `json:"max_changes"`
 }
 
 // InterrogationTriggerKind is what started a run: only a person (manual)
@@ -166,12 +193,32 @@ const (
 	InterrogationInterrupted   InterrogationEndReason = "interrupted"
 )
 
+// What a stop does with the run's rules: keep them as they are, or disable
+// them as a run that ends on its own does.
+const (
+	InterrogationChangesKeep    = "keep"
+	InterrogationChangesDisable = "disable"
+	// interrogationChangesRevert is what earlier releases stored for disable.
+	interrogationChangesRevert = "revert"
+)
+
 // InterrogationStop is a stop as a run's control session records it.
 type InterrogationStop struct {
-	// Changes is "keep" or "revert".
+	// Changes is InterrogationChangesKeep or InterrogationChangesDisable.
 	Changes string    `json:"changes"`
 	Actor   string    `json:"actor"`
 	At      time.Time `json:"at"`
+}
+
+func (s *InterrogationStop) UnmarshalJSON(b []byte) error {
+	type plain InterrogationStop
+	if err := json.Unmarshal(b, (*plain)(s)); err != nil {
+		return err
+	}
+	if s.Changes == interrogationChangesRevert {
+		s.Changes = InterrogationChangesDisable
+	}
+	return nil
 }
 
 // InterrogationClosed is an ending the workflow did not record itself: a run
@@ -183,6 +230,17 @@ type InterrogationClosed struct {
 	Actor   string                 `json:"actor"`
 	Changes string                 `json:"changes"`
 	At      time.Time              `json:"at"`
+}
+
+func (c *InterrogationClosed) UnmarshalJSON(b []byte) error {
+	type plain InterrogationClosed
+	if err := json.Unmarshal(b, (*plain)(c)); err != nil {
+		return err
+	}
+	if c.Changes == interrogationChangesRevert {
+		c.Changes = InterrogationChangesDisable
+	}
+	return nil
 }
 
 // InterrogationControl is the state of a run's control session: the stop and
@@ -215,6 +273,8 @@ type Interrogation struct {
 	RunStatus    InterrogationStatus
 	RunEndReason InterrogationEndReason
 	RunError     string
+	// RunEndedAt is when the workflow ended the run, zero before.
+	RunEndedAt time.Time
 	// Seq is the sequence of the last event the workflow wrote. The API
 	// returns it as last_sequence, so a client can fetch the events after it
 	// without duplicates.
@@ -227,9 +287,6 @@ type Interrogation struct {
 	Closed *InterrogationClosed
 	// Control holds the run's stop and extend requests.
 	Control InterrogationControl
-	// Changes counts the run's stored changes; denied proposals are only in
-	// Run.
-	Changes InterrogationChangeCounts
 }
 
 // Status derives the run's status, end reason and error from its two
@@ -251,6 +308,30 @@ func (i Interrogation) Status() (status InterrogationStatus, endReason Interroga
 		return InterrogationFailed, i.Closed.Reason, i.Closed.Error
 	}
 	return i.RunStatus, i.RunEndReason, i.RunError
+}
+
+// EndedAt is when the run ended: when it was closed, else when the workflow
+// ended it. Zero while it is open.
+func (i Interrogation) EndedAt() time.Time {
+	switch {
+	case i.Open:
+		return time.Time{}
+	case i.Closed != nil:
+		return i.Closed.At
+	}
+	return i.RunEndedAt
+}
+
+// ChangesOnEnd is what the run's end does with its rules: keep them when a
+// stop asked to, else disable them.
+func (i Interrogation) ChangesOnEnd() string {
+	switch {
+	case i.Closed != nil && i.Closed.Changes != "":
+		return i.Closed.Changes
+	case i.Control.Stop != nil && i.Control.Stop.Changes == InterrogationChangesKeep:
+		return InterrogationChangesKeep
+	}
+	return InterrogationChangesDisable
 }
 
 // OpenInterrogation is an open run as the supervisor reads it on every poll:
@@ -295,9 +376,6 @@ type InterrogationSourceStat struct {
 	// OpenID is the id of the workload's open run, empty when there is none.
 	// The form marks such a workload busy: a start on it is refused.
 	OpenID string
-	// LiveChanges counts the workload's live interrogation changes, which the
-	// form shows against the workload's probe cap.
-	LiveChanges int
 }
 
 // InterrogationTransaction is one transaction of a workload with a call
@@ -335,184 +413,6 @@ type InterrogationSummary struct {
 	OutputTokens       int64
 	// Model is the model of the run that was updated last.
 	Model string
-}
-
-// InterrogationChangeCounts counts a run's stored changes by their wire state
-// (InterrogationChange.State) at one time.
-type InterrogationChangeCounts struct {
-	// Stored counts every change the run stored, whatever its state.
-	Stored int
-	// Live counts the requested, blocked and active ones.
-	Live int
-	// Reverting counts the ended ones still in the workload's rule.
-	Reverting int
-	// Reverted, Expired and Failed count the ended ones out of the rule:
-	// reverted by a person or a stop, expired, or never placed.
-	Reverted int
-	Expired  int
-	Failed   int
-	// NextExpiryAt is when the run's next temporary change ends, which the
-	// list shows as "Ends"; zero when none is live.
-	NextExpiryAt time.Time
-}
-
-// InterrogationChangesSummary counts the changes live in the cluster. Live is
-// split into Temporary and Permanent; the next expiry is a temporary one's.
-type InterrogationChangesSummary struct {
-	Live               int
-	Temporary          int
-	Permanent          int
-	NextExpiryAt       time.Time
-	NextExpiryChangeID string
-	BySource           []InterrogationSourceChanges
-}
-
-// InterrogationSourceChanges counts the live changes of one workload.
-type InterrogationSourceChanges struct {
-	Source   InterrogationSource
-	Language string
-	Live     int
-}
-
-// ChangeDesired is the desired state of a change, as stored.
-type ChangeDesired string
-
-const (
-	ChangeApproved ChangeDesired = "approved"
-	ChangeKept     ChangeDesired = "kept"
-	ChangeReverted ChangeDesired = "reverted"
-)
-
-// ChangeState is the wire state of a change, derived from its row.
-type ChangeState string
-
-const (
-	ChangeRequested ChangeState = "requested"
-	ChangeBlocked   ChangeState = "blocked"
-	ChangeActive    ChangeState = "active"
-	ChangeReverting ChangeState = "reverting"
-	ChangeExpired   ChangeState = "expired"
-	ChangeFailed    ChangeState = "failed"
-	// ChangeStateReverted is the wire state of a change reverted by a person
-	// or a stop: the stored ChangeReverted.
-	ChangeStateReverted ChangeState = "reverted"
-)
-
-// ChangeLifetime is whether a change expires.
-type ChangeLifetime string
-
-const (
-	ChangeTemporary ChangeLifetime = "temporary"
-	ChangePermanent ChangeLifetime = "permanent"
-)
-
-// ChangeAction is an action a person may take on a change. Revert and remove
-// are also the end reasons of the changes they end.
-type ChangeAction string
-
-const (
-	ChangeKeep   ChangeAction = "keep"
-	ChangeRevert ChangeAction = "revert"
-	ChangeRemove ChangeAction = "remove"
-)
-
-// ChangeNotAppliedInTime is the end reason of a change the reconciler did not
-// place in time.
-const ChangeNotAppliedInTime = "not_applied_in_time"
-
-// ChangeFailureReasons are the end reasons of a change that never took
-// effect: not placed in time, or given up on with the block reason the
-// reconciler recorded.
-var ChangeFailureReasons = []string{ChangeNotAppliedInTime, "rule_disabled"}
-
-// InterrogationChange is a probe an interrogation requested: a row of
-// interrogation_requested_probes.
-type InterrogationChange struct {
-	ChangeID        string
-	InterrogationID string
-	Round           int
-	FirstSeen       time.Time
-	Source          InterrogationSource
-	Language        string
-	Target          string
-	Category        string
-	// Why is the model's reason for the probe, as it sent it.
-	Why string
-
-	ClassName          string
-	MethodName         string
-	PackageName        string
-	FunctionName       string
-	ReceiverName       string
-	ReceiverMethodName string
-	Signature          string
-
-	Desired   ChangeDesired
-	ExpiresAt time.Time
-	KeptBy    string
-	KeptAt    time.Time
-	EndReason string
-
-	// What the reconciler observed.
-	InRule      bool
-	AppliedAt   time.Time
-	RemovedAt   time.Time
-	BlockReason string
-
-	UpdatedAt time.Time
-
-	// Interrogation is the change's run without its workflow state and change
-	// counts; nil once the run is gone. Reads of one run's changes leave it
-	// nil.
-	Interrogation *Interrogation
-}
-
-// Live reports whether the change should be in the workload's rule at now.
-func (c InterrogationChange) Live(now time.Time) bool {
-	return c.Desired == ChangeKept || (c.Desired == ChangeApproved && c.ExpiresAt.After(now))
-}
-
-// State derives the change's wire state at now from its row. A stored state
-// this binary does not know is returned as it is.
-func (c InterrogationChange) State(now time.Time) ChangeState {
-	live := c.Live(now)
-	switch {
-	case live && c.InRule:
-		return ChangeActive
-	case live && c.BlockReason != "":
-		return ChangeBlocked
-	case live:
-		return ChangeRequested
-	case c.InRule:
-		return ChangeReverting
-	case c.Desired == ChangeReverted && slices.Contains(ChangeFailureReasons, c.EndReason):
-		return ChangeFailed
-	case c.Desired == ChangeReverted:
-		return ChangeStateReverted
-	case c.Desired == ChangeApproved:
-		return ChangeExpired
-	}
-	return ChangeState(c.Desired)
-}
-
-// Lifetime is ChangePermanent for a change a person kept, also after it was
-// removed, and ChangeTemporary otherwise.
-func (c InterrogationChange) Lifetime() ChangeLifetime {
-	if c.Desired == ChangeKept || c.Desired == ChangeReverted && c.EndReason == string(ChangeRemove) {
-		return ChangePermanent
-	}
-	return ChangeTemporary
-}
-
-// Actions lists what a person may do with the change at now.
-func (c InterrogationChange) Actions(now time.Time) []ChangeAction {
-	switch {
-	case c.Desired == ChangeKept:
-		return []ChangeAction{ChangeRemove}
-	case c.Live(now):
-		return []ChangeAction{ChangeKeep, ChangeRevert}
-	}
-	return []ChangeAction{}
 }
 
 // InterrogationSampleReason builds the sample_reason tag

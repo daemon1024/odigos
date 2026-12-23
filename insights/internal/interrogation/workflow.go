@@ -3,10 +3,10 @@ package interrogation
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"time"
 
 	"google.golang.org/adk/v2/agent"
@@ -15,17 +15,19 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/adk/v2/workflow"
 
+	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 	"github.com/odigos-io/odigos/insights/internal/interrogation/loop"
 	"github.com/odigos-io/odigos/insights/internal/interrogation/measure"
 	apmodel "github.com/odigos-io/odigos/insights/internal/interrogation/model"
-	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/rules"
 	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
-// The interrogation as an ADK workflow graph. Nodes request probes through
-// the interrogation loop (interrogation/loop); waits park the run.
+// The interrogation as an ADK workflow graph. The run's changes are
+// InstrumentationRules labeled with its id: the analyze agent's tools create
+// them, apply creates a block's; waits park the run.
 //
 //	START ─▶ entry ─┬─ prepare ─▶ gate ─┬─ gather ─┬─ analyze ─▶ record ─┬─ apply ─┬─ wait_apply ─▶ confirm ─┬─ wait_observe ─▶ observe ─▶ gate
 //	                ├─ (step) ─▶ gate |  │          └─ observe ─▶ wait_observe │         │      ▲                 ├─ wait ─▶ wait_apply
@@ -34,7 +36,7 @@ import (
 //	                └─ conclude
 //
 // Every round starts in wait_observe, waiting for its traces to be stored,
-// and ends in confirm, which opens the next. Round 1 has no probes to wait
+// and ends in confirm, which opens the next. Round 1 has no changes to wait
 // for, but its scope is picked by its first reading, so gather routes to the
 // wait once before it reads for the model.
 //
@@ -54,8 +56,9 @@ const (
 	// traffic to reach baselineMinTransactionTraces.
 	baselineMaxWait = 2 * time.Minute
 	// baselineMinTransactionTraces is how many traces each scoped transaction
-	// needs before round 1 stops waiting early: as many requests as a block
-	// needs to measure a transaction.
+	// needs before round 1, or a round after a change other than a probe,
+	// stops waiting early: as many requests as a block needs to measure a
+	// transaction.
 	baselineMinTransactionTraces = MinMeasuredSpans
 	applyPoll                    = 5 * time.Second
 	applyTimeout                 = 60 * time.Second
@@ -70,6 +73,11 @@ const (
 
 	// maxReplyAttempts is how many unusable replies one round tolerates.
 	maxReplyAttempts = 3
+	// maxReplyError bounds why a reply was rejected, as the retry tells it.
+	maxReplyError = 300
+	// maxAnalyzeCalls is how many model calls one analyze may make: its one
+	// turn of tool calls and the reply.
+	maxAnalyzeCalls = 2
 
 	analyzeNode = "analyze"
 )
@@ -86,8 +94,6 @@ type Deps struct {
 	Store Evidence
 	// Samples reads the requests stored for a run's rounds. Nil reads none.
 	Samples Samples
-	// Changes is the Insights repo: this run's probe rows.
-	Changes Changes
 	// Cases are the questions code answers, each with its block. A run started
 	// with one, or whose question the model routes to one, is answered by that
 	// block.
@@ -103,7 +109,10 @@ type Deps struct {
 type Loop interface {
 	Instrumented(ctx context.Context, source apstore.SourceKey) (bool, error)
 	ProbesInEffect(ctx context.Context, source apstore.SourceKey) ([]loop.CustomProbe, error)
-	RequestProbe(ctx context.Context, req loop.ProbeRequest) (apstore.RequestedProbe, error)
+	InstrumentationConfig(ctx context.Context, source apstore.SourceKey) (*odigosv1.InstrumentationConfig, error)
+	RunRules(ctx context.Context, interrogationID string) ([]odigosv1.InstrumentationRule, error)
+	CreateRule(ctx context.Context, r *odigosv1.InstrumentationRule) error
+	SettleRules(ctx context.Context, interrogationID, how string) error
 }
 
 // Evidence is the part of the interrogation store the nodes read. Call trees are
@@ -113,15 +122,6 @@ type Evidence interface {
 	ListSourcesWithTransactions(ctx context.Context) ([]apstore.SourceKey, error)
 	ListTransactions(ctx context.Context, source apstore.SourceKey) ([]apstore.Transaction, error)
 	GetCallTree(ctx context.Context, source apstore.SourceKey, transactionID string) ([]apstore.CallTreeNode, error)
-}
-
-// Changes is the part of the Insights repo the nodes use for this run's
-// probe rows.
-type Changes interface {
-	GetInterrogationChange(ctx context.Context, changeID string) (repo.InterrogationChange, bool, error)
-	ListInterrogationChanges(ctx context.Context, interrogationID string) ([]repo.InterrogationChange, error)
-	EndInterrogationChange(ctx context.Context, changeID, reason string, now time.Time) error
-	RevertInterrogationProbes(ctx context.Context, interrogationID string, now time.Time) error
 }
 
 // BuildWorkflow builds the interrogation graph. One agent serves every run:
@@ -139,6 +139,7 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 	if !ok {
 		pause = &modelPause{}
 	}
+	changes := &changer{loop: dp.Loop, store: dp.Store, control: dp.Control}
 
 	// extendAtDeadline applies the run's extension as the control session
 	// holds it now, once the deadline the run knows has passed: one recorded
@@ -271,12 +272,12 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 	// scope, and build the request. Its output is the model's user message.
 	gather := node("gather", func(ctx agent.Context, st *State, _ Control, _ any) (*session.Event, error) {
 		t := now()
-		// A probe of this run may have ended: a person reverted it, or its
-		// source is gone.
-		evs, err := syncChanges(ctx, dp.Changes, st, t)
+		// A rule of this run may have ended: a person deleted or disabled it.
+		rs, err := dp.Loop.RunRules(ctx, st.ID)
 		if err != nil {
 			return nil, err
 		}
+		evs := st.syncRules(rs, t)
 		source := workloadSource(st)
 		ok, err := dp.Loop.Instrumented(ctx, source)
 		if err != nil {
@@ -336,11 +337,11 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 					return out, nil
 				}
 				if !hasModel {
-					why := "the case's block could not answer"
+					reason := "the case's block could not answer"
 					if reply != nil && reply.Summary != "" {
-						why = reply.Summary
+						reason = reply.Summary
 					}
-					st.end(EndCaseUnanswered, why+" No model is configured to answer instead.")
+					st.end(EndCaseUnanswered, reason+" No model is configured to answer instead.")
 					return emit(ctx, st, t, StepConclude, StepConclude, append(evs, ev)...), nil
 				}
 			}
@@ -362,9 +363,14 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		return out, nil
 	})
 
-	// analyze: the model call. The reply comes back as text and
-	// record validates it, so a bad reply is a route, not a node failure.
-	llm, err := newAnalyzeAgent(dp.Model)
+	// analyze: the model call, with the tools that make the run's changes
+	// when it may make any. The reply comes back as text and record validates
+	// it, so a bad reply is a route, not a node failure.
+	var tools *changeTools
+	if hasModel {
+		tools = &changeTools{c: changes, now: now}
+	}
+	llm, err := newAnalyzeAgent(dp.Model, tools)
 	if err != nil {
 		return nil, err
 	}
@@ -373,34 +379,48 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		return nil, err
 	}
 
-	// record: parse and validate the reply and note what the model asked for.
+	// record: note the changes the model's tools made, then parse and
+	// validate the reply.
 	record := node("record", func(ctx agent.Context, st *State, _ Control, in any) (*session.Event, error) {
 		t := now()
 		raw, _ := in.(string)
-		u := lastUsage(ctx)
+		calls := analyzeEvents(ctx.Session(), ctx.InvocationID())
+		u, n := analyzeUsage(calls)
+		// gather counted the first call when it sent it.
+		st.ModelCalls += max(n-1, 0)
 		st.InputTokens += u.In
 		st.OutputTokens += u.Out
 		if u.Model != "" {
 			st.Model = u.Model
 		}
+		// A change is made when its tool runs, whatever the reply.
+		evs := st.recordCalls(calls, t)
 		reply, err := parseReply(raw)
 		if err != nil {
 			st.ParseFailures++
-			called := modelCalled(st, u, OutcomeInvalidReply, err.Error(), t)
+			st.ReplyError = cut(err.Error(), maxReplyError)
+			evs = append(evs, modelCalled(st, u, OutcomeInvalidReply, err.Error(), t))
 			if st.ParseFailures >= maxReplyAttempts {
 				st.end(EndError, "model reply unusable: "+err.Error())
-				return emit(ctx, st, t, StepConclude, StepConclude, called), nil
+				return emit(ctx, st, t, StepConclude, StepConclude, evs...), nil
 			}
-			return emit(ctx, st, t, "", "retry", called), nil
+			return emit(ctx, st, t, "", "retry", evs...), nil
 		}
-		st.ParseFailures = 0
-		st.answer(reply, t)
-		evs := []Event{answerUpdated(st, t)}
+		st.ParseFailures, st.ReplyError = 0, ""
 		if st.Case == "" {
 			pause.NoteModelSuccess(t)
-			evs = slices.Insert(evs, 0, modelCalled(st, u, OutcomeOK, "", t))
+			evs = append(evs, modelCalled(st, u, OutcomeOK, "", t))
 		}
-		if reply.Done {
+		st.answer(reply, t)
+		evs = append(evs, answerUpdated(st, t))
+		if st.Case != "" && !st.Final {
+			// Only a block recommends probes; apply makes them.
+			st.Pending = reply.Recommendations
+		}
+		// The round's rules exist already, made by the tools before the reply,
+		// so they are measured even when the model says it is done.
+		created := len(st.createdIn(st.Round)) > 0
+		if reply.Done && !created {
 			reason := EndDone
 			if st.Case != "" && reply.EndReason != "" {
 				reason = reply.EndReason
@@ -408,39 +428,34 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 			st.end(reason, "")
 			return emit(ctx, st, t, StepConclude, StepConclude, evs...), nil
 		}
-		// What needs no lookup is denied here. Everything else is decided by
-		// loop.Manager.RequestProbe in apply.
-		pending, proposed := proposeProbes(st, reply.Recommendations, t)
-		evs = append(evs, proposed...)
-		if pending == 0 {
-			st.end(endWithoutProbes(st, reply.Recommendations, dp.MaxModelCalls), "")
+		if !created && len(st.Pending) == 0 {
+			st.end(endWithoutChanges(st, dp.MaxModelCalls), "")
 			return emit(ctx, st, t, StepConclude, StepConclude, evs...), nil
 		}
 		return emit(ctx, st, t, StepApply, "apply", evs...), nil
 	})
 
-	// apply: ask the loop for each probe. The loop
-	// validates it and stores it as requested by this run; its reconciler
-	// writes the rule. Stored before the event says so.
+	// apply: make the probes a block recommended, through the checks the
+	// model's tools go through, then wait for the round's rules to take
+	// effect.
 	apply := node("apply", func(ctx agent.Context, st *State, _ Control, _ any) (*session.Event, error) {
 		t := now()
 		var evs []Event
-		for _, p := range st.probesIn(st.Round, ProbePending) {
-			row, err := dp.Loop.RequestProbe(ctx, probeRequest(st, p))
-			var denied *loop.ProbeDeniedError
-			switch {
-			case errors.As(err, &denied):
-				evs = append(evs, st.deny(p, denied.Reason, denied.Detail, t))
-			case err != nil:
-				// ErrRunNotOpen among them: the run closed or was stopped with
-				// revert meanwhile, which is not the probe's fault.
+		for _, rec := range st.Pending {
+			key := []string{"recommendation", rec.Language, rec.Probe.ClassName, rec.Probe.MethodName}
+			c, err := changes.make(ctx, st, rules.KindCustomInstrumentation, recArgs(rec),
+				rules.Name(st.ID, key...), refusedName(st.ID, append(key, strconv.Itoa(st.Round))...), t)
+			if err != nil {
 				return nil, err
-			default:
-				evs = append(evs, st.requested(p, row.ExpiresAt, t))
+			}
+			if st.change(c.Name) == nil {
+				st.Changes = append(st.Changes, c)
+				evs = append(evs, changeRecorded(st, &st.Changes[len(st.Changes)-1], t))
 			}
 		}
-		if len(st.probesIn(st.Round, ProbeRequested)) == 0 {
-			st.end(endAllDenied(st), "")
+		st.Pending = nil
+		if len(st.createdIn(st.Round)) == 0 {
+			st.end(endAllRefused(st), "")
 			return emit(ctx, st, t, StepConclude, StepConclude, evs...), nil
 		}
 		st.ApplyStarted, st.WakeAt = t, t.Add(applyPoll)
@@ -450,9 +465,10 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 
 	waitApply := park("wait_apply", StepConfirm, WaitApply, false, now, StepConfirm, func(st *State) time.Time { return st.WakeAt })
 
-	// confirm: the reconciler must report each probe
-	// in the run's rule. A wait past the run's deadline does not park, so the
-	// deadline ends the polling too.
+	// confirm: each rule of the round must be in effect in the workload's
+	// InstrumentationConfig: the instrumentor wrote what it adds, labeled with
+	// the run's next round. A wait past the run's deadline does not park, so
+	// the deadline ends the polling too.
 	confirm := node("confirm", func(ctx agent.Context, st *State, _ Control, _ any) (*session.Event, error) {
 		t := now()
 		evs, err := extendAtDeadline(ctx, st, t)
@@ -460,24 +476,28 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 			return nil, err
 		}
 		late := !t.Before(st.ApplyStarted.Add(applyTimeout)) || !t.Before(st.DeadlineAt)
+		rs, err := dp.Loop.RunRules(ctx, st.ID)
+		if err != nil {
+			return nil, err
+		}
+		evs = append(evs, st.syncRules(rs, t)...)
+		ic, err := dp.Loop.InstrumentationConfig(ctx, workloadSource(st))
+		if err != nil {
+			return nil, err
+		}
 		waiting := 0
-		for _, p := range st.probesIn(st.Round, ProbeRequested) {
-			ch, found, err := dp.Changes.GetInterrogationChange(ctx, p.ChangeID)
-			if err != nil {
-				return nil, err
+		for _, c := range st.createdIn(st.Round) {
+			if !c.AppliedAt.IsZero() || !c.GivenUpAt.IsZero() || !c.EndedAt.IsZero() {
+				continue
 			}
-			switch outcome, reason := probeOutcome(ch, found, late, t); outcome {
-			case probeInRule:
-				evs = append(evs, st.applied(p, ch, loop.InterrogationRuleObjectName(workloadSource(st), st.ID), t))
-			case probeEnded:
-				evs = append(evs, st.reverted(p, reason, "", t))
-			case probeGivenUp:
-				if found {
-					if err := dp.Changes.EndInterrogationChange(ctx, p.ChangeID, reason, t); err != nil {
-						return nil, err
-					}
-				}
-				evs = append(evs, st.failed(p, reason, t))
+			i := slices.IndexFunc(rs, func(r odigosv1.InstrumentationRule) bool { return r.Name == c.Name })
+			switch {
+			case i >= 0 && ic != nil && rules.InEffect(ic, &rs[i]):
+				c.AppliedAt = t
+				evs = append(evs, changeApplied(st, c, t))
+			case late:
+				c.GivenUpAt = t
+				evs = append(evs, changeFailed(st, c, notAppliedInTime, t))
 			default:
 				waiting++
 			}
@@ -495,13 +515,13 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		if !t.Before(st.DeadlineAt) {
 			return emit(ctx, st, t, StepGate, "next", evs...), nil
 		}
-		if len(st.probesIn(st.Round, ProbeApplied)) == 0 {
+		if !slices.ContainsFunc(st.createdIn(st.Round), func(c *Change) bool { return !c.AppliedAt.IsZero() && c.EndedAt.IsZero() }) {
 			evs = append(evs, st.closeRound(RoundNoChangeApplied, t), st.openRound(isFinal(st, st.Round+1, dp.MaxModelCalls), t))
 			return emit(ctx, st, t, StepGate, "next", evs...), nil
 		}
-		// The rule labels the probes' spans with the next round, and only
-		// traces of the round the run is in are stored: the next round opens
-		// before observe reads them.
+		// The rules label their spans with the next round, and only traces of
+		// the round the run is in are stored: the next round opens before
+		// observe reads them.
 		evs = append(evs, st.closeRound(RoundObserved, t), st.openRound(isFinal(st, st.Round+1, dp.MaxModelCalls), t), startObserve(st, t))
 		return emit(ctx, st, t, StepObserve, "observe", evs...), nil
 	})
@@ -515,30 +535,40 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 	// traces it keeps.
 	// Later rounds wait until each probe the previous round applied has
 	// observeSpans spans, then note on each probe what it measured; the round's
-	// gather reads the same traces for the model. Without Samples there is
-	// nothing to wait for; a failed read is tried again on the next poll.
+	// gather reads the same traces for the model. Other kinds of change add
+	// no span of their own: a round that applied one waits, as round 1 does,
+	// until every scoped transaction has baselineMinTransactionTraces traces
+	// of the round, which carry the change. Without Samples there is nothing to wait
+	// for; a failed read is tried again on the next poll.
 	observe := node("observe", func(ctx agent.Context, st *State, _ Control, _ any) (*session.Event, error) {
 		t := now()
 		evs, err := extendAtDeadline(ctx, st, t)
 		if err != nil {
 			return nil, err
 		}
-		// A probe reverted meanwhile no longer adds spans: the round waits only
-		// for the live ones, and measures every probe with what it added.
-		synced, err := syncChanges(ctx, dp.Changes, st, t)
+		// A rule ended meanwhile no longer adds spans: the round waits only
+		// for the live probes, and measures every probe with what it added.
+		rs, err := dp.Loop.RunRules(ctx, st.ID)
 		if err != nil {
 			return nil, err
 		}
-		evs = append(evs, synced...)
+		evs = append(evs, st.syncRules(rs, t)...)
 		baseline := st.Round == 1
-		var probes []*Probe
+		var probes []*Change
 		var since time.Time
-		for i := range st.Probes {
-			if p := &st.Probes[i]; p.Round == st.Round-1 && !p.AppliedAt.IsZero() {
-				probes = append(probes, p)
-				if p.AppliedAt.After(since) {
-					since = p.AppliedAt
-				}
+		others := false
+		for _, c := range st.createdIn(st.Round - 1) {
+			if c.AppliedAt.IsZero() {
+				continue
+			}
+			if c.AppliedAt.After(since) {
+				since = c.AppliedAt
+			}
+			switch {
+			case c.Target != "":
+				probes = append(probes, c)
+			case c.EndedAt.IsZero():
+				others = true
 			}
 		}
 		tm, full, readErr := timings(ctx, st, st.Round)
@@ -547,15 +577,15 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		short := 0
 		for i, p := range probes {
 			measured[i] = st.measuredProbe(tm, p.Target, window, t)
-			if p.Status == ProbeApplied && measured[i].Spans < observeSpans {
+			if p.EndedAt.IsZero() && measured[i].Spans < observeSpans {
 				short++
 			}
 		}
 		limit := observeTimeout
-		waiting := !full && short > 0 && (tm != nil || readErr != nil)
+		few := !full && (readErr != nil || tm != nil && !st.scopeHasTraces(tm, baselineMinTransactionTraces))
+		waiting := !full && short > 0 && (tm != nil || readErr != nil) || others && few
 		if baseline {
 			limit = baselineMaxWait
-			few := !full && (readErr != nil || tm != nil && !st.scopeHasTraces(tm, baselineMinTransactionTraces))
 			waiting = few || t.Before(st.ObserveStarted.Add(baselineMinWait))
 		}
 		late := !t.Before(st.ObserveStarted.Add(limit)) || !t.Before(st.DeadlineAt)
@@ -578,25 +608,17 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		return emit(ctx, st, t, StepGate, "next", evs...), nil
 	})
 
-	// conclude: close the run. Probes stay until they expire unless the stop
-	// asked to revert them.
+	// conclude: close the run and settle its rules: disabled, unless a stop
+	// asked to keep them. A person may enable one after the run.
 	conclude := node("conclude", func(ctx agent.Context, st *State, _ Control, _ any) (*session.Event, error) {
 		t := now()
-		evs, err := requestStored(ctx, dp.Changes, st, t)
+		rs, err := dp.Loop.RunRules(ctx, st.ID)
 		if err != nil {
 			return nil, err
 		}
-		if st.Stop != nil && st.Stop.Changes == ChangesRevert {
-			if err := dp.Changes.RevertInterrogationProbes(ctx, st.ID, t); err != nil {
-				return nil, err
-			}
-			// From the rows: a probe a person kept stays, and one a person
-			// reverted keeps that reason.
-			reverted, err := syncChanges(ctx, dp.Changes, st, t)
-			if err != nil {
-				return nil, err
-			}
-			evs = append(evs, reverted...)
+		evs := st.syncRules(rs, t)
+		if err := dp.Loop.SettleRules(ctx, st.ID, changesOnEnd(nil, st.Stop)); err != nil {
+			return nil, err
 		}
 		if r := st.currentRound(); r != nil && r.State == RoundInProgress {
 			evs = append(evs, st.closeRound(RoundEnded, t))
@@ -621,7 +643,7 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 	}
 	return workflowagent.New(workflowagent.Config{
 		Name:        AppName,
-		Description: "Answers a question about one workload from call-graph evidence, adding probes in rounds.",
+		Description: "Answers a question about one workload from call-graph evidence, adding instrumentation in rounds.",
 		Edges:       edges,
 	})
 }
@@ -767,28 +789,6 @@ func startObserve(st *State, t time.Time) Event {
 	return waitStarted(st, WaitObserve, minTime(st.WakeAt, st.DeadlineAt), t)
 }
 
-// lastUsage is what the newest model call of this invocation cost, as the
-// analyze agent's event reports it. A call with no usage reported counts
-// nothing.
-func lastUsage(ctx agent.Context) usage {
-	events := ctx.Session().Events()
-	for i := events.Len() - 1; i >= 0; i-- {
-		ev := events.At(i)
-		if ev.InvocationID != ctx.InvocationID() {
-			break
-		}
-		if ev.Author != analyzeNode || ev.UsageMetadata == nil {
-			continue
-		}
-		return usage{
-			Model: ev.ModelVersion,
-			In:    int64(ev.UsageMetadata.PromptTokenCount),
-			Out:   int64(ev.UsageMetadata.CandidatesTokenCount),
-		}
-	}
-	return usage{}
-}
-
 // workloadSource is the run's workload as the interrogation store keys it, with
 // no container: a run covers all of them.
 func workloadSource(st *State) apstore.SourceKey {
@@ -805,33 +805,20 @@ func k8sSource(st *State) repo.InterrogationK8sSource {
 	return repo.InterrogationK8sSource{}
 }
 
-// allowsChanges is whether the run opted in to adding probes.
-func allowsChanges(st *State) bool {
-	return st.Request.Changes.CustomInstrumentation != nil
-}
-
-// maxProbes is how many probes the run may add in all, 0 when it may add none.
-func maxProbes(st *State) int {
-	if c := st.Request.Changes.CustomInstrumentation; c != nil {
-		return c.MaxProbes
-	}
-	return 0
-}
-
-// isFinal reports whether no probe can be added in round.
+// isFinal reports whether no change can be made in round.
 func isFinal(st *State, round, maxModelCalls int) bool {
 	// The round's call is not sent yet.
 	return !allowsChanges(st) || finalReason(st, round, st.ModelCalls+1, maxModelCalls) != ""
 }
 
-// finalReason is the limit that leaves no room for a probe after round,
-// whose model call is the calls-th: the probe budget, the rounds or the
-// model calls. Empty when there is room. A run that may add no probe has no
-// probe budget to use up.
+// finalReason is the limit that leaves no room for a change after round,
+// whose model call is the calls-th: the change budget, the rounds or the
+// model calls. Empty when there is room. A run that may make no change has
+// no change budget to use up.
 func finalReason(st *State, round, calls, maxModelCalls int) EndReason {
 	switch {
-	case allowsChanges(st) && probeBudgetLeft(st) == 0:
-		return EndProbeBudget
+	case allowsChanges(st) && changesLeft(st, nil) == 0:
+		return EndChangeBudget
 	case round >= st.Request.Budget.MaxRounds:
 		return EndMaxRounds
 	case calls >= maxModelCalls && st.Case == "":
@@ -840,26 +827,27 @@ func finalReason(st *State, round, calls, maxModelCalls int) EndReason {
 	return ""
 }
 
-// endWithoutProbes is why a run whose model asked for nothing it could add
-// ends: the limit that made the round final; changes_denied when every probe
-// it asked for was one the run already had, as the model is not done; else
-// the model is done.
-func endWithoutProbes(st *State, recs []apschema.Recommendation, maxModelCalls int) EndReason {
+// endWithoutChanges is why a run ends whose round made no change: the limit
+// that made the round final; changes_denied when every change asked for was
+// refused, as the model is not done; else the model is done.
+func endWithoutChanges(st *State, maxModelCalls int) EndReason {
 	if r := finalReason(st, st.Round, st.ModelCalls, maxModelCalls); r != "" {
 		return r
 	}
-	if len(recs) > 0 && len(st.currentRound().Proposed) == 0 {
+	if slices.ContainsFunc(st.Changes, func(c Change) bool { return c.Round == st.Round && c.Refused != "" }) {
 		return EndChangesDenied
 	}
 	return EndDone
 }
 
-// endAllDenied is why a run ends whose probes of the round were all denied:
-// the run's budget when that refused every one, else the denials.
-func endAllDenied(st *State) EndReason {
-	denied := st.probesIn(st.Round, ProbeDenied)
-	if len(denied) > 0 && !slices.ContainsFunc(denied, func(p *Probe) bool { return p.DenyReason != string(loop.DenyRunBudget) }) {
-		return EndProbeBudget
+// endAllRefused is why a run ends whose changes of the round were all
+// refused: the run's budget when that refused every one, else the refusals.
+func endAllRefused(st *State) EndReason {
+	refused := slices.ContainsFunc(st.Changes, func(c Change) bool {
+		return c.Round == st.Round && c.Refused != "" && c.Refused != RefusedBudgetUsed
+	})
+	if !refused && changesLeft(st, nil) == 0 {
+		return EndChangeBudget
 	}
 	return EndChangesDenied
 }

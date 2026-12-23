@@ -156,11 +156,6 @@ func TestInterrogationIndexes(t *testing.T) {
 			`WHERE ((app_name = 'interrogation'::text) AND ((state ->> 'open'::text) = 'true'::text))`,
 		"interrogation_created_idx":    `CREATE INDEX interrogation_created_idx ON adk.sessions USING btree (app_name, create_time DESC, id DESC)`,
 		"events_session_timestamp_idx": `CREATE INDEX events_session_timestamp_idx ON adk.events USING btree (app_name, user_id, session_id, "timestamp")`,
-		"interrogation_requested_probes_interrogation_idx": `CREATE INDEX interrogation_requested_probes_interrogation_idx ` +
-			`ON public.interrogation_requested_probes USING btree (interrogation_id)`,
-		"interrogation_requested_probes_workload_idx": `CREATE INDEX interrogation_requested_probes_workload_idx ` +
-			`ON public.interrogation_requested_probes USING btree (namespace, workload_kind, workload_name) ` +
-			`WHERE (in_rule OR being_placed OR (state = ANY (ARRAY['approved'::text, 'kept'::text])))`,
 	}
 	names := slices.Collect(maps.Keys(want))
 	rows, err := conn.Query(context.Background(), `SELECT indexname::text, indexdef FROM pg_indexes WHERE indexname = ANY($1)`, names)

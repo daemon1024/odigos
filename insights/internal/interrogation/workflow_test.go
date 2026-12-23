@@ -20,11 +20,19 @@ import (
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/adk/v2/workflow"
 	"google.golang.org/genai"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/odigos-io/odigos/api/k8sconsts"
+	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
+	"github.com/odigos-io/odigos/common/api/agentsignalconfig"
+	"github.com/odigos-io/odigos/common/api/instrumentationrules"
 
 	"github.com/odigos-io/odigos/insights/internal/api/http/apitypes"
+	"github.com/odigos-io/odigos/insights/internal/engine/semconv"
 	"github.com/odigos-io/odigos/insights/internal/interrogation/loop"
 	"github.com/odigos-io/odigos/insights/internal/interrogation/measure"
 	apmodel "github.com/odigos-io/odigos/insights/internal/interrogation/model"
+	"github.com/odigos-io/odigos/insights/internal/interrogation/rules"
 	apschema "github.com/odigos-io/odigos/insights/internal/interrogation/schema"
 	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
@@ -34,7 +42,6 @@ import (
 var (
 	_ Loop     = (*loop.Manager)(nil)
 	_ Evidence = (*apstore.Client)(nil)
-	_ Changes  = (repo.Repository)(nil)
 )
 
 // testClock is the time every node and fake reads.
@@ -59,19 +66,173 @@ func (c *testClock) Set(t time.Time) {
 
 func (c *testClock) Advance(d time.Duration) { c.Set(c.Now().Add(d)) }
 
-// fakeLoop stands in for *loop.Manager.
+// fakeLoop stands in for *loop.Manager: the cluster's rules, and a stand-in
+// instrumentor that puts a rule in the workload's InstrumentationConfig on
+// the placeAfter-th read of it.
 type fakeLoop struct {
-	changes *fakeChanges
+	clock *testClock
 
 	mu sync.Mutex
 	// gone makes the workload uninstrumented from the given Instrumented
 	// call on (1-based); 0 never.
 	goneFrom     int
 	instrumented int
-	// deny refuses a probe by target.
-	deny       map[string]*loop.ProbeDeniedError
-	requestErr error
-	requests   []loop.ProbeRequest
+	rules        []odigosv1.InstrumentationRule
+	// placeAfter is the InstrumentationConfig read from which a rule is in
+	// effect; 0 never.
+	placeAfter int
+	reads      map[string]int
+	// probes are the probes other rules have in effect on the workload.
+	probes []loop.CustomProbe
+	// icErr and probesErr fail every read of the InstrumentationConfig and
+	// of the probes in effect.
+	icErr, probesErr error
+	// onCreate runs before CreateRule writes r, without the lock; an error
+	// fails the create.
+	onCreate  func(ctx context.Context, r *odigosv1.InstrumentationRule) error
+	creates   int
+	settles   []string
+	settleErr error
+}
+
+func (l *fakeLoop) Instrumented(context.Context, apstore.SourceKey) (bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.instrumented++
+	return l.goneFrom == 0 || l.instrumented < l.goneFrom, nil
+}
+
+func (l *fakeLoop) ProbesInEffect(context.Context, apstore.SourceKey) ([]loop.CustomProbe, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.probes), l.probesErr
+}
+
+func (l *fakeLoop) InstrumentationConfig(context.Context, apstore.SourceKey) (*odigosv1.InstrumentationConfig, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.icErr != nil {
+		return nil, l.icErr
+	}
+	if l.goneFrom != 0 && l.instrumented >= l.goneFrom {
+		return nil, nil
+	}
+	traces := &agentsignalconfig.AgentTracesConfig{CustomInstrumentations: &instrumentationrules.CustomInstrumentations{}}
+	var ids []string
+	var rounds []int64
+	for i := range l.rules {
+		r := &l.rules[i]
+		if l.reads[r.Name]++; r.Spec.Disabled || l.placeAfter == 0 || l.reads[r.Name] < l.placeAfter {
+			continue
+		}
+		ids, rounds = append(ids, rules.RunID(r)), append(rounds, int64(rules.Round(r)))
+		if ci := r.Spec.CustomInstrumentations; ci != nil {
+			for _, p := range ci.Java {
+				traces.CustomInstrumentations.Java = append(traces.CustomInstrumentations.Java, p.JavaCustomProbe)
+			}
+		}
+		if k := r.Spec.KernelTraces; k != nil {
+			traces.KernelTraces = k
+		}
+	}
+	traces.AdditionalSpanAttributes = []agentsignalconfig.SpanAttribute{
+		{Key: semconv.InterrogationIDs, StringArrayValue: ids},
+		{Key: semconv.InterrogationRounds, IntArrayValue: rounds},
+	}
+	return &odigosv1.InstrumentationConfig{Spec: odigosv1.InstrumentationConfigSpec{
+		Containers: []odigosv1.ContainerAgentConfig{{ContainerName: "app", Traces: traces}},
+	}}, nil
+}
+
+func (l *fakeLoop) RunRules(_ context.Context, id string) ([]odigosv1.InstrumentationRule, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []odigosv1.InstrumentationRule
+	for i := range l.rules {
+		if rules.RunID(&l.rules[i]) == id {
+			out = append(out, *l.rules[i].DeepCopy())
+		}
+	}
+	return out, nil
+}
+
+func (l *fakeLoop) CreateRule(ctx context.Context, r *odigosv1.InstrumentationRule) error {
+	l.mu.Lock()
+	l.creates++
+	hook := l.onCreate
+	l.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx, r); err != nil {
+			return err
+		}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.rule(r.Name) != nil {
+		return nil
+	}
+	created := *r.DeepCopy()
+	created.CreationTimestamp = metav1.NewTime(l.clock.Now())
+	l.rules = append(l.rules, created)
+	return nil
+}
+
+func (l *fakeLoop) SettleRules(_ context.Context, id, how string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.settles = append(l.settles, id+":"+how)
+	for i := range l.rules {
+		r := &l.rules[i]
+		if rules.RunID(r) != id || rules.Settled(r) != "" {
+			continue
+		}
+		r.Annotations[rules.SettledAnnotation] = how
+		r.Spec.Disabled = r.Spec.Disabled || how == rules.Disable
+	}
+	if err := l.settleErr; err != nil {
+		l.settleErr = nil
+		return err
+	}
+	return nil
+}
+
+// rule is the rule named name, nil when there is none. The lock is held.
+func (l *fakeLoop) rule(name string) *odigosv1.InstrumentationRule {
+	i := slices.IndexFunc(l.rules, func(r odigosv1.InstrumentationRule) bool { return r.Name == name })
+	if i < 0 {
+		return nil
+	}
+	return &l.rules[i]
+}
+
+// get returns a copy of the rule named name.
+func (l *fakeLoop) get(name string) (odigosv1.InstrumentationRule, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if r := l.rule(name); r != nil {
+		return *r.DeepCopy(), true
+	}
+	return odigosv1.InstrumentationRule{}, false
+}
+
+// disable disables a rule as a person does.
+func (l *fakeLoop) disable(name string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.rule(name).Spec.Disabled = true
+}
+
+// remove deletes a rule as a person does.
+func (l *fakeLoop) remove(name string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.rules = slices.DeleteFunc(l.rules, func(r odigosv1.InstrumentationRule) bool { return r.Name == name })
+}
+
+func (l *fakeLoop) createCount() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.creates
 }
 
 // fakeSamples stands in for *engine.InterrogationSamples: every round stored
@@ -109,170 +270,6 @@ func (f *fakeSamples) RoundSamples(_ context.Context, _ string, round int, trans
 	return Sampled{Requests: out, Full: f.full && len(transactionIDs) > 0}, nil
 }
 
-func (l *fakeLoop) Instrumented(context.Context, apstore.SourceKey) (bool, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.instrumented++
-	return l.goneFrom == 0 || l.instrumented < l.goneFrom, nil
-}
-
-func (l *fakeLoop) ProbesInEffect(context.Context, apstore.SourceKey) ([]loop.CustomProbe, error) {
-	return nil, nil
-}
-
-// RequestProbe stores the probe as the real one does, as an approved row
-// that expires at the run's deadline.
-func (l *fakeLoop) RequestProbe(_ context.Context, req loop.ProbeRequest) (apstore.RequestedProbe, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.requests = append(l.requests, req)
-	if l.requestErr != nil {
-		return apstore.RequestedProbe{}, l.requestErr
-	}
-	target := loop.ProbeTarget(req.Recommendation)
-	if d := l.deny[target]; d != nil {
-		return apstore.RequestedProbe{}, d
-	}
-	id := loop.ChangeID(req.InterrogationID, req.Recommendation.Language, target)
-	ch := l.changes.insert(req.InterrogationID, repo.InterrogationChange{
-		ChangeID: id,
-		Round:    req.Round,
-		Language: req.Recommendation.Language,
-		Desired:  repo.ChangeApproved,
-	})
-	return apstore.RequestedProbe{ChangeID: ch.ChangeID, InterrogationID: req.InterrogationID, State: string(ch.Desired), ExpiresAt: ch.ExpiresAt}, nil
-}
-
-func (l *fakeLoop) probeRequests() []loop.ProbeRequest {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return slices.Clone(l.requests)
-}
-
-// fakeChanges is the repo's probe rows, with a stand-in reconciler that puts
-// a row in the rule on the placeAfter-th read of it.
-type fakeChanges struct {
-	clock *testClock
-	// expiresAt gives an inserted row its expiry.
-	expiresAt func() time.Time
-
-	mu         sync.Mutex
-	rows       map[string]*repo.InterrogationChange
-	runs       map[string]string // change id to run id
-	reads      map[string]int
-	placeAfter int // 0: never placed
-	block      string
-	ended      []string
-	reverts    int
-	revertErr  error
-}
-
-func (c *fakeChanges) insert(run string, ch repo.InterrogationChange) repo.InterrogationChange {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if prev, ok := c.rows[ch.ChangeID]; ok {
-		return *prev
-	}
-	ch.ExpiresAt = c.expiresAt()
-	c.rows[ch.ChangeID] = &ch
-	c.runs[ch.ChangeID] = run
-	return ch
-}
-
-func (c *fakeChanges) GetInterrogationChange(_ context.Context, id string) (repo.InterrogationChange, bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ch, ok := c.rows[id]
-	if !ok {
-		return repo.InterrogationChange{}, false, nil
-	}
-	c.reads[id]++
-	if ch.Live(c.clock.Now()) {
-		if c.placeAfter > 0 && c.reads[id] >= c.placeAfter {
-			ch.InRule, ch.AppliedAt = true, c.clock.Now()
-		}
-		if c.block != "" {
-			ch.BlockReason = c.block
-		}
-	}
-	return *ch, true, nil
-}
-
-func (c *fakeChanges) ListInterrogationChanges(_ context.Context, id string) ([]repo.InterrogationChange, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	var out []repo.InterrogationChange
-	for changeID, ch := range c.rows {
-		if c.runs[changeID] == id {
-			out = append(out, *ch)
-		}
-	}
-	return out, nil
-}
-
-func (c *fakeChanges) EndInterrogationChange(_ context.Context, id, reason string, now time.Time) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ch, ok := c.rows[id]
-	if !ok || ch.Desired != repo.ChangeApproved {
-		return nil
-	}
-	ch.Desired, ch.EndReason, ch.InRule = repo.ChangeReverted, reason, false
-	c.ended = append(c.ended, id+":"+reason)
-	return nil
-}
-
-func (c *fakeChanges) RevertInterrogationProbes(_ context.Context, id string, now time.Time) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.reverts++
-	for changeID, ch := range c.rows {
-		if c.runs[changeID] == id && ch.Desired == repo.ChangeApproved && ch.ExpiresAt.After(now) {
-			ch.Desired, ch.EndReason = repo.ChangeReverted, endReasonStop
-		}
-	}
-	if err := c.revertErr; err != nil {
-		c.revertErr = nil
-		return err
-	}
-	return nil
-}
-
-// sourceGone ends a row as the reconciler does when its workload is no
-// longer instrumented.
-func (c *fakeChanges) sourceGone(id string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ch := c.rows[id]
-	ch.Desired, ch.EndReason = repo.ChangeReverted, "source_gone"
-}
-
-// revert ends a row as a person's revert of the change does.
-func (c *fakeChanges) revert(id string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ch := c.rows[id]
-	ch.Desired, ch.EndReason = repo.ChangeReverted, string(repo.ChangeRevert)
-}
-
-// keep makes a row permanent as a person's keep of the change does.
-func (c *fakeChanges) keep(id string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ch := c.rows[id]
-	ch.Desired, ch.ExpiresAt = repo.ChangeKept, time.Time{}
-}
-
-func (c *fakeChanges) row(id string) (repo.InterrogationChange, bool) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	ch, ok := c.rows[id]
-	if !ok {
-		return repo.InterrogationChange{}, false
-	}
-	return *ch, true
-}
-
 // fakeStore is the interrogation store's call trees.
 type fakeStore struct {
 	mu      sync.Mutex
@@ -282,6 +279,8 @@ type fakeStore struct {
 	// onGet runs before the nth GetCallTree call reads, without the lock.
 	onGet func(n int)
 	gets  int
+	// getErr fails every GetCallTree.
+	getErr error
 }
 
 func newFakeStore() *fakeStore {
@@ -332,6 +331,9 @@ func (s *fakeStore) GetCallTree(_ context.Context, k apstore.SourceKey, id strin
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.getErr != nil {
+		return nil, s.getErr
+	}
 	return slices.Clone(s.tries[k.Namespace+"/"+k.WorkloadKind+"/"+k.WorkloadName+"/"+k.ContainerName+"/"+id]), nil
 }
 
@@ -382,26 +384,41 @@ func blockReply(edit func(*Reply)) *Reply {
 	return &r
 }
 
-// scriptedModel replies in turn with what the test scripted.
+// scriptedModel replies in turn with what the test scripted. A reply with
+// calls makes those of them the request declares a tool for first, and gives
+// its text once the tools answered.
 type scriptedModel struct {
 	clock *testClock
-	// onCall runs before call n (0-based) is answered.
+	// onCall runs before call n (0-based) is answered. A call that answers
+	// tool results is not counted.
 	onCall func(n int)
 
 	mu       sync.Mutex
 	replies  []modelReply
 	requests []string
+	// current is the reply whose tool calls are being answered.
+	current modelReply
+	// served counts every model call but the routing ones.
+	served int
 	// route is the case the model routes a question to. Routing calls are
 	// answered apart from replies, so a test scripts only the rounds.
 	route string
 	// asks is the transaction the model reads a question as naming.
 	asks   string
 	routed []string
+	// tools are the tools each counted call declared.
+	tools [][]string
+	// followUpTools counts the tools each call that answers tool results
+	// declared and carried.
+	followUpTools []int
 }
 
 type modelReply struct {
-	text string
-	err  error
+	text  string
+	err   error
+	calls []*genai.FunctionCall
+	// keepCalling answers every tool result with another tool call.
+	keepCalling bool
 }
 
 func (m *scriptedModel) Name() string { return "scripted" }
@@ -409,10 +426,14 @@ func (m *scriptedModel) Name() string { return "scripted" }
 func (m *scriptedModel) GenerateContent(ctx context.Context, req *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
 	return func(yield func(*model.LLMResponse, error) bool) {
 		m.mu.Lock()
-		n := len(m.requests)
 		var user string
-		if len(req.Contents) > 0 && len(req.Contents[len(req.Contents)-1].Parts) > 0 {
-			user = req.Contents[len(req.Contents)-1].Parts[0].Text
+		followUp := false
+		if len(req.Contents) > 0 {
+			last := req.Contents[len(req.Contents)-1]
+			if len(last.Parts) > 0 {
+				user = last.Parts[0].Text
+			}
+			followUp = slices.ContainsFunc(last.Parts, func(p *genai.Part) bool { return p.FunctionResponse != nil })
 		}
 		if sys := req.Config.SystemInstruction; sys != nil && len(sys.Parts) > 0 && sys.Parts[0].Text == routePrompt {
 			m.routed = append(m.routed, user)
@@ -426,33 +447,81 @@ func (m *scriptedModel) GenerateContent(ctx context.Context, req *model.LLMReque
 			}, nil)
 			return
 		}
-		m.requests = append(m.requests, user)
-		reply := modelReply{err: errors.New("no reply scripted")}
-		if n < len(m.replies) {
-			reply = m.replies[n]
+		served := m.served
+		m.served++
+		n := len(m.requests)
+		reply := modelReply{text: m.current.text, err: m.current.err}
+		var calls []*genai.FunctionCall
+		if followUp && m.current.keepCalling {
+			calls = []*genai.FunctionCall{{ID: fmt.Sprintf("again-%d", served), Name: toolListChanges, Args: map[string]any{}}}
+		}
+		if !followUp {
+			m.requests = append(m.requests, user)
+			declared := declaredTools(req)
+			m.tools = append(m.tools, declared)
+			reply = modelReply{err: errors.New("no reply scripted")}
+			if n < len(m.replies) {
+				reply = m.replies[n]
+			}
+			m.current = reply
+			for i, c := range reply.calls {
+				if slices.Contains(declared, c.Name) {
+					c := *c
+					if c.ID == "" {
+						c.ID = fmt.Sprintf("call-%d-%d", n, i)
+					}
+					calls = append(calls, &c)
+				}
+			}
+		}
+		if followUp {
+			m.followUpTools = append(m.followUpTools, len(declaredTools(req))+len(req.Tools))
 		}
 		hook := m.onCall
 		m.mu.Unlock()
-		if hook != nil {
+		if hook != nil && !followUp {
 			hook(n)
 		}
 		if err := ctx.Err(); err != nil {
 			yield(nil, err)
 			return
 		}
-		m.clock.Advance(20 * time.Second)
+		if !followUp {
+			m.clock.Advance(20 * time.Second)
+		}
 		if reply.err != nil {
 			yield(nil, reply.err)
 			return
 		}
+		content := genai.NewContentFromText(reply.text, genai.RoleModel)
+		if len(calls) > 0 {
+			content = &genai.Content{Role: genai.RoleModel}
+			for _, c := range calls {
+				content.Parts = append(content.Parts, &genai.Part{FunctionCall: c})
+			}
+		}
 		yield(&model.LLMResponse{
-			Content:       genai.NewContentFromText(reply.text, genai.RoleModel),
+			Content:       content,
 			FinishReason:  genai.FinishReasonStop,
-			UsageMetadata: &genai.GenerateContentResponseUsageMetadata{PromptTokenCount: 8000 + int32(n), CandidatesTokenCount: 400},
+			UsageMetadata: &genai.GenerateContentResponseUsageMetadata{PromptTokenCount: 8000 + int32(served), CandidatesTokenCount: 400},
 			ModelVersion:  "gpt-4o-mini",
 			TurnComplete:  true,
 		}, nil)
 	}
+}
+
+// declaredTools are the names of the functions req declares.
+func declaredTools(req *model.LLMRequest) []string {
+	var out []string
+	if req.Config == nil {
+		return nil
+	}
+	for _, t := range req.Config.Tools {
+		for _, d := range t.FunctionDeclarations {
+			out = append(out, d.Name)
+		}
+	}
+	return out
 }
 
 func (m *scriptedModel) calls() []string {
@@ -471,7 +540,7 @@ func validReply() Reply {
 				Function: "com.claims.IntakeService.validate",
 				Language: apschema.LangJava,
 				Probe:    apschema.Probe{ClassName: "com.claims.IntakeService", MethodName: "validate"},
-				Why:      "IntakeService.validate is called from ClaimController.submit.",
+				Reason:   "IntakeService.validate is called from ClaimController.submit.",
 			}},
 		},
 		Answer:    "Time goes to IntakeService.validate, called from ClaimController.submit.",
@@ -479,17 +548,33 @@ func validReply() Reply {
 	}
 }
 
+// replyJSON is the model's reply: validReply edited, with its
+// recommendations made as calls of add_custom_instrumentation, since the
+// model's reply has none.
 func replyJSON(t *testing.T, edit func(*Reply)) modelReply {
 	t.Helper()
 	r := validReply()
 	if edit != nil {
 		edit(&r)
 	}
+	var calls []*genai.FunctionCall
+	for _, rec := range r.Recommendations {
+		calls = append(calls, probeCall(rec.Probe.ClassName, rec.Probe.MethodName))
+	}
+	r.Recommendations = nil
 	b, err := json.Marshal(r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return modelReply{text: string(b)}
+	return modelReply{text: string(b), calls: calls}
+}
+
+// probeCall is a call of add_custom_instrumentation on class.method.
+func probeCall(class, method string) *genai.FunctionCall {
+	return &genai.FunctionCall{Name: toolAddCustomInstrumentation, Args: map[string]any{
+		"language": "java", "class_name": class, "method_name": method,
+		"reason": class + "." + method + " is called from ClaimController.submit.",
+	}}
 }
 
 func done(certainty int) func(*Reply) {
@@ -526,13 +611,14 @@ type harness struct {
 	pause   *modelPause
 	samples *fakeSamples
 	store   *fakeStore
-	changes *fakeChanges
 	model   *scriptedModel
 	block   *fakeBlock
 	svc     session.Service
 	runner  *runner.Runner
 	id      string
 
+	// runConfig is each invocation's, as the supervisor's limits it.
+	runConfig agent.RunConfig
 	// ctl is the run's control session; resume goes with the next plain
 	// message only.
 	ctl     Control
@@ -549,12 +635,10 @@ type harnessOption func(*harness, *repo.InterrogationRequest, *Deps)
 func newHarness(t *testing.T, opts ...harnessOption) *harness {
 	t.Helper()
 	clock := &testClock{t: testStart}
-	changes := &fakeChanges{clock: clock, rows: map[string]*repo.InterrogationChange{}, runs: map[string]string{}, reads: map[string]int{}, placeAfter: 2}
 	h := &harness{
 		t:       t,
 		clock:   clock,
-		changes: changes,
-		loop:    &fakeLoop{changes: changes},
+		loop:    &fakeLoop{clock: clock, reads: map[string]int{}, placeAfter: 2},
 		pause:   &modelPause{},
 		samples: &fakeSamples{requests: probeSamples(observeSpans)},
 		store:   newFakeStore(),
@@ -565,7 +649,7 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 	}
 	h.store.add(testNamespace, testKind, testWorkload, "app", apstore.Transaction{ID: "8841", RootSpanName: "POST /claims", RootSpanKind: "server"}, testEdges...)
 	req := newScript().st.Request
-	dp := Deps{Model: h.model, Loop: h.loop, Samples: h.samples, Store: h.store, Changes: h.changes, MaxModelCalls: 12, Now: clock.Now,
+	dp := Deps{Model: h.model, Loop: h.loop, Samples: h.samples, Store: h.store, MaxModelCalls: maxModelCalls, Now: clock.Now,
 		Cases: []Case{{ID: testCase, Goal: GoalObservability, Question: "Where does the time go?", Block: h.block}},
 		Control: func(context.Context, string) (Control, error) {
 			return Control{Stop: h.ctl.Stop, ExtendedSeconds: h.ctl.ExtendedSeconds}, nil
@@ -573,12 +657,6 @@ func newHarness(t *testing.T, opts ...harnessOption) *harness {
 	}
 	for _, opt := range opts {
 		opt(h, &req, &dp)
-	}
-	// As the real insert, from the control session: an extension the run has
-	// not applied yet counts.
-	changes.expiresAt = func() time.Time {
-		st, _ := h.state()
-		return st.StartedAt.Add(time.Duration(st.Request.Budget.TimeLimitSeconds+h.ctl.ExtendedSeconds) * time.Second)
 	}
 	wf, err := BuildWorkflow(dp)
 	if err != nil {
@@ -622,7 +700,7 @@ func (h *harness) send(msg *genai.Content) error {
 	defer cancel()
 	h.cancel = cancel
 	var last error
-	for _, err := range h.runner.Run(ctx, h.id, h.id, msg, agent.RunConfig{}, runner.WithStateDelta(map[string]any{ctlKey: ctl})) {
+	for _, err := range h.runner.Run(ctx, h.id, h.id, msg, h.runConfig, runner.WithStateDelta(map[string]any{ctlKey: ctl})) {
 		if err != nil {
 			last = err
 		}
@@ -845,7 +923,7 @@ func TestRun_TwoRounds(t *testing.T) {
 	// the scope; the caller has no probe and 1 is not in scope.
 	wantReasons := []AnswerReason{{
 		Text: "IntakeService.validate is the only callee of ClaimController.submit.", Basis: apitypes.Inferred,
-		ChangeIds: []string{st.Probes[0].ChangeID}, TransactionIds: []string{"8841"},
+		ChangeIds: []string{st.Changes[0].Name}, TransactionIds: []string{"8841"},
 	}}
 	if !reflect.DeepEqual(st.Answer.Reasons, wantReasons) || !reflect.DeepEqual(st.Rounds[1].Reply.Reasons, wantReasons) {
 		t.Errorf("reasons %+v, round 2 reply %+v, want %+v", st.Answer.Reasons, st.Rounds[1].Reply, wantReasons)
@@ -854,15 +932,20 @@ func TestRun_TwoRounds(t *testing.T) {
 		t.Errorf("round 1 reply %+v, want no summary or reasons from a reply without them", st.Rounds[0].Reply)
 	}
 
-	// The routing call and one call a round.
-	if len(st.Rounds) != 2 || st.Round != 2 || st.ModelCalls != 3 {
-		t.Fatalf("rounds %d, round %d, model calls %d; want 2, 2, 3", len(st.Rounds), st.Round, st.ModelCalls)
+	// The routing call, round 1's tool call and the reply after it, and
+	// round 2's call.
+	if len(st.Rounds) != 2 || st.Round != 2 || st.ModelCalls != 4 {
+		t.Fatalf("rounds %d, round %d, model calls %d; want 2, 2, 4", len(st.Rounds), st.Round, st.ModelCalls)
 	}
-	if st.InputTokens != 16001 || st.OutputTokens != 800 || st.Model != "gpt-4o-mini" {
-		t.Errorf("usage %d/%d %q, want the two calls' usage and the served model", st.InputTokens, st.OutputTokens, st.Model)
+	if st.InputTokens != 24003 || st.OutputTokens != 1200 || st.Model != "gpt-4o-mini" {
+		t.Errorf("usage %d/%d %q, want the three calls' usage and the served model", st.InputTokens, st.OutputTokens, st.Model)
 	}
-	if p := st.Probes; len(p) != 1 || p[0].Status != ProbeApplied || p[0].ExpiresAt != st.DeadlineAt {
-		t.Errorf("probes %+v, want one applied until the deadline", p)
+	if c := st.Changes; len(c) != 1 || c[0].AppliedAt.IsZero() || c[0].Round != 1 || c[0].Target != "com.claims.IntakeService.validate" {
+		t.Errorf("changes %+v, want round 1's probe applied", c)
+	}
+	// The run ended without a stop: its rule is disabled.
+	if r, _ := h.loop.get(st.Changes[0].Name); rules.Settled(&r) != rules.Disable || !r.Spec.Disabled || rules.Round(&r) != 2 {
+		t.Errorf("rule %+v, want it labeled with round 2 and settled disabled", r)
 	}
 	if st.Answer == nil || !st.Answer.Final || st.Answer.Certainty != 80 {
 		t.Errorf("answer %+v, want the final answer of round 2", st.Answer)
@@ -876,7 +959,7 @@ func TestRun_TwoRounds(t *testing.T) {
 	if err := json.Unmarshal([]byte(h.model.calls()[1]), &second); err != nil {
 		t.Fatal(err)
 	}
-	if !second.Transactions[0].EvidenceChanged || len(second.AddedProbes) != 1 || second.AddedProbes[0].State != string(ProbeApplied) || second.Round != 2 {
+	if !second.Transactions[0].EvidenceChanged || len(second.AddedProbes) != 1 || second.AddedProbes[0].State != "applied" || second.Round != 2 {
 		t.Errorf("round 2 request %+v, want changed evidence and the applied probe", second)
 	}
 
@@ -915,14 +998,15 @@ func TestRun_TwoRounds(t *testing.T) {
 		}
 	}
 
-	// A stored run is read back from these events, so the golden file pins them.
+	// A stored run is read back from these events, so the golden file pins
+	// them. A rule's name hashes the invocation id, which ADK makes up.
 	lines := make([]string, len(evs))
 	for i, e := range evs {
 		b, err := json.Marshal(e)
 		if err != nil {
 			t.Fatal(err)
 		}
-		lines[i] = "  " + string(b)
+		lines[i] = "  " + strings.ReplaceAll(string(b), st.Changes[0].Name, "interrogation-0b6f6c1e-rule")
 	}
 	golden(t, "run_two_rounds.json", []byte("{\"events\": [\n"+strings.Join(lines, ",\n")+"\n]}\n"))
 }
@@ -973,10 +1057,10 @@ func TestRun_ObserveMeasures(t *testing.T) {
 			if last.Payload["reason"] != string(WaitObserve) || last.Payload["outcome"] != tt.outcome || !last.Time.Equal(started.Add(tt.wait)) {
 				t.Errorf("observe wait finished %+v at %v, want %s after %v", last.Payload, last.Time, tt.outcome, tt.wait)
 			}
-			if m := h.eventsOf(EventChangeMeasured); len(m) != 1 || m[0].ChangeID != probeID || m[0].Payload["spans"] != float64(tt.spans) {
+			if m := h.eventsOf(EventChangeMeasured); len(m) != 1 || m[0].ChangeID != st.Changes[0].Name || m[0].Payload["spans"] != float64(tt.spans) {
 				t.Errorf("change.measured %+v, want one with %d spans", m, tt.spans)
 			}
-			if got := st.Probes[0].Measured; got == nil || got.Spans != int64(tt.spans) || got.AvgMs != 4 || got.SelfAvgMs != 3 {
+			if got := st.Changes[0].Measured; got == nil || got.Spans != int64(tt.spans) || got.AvgMs != 4 || got.SelfAvgMs != 3 {
 				t.Errorf("measured %+v, want %d spans averaging 4 ms, 3 ms of it self", got, tt.spans)
 			}
 			if got := st.Rounds[0].Timings; len(got) != 1 || got[0].Requests != int64(tt.spans) || got[0].UncoveredAvgMs != 2 || got[0].AvgSpans != 3 {
@@ -1011,8 +1095,8 @@ func TestRun_ObserveReadKeepsFailing(t *testing.T) {
 	if last := w[len(w)-1]; last.Payload["outcome"] != WaitTimedOut || !last.Time.Equal(started.Add(observeTimeout)) {
 		t.Errorf("observe wait finished %+v at %v, want timed_out after %v", last.Payload, last.Time, observeTimeout)
 	}
-	if m := h.eventsOf(EventChangeMeasured); len(m) != 0 || st.Probes[0].Measured != nil {
-		t.Errorf("change.measured %+v, measured %+v; want none", m, st.Probes[0].Measured)
+	if m := h.eventsOf(EventChangeMeasured); len(m) != 0 || st.Changes[0].Measured != nil {
+		t.Errorf("change.measured %+v, measured %+v; want none", m, st.Changes[0].Measured)
 	}
 }
 
@@ -1063,7 +1147,7 @@ func TestRun_ObserveNoTraffic(t *testing.T) {
 	if last := w[len(w)-1]; last.Payload["outcome"] != WaitTimedOut || !last.Time.Equal(started.Add(observeTimeout)) {
 		t.Errorf("observe wait finished %+v at %v, want timed_out after %v", last.Payload, last.Time, observeTimeout)
 	}
-	if m := st.Probes[0].Measured; m == nil || m.Spans != 0 {
+	if m := st.Changes[0].Measured; m == nil || m.Spans != 0 {
 		t.Errorf("measured %+v, want 0 spans", m)
 	}
 }
@@ -1075,8 +1159,8 @@ func TestRun_WithoutSamples(t *testing.T) {
 	h.reply(replyJSON(t, nil), replyJSON(t, done(70)))
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
-	if len(h.samples.reads) != 0 || st.Probes[0].Measured != nil || st.Rounds[0].Timings != nil {
-		t.Errorf("%d reads, measured %+v, round 1 timings %+v; want none", len(h.samples.reads), st.Probes[0].Measured, st.Rounds[0].Timings)
+	if len(h.samples.reads) != 0 || st.Changes[0].Measured != nil || st.Rounds[0].Timings != nil {
+		t.Errorf("%d reads, measured %+v, round 1 timings %+v; want none", len(h.samples.reads), st.Changes[0].Measured, st.Rounds[0].Timings)
 	}
 	w := h.eventsOf(EventWaitFinished)
 	if len(w) == 0 || !w[0].Time.Equal(testStart.Add(baselineMinWait)) {
@@ -1100,8 +1184,8 @@ func TestRun_BlockAnswers(t *testing.T) {
 	if want := h.block.Revision(); st.Revision != want {
 		t.Errorf("revision %q, want %q", st.Revision, want)
 	}
-	if len(st.Probes) != 1 || st.Probes[0].Status != ProbeApplied {
-		t.Errorf("probes %+v, want the one the block asked for applied", st.Probes)
+	if len(st.Changes) != 1 || st.Changes[0].AppliedAt.IsZero() {
+		t.Errorf("changes %+v, want the probe the block asked for applied", st.Changes)
 	}
 	if st.Round != 2 || st.Answer == nil || st.Answer.Certainty != 70 {
 		t.Errorf("round %d, answer %+v: want the block's round 2 answer", st.Round, st.Answer)
@@ -1187,24 +1271,24 @@ func TestRun_StartedWithCase(t *testing.T) {
 func TestRun_BlockEndReason(t *testing.T) {
 	h := newHarness(t, withRequest(func(r *repo.InterrogationRequest) {
 		r.Case = testCase
-		r.Changes.CustomInstrumentation = &repo.InterrogationProbeChanges{MaxProbes: 1}
+		r.Budget.MaxChanges = 1
 	}))
 	h.block.replies = []*Reply{
 		blockReply(recommend("com.claims.PolicyRepository", "find")),
-		blockReply(func(r *Reply) { done(70)(r); r.EndReason = EndProbeBudget }),
+		blockReply(func(r *Reply) { done(70)(r); r.EndReason = EndChangeBudget }),
 	}
 
 	st := h.run()
-	h.checkEnded(st, StatusCompleted, EndProbeBudget)
-	if len(h.block.requests) != 2 || h.block.requests[0].FinalReason != "" || h.block.requests[1].FinalReason != EndProbeBudget {
-		t.Errorf("block requests %+v, want the second final for the probe budget", h.block.requests)
+	h.checkEnded(st, StatusCompleted, EndChangeBudget)
+	if len(h.block.requests) != 2 || h.block.requests[0].FinalReason != "" || h.block.requests[1].FinalReason != EndChangeBudget {
+		t.Errorf("block requests %+v, want the second final for the change budget", h.block.requests)
 	}
 }
 
 // A model cannot choose how its run ends: a done reply ends it as done.
 func TestRun_ModelEndReasonIgnored(t *testing.T) {
 	h := newHarness(t)
-	h.reply(replyJSON(t, func(r *Reply) { done(70)(r); r.EndReason = EndProbeBudget }))
+	h.reply(replyJSON(t, func(r *Reply) { done(70)(r); r.EndReason = EndChangeBudget }))
 
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
@@ -1354,27 +1438,27 @@ func TestRun_Routed(t *testing.T) {
 	}
 }
 
-// A probe whose source goes while the run observes is reported reverted in
+// A rule a person deletes while the run observes is reported reverted in
 // the next round's request.
-func TestRun_RevertedBetweenRounds(t *testing.T) {
+func TestRun_DeletedBetweenRounds(t *testing.T) {
 	h := newHarness(t)
 	h.reply(replyJSON(t, nil), replyJSON(t, done(70)))
 	h.runUntil(parkedInRound("wait_observe", 2))
-	h.changes.sourceGone(probeID)
+	h.loop.remove(h.probe())
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
-	if p := st.Probes[0]; p.Status != ProbeReverted || p.EndReason != "source_gone" {
-		t.Fatalf("probe %s/%s, want reverted as its source is gone", p.Status, p.EndReason)
+	if c := st.Changes[0]; c.EndedAt.IsZero() {
+		t.Fatalf("change %+v, want it ended", c)
 	}
 	var second Request
 	if err := json.Unmarshal([]byte(h.model.calls()[1]), &second); err != nil {
 		t.Fatal(err)
 	}
-	if len(second.AddedProbes) != 1 || second.AddedProbes[0].State != string(ProbeReverted) {
+	if len(second.AddedProbes) != 1 || second.AddedProbes[0].State != "reverted" {
 		t.Errorf("round 2 added probes %+v, want the probe reverted", second.AddedProbes)
 	}
-	if r := h.eventsOf(EventChangeReverted); len(r) != 1 || r[0].Round != 2 {
-		t.Errorf("change.reverted %+v, want one in round 2", r)
+	if r := h.eventsOf(EventChangeReverted); len(r) != 1 || r[0].Round != 2 || r[0].Payload["end_reason"] != endedDeleted {
+		t.Errorf("change.reverted %+v, want one in round 2 for the deleted rule", r)
 	}
 }
 
@@ -1412,15 +1496,15 @@ func TestRun_BaselineWait(t *testing.T) {
 	}
 }
 
-// A probe reverted while the run observes adds no spans: observe stops
-// waiting for it, and measures what it added.
-func TestRun_ObserveStopsForRevertedProbe(t *testing.T) {
+// A rule disabled while the run observes adds no spans: observe stops
+// waiting for its probe, and measures what it added.
+func TestRun_ObserveStopsForDisabledProbe(t *testing.T) {
 	h := newHarness(t)
 	h.samples.requests = probeSamples(5)
 	h.reply(replyJSON(t, nil), replyJSON(t, done(70)))
 	st := h.runUntil(parkedInRound("wait_observe", 2))
 	started := st.ObserveStarted
-	h.changes.revert(probeID)
+	h.loop.disable(h.probe())
 	st = h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
 	w := h.eventsOf(EventWaitFinished)
@@ -1428,21 +1512,21 @@ func TestRun_ObserveStopsForRevertedProbe(t *testing.T) {
 		t.Errorf("observe wait finished %+v at %v, want satisfied after %v", last.Payload, last.Time, observeMin)
 	}
 	if m := h.eventsOf(EventChangeMeasured); len(m) != 1 || m[0].Payload["spans"] != 5.0 {
-		t.Errorf("change.measured %+v, want the reverted probe's 5 spans", m)
+		t.Errorf("change.measured %+v, want the disabled probe's 5 spans", m)
 	}
 }
 
-// A probe a person reverts while the run observes is reported reverted in the
-// next round's request, and still counts against the run's budget.
-func TestRun_ChangeRevertedMidRun(t *testing.T) {
+// A rule a person disables while the run observes is reported reverted in
+// the next round's request, and still counts against the run's budget.
+func TestRun_ChangeDisabledMidRun(t *testing.T) {
 	h := newHarness(t)
 	h.reply(replyJSON(t, nil), replyJSON(t, done(70)))
 	h.runUntil(parkedInRound("wait_observe", 2))
-	h.changes.revert(probeID)
+	h.loop.disable(h.probe())
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
-	if p := st.Probes[0]; p.Status != ProbeReverted || p.EndReason != string(repo.ChangeRevert) {
-		t.Fatalf("probe %s/%s, want reverted by a person", p.Status, p.EndReason)
+	if c := st.Changes[0]; c.EndedAt.IsZero() {
+		t.Fatalf("change %+v, want it ended by the person", c)
 	}
 	var first, second Request
 	for i, r := range []*Request{&first, &second} {
@@ -1450,35 +1534,14 @@ func TestRun_ChangeRevertedMidRun(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if len(second.AddedProbes) != 1 || second.AddedProbes[0].State != string(ProbeReverted) {
+	if len(second.AddedProbes) != 1 || second.AddedProbes[0].State != "reverted" {
 		t.Errorf("round 2 added probes %+v, want the probe reverted", second.AddedProbes)
 	}
 	if second.ProbeBudget != first.ProbeBudget-1 {
-		t.Errorf("probe budget %d after %d, want the reverted probe still counted", second.ProbeBudget, first.ProbeBudget)
+		t.Errorf("budget %d after %d, want the disabled rule still counted", second.ProbeBudget, first.ProbeBudget)
 	}
-	if r := h.eventsOf(EventChangeReverted); len(r) != 1 || r[0].Payload["end_reason"] != string(repo.ChangeRevert) {
-		t.Errorf("change.reverted %+v, want one with end reason revert", r)
-	}
-}
-
-// A stop with revert leaves a probe a person kept in the rule, and in the
-// run's state as applied.
-func TestStop_RevertLeavesKeptProbe(t *testing.T) {
-	h := newHarness(t)
-	h.reply(replyJSON(t, nil), replyJSON(t, done(70)))
-	h.runUntil(parkedInRound("wait_observe", 2))
-	h.changes.keep(probeID)
-	h.ctl.Stop = &Stop{Changes: ChangesRevert, Actor: "bob", At: testStart.Add(2 * time.Minute)}
-	st := h.run()
-	h.checkEnded(st, StatusStopped, EndStoppedByUser)
-	if p := st.Probes[0]; p.Status != ProbeApplied {
-		t.Fatalf("probe %s, want applied", p.Status)
-	}
-	if row, _ := h.changes.row(probeID); row.Desired != repo.ChangeKept {
-		t.Fatalf("row %s, want kept", row.Desired)
-	}
-	if r := h.eventsOf(EventChangeReverted); len(r) != 0 {
-		t.Fatalf("change.reverted %+v, want none", r)
+	if r := h.eventsOf(EventChangeReverted); len(r) != 1 || r[0].Payload["end_reason"] != endedDisabled {
+		t.Errorf("change.reverted %+v, want one for the disabled rule", r)
 	}
 }
 
@@ -1527,7 +1590,18 @@ func parkedInRound(node string, n int) func(*State) bool {
 	return func(st *State) bool { return parkedIn(node)(st) && st.Round == n }
 }
 
-var probeID = loop.ChangeID(testRunID, apschema.LangJava, "com.claims.IntakeService.validate")
+// probe is the name of the run's rule that probes IntakeService.validate.
+func (h *harness) probe() string {
+	h.t.Helper()
+	st, _ := h.state()
+	for _, c := range st.Changes {
+		if c.Refused == "" && c.Target == "com.claims.IntakeService.validate" {
+			return c.Name
+		}
+	}
+	h.t.Fatal("no rule of the run probes IntakeService.validate")
+	return ""
+}
 
 // recommend replies with a probe on function of class.
 func recommend(class, method string) func(*Reply) {
@@ -1665,111 +1739,370 @@ func TestRun_ParseRetry(t *testing.T) {
 	})
 }
 
-func TestRun_AllDenied(t *testing.T) {
-	target := "com.claims.IntakeService.validate"
+// A round whose every change is refused ends the run: the model is not
+// done, and asking again would be refused again.
+func TestRun_AllRefused(t *testing.T) {
 	tests := []struct {
-		name       string
-		deny       loop.DenyReason
-		noOptIn    bool
-		wantReason EndReason
-		wantDeny   loop.DenyReason
-		wantAsked  int
+		name    string
+		setup   func(h *harness)
+		reply   func(t *testing.T) modelReply
+		refused string
 	}{
-		{name: "not in the call graph", deny: loop.DenyNotInCallGraph, wantReason: EndChangesDenied, wantDeny: loop.DenyNotInCallGraph, wantAsked: 1},
-		{name: "already probed", deny: loop.DenyAlreadyProbed, wantReason: EndChangesDenied, wantDeny: loop.DenyAlreadyProbed, wantAsked: 1},
-		{name: "run budget", deny: loop.DenyRunBudget, wantReason: EndProbeBudget, wantDeny: loop.DenyRunBudget, wantAsked: 1},
-		{name: "no opt-in", noOptIn: true, wantReason: EndDone, wantDeny: loop.DenyChangesNotAllowed},
+		{
+			name:    "not in the call graph",
+			reply:   func(t *testing.T) modelReply { return replyJSON(t, recommend("com.claims.Ledger", "post")) },
+			refused: RefusedNotInCallGraph,
+		},
+		{
+			name: "runtime code",
+			setup: func(h *harness) {
+				h.store.grow(testTrieKey, [2]string{"com.claims.IntakeService.validate", "java.util.HashMap.get"})
+			},
+			reply:   func(t *testing.T) modelReply { return replyJSON(t, recommend("java.util.HashMap", "get")) },
+			refused: RefusedNotApplicationCode,
+		},
+		{
+			name: "already probed by another rule",
+			setup: func(h *harness) {
+				h.loop.probes = []loop.CustomProbe{{Language: "java", Target: "com.claims.IntakeService.validate", RuleName: "team-probes", Object: "team-probes"}}
+			},
+			reply:   func(t *testing.T) modelReply { return replyJSON(t, nil) },
+			refused: RefusedAlreadyProbed,
+		},
+		{
+			name: "a forbidden argument",
+			reply: func(t *testing.T) modelReply {
+				r := replyJSON(t, nil)
+				r.calls[0].Args["workload_name"] = "billing"
+				r.calls[0].Args["otel_distros"] = []any{"java-community"}
+				return r
+			},
+			refused: RefusedArgumentNotAllowed,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			if tt.setup != nil {
+				tt.setup(h)
+			}
+			h.reply(tt.reply(t))
+			st := h.run()
+			h.checkEnded(st, StatusCompleted, EndChangesDenied)
+			if n := h.loop.createCount(); n != 0 {
+				t.Fatalf("%d rules created, want none", n)
+			}
+			if len(st.Changes) != 1 || st.Changes[0].Refused != tt.refused || !strings.HasPrefix(st.Changes[0].Name, "refused-0b6f6c1e-") {
+				t.Fatalf("changes %+v, want one refused for %s", st.Changes, tt.refused)
+			}
+			if d := h.eventsOf(EventChangeRefused); len(d) != 1 || d[0].ChangeID != st.Changes[0].Name || d[0].Payload["refused"] != tt.refused {
+				t.Fatalf("change.refused %+v", d)
+			}
+		})
+	}
+}
+
+// A run that may make no change offers the model no tool, and one whose
+// budget is used up before a round makes that round final.
+func TestRun_NoToolsOffered(t *testing.T) {
+	tests := []struct {
+		name   string
+		opts   []harnessOption
+		setup  func(h *harness)
+		reason EndReason
+	}{
+		{
+			name:   "no change allowed",
+			opts:   []harnessOption{withRequest(func(r *repo.InterrogationRequest) { r.Changes = repo.InterrogationChanges{} })},
+			reason: EndDone,
+		},
+		{
+			name: "budget used",
+			opts: []harnessOption{withRequest(func(r *repo.InterrogationRequest) { r.Budget.MaxChanges = 1 })},
+			setup: func(h *harness) {
+				h.loop.rules = append(h.loop.rules, *rules.New("interrogation-0b6f6c1e-earlier", rules.Change{
+					InterrogationID: testRunID, Kind: rules.KindKernelSpans,
+					Workload: k8sconsts.PodWorkload{Namespace: testNamespace, Kind: k8sconsts.WorkloadKindDeployment, Name: testWorkload},
+				}))
+			},
+			reason: EndChangeBudget,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t, tt.opts...)
+			if tt.setup != nil {
+				tt.setup(h)
+			}
+			h.reply(replyJSON(t, nil))
+			st := h.run()
+			h.checkEnded(st, StatusCompleted, tt.reason)
+			if h.model.tools[0] != nil || h.loop.createCount() != 0 || len(h.eventsOf(EventChangeRefused)) != 0 {
+				t.Fatalf("tools %v, %d rules created, refused %+v; want no tool and no change", h.model.tools, h.loop.createCount(), h.eventsOf(EventChangeRefused))
+			}
+		})
+	}
+}
+
+// A run offers the tools for the kinds it may make, and list_interrogation_changes.
+func TestRun_ToolsOfferedPerKind(t *testing.T) {
+	h := newHarness(t, withRequest(func(r *repo.InterrogationRequest) {
+		r.Changes = repo.InterrogationChanges{KernelSpans: &repo.InterrogationChangeKind{}, HeadersCollection: &repo.InterrogationChangeKind{}}
+	}))
+	h.reply(modelReply{text: replyJSON(t, nil).text, calls: []*genai.FunctionCall{{Name: toolCreateRule, Args: map[string]any{
+		"rule_type": "kernel_traces", "kernel_cpu_delay": true, "reason": "Request time is spent off CPU.",
+	}}}}, replyJSON(t, done(70)))
+	st := h.run()
+	h.checkEnded(st, StatusCompleted, EndDone)
+	if want := []string{toolCreateRule, toolListChanges}; !slices.Equal(h.model.tools[0], want) {
+		t.Fatalf("tools %v, want %v", h.model.tools[0], want)
+	}
+	c := st.Changes
+	if len(c) != 1 || c[0].Kind != rules.KindKernelSpans || c[0].Args["kernel_cpu_delay"] != true || c[0].Refused != "" {
+		t.Fatalf("changes %+v, want the kernel spans rule", c)
+	}
+	r, ok := h.loop.get(c[0].Name)
+	if !ok || r.Spec.KernelTraces == nil || r.Spec.KernelTraces.CPUDelay == nil || rules.KindOf(&r) != rules.KindKernelSpans {
+		t.Fatalf("rule %+v, want kernel CPU delay spans", r.Spec)
+	}
+	if want := "interrogation 0b6f6c1e round 1: kernel_spans "; !strings.HasPrefix(r.Spec.RuleName, want) {
+		t.Errorf("rule name %q, want it to start with %q", r.Spec.RuleName, want)
+	}
+}
+
+// A round after a change other than a probe has no span of its own to wait
+// for: observe waits, as round 1 does, until each scoped transaction has
+// enough traces of the round, up to observeTimeout.
+func TestRun_ObserveWaitsForTrafficAfterOtherKinds(t *testing.T) {
+	tests := []struct {
+		name    string
+		traces  int
+		wait    time.Duration
+		outcome string
+	}{
+		{name: "enough traces", traces: baselineMinTransactionTraces, wait: observeMin, outcome: WaitSatisfied},
+		{name: "too few", traces: baselineMinTransactionTraces - 1, wait: observeTimeout, outcome: WaitTimedOut},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t, withRequest(func(r *repo.InterrogationRequest) {
-				if tt.noOptIn {
-					r.Changes.CustomInstrumentation = nil
-				}
+				r.Changes = repo.InterrogationChanges{KernelSpans: &repo.InterrogationChangeKind{}}
 			}))
-			if tt.deny != "" {
-				h.loop.deny = map[string]*loop.ProbeDeniedError{target: {Reason: tt.deny, Detail: "detail"}}
+			h.samples.byRound = map[int]map[int64][]SampledRequest{2: probeSamples(tt.traces)}
+			h.reply(modelReply{text: replyJSON(t, nil).text, calls: []*genai.FunctionCall{{Name: toolCreateRule, Args: map[string]any{
+				"rule_type": "kernel_traces", "kernel_cpu_delay": true, "reason": "Request time is spent off CPU.",
+			}}}}, replyJSON(t, done(70)))
+			st := h.runUntil(parkedInRound("wait_observe", 2))
+			started := st.ObserveStarted
+			st = h.run()
+			h.checkEnded(st, StatusCompleted, EndDone)
+			w := h.eventsOf(EventWaitFinished)
+			last := w[len(w)-1]
+			if last.Payload["reason"] != string(WaitObserve) || last.Payload["outcome"] != tt.outcome || !last.Time.Equal(started.Add(tt.wait)) {
+				t.Errorf("observe wait finished %+v at %v, want %s after %v", last.Payload, last.Time, tt.outcome, tt.wait)
 			}
-			h.reply(replyJSON(t, nil))
+			if st.Changes[0].Measured != nil {
+				t.Errorf("measured %+v, want kernel spans left unmeasured", st.Changes[0].Measured)
+			}
+		})
+	}
+}
+
+// A reply that says done in a round whose tools created a rule still goes
+// on to apply and observe it, and a next round reads what it measured.
+func TestRun_DoneAfterChangesObserves(t *testing.T) {
+	h := newHarness(t)
+	first := replyJSON(t, done(80))
+	first.calls = []*genai.FunctionCall{probeCall("com.claims.IntakeService", "validate")}
+	h.reply(first, replyJSON(t, done(90)))
+	st := h.run()
+	h.checkEnded(st, StatusCompleted, EndDone)
+	if len(st.Rounds) != 2 || len(st.Changes) != 1 {
+		t.Fatalf("%d rounds, %d changes; want 2 and 1", len(st.Rounds), len(st.Changes))
+	}
+	if m := h.eventsOf(EventChangeMeasured); len(m) != 1 || m[0].ChangeID != st.Changes[0].Name || st.Changes[0].Measured == nil {
+		t.Errorf("change.measured %+v, measured %+v; want the rule measured", m, st.Changes[0].Measured)
+	}
+	var second Request
+	if err := json.Unmarshal([]byte(h.model.calls()[1]), &second); err != nil {
+		t.Fatal(err)
+	}
+	if a := second.AddedProbes; second.Round != 2 || len(a) != 1 || a[0].State != "applied" || a[0].Measured == nil {
+		t.Errorf("round %d added probes %+v, want round 2 with the applied, measured probe", second.Round, a)
+	}
+}
+
+// A change tool that fails, here on a transient create error, fails the
+// invocation instead of handing the model the error, and the supervisor's
+// retry goes on from the cluster's rules: with the tools again when the
+// round created none, else with only the reply.
+func TestRun_ToolErrorFailsTheStep(t *testing.T) {
+	tests := []struct {
+		name string
+		// calls is how many probes the first turn adds; its last create fails.
+		calls     int
+		retryTool bool
+	}{
+		{name: "nothing created", calls: 1, retryTool: true},
+		{name: "a rule created", calls: 2},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			transient := errors.New("etcdserver: request timed out")
+			var once sync.Once
+			h.loop.onCreate = func(context.Context, *odigosv1.InstrumentationRule) error {
+				if h.loop.createCount() < tt.calls {
+					return nil
+				}
+				var err error
+				once.Do(func() { err = transient })
+				return err
+			}
+			first := replyJSON(t, done(80))
+			first.calls = []*genai.FunctionCall{probeCall("com.claims.IntakeService", "validate"), probeCall("com.claims.PolicyRepository", "find")}[:tt.calls]
+			retry := replyJSON(t, done(80))
+			if tt.retryTool {
+				retry.calls = first.calls[:1]
+			}
+			h.reply(first, retry, replyJSON(t, done(90)))
 			st := h.run()
-			h.checkEnded(st, StatusCompleted, tt.wantReason)
-			if n := len(h.loop.probeRequests()); n != tt.wantAsked {
-				t.Fatalf("RequestProbe called %d times, want %d", n, tt.wantAsked)
+			h.checkEnded(st, StatusCompleted, EndDone)
+			if len(h.errs) != 1 || !errors.Is(h.errs[0], transient) {
+				t.Fatalf("invocation errors %v, want the create error once", h.errs)
 			}
-			// A denied proposal exists only in state, under its change id.
-			if len(st.Probes) != 1 || st.Probes[0].ChangeID != probeID || st.Probes[0].Status != ProbeDenied || st.Probes[0].DenyReason != string(tt.wantDeny) {
-				t.Fatalf("probes %+v, want %s denied for %s", st.Probes, probeID, tt.wantDeny)
+			if got := len(h.model.tools[1]) > 0; got != tt.retryTool {
+				t.Errorf("the retry declared %v", h.model.tools[1])
 			}
-			if _, ok := h.changes.row(probeID); ok {
-				t.Fatal("a denied proposal has a row")
+			// The created rule is measured in round 2 rather than the run
+			// ending done in round 1.
+			created := st.createdIn(1)
+			if len(st.Rounds) != 2 || len(created) != 1 || created[0].Measured == nil {
+				t.Fatalf("%d rounds, round 1 created %+v; want 2 rounds and one measured rule", len(st.Rounds), created)
 			}
-			if d := h.eventsOf(EventChangeDenied); len(d) != 1 || d[0].ChangeID != probeID || d[0].Payload["deny_reason"] != string(tt.wantDeny) {
-				t.Fatalf("change.denied %+v", d)
+		})
+	}
+}
+
+// Once the model has made its calls, the call that answers their results is
+// sent with no tools: it can only be the reply.
+func TestRun_NoToolsAfterCalls(t *testing.T) {
+	h := newHarness(t)
+	h.reply(replyJSON(t, nil), replyJSON(t, done(70)))
+	st := h.run()
+	h.checkEnded(st, StatusCompleted, EndDone)
+	if len(h.model.tools[0]) == 0 {
+		t.Fatal("the first call of the round declared no tools")
+	}
+	if got := h.model.followUpTools; len(got) != 1 || got[0] != 0 {
+		t.Fatalf("tools on the calls after tool results %v, want one call with none", got)
+	}
+}
+
+// A reply that is rejected is retried with why in the request. A retry in a
+// round that created changes has no tools and sees them in addedProbes; one
+// in a round that created none keeps its tools.
+func TestRun_RetryAfterInvalidReply(t *testing.T) {
+	tests := []struct {
+		name  string
+		calls bool
+	}{
+		{name: "after changes", calls: true},
+		{name: "without changes"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			bad := modelReply{text: `{"summary":"no version"}`}
+			if tt.calls {
+				bad.calls = []*genai.FunctionCall{probeCall("com.claims.IntakeService", "validate")}
 			}
-			if r := st.Rounds[0]; !slices.Equal(r.Proposed, []string{probeID}) || len(r.Applied) != 0 {
-				t.Fatalf("round %+v, want the proposal listed and nothing applied", r)
+			// A round that created a rule goes on to a round 2 that measures it.
+			h.reply(bad, replyJSON(t, done(70)), replyJSON(t, done(80)))
+			st := h.run()
+			h.checkEnded(st, StatusCompleted, EndDone)
+			if n := h.loop.createCount(); tt.calls && n != 1 || !tt.calls && n != 0 {
+				t.Fatalf("%d rules created", n)
+			}
+			if got := len(h.model.tools[1]); tt.calls && got != 0 || !tt.calls && got == 0 {
+				t.Errorf("the retry declared %v", h.model.tools[1])
+			}
+			var first, retry Request
+			if err := json.Unmarshal([]byte(h.model.calls()[0]), &first); err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal([]byte(h.model.calls()[1]), &retry); err != nil {
+				t.Fatal(err)
+			}
+			if first.PreviousReplyError != "" || !strings.Contains(retry.PreviousReplyError, "schemaVersion") {
+				t.Errorf("previousReplyError %q then %q, want why the reply was rejected on the retry", first.PreviousReplyError, retry.PreviousReplyError)
+			}
+			if tt.calls && (len(retry.AddedProbes) != 1 || retry.AddedProbes[0].Target != "com.claims.IntakeService.validate" || retry.AddedProbes[0].Round != 1) {
+				t.Errorf("the retry's addedProbes %+v, want the probe of this round", retry.AddedProbes)
+			}
+			if st.ReplyError != "" {
+				t.Errorf("reply error %q kept after a reply was used", st.ReplyError)
 			}
 		})
 	}
 }
 
 // A model that is not done but asks only for a probe the run already added
-// ends the run: the repeat is denied, not requested again.
-func TestRun_RepeatedProbeDenied(t *testing.T) {
+// ends the run: the repeat is refused, not created again.
+func TestRun_RepeatedProbeRefused(t *testing.T) {
 	h := newHarness(t)
 	h.reply(replyJSON(t, nil), replyJSON(t, nil))
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndChangesDenied)
-	if n := len(h.loop.probeRequests()); n != 1 {
-		t.Fatalf("RequestProbe called %d times, want once", n)
+	if n := h.loop.createCount(); n != 1 {
+		t.Fatalf("%d rules created, want one", n)
 	}
-	if len(st.Probes) != 1 || st.Probes[0].Status != ProbeApplied {
-		t.Fatalf("probes %+v, want the one applied probe", st.Probes)
+	if len(st.Changes) != 2 || st.Changes[0].AppliedAt.IsZero() || st.Changes[1].Refused != RefusedAlreadyCreated {
+		t.Fatalf("changes %+v, want the applied probe and the repeat refused", st.Changes)
 	}
-	if r := st.Rounds[1]; r.Reply == nil || r.Reply.Done || len(r.Proposed) != 0 {
-		t.Fatalf("round 2 %+v, want a reply that is not done and no new proposal", r)
+	if r := st.Rounds[1]; r.Reply == nil || r.Reply.Done {
+		t.Fatalf("round 2 %+v, want a reply that is not done", r)
 	}
-	d := h.eventsOf(EventChangeDenied)
-	if len(d) != 1 || d[0].ChangeID != probeID || d[0].Round != 2 || d[0].Payload["deny_reason"] != string(loop.DenyAlreadyRequested) {
-		t.Fatalf("change.denied %+v, want the repeat in round 2", d)
+	d := h.eventsOf(EventChangeRefused)
+	if len(d) != 1 || d[0].Round != 2 || d[0].Payload["refused"] != RefusedAlreadyCreated || d[0].Payload["detail"] != st.Changes[0].Name {
+		t.Fatalf("change.refused %+v, want the repeat in round 2", d)
 	}
 }
 
-func TestRun_ProbeNotApplied(t *testing.T) {
+// Two calls of one reply share the budget: the second past it is refused.
+func TestRun_BudgetCountsEveryCall(t *testing.T) {
+	h := newHarness(t, withRequest(func(r *repo.InterrogationRequest) { r.Budget.MaxChanges = 1 }))
+	reply := replyJSON(t, nil)
+	reply.calls = append(reply.calls, probeCall("com.claims.PolicyRepository", "find"))
+	h.reply(reply, replyJSON(t, nil))
+	st := h.run()
+	h.checkEnded(st, StatusCompleted, EndChangeBudget)
+	if n := h.loop.createCount(); n != 1 {
+		t.Fatalf("%d rules created, want one", n)
+	}
+	// The calls run at once: either may be the one past the budget.
+	refused := slices.IndexFunc(st.Changes, func(c Change) bool { return c.Refused == RefusedBudgetUsed })
+	if len(st.Changes) != 2 || refused < 0 || st.Changes[1-refused].Refused != "" {
+		t.Fatalf("changes %+v, want one created and one refused for the budget", st.Changes)
+	}
+}
+
+func TestRun_ChangeNotInEffect(t *testing.T) {
 	tests := []struct {
 		name string
-		// edit sets up the reconciler, or acts once the run waits for it.
-		setup      func(h *harness)
-		whileWait  func(h *harness)
-		wantStatus ProbeStatus
-		wantReason string
-		wantReads  int
-		wantEnded  []string
+		// whileWait acts once the run waits for the rule.
+		whileWait func(h *harness)
+		failed    bool
+		ended     string
 	}{
-		{
-			name:       "not in the rule in time",
-			setup:      func(h *harness) { h.changes.placeAfter = 0 },
-			wantStatus: ProbeFailed, wantReason: repo.ChangeNotAppliedInTime,
-			wantReads: int(applyTimeout / applyPoll), wantEnded: []string{probeID + ":" + repo.ChangeNotAppliedInTime},
-		},
-		{
-			name:       "blocked",
-			setup:      func(h *harness) { h.changes.placeAfter, h.changes.block = 0, loop.BlockRuleDisabled },
-			wantStatus: ProbeFailed, wantReason: loop.BlockRuleDisabled,
-			wantReads: 1, wantEnded: []string{probeID + ":" + loop.BlockRuleDisabled},
-		},
-		{
-			name:       "source gone",
-			setup:      func(h *harness) { h.changes.placeAfter = 0 },
-			whileWait:  func(h *harness) { h.changes.sourceGone(probeID) },
-			wantStatus: ProbeReverted, wantReason: "source_gone",
-			wantReads: 1,
-		},
+		{name: "not in time", failed: true},
+		{name: "disabled", whileWait: func(h *harness) { h.loop.disable(h.probe()) }, ended: endedDisabled},
+		{name: "deleted", whileWait: func(h *harness) { h.loop.remove(h.probe()) }, ended: endedDeleted},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			h := newHarness(t)
-			tt.setup(h)
+			h.loop.placeAfter = 0
 			h.reply(replyJSON(t, nil), replyJSON(t, done(60)))
 			if tt.whileWait != nil {
 				h.runUntil(parkedIn("wait_apply"))
@@ -1777,15 +2110,15 @@ func TestRun_ProbeNotApplied(t *testing.T) {
 			}
 			st := h.run()
 			h.checkEnded(st, StatusCompleted, EndDone)
-			p := st.Probes[0]
-			if p.Status != tt.wantStatus || p.EndReason != tt.wantReason {
-				t.Fatalf("probe %s/%s, want %s/%s", p.Status, p.EndReason, tt.wantStatus, tt.wantReason)
+			c := st.Changes[0]
+			if c.AppliedAt.IsZero() != true || !c.GivenUpAt.IsZero() != tt.failed || !c.EndedAt.IsZero() != (tt.ended != "") {
+				t.Fatalf("change %+v, want given up %v, ended %v", c, tt.failed, tt.ended != "")
 			}
-			if reads := h.changes.reads[probeID]; reads != tt.wantReads {
-				t.Errorf("rule polled %d times, want %d", reads, tt.wantReads)
+			if f := h.eventsOf(EventChangeFailed); tt.failed != (len(f) == 1) || tt.failed && f[0].Payload["reason"] != notAppliedInTime {
+				t.Errorf("change.failed %+v", f)
 			}
-			if !slices.Equal(h.changes.ended, tt.wantEnded) {
-				t.Errorf("rows ended %v, want %v", h.changes.ended, tt.wantEnded)
+			if r := h.eventsOf(EventChangeReverted); tt.ended != "" && (len(r) != 1 || r[0].Payload["end_reason"] != tt.ended) {
+				t.Errorf("change.reverted %+v, want one for %s", r, tt.ended)
 			}
 			if r := st.Rounds[0]; r.Outcome != RoundNoChangeApplied || len(st.Rounds) != 2 {
 				t.Errorf("round 1 %s, %d rounds; want the next round after no change applied", r.Outcome, len(st.Rounds))
@@ -1797,17 +2130,18 @@ func TestRun_ProbeNotApplied(t *testing.T) {
 func TestStop_Workflow(t *testing.T) {
 	stopAt := testStart.Add(2 * time.Minute)
 	tests := []struct {
-		name    string
-		drive   func(t *testing.T, h *harness) *State
-		reverts int
-		// probe is the probe's status at the end, "" for no probe.
-		probe ProbeStatus
+		name  string
+		drive func(t *testing.T, h *harness) *State
+		// settles is how the run's rules were settled, each attempt.
+		settles []string
+		// settled is how the probe's rule ended up, "" for no rule.
+		settled string
 	}{
 		{
-			name: "parked, revert",
+			name: "parked, disable",
 			drive: func(t *testing.T, h *harness) *State {
 				h.runUntil(parkedInRound("wait_observe", 2))
-				h.ctl.Stop = &Stop{Changes: ChangesRevert, Actor: "bob", At: stopAt}
+				h.ctl.Stop = &Stop{Changes: ChangesDisable, Actor: "bob", At: stopAt}
 				h.failed(h.deliver())
 				st, open := h.state()
 				if open {
@@ -1818,13 +2152,13 @@ func TestStop_Workflow(t *testing.T) {
 				}
 				return st
 			},
-			reverts: 1, probe: ProbeReverted,
+			settles: []string{testRunID + ":disable"}, settled: rules.Disable,
 		},
 		{
 			name: "parked, by a plain message",
 			drive: func(t *testing.T, h *harness) *State {
 				h.runUntil(parkedInRound("wait_observe", 2))
-				h.ctl.Stop = &Stop{Changes: ChangesRevert, Actor: "bob", At: stopAt}
+				h.ctl.Stop = &Stop{Changes: ChangesDisable, Actor: "bob", At: stopAt}
 				h.failed(h.send(plainMessage("resume")))
 				st, open := h.state()
 				if open {
@@ -1840,7 +2174,7 @@ func TestStop_Workflow(t *testing.T) {
 				}
 				return st
 			},
-			reverts: 1, probe: ProbeReverted,
+			settles: []string{testRunID + ":disable"}, settled: rules.Disable,
 		},
 		{
 			name: "mid-step, at entry",
@@ -1857,28 +2191,29 @@ func TestStop_Workflow(t *testing.T) {
 				}
 				return st
 			},
+			settles: []string{testRunID + ":keep"},
 		},
 		{
 			name: "twice, conclude repeated",
 			drive: func(t *testing.T, h *harness) *State {
 				h.runUntil(parkedInRound("wait_observe", 2))
-				h.ctl.Stop = &Stop{Changes: ChangesRevert, Actor: "bob", At: stopAt}
-				// The revert is done and then the step fails: the next
+				h.ctl.Stop = &Stop{Changes: ChangesDisable, Actor: "bob", At: stopAt}
+				// The rules are settled and then the step fails: the next
 				// invocation gets the same stop and repeats conclude.
-				h.changes.revertErr = errors.New("connection reset")
+				h.loop.settleErr = errors.New("connection reset")
 				return h.run()
 			},
-			reverts: 2, probe: ProbeReverted,
+			settles: []string{testRunID + ":disable", testRunID + ":disable"}, settled: rules.Disable,
 		},
 		{
-			name: "keep, then a revert after the end",
+			name: "keep, then a disable after the end",
 			drive: func(t *testing.T, h *harness) *State {
 				h.runUntil(parkedInRound("wait_observe", 2))
 				h.ctl.Stop = &Stop{Changes: ChangesKeep, Actor: "bob", At: stopAt}
 				st := h.run()
 				// A message reaching the closed run changes nothing.
 				n := len(h.events())
-				h.ctl.Stop = &Stop{Changes: ChangesRevert, Actor: "carol", At: stopAt.Add(time.Minute)}
+				h.ctl.Stop = &Stop{Changes: ChangesDisable, Actor: "carol", At: stopAt.Add(time.Minute)}
 				if err := h.send(plainMessage("resume")); err != nil {
 					t.Fatal(err)
 				}
@@ -1888,7 +2223,7 @@ func TestStop_Workflow(t *testing.T) {
 				}
 				return st
 			},
-			probe: ProbeApplied,
+			settles: []string{testRunID + ":keep"}, settled: rules.Keep,
 		},
 	}
 	for _, tt := range tests {
@@ -1900,81 +2235,68 @@ func TestStop_Workflow(t *testing.T) {
 			if n := len(h.eventsOf(EventStopRequested)); n != 1 {
 				t.Errorf("%d stop_requested events, want 1", n)
 			}
-			if h.changes.reverts != tt.reverts {
-				t.Errorf("RevertInterrogationProbes called %d times, want %d", h.changes.reverts, tt.reverts)
+			if !slices.Equal(h.loop.settles, tt.settles) {
+				t.Errorf("settled %v, want %v", h.loop.settles, tt.settles)
 			}
-			if tt.probe == "" {
-				if len(st.Probes) != 0 {
-					t.Fatalf("probes %+v, want none", st.Probes)
+			if tt.settled == "" {
+				if len(st.Changes) != 0 {
+					t.Fatalf("changes %+v, want none", st.Changes)
 				}
 				return
 			}
-			if p := st.Probes[0]; p.Status != tt.probe {
-				t.Fatalf("probe %s, want %s", p.Status, tt.probe)
+			r, _ := h.loop.get(st.Changes[0].Name)
+			if rules.Settled(&r) != tt.settled || r.Spec.Disabled != (tt.settled == rules.Disable) {
+				t.Fatalf("rule settled %q, disabled %v; want %q", rules.Settled(&r), r.Spec.Disabled, tt.settled)
 			}
-			reverted := h.eventsOf(EventChangeReverted)
-			if tt.probe == ProbeReverted {
-				if len(reverted) != 1 || reverted[0].Payload["end_reason"] != endReasonStop || reverted[0].Payload["by"] != "bob" {
-					t.Fatalf("change.reverted %+v, want one by the stop", reverted)
-				}
-				if row, _ := h.changes.row(probeID); row.Desired != repo.ChangeReverted {
-					t.Fatalf("row %s, want reverted", row.Desired)
-				}
-			} else if len(reverted) != 0 {
-				t.Fatalf("change.reverted %+v with keep", reverted)
+			// The run's own settle is not a person disabling the rule, also
+			// when conclude ran again after it.
+			if c := st.Changes[0]; !c.EndedAt.IsZero() {
+				t.Errorf("change %+v ended", c)
+			}
+			if ev := h.eventsOf(EventChangeReverted); len(ev) != 0 {
+				t.Errorf("change.reverted %+v, want none", ev)
 			}
 		})
 	}
 }
 
-// cancelSecond cancels the invocation in its second RequestProbe, as the
-// supervisor does when a stop is recorded, after the first stored a row.
-type cancelSecond struct {
-	*fakeLoop
-	cancel func()
-	n      int
-}
-
-func (l *cancelSecond) RequestProbe(ctx context.Context, req loop.ProbeRequest) (apstore.RequestedProbe, error) {
-	if l.n++; l.n == 2 {
-		l.cancel()
-		<-ctx.Done()
-		return apstore.RequestedProbe{}, ctx.Err()
-	}
-	return l.fakeLoop.RequestProbe(ctx, req)
-}
-
-// A stop that cancels apply after one of its probes got a row ends the run
-// with that probe recorded as requested, and reverted when the stop asks.
-func TestStop_DuringApply(t *testing.T) {
-	for _, changes := range []string{ChangesKeep, ChangesRevert} {
+// A stop that cancels the second create of a round leaves the first rule:
+// conclude finds it in the cluster, records it and settles it as the stop
+// asks.
+func TestStop_DuringCreate(t *testing.T) {
+	for _, changes := range []string{ChangesKeep, ChangesDisable} {
 		t.Run(changes, func(t *testing.T) {
-			h := newHarness(t, func(h *harness, _ *repo.InterrogationRequest, dp *Deps) {
-				dp.Loop = &cancelSecond{fakeLoop: h.loop, cancel: func() { h.cancel() }}
-			})
-			h.reply(replyJSON(t, func(r *Reply) {
-				second := r.Recommendations[0]
-				recommend("com.claims.PolicyRepository", "find")(r)
-				r.Recommendations = append(r.Recommendations, second)
-			}))
+			h := newHarness(t)
+			// The model's calls run at once: the second is the one on
+			// PolicyRepository.find.
+			h.loop.onCreate = func(ctx context.Context, r *odigosv1.InstrumentationRule) error {
+				if !slices.Contains(rules.JavaTargets(r), "com.claims.PolicyRepository.find") {
+					return nil
+				}
+				h.cancel()
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			reply := replyJSON(t, nil)
+			reply.calls = append(reply.calls, probeCall("com.claims.PolicyRepository", "find"))
+			h.reply(reply)
 			for len(h.errs) == 0 {
 				if h.step() {
-					t.Fatal("run ended before apply was cancelled")
+					t.Fatal("run ended before the create was cancelled")
 				}
 			}
 			h.ctl.Stop = &Stop{Changes: changes, Actor: "bob", At: h.clock.Now()}
 			st := h.run()
 			h.checkEnded(st, StatusStopped, EndStoppedByUser)
-			want, event := ProbeRequested, EventChangeRequested
-			if changes == ChangesRevert {
-				want, event = ProbeReverted, EventChangeReverted
+			if len(st.Changes) != 1 || st.Changes[0].Target != "com.claims.IntakeService.validate" {
+				t.Fatalf("changes %+v, want the rule created before the stop", st.Changes)
 			}
-			p := st.Probes[0]
-			if _, ok := h.changes.row(p.ChangeID); !ok || p.Status != want || p.ExpiresAt.IsZero() {
-				t.Fatalf("probe with a row %s %s, expires %v; want %s", p.Target, p.Status, p.ExpiresAt, want)
+			r, _ := h.loop.get(st.Changes[0].Name)
+			if rules.Settled(&r) != changes || r.Spec.Disabled != (changes == ChangesDisable) {
+				t.Fatalf("rule settled %q, disabled %v; want %q", rules.Settled(&r), r.Spec.Disabled, changes)
 			}
-			if n := len(h.eventsOf(event)); n != 1 {
-				t.Fatalf("%d %s events, want 1", n, event)
+			if n := len(h.eventsOf(EventChangeCreated)); n != 1 {
+				t.Fatalf("%d change.created events, want 1", n)
 			}
 		})
 	}
@@ -2042,9 +2364,9 @@ func TestExtend_DuringModelCall(t *testing.T) {
 			if n := len(h.eventsOf(EventExtended)); n != 1 {
 				t.Fatalf("%d extended events, want 1", n)
 			}
-			for _, p := range st.Probes {
-				if p.Status == ProbeFailed {
-					t.Fatalf("probe %s failed: %s", p.Target, p.EndReason)
+			for _, c := range st.Changes {
+				if !c.GivenUpAt.IsZero() {
+					t.Fatalf("change %s given up", c.Name)
 				}
 			}
 		})
@@ -2093,12 +2415,12 @@ func TestRun_TimeLimitAtApply(t *testing.T) {
 func TestRun_Limits(t *testing.T) {
 	invalid := modelReply{text: "not json"}
 	tests := []struct {
-		name     string
-		opts     []harnessOption
-		replies  func(t *testing.T) []modelReply
-		reason   EndReason
-		calls    int
-		requests int
+		name    string
+		opts    []harnessOption
+		replies func(t *testing.T) []modelReply
+		reason  EndReason
+		calls   int
+		creates int
 		// final is what each call's request says of the round.
 		final []bool
 	}{
@@ -2114,17 +2436,15 @@ func TestRun_Limits(t *testing.T) {
 			replies: func(t *testing.T) []modelReply {
 				return []modelReply{replyJSON(t, nil), replyJSON(t, recommend("com.claims.PolicyRepository", "find"))}
 			},
-			reason: EndMaxRounds, calls: 2, requests: 1, final: []bool{false, true},
+			reason: EndMaxRounds, calls: 2, creates: 1, final: []bool{false, true},
 		},
 		{
-			name: "probe budget",
-			opts: []harnessOption{withRequest(func(r *repo.InterrogationRequest) {
-				r.Changes.CustomInstrumentation = &repo.InterrogationProbeChanges{MaxProbes: 1}
-			})},
+			name: "change budget",
+			opts: []harnessOption{withRequest(func(r *repo.InterrogationRequest) { r.Budget.MaxChanges = 1 })},
 			replies: func(t *testing.T) []modelReply {
 				return []modelReply{replyJSON(t, nil), replyJSON(t, recommend("com.claims.PolicyRepository", "find"))}
 			},
-			reason: EndProbeBudget, calls: 2, requests: 1, final: []bool{false, true},
+			reason: EndChangeBudget, calls: 2, creates: 1, final: []bool{false, true},
 		},
 		{
 			name: "model calls, final round",
@@ -2149,8 +2469,8 @@ func TestRun_Limits(t *testing.T) {
 			st := h.run()
 			h.checkEnded(st, StatusCompleted, tt.reason)
 			calls := h.model.calls()
-			if len(calls) != tt.calls || len(h.loop.probeRequests()) != tt.requests {
-				t.Fatalf("%d model calls and %d probe requests, want %d and %d", len(calls), len(h.loop.probeRequests()), tt.calls, tt.requests)
+			if len(calls) != tt.calls || h.loop.createCount() != tt.creates {
+				t.Fatalf("%d model calls and %d rules created, want %d and %d", len(calls), h.loop.createCount(), tt.calls, tt.creates)
 			}
 			for i, raw := range calls {
 				var req Request
@@ -2160,12 +2480,13 @@ func TestRun_Limits(t *testing.T) {
 				if req.Final != tt.final[i] {
 					t.Errorf("call %d (round %d): final %v, want %v", i, req.Round, req.Final, tt.final[i])
 				}
-			}
-			if tt.reason != EndMaxModelCalls || tt.calls == 1 {
-				denied := h.eventsOf(EventChangeDenied)
-				if len(denied) != 1 || denied[0].Payload["deny_reason"] != string(loop.DenyFinalRound) {
-					t.Fatalf("change.denied %+v, want the final round's proposal", denied)
+				// A final round offers no tool to make a change with.
+				if req.Final != (h.model.tools[i] == nil) {
+					t.Errorf("call %d (round %d): tools %v in a round final %v", i, req.Round, h.model.tools[i], req.Final)
 				}
+			}
+			if r := h.eventsOf(EventChangeRefused); len(r) != 0 {
+				t.Errorf("change.refused %+v, want none", r)
 			}
 		})
 	}
@@ -2180,8 +2501,9 @@ func TestRun_ModelCallsCountedBeforeSend(t *testing.T) {
 		counted = append(counted, st.ModelCalls)
 	}
 	h.run()
-	// The routing call came first.
-	if !slices.Equal(counted, []int{2, 3}) {
-		t.Fatalf("model_calls stored when each call was sent: %v, want [2 3]", counted)
+	// The routing call came first, and round 1 called the model again after
+	// its tool call.
+	if !slices.Equal(counted, []int{2, 4}) {
+		t.Fatalf("model_calls stored when each call was sent: %v, want [2 4]", counted)
 	}
 }

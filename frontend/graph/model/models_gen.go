@@ -2607,7 +2607,6 @@ type InterrogationOptions struct {
 	Budget            *InterrogationBudgetOptions   `json:"budget"`
 	MaxRounds         int                           `json:"maxRounds"`
 	Extend            *InterrogationExtendOptions   `json:"extend"`
-	MaxOpen           int                           `json:"maxOpen"`
 	MaxTransactionIds int                           `json:"maxTransactionIds"`
 }
 

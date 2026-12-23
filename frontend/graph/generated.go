@@ -1919,7 +1919,6 @@ type ComplexityRoot struct {
 		Enabled           func(childComplexity int) int
 		Extend            func(childComplexity int) int
 		Goals             func(childComplexity int) int
-		MaxOpen           func(childComplexity int) int
 		MaxRounds         func(childComplexity int) int
 		MaxTransactionIds func(childComplexity int) int
 		ModelConfigured   func(childComplexity int) int
@@ -12238,13 +12237,6 @@ func (e *executableSchema) Complexity(typeName, field string, childComplexity in
 		}
 
 		return e.complexity.InterrogationOptions.Goals(childComplexity), true
-
-	case "InterrogationOptions.maxOpen":
-		if e.complexity.InterrogationOptions.MaxOpen == nil {
-			break
-		}
-
-		return e.complexity.InterrogationOptions.MaxOpen(childComplexity), true
 
 	case "InterrogationOptions.maxRounds":
 		if e.complexity.InterrogationOptions.MaxRounds == nil {
@@ -45679,8 +45671,6 @@ func (ec *executionContext) fieldContext_Insights_interrogationOptions(_ context
 				return ec.fieldContext_InterrogationOptions_maxRounds(ctx, field)
 			case "extend":
 				return ec.fieldContext_InterrogationOptions_extend(ctx, field)
-			case "maxOpen":
-				return ec.fieldContext_InterrogationOptions_maxOpen(ctx, field)
 			case "maxTransactionIds":
 				return ec.fieldContext_InterrogationOptions_maxTransactionIds(ctx, field)
 			}
@@ -81673,50 +81663,6 @@ func (ec *executionContext) fieldContext_InterrogationOptions_extend(_ context.C
 				return ec.fieldContext_InterrogationExtendOptions_maxTotalSeconds(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type InterrogationExtendOptions", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _InterrogationOptions_maxOpen(ctx context.Context, field graphql.CollectedField, obj *model.InterrogationOptions) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_InterrogationOptions_maxOpen(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.MaxOpen, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int)
-	fc.Result = res
-	return ec.marshalNInt2int(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_InterrogationOptions_maxOpen(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "InterrogationOptions",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
@@ -137484,11 +137430,6 @@ func (ec *executionContext) _InterrogationOptions(ctx context.Context, sel ast.S
 			}
 		case "extend":
 			out.Values[i] = ec._InterrogationOptions_extend(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "maxOpen":
-			out.Values[i] = ec._InterrogationOptions_maxOpen(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

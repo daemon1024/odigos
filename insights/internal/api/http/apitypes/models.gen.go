@@ -318,18 +318,36 @@ func (e InterrogationAnswerReasonBasis) Valid() bool {
 	}
 }
 
+// Defines values for InterrogationChangeSettled.
+const (
+	InterrogationChangeSettledDisable InterrogationChangeSettled = "disable"
+	InterrogationChangeSettledKeep    InterrogationChangeSettled = "keep"
+)
+
+// Valid indicates whether the value is a known member of the InterrogationChangeSettled enum.
+func (e InterrogationChangeSettled) Valid() bool {
+	switch e {
+	case InterrogationChangeSettledDisable:
+		return true
+	case InterrogationChangeSettledKeep:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InterrogationEventStopRequestedPayloadChanges.
 const (
-	InterrogationEventStopRequestedPayloadChangesKeep   InterrogationEventStopRequestedPayloadChanges = "keep"
-	InterrogationEventStopRequestedPayloadChangesRevert InterrogationEventStopRequestedPayloadChanges = "revert"
+	InterrogationEventStopRequestedPayloadChangesDisable InterrogationEventStopRequestedPayloadChanges = "disable"
+	InterrogationEventStopRequestedPayloadChangesKeep    InterrogationEventStopRequestedPayloadChanges = "keep"
 )
 
 // Valid indicates whether the value is a known member of the InterrogationEventStopRequestedPayloadChanges enum.
 func (e InterrogationEventStopRequestedPayloadChanges) Valid() bool {
 	switch e {
-	case InterrogationEventStopRequestedPayloadChangesKeep:
+	case InterrogationEventStopRequestedPayloadChangesDisable:
 		return true
-	case InterrogationEventStopRequestedPayloadChangesRevert:
+	case InterrogationEventStopRequestedPayloadChangesKeep:
 		return true
 	default:
 		return false
@@ -338,16 +356,16 @@ func (e InterrogationEventStopRequestedPayloadChanges) Valid() bool {
 
 // Defines values for InterrogationStopChanges.
 const (
-	InterrogationStopChangesKeep   InterrogationStopChanges = "keep"
-	InterrogationStopChangesRevert InterrogationStopChanges = "revert"
+	InterrogationStopChangesDisable InterrogationStopChanges = "disable"
+	InterrogationStopChangesKeep    InterrogationStopChanges = "keep"
 )
 
 // Valid indicates whether the value is a known member of the InterrogationStopChanges enum.
 func (e InterrogationStopChanges) Valid() bool {
 	switch e {
-	case InterrogationStopChangesKeep:
+	case InterrogationStopChangesDisable:
 		return true
-	case InterrogationStopChangesRevert:
+	case InterrogationStopChangesKeep:
 		return true
 	default:
 		return false
@@ -356,16 +374,16 @@ func (e InterrogationStopChanges) Valid() bool {
 
 // Defines values for InterrogationStopRequestChanges.
 const (
-	InterrogationStopRequestChangesKeep   InterrogationStopRequestChanges = "keep"
-	InterrogationStopRequestChangesRevert InterrogationStopRequestChanges = "revert"
+	InterrogationStopRequestChangesDisable InterrogationStopRequestChanges = "disable"
+	InterrogationStopRequestChangesKeep    InterrogationStopRequestChanges = "keep"
 )
 
 // Valid indicates whether the value is a known member of the InterrogationStopRequestChanges enum.
 func (e InterrogationStopRequestChanges) Valid() bool {
 	switch e {
-	case InterrogationStopRequestChangesKeep:
+	case InterrogationStopRequestChangesDisable:
 		return true
-	case InterrogationStopRequestChangesRevert:
+	case InterrogationStopRequestChangesKeep:
 		return true
 	default:
 		return false
@@ -1652,7 +1670,7 @@ type IntegrationWrite struct {
 	Type string `json:"type"`
 }
 
-// Interrogation Examples: {"allowed_changes":{"custom_instrumentation":{"max_probes":5}},"budget":{"max_rounds":5,"time_limit_seconds":3600},"change_counts":{"denied":0,"expired":0,"failed":0,"live":0,"reverted":0,"reverting":0,"total":0},"created_at":"2026-11-17T09:38:00Z","display_id":"INT-0B6F6C1E","end_reason":"","id":"0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21","last_sequence":0,"progress":{"max_rounds":5,"round":0},"question":"Why is claim submission slow for some users?","scope":[],"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"status":"queued","title":"Why is claim submission slow for some users?","transaction_ids":[],"trigger":{"actor":"jane.doe","kind":"manual"},"usage":{"duration_seconds":0,"input_tokens":0,"max_probes":5,"model_calls":0,"output_tokens":0,"probes_used":0,"rounds":0}}
+// Interrogation Examples: {"allowed_changes":{"custom_instrumentation":{}},"budget":{"max_changes":20,"max_rounds":5,"time_limit_seconds":3600},"change_counts":{"active":0,"disabled":0,"enabled_by_user":0,"refused":0,"total":0},"created_at":"2026-11-17T09:38:00Z","display_id":"INT-0B6F6C1E","end_reason":"","id":"0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21","last_sequence":0,"progress":{"max_rounds":5,"round":0},"question":"Why is claim submission slow for some users?","scope":[],"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"status":"queued","title":"Why is claim submission slow for some users?","transaction_ids":[],"trigger":{"actor":"jane.doe","kind":"manual"},"usage":{"changes_used":0,"duration_seconds":0,"input_tokens":0,"max_changes":20,"model_calls":0,"output_tokens":0,"rounds":0}}
 type Interrogation struct {
 	// AllowedChanges The `changes` of the start request. The changes the run made are in `changes`.
 	AllowedChanges InterrogationChanges `json:"allowed_changes"`
@@ -1668,7 +1686,7 @@ type Interrogation struct {
 	Certainty    *int                      `json:"certainty,omitempty"`
 	ChangeCounts InterrogationChangeCounts `json:"change_counts"`
 
-	// Changes Detail only; absent on the list. The run's changes, denied proposals included, oldest `requested_at` first.
+	// Changes Detail only; absent on the list. The run's changes, refused ones included, oldest `created_at` first.
 	Changes   []InterrogationChange `json:"changes,omitempty"`
 	CreatedAt time.Time             `json:"created_at"`
 
@@ -1678,7 +1696,7 @@ type Interrogation struct {
 	// DisplayId Short human label, `INT-` + the first 8 hex characters of `id` in upper case. Not a key; two runs can share one. Use `id` to address a run.
 	DisplayId string `json:"display_id"`
 
-	// EndReason Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `probe_budget`: a limit was reached. `changes_denied`: the model was not done and every probe it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set.
+	// EndReason Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `change_budget`: a limit was reached. `changes_denied`: the model was not done and every change it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set.
 	EndReason InterrogationEndReason `json:"end_reason"`
 	EndedAt   *time.Time             `json:"ended_at,omitempty"`
 
@@ -1746,7 +1764,7 @@ type InterrogationAnswerReason struct {
 	// Basis `measured`: rests on what probes or the entry spans measured, in `change_ids` or `transaction_ids`. `inferred`: the model's reasoning from call-graph structure or elimination. A reason the model called measured that links no measured change or transaction is `inferred`.
 	Basis InterrogationAnswerReasonBasis `json:"basis"`
 
-	// ChangeIds Changes of this run on the functions the reason cites; ids of `Interrogation.changes`. Functions without a change of this run are not linked.
+	// ChangeIds Probes of this run on the functions the reason cites, by `rule_name` of `Interrogation.changes`. Functions without a probe of this run are not linked.
 	ChangeIds []string `json:"change_ids"`
 
 	// Text A short statement, at most 300 characters.
@@ -1761,6 +1779,9 @@ type InterrogationAnswerReasonBasis string
 
 // InterrogationBudget Limits of the whole run, whatever it changes.
 type InterrogationBudget struct {
+	// MaxChanges Most rules the run may create, of every kind together. A rule a person deletes or disables during the run still counts. Default 20.
+	MaxChanges int `json:"max_changes,omitempty"`
+
 	// MaxRounds Read-only, from server configuration. Ignored on start.
 	MaxRounds int `json:"max_rounds,omitempty"`
 
@@ -1835,180 +1856,106 @@ type InterrogationCaseOption struct {
 	Question string `json:"question"`
 }
 
-// InterrogationChange One change of a run, or a proposal it denied.
+// InterrogationChange One change of a run: an InstrumentationRule it created, as the cluster has it now joined with what the run recorded of it, or a change it refused.
 //
-// Examples: {"applied_at":"2026-11-17T09:41:07Z","checks":["changes_allowed","in_call_graph","application_code","not_already_probed","within_workload_cap","within_run_budget"],"expires_at":"2026-11-17T10:38:03Z","id":"chg_3f9a1c07b2d44e6a8c51","language":"java","requested_at":"2026-11-17T09:41:02Z","round":1,"state":"active","target":{"class_name":"com.claims.intake.ClaimValidator","method_name":"validate"}}
+// Examples: {"applied_at":"2026-11-17T09:41:07Z","created_at":"2026-11-17T09:41:02Z","in_effect":false,"interrogation_id":"0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21","kind":"custom_instrumentation","probe":{"language":"java","target":"com.claims.intake.ClaimValidator.validate"},"reason":"ClaimValidator.validate is called from ClaimController.submit and sits before FraudClient.score.","round":1,"rule_name":"interrogation-0b6f6c1e-3f9a1c07b2d44e6a","settled":"disable","settled_at":"2026-11-17T09:52:40Z","source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"state":"disabled"}
 type InterrogationChange struct {
-	// Actions Actions valid right now; each is `POST /interrogation-changes/{id}/<action>`. Empty for a denied proposal and an ended change.
-	Actions   []InterrogationChangeActionName `json:"actions,omitempty"`
-	AppliedAt *time.Time                      `json:"applied_at,omitempty"`
+	// AppliedAt When the run found it in effect.
+	AppliedAt *time.Time `json:"applied_at,omitempty"`
 
-	// BlockReason Why an accepted change is not in the rule. `rule_disabled`: its interrogation's rule is disabled. Open set.
-	BlockReason InterrogationChangeBlockReason `json:"block_reason,omitempty"`
+	// Args For the other kinds, the arguments the rule was made from.
+	Args      map[string]interface{} `json:"args,omitempty"`
+	CreatedAt time.Time              `json:"created_at"`
+	EnabledAt *time.Time             `json:"enabled_at,omitempty"`
 
-	// Checks Checks passed, in order. All six for a stored change; those before the failing one for a denied proposal.
-	Checks []InterrogationChangeCheck `json:"checks"`
+	// EnabledBy Who last enabled or disabled it after the run, as the caller named them.
+	EnabledBy string `json:"enabled_by,omitempty"`
 
-	// DenyReason Open set.
-	DenyReason InterrogationChangeDenyReason `json:"deny_reason,omitempty"`
-
-	// EndReason Set once the change is ending or ended. For `failed` it is why the change never took effect.
+	// EndReason Why a rule stopped counting while its run was open. `not_applied_in_time`: it did not take effect (`change.failed`). `deleted`, `disabled`: a person deleted or disabled it (`change.reverted`). Open set.
 	EndReason InterrogationChangeEndReason `json:"end_reason,omitempty"`
 
-	// EndedAt When it left the cluster.
+	// EndedAt When the run found it deleted or disabled by a person, or gave up on it.
 	EndedAt *time.Time `json:"ended_at,omitempty"`
 
-	// ExpiresAt Temporary stored changes only. Never later than the run's `deadline_at`; moved by extend.
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// InEffect While the run is open: the rule is enabled and the run found it in effect on the source. False for a rule that has not yet, never did, or is disabled, and for every rule once the run has ended, when nothing checks it any more; `applied_at` keeps when the run found it in effect.
+	InEffect bool `json:"in_effect"`
 
-	// Id `chg_` + 20 hex characters; the id in `rounds[].proposed`, `rounds[].applied` and `change_id` on events.
-	Id string `json:"id"`
+	// Interrogation On `GET /interrogation-changes`; absent once the run aged out.
+	Interrogation   *InterrogationChangeRef `json:"interrogation,omitempty"`
+	InterrogationId string                  `json:"interrogation_id"`
 
-	// Language `java` today.
-	Language string `json:"language"`
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
+	Kind InterrogationChangeKind `json:"kind"`
 
-	// Lifetime `temporary` changes have `expires_at`; `permanent` ones were kept by a person. Open set.
-	Lifetime InterrogationChangeLifetime `json:"lifetime,omitempty"`
-
-	// Measured Absent until `observe` has read the change's spans, and when none could be read.
+	// Measured For a probe, once `observe` has read its spans.
 	Measured *InterrogationChangeMeasured `json:"measured,omitempty"`
 
-	// Reason Why the model chose it, in its words, at most 500 characters.
-	Reason string `json:"reason,omitempty"`
+	// Probe For `custom_instrumentation`.
+	Probe *InterrogationProbe `json:"probe,omitempty"`
 
-	// RequestedAt When the model proposed it.
-	RequestedAt time.Time `json:"requested_at"`
+	// Reason Why the run made it, in the model's words, at most 500 characters.
+	Reason string `json:"reason"`
 
-	// Round Round that proposed it.
+	// Refused Why the run refused a change. `kind_not_allowed`: the start request did not allow the kind. `final_round`, `run_not_open`: no change can be made any more. `source_not_a_workload`: the source is not a complete workload. `argument_not_allowed`: an argument the kind may not set (`detail` names it). `invalid_arguments`, `unsupported_language`: the call cannot make a rule. Custom instrumentation also: `source_not_instrumented`, `not_in_call_graph`, `not_application_code`, `already_probed` (another enabled rule has the probe), `already_created` (by this run). `budget_used`: the run made `budget.max_changes` changes. Open set.
+	Refused       InterrogationChangeRefusal `json:"refused,omitempty"`
+	RefusedDetail string                     `json:"refused_detail,omitempty"`
+
+	// Round Round that made it; the next one examines it.
 	Round int `json:"round"`
 
-	// State `denied`: proposed by the model, refused by validation (`deny_reason`); not a stored change. `requested`: accepted, waiting to be written to the instrumentation rule. `blocked`: accepted, but it cannot be placed in the rule (`block_reason`). `active`: in the rule. `reverting`: ended, still in the rule until the next reconcile. `reverted`: ended by a person, by stop-and-revert or because the source is gone (`end_reason`; `remove` means it was permanent). `expired`: its time ran out (`end_reason` `expired`). `failed`: given up before it took effect (`end_reason` says why). Live = `requested`, `blocked`, `active`. A kept change is live with `lifetime` `permanent`. Open set.
-	State InterrogationChangeState `json:"state"`
+	// RuleName The InstrumentationRule's name; for a refused change an id of its own. The name in `rounds[].proposed`, `rounds[].applied` and `change_id` on events.
+	RuleName string `json:"rule_name"`
 
-	// Target The function a probe instruments. Only the fields its language uses are set.
-	Target InterrogationChangeTarget `json:"target"`
+	// Settled What the run's end did with the rule: `disable` or `keep`. Absent while the run is open.
+	Settled InterrogationChangeSettled `json:"settled,omitempty"`
+
+	// SettledAt When the run ended and settled the rule.
+	SettledAt *time.Time `json:"settled_at,omitempty"`
+
+	// Source The source a run targets, identified per platform: `k8s` is set when `platform` is `k8s`. All containers of the workload.
+	Source InterrogationSource `json:"source"`
+
+	// State `active`: the rule is enabled, while the run is open or kept by its stop. `disabled`: the rule is disabled: when its run ended, or by a person. `enabled_by_user`: a person enabled it after its run ended (`enabled_by`). `refused`: the run refused the change (`refused`); no rule was made. `given_up`: the rule did not take effect in time. `deleted`: the rule was deleted from the cluster. Open set.
+	State InterrogationChangeState `json:"state"`
 }
+
+// InterrogationChangeSettled What the run's end did with the rule: `disable` or `keep`. Absent while the run is open.
+type InterrogationChangeSettled string
 
 // InterrogationChangeAction Examples: {"actor":"dana"}
 type InterrogationChangeAction struct {
 	Actor string `json:"actor,omitempty"`
 }
 
-// InterrogationChangeActionName An action the UI may offer on a change. Open set.
-type InterrogationChangeActionName = string
-
-// InterrogationChangeBlockReason Why an accepted change is not in the rule. `rule_disabled`: its interrogation's rule is disabled. Open set.
-type InterrogationChangeBlockReason = string
-
-// InterrogationChangeCategory Open set.
-type InterrogationChangeCategory = string
-
-// InterrogationChangeCheck A guardrail a change passed. Open set.
-type InterrogationChangeCheck = string
+// InterrogationChangeAllowed Allows one kind of change. It has no settings yet; send `{}`.
+type InterrogationChangeAllowed = map[string]interface{}
 
 // InterrogationChangeCounts defines model for InterrogationChangeCounts.
 type InterrogationChangeCounts struct {
-	Denied int `json:"denied"`
+	// Active Rules enabled while the run is open, or kept by its stop. A rule the run gave up on counts here while its rule is enabled.
+	Active int `json:"active"`
 
-	// Expired Left when their time ran out. The normal end of a run's changes.
-	Expired int `json:"expired"`
+	// Disabled Rules disabled, when the run ended or by a person, or deleted. A rule the run gave up on counts here once its rule is disabled or deleted.
+	Disabled int `json:"disabled"`
 
-	// Failed Accepted, never took effect.
-	Failed int `json:"failed"`
+	// EnabledByUser Rules a person enabled after the run ended.
+	EnabledByUser int `json:"enabled_by_user"`
+	Refused       int `json:"refused"`
 
-	// Live `requested` + `blocked` + `active`, kept ones included.
-	Live int `json:"live"`
-
-	// NextExpiryAt Soonest expiry among live temporary changes. The list's "Ends" column.
-	NextExpiryAt *time.Time `json:"next_expiry_at,omitempty"`
-
-	// Reverted Ended by a person, by stop-and-revert, or because the source is gone.
-	Reverted int `json:"reverted"`
-
-	// Reverting Ended, still in the rule until the next reconcile.
-	Reverting int `json:"reverting"`
-
-	// Total Every change of the run: `live` + `reverting` + `reverted` + `expired` + `failed` + `denied`.
+	// Total Every change of the run, refused ones included.
 	Total int `json:"total"`
 }
 
-// InterrogationChangeDenyReason Open set.
-type InterrogationChangeDenyReason = string
-
-// InterrogationChangeDetail A change as the changes resource serves it, with its run and the actions a person may take on it. The fields it shares with `InterrogationChange` mean the same, but `target`, a string here, and `proposed_at`, which is `requested_at` there.
-//
-// Examples: {"actions":["keep","revert"],"applied_at":"2026-11-17T09:41:07Z","category":"observability","checks":["changes_allowed","in_call_graph","application_code","not_already_probed","within_workload_cap","within_run_budget"],"expires_at":"2026-11-17T10:38:00Z","id":"chg_3f9a1c07b2d44e6a8c51","interrogation":{"display_id":"INT-0B6F6C1E","id":"0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21","round":2,"status":"running","title":"Why is claim submission slow for some users?","trigger":{"actor":"jane.doe","kind":"manual"}},"interrogation_id":"0b6f6c1e-5d0a-4b53-9f3e-0c1d7a9e4f21","lifetime":"temporary","probe":{"class_name":"com.claims.intake.ClaimValidator","language":"java","method_name":"validate"},"proposed_at":"2026-11-17T09:41:02Z","reason":"ClaimValidator.validate is called from ClaimController.submit and sits before FraudClient.score.","round":1,"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"state":"active","target":"com.claims.intake.ClaimValidator.validate"}
-type InterrogationChangeDetail struct {
-	// Actions Actions valid right now, so the UI does not re-derive the rules.
-	Actions   []InterrogationChangeActionName `json:"actions"`
-	AppliedAt *time.Time                      `json:"applied_at,omitempty"`
-
-	// BlockReason Why an accepted change is not in the rule. `rule_disabled`: its interrogation's rule is disabled. Open set.
-	BlockReason InterrogationChangeBlockReason `json:"block_reason,omitempty"`
-
-	// Category Open set.
-	Category InterrogationChangeCategory `json:"category,omitempty"`
-
-	// Checks Checks passed, in order. All six for a stored change; those before the failing one for a denied proposal.
-	Checks []InterrogationChangeCheck `json:"checks"`
-
-	// DenyReason Open set.
-	DenyReason InterrogationChangeDenyReason `json:"deny_reason,omitempty"`
-
-	// EndReason Set once the change is ending or ended. For `failed` it is why the change never took effect.
-	EndReason InterrogationChangeEndReason `json:"end_reason,omitempty"`
-
-	// EndedAt When it left the cluster.
-	EndedAt *time.Time `json:"ended_at,omitempty"`
-
-	// ExpiresAt Temporary stored changes only. Moved by extend.
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-
-	// Id `chg_` + 20 hex characters; the same proposal always gets the same id.
-	Id              string                  `json:"id"`
-	Interrogation   *InterrogationChangeRef `json:"interrogation,omitempty"`
-	InterrogationId string                  `json:"interrogation_id"`
-	KeptAt          *time.Time              `json:"kept_at,omitempty"`
-
-	// KeptBy The actor of the keep, when it named one.
-	KeptBy string `json:"kept_by,omitempty"`
-
-	// Lifetime `temporary` changes have `expires_at`; `permanent` ones were kept by a person. Open set.
-	Lifetime InterrogationChangeLifetime `json:"lifetime"`
-	Probe    *InterrogationProbe         `json:"probe,omitempty"`
-
-	// ProposedAt When the model proposed it.
-	ProposedAt time.Time `json:"proposed_at"`
-
-	// Reason Why the model chose it, in its words, at most 500 characters.
-	Reason string `json:"reason"`
-
-	// Round Round that proposed it.
-	Round int `json:"round"`
-
-	// Source The source a run targets, identified per platform: `k8s` is set when `platform` is `k8s`. All containers of the workload.
-	Source InterrogationSource `json:"source"`
-
-	// State `denied`: proposed by the model, refused by validation (`deny_reason`); not a stored change. `requested`: accepted, waiting to be written to the instrumentation rule. `blocked`: accepted, but it cannot be placed in the rule (`block_reason`). `active`: in the rule. `reverting`: ended, still in the rule until the next reconcile. `reverted`: ended by a person, by stop-and-revert or because the source is gone (`end_reason`; `remove` means it was permanent). `expired`: its time ran out (`end_reason` `expired`). `failed`: given up before it took effect (`end_reason` says why). Live = `requested`, `blocked`, `active`. A kept change is live with `lifetime` `permanent`. Open set.
-	State InterrogationChangeState `json:"state"`
-
-	// Target What it changes; for a probe the function, e.g. `com.acme.Foo.bar`.
-	Target string `json:"target"`
-}
-
-// InterrogationChangeEndReason Why a change ended. `revert`: a person reverted a temporary change. `remove`: a person removed a permanent one. `stop`: stop with revert. `expired`: its time ran out. `source_gone`: the source is no longer instrumented. `not_applied_in_time` and the block reasons: the change never took effect (`state` `failed`). Open set.
+// InterrogationChangeEndReason Why a rule stopped counting while its run was open. `not_applied_in_time`: it did not take effect (`change.failed`). `deleted`, `disabled`: a person deleted or disabled it (`change.reverted`). Open set.
 type InterrogationChangeEndReason = string
 
-// InterrogationChangeKind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
+// InterrogationChangeKind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
 type InterrogationChangeKind = string
-
-// InterrogationChangeLifetime `temporary` changes have `expires_at`; `permanent` ones were kept by a person. Open set.
-type InterrogationChangeLifetime = string
 
 // InterrogationChangeList defines model for InterrogationChangeList.
 type InterrogationChangeList struct {
-	Count int                         `json:"count"`
-	Items []InterrogationChangeDetail `json:"items"`
+	Count int                   `json:"count"`
+	Items []InterrogationChange `json:"items"`
 }
 
 // InterrogationChangeMeasured What the spans of a probe measured in the transactions in scope. Times are milliseconds.
@@ -2032,7 +1979,7 @@ type InterrogationChangeMeasured struct {
 	// TopErrors Up to 3 status messages of the errored spans. Text from the application.
 	TopErrors []InterrogationErrorCount `json:"top_errors"`
 
-	// WindowSeconds From the round's first applied probe to `measured_at`.
+	// WindowSeconds From when the round's last rule took effect to `measured_at`.
 	WindowSeconds int `json:"window_seconds"`
 }
 
@@ -2052,73 +1999,61 @@ type InterrogationChangeRef struct {
 	Trigger InterrogationTrigger `json:"trigger"`
 }
 
-// InterrogationChangeState `denied`: proposed by the model, refused by validation (`deny_reason`); not a stored change. `requested`: accepted, waiting to be written to the instrumentation rule. `blocked`: accepted, but it cannot be placed in the rule (`block_reason`). `active`: in the rule. `reverting`: ended, still in the rule until the next reconcile. `reverted`: ended by a person, by stop-and-revert or because the source is gone (`end_reason`; `remove` means it was permanent). `expired`: its time ran out (`end_reason` `expired`). `failed`: given up before it took effect (`end_reason` says why). Live = `requested`, `blocked`, `active`. A kept change is live with `lifetime` `permanent`. Open set.
+// InterrogationChangeRefusal Why the run refused a change. `kind_not_allowed`: the start request did not allow the kind. `final_round`, `run_not_open`: no change can be made any more. `source_not_a_workload`: the source is not a complete workload. `argument_not_allowed`: an argument the kind may not set (`detail` names it). `invalid_arguments`, `unsupported_language`: the call cannot make a rule. Custom instrumentation also: `source_not_instrumented`, `not_in_call_graph`, `not_application_code`, `already_probed` (another enabled rule has the probe), `already_created` (by this run). `budget_used`: the run made `budget.max_changes` changes. Open set.
+type InterrogationChangeRefusal = string
+
+// InterrogationChangeState `active`: the rule is enabled, while the run is open or kept by its stop. `disabled`: the rule is disabled: when its run ended, or by a person. `enabled_by_user`: a person enabled it after its run ended (`enabled_by`). `refused`: the run refused the change (`refused`); no rule was made. `given_up`: the rule did not take effect in time. `deleted`: the rule was deleted from the cluster. Open set.
 type InterrogationChangeState = string
 
-// InterrogationChangeTarget The function a probe instruments. Only the fields its language uses are set.
-type InterrogationChangeTarget struct {
-	ClassName          string `json:"class_name,omitempty"`
-	FunctionName       string `json:"function_name,omitempty"`
-	MethodName         string `json:"method_name,omitempty"`
-	PackageName        string `json:"package_name,omitempty"`
-	ReceiverMethodName string `json:"receiver_method_name,omitempty"`
-	ReceiverName       string `json:"receiver_name,omitempty"`
-	Signature          string `json:"signature,omitempty"`
-}
-
-// InterrogationChanges The kinds of change a run may make, each with its own limits. An absent kind is one the run may not make; with none the run is read-only and proposes and applies nothing.
+// InterrogationChanges The kinds of change a run may make. A kind that is present is allowed; an absent one is not. With none the run is read-only. `budget.max_changes` bounds them together.
 type InterrogationChanges struct {
-	CustomInstrumentation *InterrogationProbeChanges `json:"custom_instrumentation,omitempty"`
+	CodeAttributes        *InterrogationChangeAllowed `json:"code_attributes,omitempty"`
+	CustomInstrumentation *InterrogationChangeAllowed `json:"custom_instrumentation,omitempty"`
+	HeadersCollection     *InterrogationChangeAllowed `json:"headers_collection,omitempty"`
+	KernelSpans           *InterrogationChangeAllowed `json:"kernel_spans,omitempty"`
+	PayloadCollection     *InterrogationChangeAllowed `json:"payload_collection,omitempty"`
+	TraceVerbosity        *InterrogationChangeAllowed `json:"trace_verbosity,omitempty"`
 }
 
 // InterrogationChangesBySource defines model for InterrogationChangesBySource.
 type InterrogationChangesBySource struct {
-	Language string `json:"language,omitempty"`
-	Live     int    `json:"live"`
-
-	// MaxProbes The per-workload cap over every rule, enforced when a probe is requested.
-	MaxProbes int `json:"max_probes"`
-
-	// Probes Live interrogation changes on the workload; probes from other rules are not counted.
-	Probes int `json:"probes"`
+	Disabled int `json:"disabled"`
+	Enabled  int `json:"enabled"`
 
 	// Source The source a run targets, identified per platform: `k8s` is set when `platform` is `k8s`. All containers of the workload.
 	Source InterrogationSource `json:"source"`
+	Total  int                 `json:"total"`
 }
 
-// InterrogationChangesRevertAll defines model for InterrogationChangesRevertAll.
-type InterrogationChangesRevertAll struct {
+// InterrogationChangesDisableAll defines model for InterrogationChangesDisableAll.
+type InterrogationChangesDisableAll struct {
 	Actor string `json:"actor,omitempty"`
 
 	// Source Only this source. Absent means the whole cluster.
 	Source InterrogationSource `json:"source,omitempty"`
 }
 
-// InterrogationChangesReverted defines model for InterrogationChangesReverted.
-type InterrogationChangesReverted struct {
-	// Count Changes ended by this call.
+// InterrogationChangesDisabled defines model for InterrogationChangesDisabled.
+type InterrogationChangesDisabled struct {
+	// Count Rules disabled by this call.
 	Count int `json:"count"`
 }
 
-// InterrogationChangesSummary Examples: {"by_kind":{"custom_instrumentation":3},"by_source":[{"language":"java","live":3,"max_probes":20,"probes":3,"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"}}],"live":3,"next_expiry_at":"2026-11-17T10:38:00Z","next_expiry_change_id":"chg_3f9a1c07b2d44e6a8c51","permanent":1,"temporary":2}
+// InterrogationChangesSummary The rules interrogations made that are in the cluster now.
+//
+// Examples: {"by_kind":{"custom_instrumentation":1},"by_source":[{"disabled":2,"enabled":1,"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"total":3}],"disabled":2,"enabled":1,"total":3}
 type InterrogationChangesSummary struct {
-	// ByKind Live changes per `InterrogationChangeKind`.
+	// ByKind Enabled rules per `InterrogationChangeKind`.
 	ByKind   map[string]int                 `json:"by_kind"`
 	BySource []InterrogationChangesBySource `json:"by_source"`
-	Live     int                            `json:"live"`
+	Disabled int                            `json:"disabled"`
 
-	// NextExpiryAt Soonest expiry among live temporary changes.
-	NextExpiryAt       *time.Time `json:"next_expiry_at,omitempty"`
-	NextExpiryChangeId string     `json:"next_expiry_change_id,omitempty"`
-
-	// Permanent Live and kept permanently.
-	Permanent int `json:"permanent"`
-
-	// Temporary Live and temporary.
-	Temporary int `json:"temporary"`
+	// Enabled Enabled now: of open runs, kept by a stop, or enabled by a person.
+	Enabled int `json:"enabled"`
+	Total   int `json:"total"`
 }
 
-// InterrogationEndReason Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `probe_budget`: a limit was reached. `changes_denied`: the model was not done and every probe it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set.
+// InterrogationEndReason Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `change_budget`: a limit was reached. `changes_denied`: the model was not done and every change it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set.
 type InterrogationEndReason = string
 
 // InterrogationErrorCount defines model for InterrogationErrorCount.
@@ -2131,14 +2066,11 @@ type InterrogationErrorCount struct {
 type InterrogationErrorDetails struct {
 	DisplayId string `json:"display_id,omitempty"`
 
-	// Field With `invalid_argument`: path of the field in the REST body or query, snake_case (`changes.custom_instrumentation.max_probes`, `transaction_ids`). A GraphQL client maps it to its own input field.
+	// Field With `invalid_argument`: path of the field in the REST body or query, snake_case (`budget.max_changes`, `transaction_ids`). A GraphQL client maps it to its own input field.
 	Field           string `json:"field,omitempty"`
 	InterrogationId string `json:"interrogation_id,omitempty"`
-	MaxOpen         int    `json:"max_open,omitempty"`
-	MaxPerDay       int    `json:"max_per_day,omitempty"`
-	Open            int    `json:"open,omitempty"`
 
-	// Reason `source_busy` (409): the source has an open run; `interrogation_id` and `display_id` name it. `at_capacity` (503): too many open runs, `open` and `max_open`; or too many runs started in the last 24 hours, `max_per_day`. `not_enabled` (503): interrogation is off; `requires`. `not_ready` (503): tables or the runner are not available yet; retry. `no_evidence` (422): the source has no call-graph evidence. `invalid_argument` (422): `field` names the bad field. `not_running` (409): the run is not open, is stopping, or is past its deadline. `invalid_change_state` (409): the change is not in a state the action accepts; `state` has the current one. Open set.
+	// Reason `source_busy` (409): the source has an open run; `interrogation_id` and `display_id` name it. `not_enabled` (503): interrogation is off; `requires`. `not_ready` (503): tables or the runner are not available yet; retry. `no_evidence` (422): the source has no call-graph evidence. `invalid_argument` (422): `field` names the bad field. `not_running` (409): the run is not open, is stopping, or is past its deadline. `run_open` (409): the run is still open and owns its rules; enable or disable them once it has ended. Open set.
 	Reason   InterrogationErrorReason `json:"reason"`
 	Requires string                   `json:"requires,omitempty"`
 	State    string                   `json:"state,omitempty"`
@@ -2148,15 +2080,15 @@ type InterrogationErrorDetails struct {
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
-// InterrogationErrorReason `source_busy` (409): the source has an open run; `interrogation_id` and `display_id` name it. `at_capacity` (503): too many open runs, `open` and `max_open`; or too many runs started in the last 24 hours, `max_per_day`. `not_enabled` (503): interrogation is off; `requires`. `not_ready` (503): tables or the runner are not available yet; retry. `no_evidence` (422): the source has no call-graph evidence. `invalid_argument` (422): `field` names the bad field. `not_running` (409): the run is not open, is stopping, or is past its deadline. `invalid_change_state` (409): the change is not in a state the action accepts; `state` has the current one. Open set.
+// InterrogationErrorReason `source_busy` (409): the source has an open run; `interrogation_id` and `display_id` name it. `not_enabled` (503): interrogation is off; `requires`. `not_ready` (503): tables or the runner are not available yet; retry. `no_evidence` (422): the source has no call-graph evidence. `invalid_argument` (422): `field` names the bad field. `not_running` (409): the run is not open, is stopping, or is past its deadline. `run_open` (409): the run is still open and owns its rules; enable or disable them once it has ended. Open set.
 type InterrogationErrorReason = string
 
 // InterrogationErrorResponse The standard `ErrorResponse` envelope with `error.details` typed: the existing `ErrorBody.details` is an untyped object, and this schema says what this tag puts in it. `code` keeps the existing closed set; the typed reason is in `details.reason`. The server writes the one `ErrorResponse` type (`x-go-type`).
 type InterrogationErrorResponse = ErrorResponse
 
-// InterrogationEvent Examples: {"change_id":"chg_3f9a1c07b2d44e6a8c51","message":"Applied a probe on com.claims.intake.ClaimValidator.validate","node":"confirm","payload":{"expires_at":"2026-11-17T10:38:00Z","kind":"custom_instrumentation","rule_name":"interrogation-8b1f2c3a-claims-intake","target":"com.claims.intake.ClaimValidator.validate"},"round":1,"sequence":14,"time":"2026-11-17T09:41:07Z","type":"change.applied"}
+// InterrogationEvent Examples: {"change_id":"interrogation-0b6f6c1e-3f9a1c07b2d44e6a","message":"Applied a probe on com.claims.intake.ClaimValidator.validate","node":"confirm","payload":{"kind":"custom_instrumentation","rule_name":"interrogation-0b6f6c1e-3f9a1c07b2d44e6a","target":"com.claims.intake.ClaimValidator.validate"},"round":1,"sequence":14,"time":"2026-11-17T09:41:07Z","type":"change.applied"}
 type InterrogationEvent struct {
-	// ChangeId On `change.*` events.
+	// ChangeId On `change.*` events: the change's `rule_name`.
 	ChangeId string `json:"change_id,omitempty"`
 
 	// Message One human-readable line for a plain timeline.
@@ -2192,13 +2124,12 @@ type InterrogationEvent struct {
 	// | `evidence.collected` | `InterrogationEventEvidencePayload` | `gather` read the call graphs; before graph version 2 `observe` did too |
 	// | `question.routed` | `InterrogationEventQuestionRoutedPayload` | the model said whether the question is one that code answers, and which transaction it names |
 	// | `model.called` | `InterrogationEventModelCalledPayload` | after every model call of a round, success or not |
-	// | `change.proposed` | `InterrogationEventChangeProposedPayload` | the model named a change |
-	// | `change.denied` | `InterrogationEventChangeDeniedPayload` | validation refused it |
-	// | `change.requested` | `InterrogationEventChangeRequestedPayload` | validation passed, stored |
-	// | `change.applied` | `InterrogationEventChangeAppliedPayload` | the rule carries it |
-	// | `change.measured` | `InterrogationEventChangeMeasuredPayload` | `observe` read what the change's spans measured |
-	// | `change.failed` | `InterrogationEventChangeFailedPayload` | not in the rule in time, or blocked |
-	// | `change.reverted` | `InterrogationEventChangeRevertedPayload` | ended while the run was open |
+	// | `change.created` | `InterrogationEventChangeCreatedPayload` | the run created a rule |
+	// | `change.refused` | `InterrogationEventChangeRefusedPayload` | the run refused a change |
+	// | `change.applied` | `InterrogationEventChangeAppliedPayload` | the rule is in effect on the source |
+	// | `change.measured` | `InterrogationEventChangeMeasuredPayload` | `observe` read what a probe's spans measured |
+	// | `change.failed` | `InterrogationEventChangeFailedPayload` | the rule did not take effect in time |
+	// | `change.reverted` | `InterrogationEventChangeRevertedPayload` | a person deleted or disabled the rule while the run was open |
 	// | `answer.updated` | `InterrogationAnswer` | the running answer changed |
 	// | `error.raised` | `InterrogationEventErrorRaisedPayload` | an attempt at a node failed and is retried |
 	Type InterrogationEventType `json:"type"`
@@ -2206,36 +2137,37 @@ type InterrogationEvent struct {
 
 // InterrogationEventChangeAppliedPayload defines model for InterrogationEventChangeAppliedPayload.
 type InterrogationEventChangeAppliedPayload struct {
-	ExpiresAt time.Time `json:"expires_at,omitempty"`
-
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
 	Kind     InterrogationChangeKind `json:"kind"`
-	RuleName string                  `json:"rule_name,omitempty"`
-	Target   string                  `json:"target"`
+	RuleName string                  `json:"rule_name"`
+	Target   string                  `json:"target,omitempty"`
 }
 
-// InterrogationEventChangeDeniedPayload defines model for InterrogationEventChangeDeniedPayload.
-type InterrogationEventChangeDeniedPayload struct {
-	// Checks The checks passed before the one that refused it.
-	Checks []InterrogationChangeCheck `json:"checks"`
+// InterrogationEventChangeCreatedPayload defines model for InterrogationEventChangeCreatedPayload.
+type InterrogationEventChangeCreatedPayload struct {
+	// Args The call's arguments for a kind other than custom instrumentation.
+	Args map[string]interface{} `json:"args,omitempty"`
 
-	// DenyReason Open set.
-	DenyReason InterrogationChangeDenyReason `json:"deny_reason"`
-	Detail     string                        `json:"detail,omitempty"`
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
+	Kind  InterrogationChangeKind `json:"kind"`
+	Probe *InterrogationProbe     `json:"probe,omitempty"`
 
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
-	Kind   InterrogationChangeKind `json:"kind"`
-	Target string                  `json:"target"`
+	// Reason Why the run made it.
+	Reason   string `json:"reason,omitempty"`
+	RuleName string `json:"rule_name"`
+
+	// Target A probe's function, `Class.method`.
+	Target string `json:"target,omitempty"`
 }
 
 // InterrogationEventChangeFailedPayload defines model for InterrogationEventChangeFailedPayload.
 type InterrogationEventChangeFailedPayload struct {
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
 	Kind InterrogationChangeKind `json:"kind"`
 
-	// Reason Why a change ended. `revert`: a person reverted a temporary change. `remove`: a person removed a permanent one. `stop`: stop with revert. `expired`: its time ran out. `source_gone`: the source is no longer instrumented. `not_applied_in_time` and the block reasons: the change never took effect (`state` `failed`). Open set.
+	// Reason Why a rule stopped counting while its run was open. `not_applied_in_time`: it did not take effect (`change.failed`). `deleted`, `disabled`: a person deleted or disabled it (`change.reverted`). Open set.
 	Reason InterrogationChangeEndReason `json:"reason"`
-	Target string                       `json:"target"`
+	Target string                       `json:"target,omitempty"`
 }
 
 // InterrogationEventChangeMeasuredPayload defines model for InterrogationEventChangeMeasuredPayload.
@@ -2245,7 +2177,7 @@ type InterrogationEventChangeMeasuredPayload struct {
 	// Errors Spans with status error.
 	Errors int64 `json:"errors"`
 
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
 	Kind       InterrogationChangeKind `json:"kind"`
 	MaxMs      float32                 `json:"max_ms"`
 	MeasuredAt time.Time               `json:"measured_at"`
@@ -2258,49 +2190,38 @@ type InterrogationEventChangeMeasuredPayload struct {
 
 	// Spans Spans in the round's stored traces, a sample of the traffic: 0 means no sampled request called the function.
 	Spans  int64  `json:"spans"`
-	Target string `json:"target"`
+	Target string `json:"target,omitempty"`
 
 	// TopErrors Up to 3 status messages of the errored spans. Text from the application.
 	TopErrors []InterrogationErrorCount `json:"top_errors"`
 
-	// WindowSeconds From the round's first applied probe to `measured_at`.
+	// WindowSeconds From when the round's last rule took effect to `measured_at`.
 	WindowSeconds int `json:"window_seconds"`
 }
 
-// InterrogationEventChangeProposedPayload defines model for InterrogationEventChangeProposedPayload.
-type InterrogationEventChangeProposedPayload struct {
-	// Category Open set.
-	Category InterrogationChangeCategory `json:"category,omitempty"`
+// InterrogationEventChangeRefusedPayload defines model for InterrogationEventChangeRefusedPayload.
+type InterrogationEventChangeRefusedPayload struct {
+	Detail string `json:"detail,omitempty"`
 
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
 	Kind InterrogationChangeKind `json:"kind"`
 
-	// Probe The probe of a `custom_instrumentation` change. Fields used depend on `language`.
-	Probe  InterrogationProbe `json:"probe,omitempty"`
-	Reason string             `json:"reason,omitempty"`
-	Target string             `json:"target"`
-}
+	// Reason Why the run asked for it.
+	Reason string `json:"reason,omitempty"`
 
-// InterrogationEventChangeRequestedPayload defines model for InterrogationEventChangeRequestedPayload.
-type InterrogationEventChangeRequestedPayload struct {
-	Checks []InterrogationChangeCheck `json:"checks"`
-
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
-	Kind   InterrogationChangeKind `json:"kind"`
-	Target string                  `json:"target"`
+	// Refused Why the run refused a change. `kind_not_allowed`: the start request did not allow the kind. `final_round`, `run_not_open`: no change can be made any more. `source_not_a_workload`: the source is not a complete workload. `argument_not_allowed`: an argument the kind may not set (`detail` names it). `invalid_arguments`, `unsupported_language`: the call cannot make a rule. Custom instrumentation also: `source_not_instrumented`, `not_in_call_graph`, `not_application_code`, `already_probed` (another enabled rule has the probe), `already_created` (by this run). `budget_used`: the run made `budget.max_changes` changes. Open set.
+	Refused InterrogationChangeRefusal `json:"refused"`
+	Target  string                     `json:"target,omitempty"`
 }
 
 // InterrogationEventChangeRevertedPayload defines model for InterrogationEventChangeRevertedPayload.
 type InterrogationEventChangeRevertedPayload struct {
-	// By Actor of the stop, when it named one.
-	By string `json:"by,omitempty"`
-
-	// EndReason Why a change ended. `revert`: a person reverted a temporary change. `remove`: a person removed a permanent one. `stop`: stop with revert. `expired`: its time ran out. `source_gone`: the source is no longer instrumented. `not_applied_in_time` and the block reasons: the change never took effect (`state` `failed`). Open set.
+	// EndReason Why a rule stopped counting while its run was open. `not_applied_in_time`: it did not take effect (`change.failed`). `deleted`, `disabled`: a person deleted or disabled it (`change.reverted`). Open set.
 	EndReason InterrogationChangeEndReason `json:"end_reason"`
 
-	// Kind A kind of change a run makes. `custom_instrumentation`: a probe on one function. Open set.
+	// Kind A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set.
 	Kind   InterrogationChangeKind `json:"kind"`
-	Target string                  `json:"target"`
+	Target string                  `json:"target,omitempty"`
 }
 
 // InterrogationEventEndedPayload defines model for InterrogationEventEndedPayload.
@@ -2308,7 +2229,7 @@ type InterrogationEventEndedPayload struct {
 	// Certainty Absent when the run produced no answer.
 	Certainty *int `json:"certainty,omitempty"`
 
-	// EndReason Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `probe_budget`: a limit was reached. `changes_denied`: the model was not done and every probe it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set.
+	// EndReason Why the run ended; empty while open. `done`: the model decided it has the answer. `max_rounds`, `max_model_calls`, `time_limit`, `change_budget`: a limit was reached. `changes_denied`: the model was not done and every change it asked for was refused. `no_evidence`: no call graph was found for the transactions in scope. `stopped_by_user`. `source_gone`: the source is no longer instrumented. `model_unavailable`: the gateway kept refusing until the deadline, or the run needs a model and none is configured. `case_unanswered`: the run's case could not be answered from the evidence and no model is configured to answer instead; `error` says why. `interrupted`: the run was written by another version of the server and could not be continued. `error`: anything else. Status by reason: `completed` for the first seven and `case_unanswered`, `stopped` for `stopped_by_user`, `failed` for the rest. Open set.
 	EndReason InterrogationEndReason `json:"end_reason"`
 	Error     string                 `json:"error,omitempty"`
 
@@ -2320,7 +2241,7 @@ type InterrogationEventEndedPayload struct {
 type InterrogationEventErrorRaisedPayload struct {
 	Error string `json:"error"`
 
-	// Node A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call. `record`: validate the reply, record the answer and the changes it proposes. `apply`: validate each proposed change and store the accepted ones. `wait_apply`, `confirm`: wait until the accepted changes are in the instrumentation rule, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
+	// Node A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call, during which its tools make the run's changes. `record`: validate the reply, record the answer and the changes made. `apply`: make the changes a case's code recommended. `wait_apply`, `confirm`: wait until the round's rules are in effect on the source, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
 	Node           InterrogationNodeName `json:"node"`
 	RetryInSeconds int                   `json:"retry_in_seconds,omitempty"`
 }
@@ -2384,7 +2305,7 @@ type InterrogationEventNodeFinishedPayload struct {
 	// Next The node the run goes to; absent after `conclude`.
 	Next InterrogationNodeName `json:"next,omitempty"`
 
-	// Node A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call. `record`: validate the reply, record the answer and the changes it proposes. `apply`: validate each proposed change and store the accepted ones. `wait_apply`, `confirm`: wait until the accepted changes are in the instrumentation rule, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
+	// Node A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call, during which its tools make the run's changes. `record`: validate the reply, record the answer and the changes made. `apply`: make the changes a case's code recommended. `wait_apply`, `confirm`: wait until the round's rules are in effect on the source, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
 	Node InterrogationNodeName `json:"node"`
 }
 
@@ -2403,21 +2324,21 @@ type InterrogationEventQuestionRoutedPayload struct {
 
 // InterrogationEventRoundFinishedPayload defines model for InterrogationEventRoundFinishedPayload.
 type InterrogationEventRoundFinishedPayload struct {
-	// Outcome How a completed round ended. `observed`: it ran to the end. `no_change_applied`: nothing it requested reached the rule. `ended`: the run stopped, failed or hit a limit inside the round; nodes it did not reach are not listed and it may have no `reply`. Open set.
+	// Outcome How a completed round ended. `observed`: it ran to the end. `no_change_applied`: none of its rules took effect. `ended`: the run stopped, failed or hit a limit inside the round; nodes it did not reach are not listed and it may have no `reply`. Open set.
 	Outcome InterrogationRoundOutcome `json:"outcome"`
 	Round   int                       `json:"round"`
 }
 
 // InterrogationEventRoundStartedPayload defines model for InterrogationEventRoundStartedPayload.
 type InterrogationEventRoundStartedPayload struct {
-	// Final No probe can be added in this round.
+	// Final No change can be made in this round.
 	Final bool `json:"final"`
 	Round int  `json:"round"`
 }
 
 // InterrogationEventStartedPayload defines model for InterrogationEventStartedPayload.
 type InterrogationEventStartedPayload struct {
-	// Changes The kinds of change a run may make, each with its own limits. An absent kind is one the run may not make; with none the run is read-only and proposes and applies nothing.
+	// Changes The kinds of change a run may make. A kind that is present is allowed; an absent one is not. With none the run is read-only. `budget.max_changes` bounds them together.
 	Changes    InterrogationChanges `json:"changes"`
 	DeadlineAt time.Time            `json:"deadline_at"`
 	MaxRounds  int                  `json:"max_rounds"`
@@ -2452,13 +2373,12 @@ type InterrogationEventStopRequestedPayloadChanges string
 // | `evidence.collected` | `InterrogationEventEvidencePayload` | `gather` read the call graphs; before graph version 2 `observe` did too |
 // | `question.routed` | `InterrogationEventQuestionRoutedPayload` | the model said whether the question is one that code answers, and which transaction it names |
 // | `model.called` | `InterrogationEventModelCalledPayload` | after every model call of a round, success or not |
-// | `change.proposed` | `InterrogationEventChangeProposedPayload` | the model named a change |
-// | `change.denied` | `InterrogationEventChangeDeniedPayload` | validation refused it |
-// | `change.requested` | `InterrogationEventChangeRequestedPayload` | validation passed, stored |
-// | `change.applied` | `InterrogationEventChangeAppliedPayload` | the rule carries it |
-// | `change.measured` | `InterrogationEventChangeMeasuredPayload` | `observe` read what the change's spans measured |
-// | `change.failed` | `InterrogationEventChangeFailedPayload` | not in the rule in time, or blocked |
-// | `change.reverted` | `InterrogationEventChangeRevertedPayload` | ended while the run was open |
+// | `change.created` | `InterrogationEventChangeCreatedPayload` | the run created a rule |
+// | `change.refused` | `InterrogationEventChangeRefusedPayload` | the run refused a change |
+// | `change.applied` | `InterrogationEventChangeAppliedPayload` | the rule is in effect on the source |
+// | `change.measured` | `InterrogationEventChangeMeasuredPayload` | `observe` read what a probe's spans measured |
+// | `change.failed` | `InterrogationEventChangeFailedPayload` | the rule did not take effect in time |
+// | `change.reverted` | `InterrogationEventChangeRevertedPayload` | a person deleted or disabled the rule while the run was open |
 // | `answer.updated` | `InterrogationAnswer` | the running answer changed |
 // | `error.raised` | `InterrogationEventErrorRaisedPayload` | an attempt at a node failed and is retried |
 type InterrogationEventType = string
@@ -2468,7 +2388,7 @@ type InterrogationEventWaitFinishedPayload struct {
 	// Outcome Open set.
 	Outcome InterrogationWaitOutcome `json:"outcome"`
 
-	// Reason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a requested change is not in the rule yet. `traffic`: the baseline of runs before graph version 2. Open set.
+	// Reason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a rule of the round is not in effect yet. `traffic`: the baseline of runs before graph version 2. Open set.
 	Reason InterrogationWaitReason `json:"reason"`
 }
 
@@ -2476,7 +2396,7 @@ type InterrogationEventWaitFinishedPayload struct {
 type InterrogationEventWaitStartedPayload struct {
 	DeadlineAt time.Time `json:"deadline_at,omitempty"`
 
-	// Reason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a requested change is not in the rule yet. `traffic`: the baseline of runs before graph version 2. Open set.
+	// Reason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a rule of the round is not in effect yet. `traffic`: the baseline of runs before graph version 2. Open set.
 	Reason InterrogationWaitReason `json:"reason"`
 }
 
@@ -2537,7 +2457,7 @@ type InterrogationNode struct {
 	// LeftAt Last exit; absent while the run is in it.
 	LeftAt *time.Time `json:"left_at,omitempty"`
 
-	// Name A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call. `record`: validate the reply, record the answer and the changes it proposes. `apply`: validate each proposed change and store the accepted ones. `wait_apply`, `confirm`: wait until the accepted changes are in the instrumentation rule, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
+	// Name A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call, during which its tools make the run's changes. `record`: validate the reply, record the answer and the changes made. `apply`: make the changes a case's code recommended. `wait_apply`, `confirm`: wait until the round's rules are in effect on the source, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
 	Name InterrogationNodeName `json:"name"`
 
 	// State `running`: the run is in the node. `waiting`: the node is a wait and the run is parked in it. `done`: the run left it. `failed`: the last attempt at it failed; the run retries from its last recorded point. Open set.
@@ -2547,24 +2467,23 @@ type InterrogationNode struct {
 	Visits int `json:"visits"`
 }
 
-// InterrogationNodeName A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call. `record`: validate the reply, record the answer and the changes it proposes. `apply`: validate each proposed change and store the accepted ones. `wait_apply`, `confirm`: wait until the accepted changes are in the instrumentation rule, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
+// InterrogationNodeName A node of the run's workflow graph. `prepare`: check the source is instrumented and open round 1. `gate`: check the run's limits and the model gateway before paying for a call. `wait_model`: the gateway is paused; wait. `gather`: flush and read the call graphs and build the model request; round 1's first reading picks the scope. `analyze`: the model call, during which its tools make the run's changes. `record`: validate the reply, record the answer and the changes made. `apply`: make the changes a case's code recommended. `wait_apply`, `confirm`: wait until the round's rules are in effect on the source, then open the next round. `wait_observe`, `observe`: wait for the round's traces: round 1's baseline, or traffic running with the previous round's changes. `conclude`: end the run. A round runs `wait_observe` to `confirm`; round 1 also holds `prepare` and a first `gate` and `gather`, and the last round `conclude`. `wait_baseline`: runs before graph version 2 waited for traffic here. Open set: the graph can gain nodes; show an unknown name as it is.
 type InterrogationNodeName = string
 
 // InterrogationNodeState `running`: the run is in the node. `waiting`: the node is a wait and the run is parked in it. `done`: the run left it. `failed`: the last attempt at it failed; the run retries from its last recorded point. Open set.
 type InterrogationNodeState = string
 
-// InterrogationOptions Examples: {"budget":{"time_limit_seconds":{"choices":[900,3600,14400],"default":3600,"max":14400,"min":300,"supported":true}},"cases":[{"id":"latency_breakdown","question":"Where does the slowest transaction spend its time?"}],"changes":{"custom_instrumentation":{"max_probes":{"choices":[],"default":5,"max":20,"min":1,"supported":true}}},"enabled":true,"extend":{"default_seconds":1800,"max_total_seconds":28800},"max_open":10,"max_rounds":5,"max_transaction_ids":20,"model_configured":true,"scope_by":[{"default_with_case":true,"default_with_question":false,"value":"slowest"},{"default_with_case":false,"default_with_question":true,"value":"call_graph"}]}
+// InterrogationOptions Examples: {"budget":{"max_changes":{"choices":[],"default":20,"max":50,"min":1,"supported":true},"time_limit_seconds":{"choices":[900,3600,14400],"default":3600,"max":14400,"min":300,"supported":true}},"cases":[{"id":"latency_breakdown","question":"Where does the slowest transaction spend its time?"}],"changes":{"kinds":["custom_instrumentation","kernel_spans","payload_collection","headers_collection","code_attributes","trace_verbosity"]},"enabled":true,"extend":{"default_seconds":1800,"max_total_seconds":28800},"max_rounds":5,"max_transaction_ids":20,"model_configured":true,"scope_by":[{"default_with_case":true,"default_with_question":false,"value":"slowest"},{"default_with_case":false,"default_with_question":true,"value":"call_graph"}]}
 type InterrogationOptions struct {
 	Budget struct {
+		MaxChanges       InterrogationBudgetOption `json:"max_changes"`
 		TimeLimitSeconds InterrogationBudgetOption `json:"time_limit_seconds"`
 	} `json:"budget"`
 	Cases []InterrogationCaseOption `json:"cases"`
 
-	// Changes The `changes` of the start request, each kind with the bounds of its fields.
+	// Changes The kinds a start request may allow in `changes`.
 	Changes struct {
-		CustomInstrumentation struct {
-			MaxProbes InterrogationBudgetOption `json:"max_probes"`
-		} `json:"custom_instrumentation"`
+		Kinds []InterrogationChangeKind `json:"kinds"`
 	} `json:"changes"`
 	Enabled bool `json:"enabled"`
 	Extend  struct {
@@ -2573,9 +2492,6 @@ type InterrogationOptions struct {
 		// MaxTotalSeconds Ceiling for the time limit after extensions.
 		MaxTotalSeconds int `json:"max_total_seconds"`
 	} `json:"extend"`
-
-	// MaxOpen Open runs (queued + running) the cluster accepts.
-	MaxOpen           int `json:"max_open"`
 	MaxRounds         int `json:"max_rounds"`
 	MaxTransactionIds int `json:"max_transaction_ids"`
 
@@ -2599,38 +2515,21 @@ type InterrogationPickerSource struct {
 	Language string `json:"language"`
 
 	// LastSeen Latest traffic on any of them.
-	LastSeen *time.Time `json:"last_seen,omitempty"`
-
-	// MaxProbes The per-workload cap over every rule, enforced when a probe is requested.
-	MaxProbes int    `json:"max_probes,omitempty"`
-	Name      string `json:"name"`
-	Namespace string `json:"namespace"`
-
-	// Probes Live interrogation changes on the workload; probes from other rules are not counted.
-	Probes int `json:"probes,omitempty"`
+	LastSeen  *time.Time `json:"last_seen,omitempty"`
+	Name      string     `json:"name"`
+	Namespace string     `json:"namespace"`
 
 	// Transactions Transactions with call-graph evidence.
 	Transactions int `json:"transactions"`
 }
 
-// InterrogationProbe The probe of a `custom_instrumentation` change. Fields used depend on `language`.
+// InterrogationProbe The probe of a `custom_instrumentation` change.
 type InterrogationProbe struct {
-	ClassName    string `json:"class_name,omitempty"`
-	FunctionName string `json:"function_name,omitempty"`
+	// Language `java` today.
+	Language string `json:"language"`
 
-	// Language Open set: `java`, `go`, `php`, `cpp`.
-	Language           string `json:"language"`
-	MethodName         string `json:"method_name,omitempty"`
-	PackageName        string `json:"package_name,omitempty"`
-	ReceiverMethodName string `json:"receiver_method_name,omitempty"`
-	ReceiverName       string `json:"receiver_name,omitempty"`
-	Signature          string `json:"signature,omitempty"`
-}
-
-// InterrogationProbeChanges The run may add probes (`custom_instrumentation` changes).
-type InterrogationProbeChanges struct {
-	// MaxProbes Most probes the run may add. Default 5.
-	MaxProbes int `json:"max_probes,omitempty"`
+	// Target The function, `Class.method`.
+	Target string `json:"target"`
 }
 
 // InterrogationProgress defines model for InterrogationProgress.
@@ -2649,11 +2548,11 @@ type InterrogationProgress struct {
 
 // InterrogationRound One round, as the workflow recorded it. A field that is absent has not happened yet.
 type InterrogationRound struct {
-	// Applied Ids of the changes that reached the cluster this round.
+	// Applied `rule_name` of the rules that took effect this round.
 	Applied []string   `json:"applied"`
 	EndedAt *time.Time `json:"ended_at,omitempty"`
 
-	// Final No probe can be added in this round.
+	// Final No change can be made in this round.
 	Final bool `json:"final"`
 
 	// Nodes The nodes the run went through in this round, in the order it first entered them.
@@ -2668,7 +2567,7 @@ type InterrogationRound struct {
 	// Outcome Present once the round is `completed`.
 	Outcome InterrogationRoundOutcome `json:"outcome,omitempty"`
 
-	// Proposed Ids of every change the model proposed this round, accepted or denied. They are the ids of `Interrogation.changes`, which also lists the denied ones with their reason.
+	// Proposed `rule_name` of every change the run made or refused this round, as `Interrogation.changes` lists them.
 	Proposed  []string                 `json:"proposed"`
 	Reply     *InterrogationRoundReply `json:"reply,omitempty"`
 	Round     int                      `json:"round"`
@@ -2681,14 +2580,14 @@ type InterrogationRound struct {
 	Timings []InterrogationTransactionTimings `json:"timings,omitempty"`
 }
 
-// InterrogationRoundOutcome How a completed round ended. `observed`: it ran to the end. `no_change_applied`: nothing it requested reached the rule. `ended`: the run stopped, failed or hit a limit inside the round; nodes it did not reach are not listed and it may have no `reply`. Open set.
+// InterrogationRoundOutcome How a completed round ended. `observed`: it ran to the end. `no_change_applied`: none of its rules took effect. `ended`: the run stopped, failed or hit a limit inside the round; nodes it did not reach are not listed and it may have no `reply`. Open set.
 type InterrogationRoundOutcome = string
 
 // InterrogationRoundReply What the model replied in the round.
 type InterrogationRoundReply struct {
 	Certainty int `json:"certainty"`
 
-	// Done The model decided more probes would not change the answer.
+	// Done The model decided more changes would not change the answer.
 	Done bool `json:"done"`
 
 	// Reasons As the answer's `reasons`.
@@ -2772,7 +2671,7 @@ type InterrogationSourceTransactionList struct {
 	Items []InterrogationSourceTransaction `json:"items"`
 }
 
-// InterrogationStart Examples: {"actor":"jane.doe","budget":{"time_limit_seconds":3600},"changes":{"custom_instrumentation":{"max_probes":5}},"question":"Why is claim submission slow for some users?","source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"transaction_ids":[4211,4215]}, {"case":"latency_breakdown","source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"}}
+// InterrogationStart Examples: {"actor":"jane.doe","budget":{"max_changes":20,"time_limit_seconds":3600},"changes":{"custom_instrumentation":{},"kernel_spans":{}},"question":"Why is claim submission slow for some users?","source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"transaction_ids":[4211,4215]}, {"case":"latency_breakdown","source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"}}
 type InterrogationStart struct {
 	// Actor Free text naming who started it; stored for display only.
 	Actor string `json:"actor,omitempty"`
@@ -2783,7 +2682,7 @@ type InterrogationStart struct {
 	// Case A question that code answers, from `cases` of `GET /interrogations/options`. Such a run is not routed and calls no model unless the case cannot be answered from the evidence. Required when `model_configured` is false.
 	Case InterrogationCase `json:"case,omitempty"`
 
-	// Changes The kinds of change a run may make, each with its own limits. An absent kind is one the run may not make; with none the run is read-only and proposes and applies nothing.
+	// Changes The kinds of change a run may make. A kind that is present is allowed; an absent one is not. With none the run is read-only. `budget.max_changes` bounds them together.
 	Changes InterrogationChanges `json:"changes,omitempty"`
 
 	// Question The question in the user's words. Empty when the run starts with a `case`. With neither, the run asks what is worth instrumenting in the source.
@@ -2802,15 +2701,15 @@ type InterrogationStart struct {
 // InterrogationStatus `queued`: recorded, waiting for the leader. `running`: rounds in progress. `stopping`: a stop was recorded, the run is winding down. `completed`: ended on its own (`end_reason` says why). `stopped`: ended by a person. `failed`: ended on an error (`error` has the text). Terminal: `completed`, `stopped`, `failed`. Open set: treat an unknown value as non-terminal and keep polling. `queued` normally lasts about 2 s, up to about 20 s after a leader change, and `stopping` a few seconds; past 30 s (from `created_at`, or from `stop.requested_at`) show that it is taking longer than expected. A run that cannot finish is closed as `failed` (`interrupted`) 5 minutes after its deadline. A run that has been `queued` for 5 minutes is ended the same way by the next start on its source.
 type InterrogationStatus = string
 
-// InterrogationStop Examples: {"actor":"jane.doe","changes":"revert"}
+// InterrogationStop Examples: {"actor":"jane.doe","changes":"keep"}
 type InterrogationStop struct {
 	Actor string `json:"actor,omitempty"`
 
-	// Changes `keep` (default): leave changes until they expire. `revert`: remove them now.
+	// Changes `disable` (default): disable the run's rules when it ends. `keep`: leave them enabled.
 	Changes InterrogationStopChanges `json:"changes,omitempty"`
 }
 
-// InterrogationStopChanges `keep` (default): leave changes until they expire. `revert`: remove them now.
+// InterrogationStopChanges `disable` (default): disable the run's rules when it ends. `keep`: leave them enabled.
 type InterrogationStopChanges string
 
 // InterrogationStopRequest Present once a stop was recorded.
@@ -2831,7 +2730,9 @@ type InterrogationSummary struct {
 	// AvgRounds Mean rounds of the runs counted in `concluded`. Absent when there are none.
 	AvgRounds *float32 `json:"avg_rounds,omitempty"`
 
-	// Changes Examples: {"by_kind":{"custom_instrumentation":3},"by_source":[{"language":"java","live":3,"max_probes":20,"probes":3,"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"}}],"live":3,"next_expiry_at":"2026-11-17T10:38:00Z","next_expiry_change_id":"chg_3f9a1c07b2d44e6a8c51","permanent":1,"temporary":2}
+	// Changes The rules interrogations made that are in the cluster now.
+	//
+	// Examples: {"by_kind":{"custom_instrumentation":1},"by_source":[{"disabled":2,"enabled":1,"source":{"k8s":{"kind":"Deployment","name":"claims-intake","namespace":"claims-demo"},"platform":"k8s"},"total":3}],"disabled":2,"enabled":1,"total":3}
 	Changes InterrogationChangesSummary `json:"changes"`
 
 	// Concluded Of those, the ended ones, any terminal status.
@@ -2884,17 +2785,18 @@ type InterrogationTriggerKind = string
 
 // InterrogationUsage defines model for InterrogationUsage.
 type InterrogationUsage struct {
+	// ChangesUsed Rules the run created, of every kind.
+	ChangesUsed     int   `json:"changes_used"`
 	DurationSeconds int   `json:"duration_seconds"`
 	InputTokens     int64 `json:"input_tokens"`
 
-	// MaxProbes Most probes the run could add; 0 when it could add none.
-	MaxProbes int `json:"max_probes"`
+	// MaxChanges Most rules the run could create; 0 when it could make no change.
+	MaxChanges int `json:"max_changes"`
 
 	// Model Model that served the calls, as the gateway reported it.
 	Model        string `json:"model,omitempty"`
 	ModelCalls   int    `json:"model_calls"`
 	OutputTokens int64  `json:"output_tokens"`
-	ProbesUsed   int    `json:"probes_used"`
 	Rounds       int    `json:"rounds"`
 }
 
@@ -2903,7 +2805,7 @@ type InterrogationWait struct {
 	// DeadlineAt When the wait gives up or is checked again.
 	DeadlineAt *time.Time `json:"deadline_at,omitempty"`
 
-	// Reason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a requested change is not in the rule yet. `traffic`: the baseline of runs before graph version 2. Open set.
+	// Reason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a rule of the round is not in effect yet. `traffic`: the baseline of runs before graph version 2. Open set.
 	Reason InterrogationWaitReason `json:"reason"`
 	Since  time.Time               `json:"since"`
 }
@@ -2911,7 +2813,7 @@ type InterrogationWait struct {
 // InterrogationWaitOutcome Open set.
 type InterrogationWaitOutcome = string
 
-// InterrogationWaitReason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a requested change is not in the rule yet. `traffic`: the baseline of runs before graph version 2. Open set.
+// InterrogationWaitReason `observe`: the round's traces are being stored, round 1's baseline or traffic running with the new changes. `model_paused`: the model gateway is rate limiting or refusing. `rule_applied`: a rule of the round is not in effect yet. `traffic`: the baseline of runs before graph version 2. Open set.
 type InterrogationWaitReason = string
 
 // LearningCondition defines model for LearningCondition.
@@ -3861,11 +3763,11 @@ type FromTime = string
 // IntegrationId defines model for IntegrationId.
 type IntegrationId = string
 
-// InterrogationChangeId defines model for InterrogationChangeId.
-type InterrogationChangeId = string
-
 // InterrogationId defines model for InterrogationId.
 type InterrogationId = string
+
+// InterrogationRuleName defines model for InterrogationRuleName.
+type InterrogationRuleName = string
 
 // NamespaceFilter defines model for NamespaceFilter.
 type NamespaceFilter = string
@@ -4229,20 +4131,17 @@ type UpdateIntegrationJSONRequestBody = IntegrationWrite
 // RetryIntegrationDeliveriesJSONRequestBody defines body for RetryIntegrationDeliveries for application/json ContentType.
 type RetryIntegrationDeliveriesJSONRequestBody = DeliveryRetryRequest
 
-// RevertAllInterrogationChangesJSONRequestBody defines body for RevertAllInterrogationChanges for application/json ContentType.
-type RevertAllInterrogationChangesJSONRequestBody = InterrogationChangesRevertAll
-
-// KeepInterrogationChangeJSONRequestBody defines body for KeepInterrogationChange for application/json ContentType.
-type KeepInterrogationChangeJSONRequestBody = InterrogationChangeAction
-
-// RemoveInterrogationChangeJSONRequestBody defines body for RemoveInterrogationChange for application/json ContentType.
-type RemoveInterrogationChangeJSONRequestBody = InterrogationChangeAction
-
-// RevertInterrogationChangeJSONRequestBody defines body for RevertInterrogationChange for application/json ContentType.
-type RevertInterrogationChangeJSONRequestBody = InterrogationChangeAction
+// DisableAllInterrogationChangesJSONRequestBody defines body for DisableAllInterrogationChanges for application/json ContentType.
+type DisableAllInterrogationChangesJSONRequestBody = InterrogationChangesDisableAll
 
 // StartInterrogationJSONRequestBody defines body for StartInterrogation for application/json ContentType.
 type StartInterrogationJSONRequestBody = InterrogationStart
+
+// DisableInterrogationChangeJSONRequestBody defines body for DisableInterrogationChange for application/json ContentType.
+type DisableInterrogationChangeJSONRequestBody = InterrogationChangeAction
+
+// EnableInterrogationChangeJSONRequestBody defines body for EnableInterrogationChange for application/json ContentType.
+type EnableInterrogationChangeJSONRequestBody = InterrogationChangeAction
 
 // ExtendInterrogationJSONRequestBody defines body for ExtendInterrogation for application/json ContentType.
 type ExtendInterrogationJSONRequestBody = InterrogationExtend
@@ -4338,30 +4237,6 @@ func (a *InterrogationErrorDetails) UnmarshalJSON(b []byte) error {
 		delete(object, "interrogation_id")
 	}
 
-	if raw, found := object["max_open"]; found {
-		err = json.Unmarshal(raw, &a.MaxOpen)
-		if err != nil {
-			return fmt.Errorf("error reading 'max_open': %w", err)
-		}
-		delete(object, "max_open")
-	}
-
-	if raw, found := object["max_per_day"]; found {
-		err = json.Unmarshal(raw, &a.MaxPerDay)
-		if err != nil {
-			return fmt.Errorf("error reading 'max_per_day': %w", err)
-		}
-		delete(object, "max_per_day")
-	}
-
-	if raw, found := object["open"]; found {
-		err = json.Unmarshal(raw, &a.Open)
-		if err != nil {
-			return fmt.Errorf("error reading 'open': %w", err)
-		}
-		delete(object, "open")
-	}
-
 	if raw, found := object["reason"]; found {
 		err = json.Unmarshal(raw, &a.Reason)
 		if err != nil {
@@ -4426,21 +4301,6 @@ func (a InterrogationErrorDetails) MarshalJSON() ([]byte, error) {
 	object["interrogation_id"], err = json.Marshal(a.InterrogationId)
 	if err != nil {
 		return nil, fmt.Errorf("error marshaling 'interrogation_id': %w", err)
-	}
-
-	object["max_open"], err = json.Marshal(a.MaxOpen)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'max_open': %w", err)
-	}
-
-	object["max_per_day"], err = json.Marshal(a.MaxPerDay)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'max_per_day': %w", err)
-	}
-
-	object["open"], err = json.Marshal(a.Open)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling 'open': %w", err)
 	}
 
 	object["reason"], err = json.Marshal(a.Reason)

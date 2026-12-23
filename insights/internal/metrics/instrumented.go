@@ -718,24 +718,24 @@ func (m *instrumentedRepo) SetNotificationCursor(ctx context.Context, cursor rep
 	})
 }
 
-func (m *instrumentedRepo) GetInterrogation(ctx context.Context, id string, now time.Time) (repo.Interrogation, bool, error) {
+func (m *instrumentedRepo) GetInterrogation(ctx context.Context, id string) (repo.Interrogation, bool, error) {
 	var (
 		out repo.Interrogation
 		ok  bool
 	)
 	err := observe("GetInterrogation", func() error {
 		var e error
-		out, ok, e = m.inner.GetInterrogation(ctx, id, now)
+		out, ok, e = m.inner.GetInterrogation(ctx, id)
 		return e
 	})
 	return out, ok, err
 }
 
-func (m *instrumentedRepo) ListInterrogations(ctx context.Context, before string, limit int, now time.Time) ([]repo.Interrogation, error) {
+func (m *instrumentedRepo) ListInterrogations(ctx context.Context, before string, limit int) ([]repo.Interrogation, error) {
 	var out []repo.Interrogation
 	err := observe("ListInterrogations", func() error {
 		var e error
-		out, e = m.inner.ListInterrogations(ctx, before, limit, now)
+		out, e = m.inner.ListInterrogations(ctx, before, limit)
 		return e
 	})
 	return out, err
@@ -787,11 +787,11 @@ func (m *instrumentedRepo) ListInterrogationEvents(ctx context.Context, id strin
 	return out, ok, err
 }
 
-func (m *instrumentedRepo) ListInterrogationSources(ctx context.Context, limit int, now time.Time) ([]repo.InterrogationSourceStat, error) {
+func (m *instrumentedRepo) ListInterrogationSources(ctx context.Context, limit int) ([]repo.InterrogationSourceStat, error) {
 	var out []repo.InterrogationSourceStat
 	err := observe("ListInterrogationSources", func() error {
 		var e error
-		out, e = m.inner.ListInterrogationSources(ctx, limit, now)
+		out, e = m.inner.ListInterrogationSources(ctx, limit)
 		return e
 	})
 	return out, err
@@ -802,107 +802,6 @@ func (m *instrumentedRepo) ListInterrogationSourceTransactions(ctx context.Conte
 	err := observe("ListInterrogationSourceTransactions", func() error {
 		var e error
 		out, e = m.inner.ListInterrogationSourceTransactions(ctx, source, limit)
-		return e
-	})
-	return out, err
-}
-
-func (m *instrumentedRepo) GetInterrogationChange(ctx context.Context, changeID string) (repo.InterrogationChange, bool, error) {
-	var (
-		out repo.InterrogationChange
-		ok  bool
-	)
-	err := observe("GetInterrogationChange", func() error {
-		var e error
-		out, ok, e = m.inner.GetInterrogationChange(ctx, changeID)
-		return e
-	})
-	return out, ok, err
-}
-
-func (m *instrumentedRepo) ListInterrogationChanges(ctx context.Context, interrogationID string) ([]repo.InterrogationChange, error) {
-	var out []repo.InterrogationChange
-	err := observe("ListInterrogationChanges", func() error {
-		var e error
-		out, e = m.inner.ListInterrogationChanges(ctx, interrogationID)
-		return e
-	})
-	return out, err
-}
-
-func (m *instrumentedRepo) ListClusterInterrogationChanges(ctx context.Context, limit int, now time.Time) ([]repo.InterrogationChange, error) {
-	var out []repo.InterrogationChange
-	err := observe("ListClusterInterrogationChanges", func() error {
-		var e error
-		out, e = m.inner.ListClusterInterrogationChanges(ctx, limit, now)
-		return e
-	})
-	return out, err
-}
-
-func (m *instrumentedRepo) KeepInterrogationChange(ctx context.Context, changeID, actor string, now time.Time) (repo.InterrogationChange, bool, error) {
-	var (
-		out repo.InterrogationChange
-		ok  bool
-	)
-	err := observe("KeepInterrogationChange", func() error {
-		var e error
-		out, ok, e = m.inner.KeepInterrogationChange(ctx, changeID, actor, now)
-		return e
-	})
-	return out, ok, err
-}
-
-func (m *instrumentedRepo) RevertInterrogationChange(ctx context.Context, changeID string, from repo.ChangeDesired, reason repo.ChangeAction, now time.Time) (repo.InterrogationChange, bool, error) {
-	var (
-		out repo.InterrogationChange
-		ok  bool
-	)
-	err := observe("RevertInterrogationChange", func() error {
-		var e error
-		out, ok, e = m.inner.RevertInterrogationChange(ctx, changeID, from, reason, now)
-		return e
-	})
-	return out, ok, err
-}
-
-func (m *instrumentedRepo) RevertAllInterrogationChanges(ctx context.Context, w repo.InterrogationSource, now time.Time) (int64, error) {
-	var out int64
-	err := observe("RevertAllInterrogationChanges", func() error {
-		var e error
-		out, e = m.inner.RevertAllInterrogationChanges(ctx, w, now)
-		return e
-	})
-	return out, err
-}
-
-func (m *instrumentedRepo) InterrogationChangesSummary(ctx context.Context, now time.Time) (repo.InterrogationChangesSummary, error) {
-	var out repo.InterrogationChangesSummary
-	err := observe("InterrogationChangesSummary", func() error {
-		var e error
-		out, e = m.inner.InterrogationChangesSummary(ctx, now)
-		return e
-	})
-	return out, err
-}
-
-func (m *instrumentedRepo) EndInterrogationChange(ctx context.Context, changeID, reason string, now time.Time) error {
-	return observe("EndInterrogationChange", func() error {
-		return m.inner.EndInterrogationChange(ctx, changeID, reason, now)
-	})
-}
-
-func (m *instrumentedRepo) RevertInterrogationProbes(ctx context.Context, interrogationID string, now time.Time) error {
-	return observe("RevertInterrogationProbes", func() error {
-		return m.inner.RevertInterrogationProbes(ctx, interrogationID, now)
-	})
-}
-
-func (m *instrumentedRepo) RevertStoppedInterrogationProbes(ctx context.Context, now time.Time) (int64, error) {
-	var out int64
-	err := observe("RevertStoppedInterrogationProbes", func() error {
-		var e error
-		out, e = m.inner.RevertStoppedInterrogationProbes(ctx, now)
 		return e
 	})
 	return out, err

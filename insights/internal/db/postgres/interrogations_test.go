@@ -20,8 +20,6 @@ import (
 	"github.com/odigos-io/odigos/insights/internal/db/postgres/pgtest"
 	"github.com/odigos-io/odigos/insights/internal/engine"
 	"github.com/odigos-io/odigos/insights/internal/interrogation"
-	"github.com/odigos-io/odigos/insights/internal/interrogation/schema"
-	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 	"github.com/odigos-io/odigos/insights/internal/repo"
 )
 
@@ -30,7 +28,6 @@ import (
 type interrogationDB struct {
 	repo     *postgres.Repo
 	sessions *interrogation.Sessions
-	probes   *apstore.Client
 	sql      *pgxpool.Pool
 }
 
@@ -47,17 +44,12 @@ func newInterrogationDB(t *testing.T) interrogationDB {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.Close)
-	probes, err := apstore.Open(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = probes.Close() })
 	pool, err := pgxpool.New(context.Background(), dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return interrogationDB{repo: r, sessions: s, probes: probes, sql: pool}
+	return interrogationDB{repo: r, sessions: s, sql: pool}
 }
 
 func (d interrogationDB) exec(t *testing.T, query string, args ...any) {
@@ -71,8 +63,8 @@ func interrogationRequest(name string) repo.InterrogationRequest {
 	return repo.InterrogationRequest{
 		Source:   deployment(name),
 		Question: "why is " + name + " slow?",
-		Changes:  repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationProbeChanges{MaxProbes: 20}},
-		Budget:   repo.InterrogationBudget{TimeLimitSeconds: 3600, MaxRounds: 5},
+		Changes:  repo.InterrogationChanges{CustomInstrumentation: &repo.InterrogationChangeKind{}},
+		Budget:   repo.InterrogationBudget{TimeLimitSeconds: 3600, MaxRounds: 5, MaxChanges: 20},
 		Trigger:  repo.InterrogationTrigger{Kind: repo.InterrogationTriggerManual, Actor: "alice"},
 	}
 }
@@ -125,26 +117,6 @@ func (d interrogationDB) end(t *testing.T, id string, run map[string]any) {
 	d.appendRun(t, id, map[string]any{"run": run, "open": false})
 }
 
-// request stores a probe of the run's workload as RequestProbe does and
-// returns its change id.
-func (d interrogationDB) request(t *testing.T, id, workload, target string, now time.Time) string {
-	t.Helper()
-	p := apstore.RequestedProbe{
-		Probe: apstore.Probe{
-			Namespace: "ns", WorkloadKind: "Deployment", WorkloadName: workload, ContainerName: "app", TransactionID: "42", Target: target,
-			Recommendation: schema.Recommendation{Language: "java", Function: target},
-		},
-		ChangeID:        "chg_" + id + "_" + target,
-		InterrogationID: id,
-		Round:           1,
-	}
-	got, err := d.probes.InsertRequestedProbe(context.Background(), p, 20, now)
-	if err != nil {
-		t.Fatalf("request %s on %s: %v", target, id, err)
-	}
-	return got.ChangeID
-}
-
 // planUses reports whether the plan of query, with sequential scans off,
 // reads index.
 func (d interrogationDB) planUses(t *testing.T, index, query string, args ...any) bool {
@@ -172,9 +144,9 @@ func (d interrogationDB) planUses(t *testing.T, index, query string, args ...any
 	return true
 }
 
-func mustGet(t *testing.T, r *postgres.Repo, id string, now time.Time) repo.Interrogation {
+func mustGet(t *testing.T, r *postgres.Repo, id string) repo.Interrogation {
 	t.Helper()
-	in, ok, err := r.GetInterrogation(context.Background(), id, now)
+	in, ok, err := r.GetInterrogation(context.Background(), id)
 	if err != nil || !ok {
 		t.Fatalf("get %s: ok=%v err=%v", id, ok, err)
 	}
@@ -249,26 +221,8 @@ func (d interrogationDB) seedEvent(t *testing.T, app, id string, at time.Time) {
 	d.exec(t, `UPDATE adk.sessions SET update_time = $3 WHERE app_name = $1 AND user_id = $2 AND id = $2`, app, id, at)
 }
 
-// seedChange stores an approved probe of the run on workload
-// ns/Deployment/<workload>, first seen at now, that expires at expires.
-func (d interrogationDB) seedChange(t *testing.T, id, workload, target string, now, expires time.Time) string {
-	t.Helper()
-	changeID := "chg_" + id + "_" + target
-	d.exec(t, `INSERT INTO interrogation_requested_probes (change_id, interrogation_id, round, first_seen, namespace, workload_kind,
-		workload_name, container_name, transaction_id, language, target, function, expires_at, updated_at)
-		VALUES ($1, $2, 1, $5, 'ns', 'Deployment', $6, 'app', 42, 'java', $3, $3, $4, $5)`, changeID, id, target, expires, now, workload)
-	return changeID
-}
-
-// setChange sets columns of one change row; the reconciler and the workflow
-// write these.
-func (d interrogationDB) setChange(t *testing.T, changeID, set string, args ...any) {
-	t.Helper()
-	d.exec(t, `UPDATE interrogation_requested_probes SET `+set+` WHERE change_id = $1`, append([]any{changeID}, args...)...)
-}
-
-// retentionLater is a retention pass that sees runs and changes of now as
-// older than 30 days.
+// retentionLater is a retention pass that sees runs of now as older than 30
+// days.
 func retentionLater(now time.Time) time.Time {
 	return now.AddDate(0, 0, 31)
 }
@@ -342,7 +296,7 @@ func TestRetention_DeletesEndedRuns(t *testing.T) {
 		if got := d.stored(t, id); got != (stored{}) {
 			t.Errorf("%s after retention: %+v, want nothing", id, got)
 		}
-		if _, ok, err := d.repo.GetInterrogation(ctx, id, now); ok || err != nil {
+		if _, ok, err := d.repo.GetInterrogation(ctx, id); ok || err != nil {
 			t.Errorf("get %s after retention: ok=%v err=%v", id, ok, err)
 		}
 	}
@@ -352,7 +306,7 @@ func TestRetention_DeletesEndedRuns(t *testing.T) {
 	for key, want := range map[string]int64{
 		"interrogation_events": 2, "interrogation_sessions": 2,
 		"interrogation_control_events": 1, "interrogation_control_sessions": 2,
-		"interrogation_changes": 0, "trace_observations": 0, "notification_attempts": 0,
+		"trace_observations": 0, "notification_attempts": 0,
 	} {
 		if got, ok := deleted[key]; !ok || got != want {
 			t.Errorf("deleted[%s] = %d (recorded %v), want %d", key, got, ok, want)
@@ -386,60 +340,17 @@ func TestRetention_DeletesRunsClosedBeforePickup(t *testing.T) {
 	}
 }
 
-func TestRetention_Changes(t *testing.T) {
-	d := newInterrogationDB(t)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	d.seedRun(t, "run", "w", runningRun, now)
-	ttl := now.Add(20 * time.Minute)
-	reverted := d.seedChange(t, "run", "w", "p.Q.reverted", now, ttl)
-	d.setChange(t, reverted, `state = 'reverted', end_reason = 'stop'`)
-	expired := d.seedChange(t, "run", "w", "p.Q.expired", now, now.Add(-time.Minute))
-	inRule := d.seedChange(t, "run", "w", "p.Q.inRule", now, ttl)
-	d.setChange(t, inRule, `state = 'reverted', in_rule = true`)
-	// Younger than the cutoff of the pass below, by their last change and by
-	// their expiry.
-	updated := d.seedChange(t, "run", "w", "p.Q.updated", now, ttl)
-	d.setChange(t, updated, `state = 'reverted', updated_at = $2`, now.AddDate(0, 0, 2))
-	expiresLater := d.seedChange(t, "run", "w", "p.Q.expiresLater", now, now.AddDate(0, 0, 2))
-	kept := d.seedChange(t, "run", "w", "p.Q.kept", now, ttl)
-	d.setChange(t, kept, `state = 'kept', expires_at = 'epoch'`)
-	// Ended, but a rule write that adds it may still land.
-	placing := d.seedChange(t, "run", "w", "p.Q.placing", now, ttl)
-	d.setChange(t, placing, `state = 'reverted', being_placed = true, being_placed_at = $2`, now)
-
-	run, ok, err := d.repo.GetInterrogation(ctx, "run", now)
-	if err != nil || !ok {
-		t.Fatalf("get run: ok=%v err=%v", ok, err)
-	}
-	want := repo.InterrogationChangeCounts{Stored: 7, Live: 2, Reverting: 1, Reverted: 3, Expired: 1, NextExpiryAt: now.AddDate(0, 0, 2)}
-	if got := run.Changes; got.Stored != want.Stored || got.Live != want.Live || got.Reverting != want.Reverting ||
-		got.Reverted != want.Reverted || got.Expired != want.Expired || got.Failed != want.Failed || !got.NextExpiryAt.Equal(want.NextExpiryAt) {
-		t.Errorf("change counts before retention: %+v, want %+v", got, want)
-	}
-
-	deleted := d.prune(t, retentionLater(now))
-	for id, want := range map[string]bool{reverted: false, expired: false, inRule: true, updated: true, expiresLater: true, kept: true, placing: true} {
-		if _, ok, err := d.repo.GetInterrogationChange(ctx, id); ok != want || err != nil {
-			t.Errorf("%s after retention: stored=%v err=%v, want %v", id, ok, err, want)
-		}
-	}
-	if deleted["interrogation_changes"] != 2 {
-		t.Errorf("deleted: %v", deleted)
-	}
-}
-
 func TestGetInterrogation(t *testing.T) {
 	d := newInterrogationDB(t)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
-	if _, ok, err := d.repo.GetInterrogation(ctx, "unknown", now); ok || err != nil {
+	if _, ok, err := d.repo.GetInterrogation(ctx, "unknown"); ok || err != nil {
 		t.Fatalf("unknown run: ok=%v err=%v", ok, err)
 	}
 
 	d.start(t, ctx, "run", "app")
-	in := mustGet(t, d.repo, "run", now)
+	in := mustGet(t, d.repo, "run")
 	if status, _, _ := in.Status(); status != "queued" || !in.Open || in.Started || in.Run != nil {
 		t.Errorf("queued run: status %q, open %v, started %v, run %s", status, in.Open, in.Started, in.Run)
 	}
@@ -455,7 +366,7 @@ func TestGetInterrogation(t *testing.T) {
 	if err := d.sessions.Extend(ctx, "run", 600, 28800, now); err != nil {
 		t.Fatal(err)
 	}
-	in = mustGet(t, d.repo, "run", now)
+	in = mustGet(t, d.repo, "run")
 	if status, _, _ := in.Status(); status != "running" || !in.Started || in.Seq != 7 || in.Control.ExtendSeconds != 600 {
 		t.Errorf("running run: status %q, started %v, seq %d, control %+v", status, in.Started, in.Seq, in.Control)
 	}
@@ -463,18 +374,18 @@ func TestGetInterrogation(t *testing.T) {
 		t.Errorf("run = %s, want the workflow's state", in.Run)
 	}
 
-	if err := d.sessions.Stop(ctx, "run", interrogation.Stop{Changes: interrogation.ChangesRevert, Actor: "bob", At: now}); err != nil {
+	if err := d.sessions.Stop(ctx, "run", interrogation.Stop{Changes: interrogation.ChangesDisable, Actor: "bob", At: now}); err != nil {
 		t.Fatal(err)
 	}
-	in = mustGet(t, d.repo, "run", now)
+	in = mustGet(t, d.repo, "run")
 	if status, _, _ := in.Status(); status != "stopping" || in.Control.Stop == nil || in.Control.Stop.Actor != "bob" {
 		t.Errorf("stopped run: status %q, control %+v", status, in.Control)
 	}
 
-	d.end(t, "run", map[string]any{"status": "stopped", "end_reason": "stopped_by_user", "started_at": now, "seq": 9})
-	in = mustGet(t, d.repo, "run", now)
-	if status, reason, _ := in.Status(); status != "stopped" || reason != "stopped_by_user" || in.Open || in.Seq != 9 {
-		t.Errorf("ended run: status %q, reason %q, open %v, seq %d", status, reason, in.Open, in.Seq)
+	d.end(t, "run", map[string]any{"status": "stopped", "end_reason": "stopped_by_user", "started_at": now, "ended_at": now.Add(time.Minute), "seq": 9})
+	in = mustGet(t, d.repo, "run")
+	if status, reason, _ := in.Status(); status != "stopped" || reason != "stopped_by_user" || in.Open || in.Seq != 9 || !in.EndedAt().Equal(now.Add(time.Minute)) {
+		t.Errorf("ended run: status %q, reason %q, open %v, seq %d, ended %v", status, reason, in.Open, in.Seq, in.EndedAt())
 	}
 
 	d.start(t, ctx, "overdue", "other")
@@ -482,76 +393,9 @@ func TestGetInterrogation(t *testing.T) {
 	if err := d.sessions.CloseOverdue(ctx, "overdue", interrogation.Closed{Reason: "interrupted", Error: "late", At: now}); err != nil {
 		t.Fatal(err)
 	}
-	in = mustGet(t, d.repo, "overdue", now)
-	if status, reason, errText := in.Status(); status != "failed" || reason != "interrupted" || errText != "late" || in.Closed == nil || !in.Closed.At.Equal(now) {
+	in = mustGet(t, d.repo, "overdue")
+	if status, reason, errText := in.Status(); status != "failed" || reason != "interrupted" || errText != "late" || in.Closed == nil || !in.EndedAt().Equal(now) {
 		t.Errorf("overdue run: %q %q %q, closed %+v", status, reason, errText, in.Closed)
-	}
-}
-
-// One case per counter: each stored change is in exactly one wire state, and
-// the counts agree with State(now) of the rows.
-func TestGetInterrogation_ChangeCounts(t *testing.T) {
-	d := newInterrogationDB(t)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	d.start(t, ctx, "run", "app")
-	d.markStarted(t, "run", now)
-
-	ids := map[string]string{}
-	for _, name := range []string{"requested", "blocked", "active", "kept", "reverting", "failed", "reverted", "expired"} {
-		ids[name] = d.request(t, "run", "app", "a.B."+name, now)
-	}
-	d.setChange(t, ids["blocked"], `block_reason = 'rule_disabled'`)
-	d.setChange(t, ids["active"], `in_rule = true`)
-	d.setChange(t, ids["kept"], `state = 'kept', expires_at = 'epoch', in_rule = true`)
-	d.setChange(t, ids["reverting"], `state = 'reverted', end_reason = 'stop', in_rule = true`)
-	d.setChange(t, ids["failed"], `state = 'reverted', end_reason = 'not_applied_in_time'`)
-	d.setChange(t, ids["reverted"], `state = 'reverted', end_reason = 'stop'`)
-	d.setChange(t, ids["expired"], `expires_at = $2`, now.Add(-time.Minute))
-
-	got := mustGet(t, d.repo, "run", now).Changes
-	for _, tc := range []struct {
-		counter   string
-		got, want int
-	}{
-		{"stored", got.Stored, 8},
-		{"live", got.Live, 4},
-		{"reverting", got.Reverting, 1},
-		{"reverted", got.Reverted, 1},
-		{"expired", got.Expired, 1},
-		{"failed", got.Failed, 1},
-	} {
-		t.Run(tc.counter, func(t *testing.T) {
-			if tc.got != tc.want {
-				t.Errorf("%s = %d, want %d", tc.counter, tc.got, tc.want)
-			}
-		})
-	}
-	if want := now.Add(time.Hour); !got.NextExpiryAt.Equal(want) {
-		t.Errorf("next expiry %v, want %v", got.NextExpiryAt, want)
-	}
-
-	changes, err := d.repo.ListInterrogationChanges(ctx, "run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	tally := map[repo.ChangeState]int{}
-	for _, c := range changes {
-		tally[c.State(now)]++
-	}
-	derived := repo.InterrogationChangeCounts{
-		Stored:    len(changes),
-		Live:      tally["requested"] + tally["blocked"] + tally["active"],
-		Reverting: tally["reverting"], Reverted: tally["reverted"], Expired: tally["expired"], Failed: tally["failed"],
-	}
-	got.NextExpiryAt = time.Time{}
-	if got != derived {
-		t.Errorf("counts %+v, from State(now) %+v", got, derived)
-	}
-
-	d.start(t, ctx, "none", "empty")
-	if c := mustGet(t, d.repo, "none", now).Changes; c != (repo.InterrogationChangeCounts{}) {
-		t.Errorf("a run with no change counts %+v", c)
 	}
 }
 
@@ -568,13 +412,12 @@ func TestListInterrogations(t *testing.T) {
 		d.seedRun(t, id, "w"+id, queuedRun, at)
 	}
 	want := []string{"e", "d", "c", "b", "a"}
-	now := time.Now()
 
 	for _, size := range []int{1, 2, 3, 50} {
 		var paged []string
 		before := ""
 		for range 10 {
-			page, err := d.repo.ListInterrogations(ctx, before, size, now)
+			page, err := d.repo.ListInterrogations(ctx, before, size)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -591,11 +434,11 @@ func TestListInterrogations(t *testing.T) {
 		}
 	}
 
-	if page, err := d.repo.ListInterrogations(ctx, "gone", 50, now); err != nil || len(page) != 0 {
+	if page, err := d.repo.ListInterrogations(ctx, "gone", 50); err != nil || len(page) != 0 {
 		t.Errorf("before an unknown id: %d runs, err %v", len(page), err)
 	}
 
-	q, a := postgres.ListInterrogationsQuery("c", 2, now)
+	q, a := postgres.ListInterrogationsQuery("c", 2)
 	if !d.planUses(t, "interrogation_created_idx", q, a...) {
 		t.Error("the list does not read interrogation_created_idx")
 	}
@@ -882,12 +725,8 @@ func TestInterrogationSources(t *testing.T) {
 		d.exec(t, `INSERT INTO transaction_activity (transaction_id, volume, last_seen) VALUES ($1, $2, $3)`, tx.id, tx.volume, seen)
 	}
 	d.seedRun(t, "run", "app", runningRun, now)
-	d.seedChange(t, "run", "app", "a.B.c", now, now.Add(time.Hour))
-	ended := d.seedChange(t, "run", "app", "a.B.d", now, now.Add(time.Hour))
-	d.setChange(t, ended, `state = 'reverted', end_reason = 'stop'`)
-	d.seedChange(t, "run", "app", "a.B.expired", now, now.Add(-time.Minute))
 
-	sources, err := d.repo.ListInterrogationSources(ctx, 100, now)
+	sources, err := d.repo.ListInterrogationSources(ctx, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -895,10 +734,10 @@ func TestInterrogationSources(t *testing.T) {
 		t.Fatalf("sources %+v", sources)
 	}
 	app, other := sources[0], sources[1]
-	if !reflect.DeepEqual(app.Source, deployment("app")) || app.Transactions != 2 || !app.LastSeen.Equal(seen) || app.OpenID != "run" || app.LiveChanges != 1 {
+	if !reflect.DeepEqual(app.Source, deployment("app")) || app.Transactions != 2 || !app.LastSeen.Equal(seen) || app.OpenID != "run" {
 		t.Errorf("app = %+v", app)
 	}
-	if other.Source.Workload() != "ns/Deployment/other" || other.Transactions != 1 || other.OpenID != "" || other.LiveChanges != 0 {
+	if other.Source.Workload() != "ns/Deployment/other" || other.Transactions != 1 || other.OpenID != "" {
 		t.Errorf("other = %+v", other)
 	}
 
@@ -913,192 +752,5 @@ func TestInterrogationSources(t *testing.T) {
 	}
 	if txs, err := d.repo.ListInterrogationSourceTransactions(ctx, deployment("none"), 100); err != nil || len(txs) != 0 {
 		t.Errorf("unknown source: %+v %v", txs, err)
-	}
-}
-
-// The changes of a run as the workflow and the run view read them, and the
-// writes outside the reconciler that end changes: giving up on a change, a
-// stop with revert, and the leader's revert of closed runs.
-func TestInterrogationChanges(t *testing.T) {
-	d := newInterrogationDB(t)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	ttl := now.Add(time.Hour)
-	d.seedRun(t, "run", "app", runningRun, now)
-	first := d.seedChange(t, "run", "app", "a.B.first", now, ttl)
-	failed := d.seedChange(t, "run", "app", "a.B.failed", now.Add(time.Second), ttl)
-	expired := d.seedChange(t, "run", "app", "a.B.expired", now.Add(2*time.Second), now.Add(-time.Minute))
-	// Seen before first, with an id after it: the list is by first_seen.
-	early := d.seedChange(t, "run", "app", "z.Early", now.Add(-time.Second), ttl)
-	d.setChange(t, early, `state = 'kept', expires_at = 'epoch'`)
-
-	got, ok, err := d.repo.GetInterrogationChange(ctx, first)
-	if err != nil || !ok {
-		t.Fatalf("get: ok=%v err=%v", ok, err)
-	}
-	if got.ChangeID != first || got.Round != 1 || got.Language != "java" || got.Desired != repo.ChangeApproved ||
-		!got.ExpiresAt.Equal(ttl) || !got.AppliedAt.IsZero() || got.Interrogation == nil || got.Interrogation.ID != "run" {
-		t.Errorf("change = %+v", got)
-	}
-	if _, ok, err := d.repo.GetInterrogationChange(ctx, "chg_unknown"); ok || err != nil {
-		t.Errorf("unknown change: ok=%v err=%v", ok, err)
-	}
-
-	if err := d.repo.EndInterrogationChange(ctx, failed, repo.ChangeNotAppliedInTime, now); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.repo.EndInterrogationChange(ctx, failed, "rule_disabled", now.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	if c, _, _ := d.repo.GetInterrogationChange(ctx, failed); c.State(now) != repo.ChangeFailed || c.EndReason != repo.ChangeNotAppliedInTime || !c.UpdatedAt.Equal(now) {
-		t.Errorf("given up change, ended twice: %+v", c)
-	}
-
-	if err := d.repo.RevertInterrogationProbes(ctx, "run", now); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.repo.RevertInterrogationProbes(ctx, "run", now.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	run, err := d.repo.ListInterrogationChanges(ctx, "run")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var states []string
-	for _, c := range run {
-		states = append(states, c.ChangeID+"/"+string(c.State(now))+"/"+c.EndReason)
-	}
-	want := []string{early + "/requested/", first + "/reverted/stop", failed + "/failed/not_applied_in_time", expired + "/expired/"}
-	if !slices.Equal(states, want) {
-		t.Errorf("run's changes after a stop with revert, oldest first: %v, want %v", states, want)
-	}
-
-	// The leader reverts the live changes of closed runs whose stop asked for
-	// it, and only those.
-	for _, id := range []string{"revert", "keep", "open"} {
-		state := map[string]any{"open": false, "run": map[string]any{"status": "stopped"}}
-		if id == "open" {
-			state = runningRun
-		}
-		d.seedRun(t, id, id, state, now)
-		changes := "revert"
-		if id == "keep" {
-			changes = "keep"
-		}
-		d.setControl(t, id, map[string]any{"stop": map[string]any{"changes": changes}})
-		d.seedChange(t, id, id, "a.B.c", now, ttl)
-	}
-	n, err := d.repo.RevertStoppedInterrogationProbes(ctx, now)
-	if err != nil || n != 1 {
-		t.Errorf("revert stopped: %d %v, want 1", n, err)
-	}
-	if c, _, _ := d.repo.GetInterrogationChange(ctx, "chg_revert_a.B.c"); c.Desired != repo.ChangeReverted || c.EndReason != "stop" {
-		t.Errorf("change of a run stopped with revert: %+v", c)
-	}
-	if n, err := d.repo.RevertStoppedInterrogationProbes(ctx, now); err != nil || n != 0 {
-		t.Errorf("revert stopped again: %d %v, want 0", n, err)
-	}
-}
-
-func TestInterrogationChangeActions(t *testing.T) {
-	d := newInterrogationDB(t)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-	ttl := now.Add(time.Hour)
-	d.seedRun(t, "run", "app", runningRun, now)
-	d.seedRun(t, "other", "web", runningRun, now)
-	keep := d.seedChange(t, "run", "app", "a.B.keep", now, ttl)
-	revert := d.seedChange(t, "run", "app", "a.B.revert", now.Add(time.Second), ttl)
-	expired := d.seedChange(t, "run", "app", "a.B.expired", now.Add(2*time.Second), now.Add(-time.Minute))
-	web := d.seedChange(t, "other", "web", "a.W.web", now, ttl)
-	webLater := d.seedChange(t, "other", "web", "a.W.later", now, now.Add(2*time.Hour))
-
-	c, ok, err := d.repo.KeepInterrogationChange(ctx, keep, "jane.doe", now)
-	if err != nil || !ok {
-		t.Fatalf("keep: ok=%v err=%v", ok, err)
-	}
-	if c.Desired != repo.ChangeKept || c.KeptBy != "jane.doe" || !c.KeptAt.Equal(now) || !c.ExpiresAt.IsZero() ||
-		c.Lifetime() != repo.ChangePermanent || c.Interrogation == nil || c.Interrogation.ID != "run" {
-		t.Errorf("kept change = %+v", c)
-	}
-	if _, ok, err := d.repo.KeepInterrogationChange(ctx, keep, "jane.doe", now); ok || err != nil {
-		t.Errorf("keeping a kept change: ok=%v err=%v", ok, err)
-	}
-	if _, ok, err := d.repo.KeepInterrogationChange(ctx, expired, "jane.doe", now); ok || err != nil {
-		t.Errorf("keeping an expired change: ok=%v err=%v", ok, err)
-	}
-	if _, ok, err := d.repo.RevertInterrogationChange(ctx, keep, repo.ChangeApproved, repo.ChangeRevert, now); ok || err != nil {
-		t.Errorf("reverting a kept change: ok=%v err=%v", ok, err)
-	}
-	if _, ok, err := d.repo.RevertInterrogationChange(ctx, expired, repo.ChangeApproved, repo.ChangeRevert, now); ok || err != nil {
-		t.Errorf("reverting an expired change: ok=%v err=%v", ok, err)
-	}
-
-	sum, err := d.repo.InterrogationChangesSummary(ctx, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantBySource := []repo.InterrogationSourceChanges{
-		{Source: deployment("app"), Language: "java", Live: 2},
-		{Source: deployment("web"), Language: "java", Live: 2},
-	}
-	if sum.Live != 4 || sum.Temporary != 3 || sum.Permanent != 1 || !sum.NextExpiryAt.Equal(ttl) ||
-		sum.NextExpiryChangeID != web || !reflect.DeepEqual(sum.BySource, wantBySource) {
-		t.Errorf("summary = %+v", sum)
-	}
-
-	listed, err := d.repo.ListClusterInterrogationChanges(ctx, 10, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var order []string
-	for _, c := range listed {
-		order = append(order, c.ChangeID)
-	}
-	// web and revert expire together, and the id breaks the tie.
-	if want := []string{web, revert, webLater, keep}; !slices.Equal(order, want) {
-		t.Errorf("cluster changes %v, want %v: soonest expiry first, kept last", order, want)
-	}
-
-	c, ok, err = d.repo.RevertInterrogationChange(ctx, revert, repo.ChangeApproved, repo.ChangeRevert, now)
-	if err != nil || !ok || c.State(now) != repo.ChangeStateReverted || c.EndReason != string(repo.ChangeRevert) {
-		t.Errorf("revert: %+v ok=%v err=%v", c, ok, err)
-	}
-	if _, ok, err := d.repo.RevertInterrogationChange(ctx, revert, repo.ChangeApproved, repo.ChangeRevert, now); ok || err != nil {
-		t.Errorf("reverting twice: ok=%v err=%v", ok, err)
-	}
-	// A reverted change is not live, whatever state it is asked to end from.
-	if _, ok, err := d.repo.RevertInterrogationChange(ctx, revert, repo.ChangeReverted, repo.ChangeRemove, now.Add(time.Minute)); ok || err != nil {
-		t.Errorf("ending a reverted change: ok=%v err=%v", ok, err)
-	}
-	if c, _, _ := d.repo.GetInterrogationChange(ctx, revert); c.EndReason != string(repo.ChangeRevert) || !c.UpdatedAt.Equal(now) {
-		t.Errorf("reverted change after ending it again: %+v", c)
-	}
-	c, ok, err = d.repo.RevertInterrogationChange(ctx, keep, repo.ChangeKept, repo.ChangeRemove, now)
-	if err != nil || !ok || c.State(now) != repo.ChangeStateReverted || c.Lifetime() != repo.ChangePermanent {
-		t.Errorf("remove: %+v ok=%v err=%v", c, ok, err)
-	}
-
-	n, err := d.repo.RevertAllInterrogationChanges(ctx, deployment("app"), now)
-	if err != nil || n != 0 {
-		t.Errorf("revert all on app, which has nothing live: %d, %v", n, err)
-	}
-	// A partial or empty k8s source is refused, never taken for the whole cluster.
-	for _, w := range []*repo.InterrogationK8sSource{{Kind: "Deployment", Name: "web"}, {}} {
-		if n, err = d.repo.RevertAllInterrogationChanges(ctx, repo.InterrogationSource{Platform: repo.SourcePlatformK8s, K8s: w}, now); err == nil || n != 0 {
-			t.Errorf("revert all with source %+v: %d, %v", *w, n, err)
-		}
-	}
-	d.setChange(t, keep, `state = 'kept'`)
-	if n, err = d.repo.RevertAllInterrogationChanges(ctx, repo.InterrogationSource{}, now); err != nil || n != 2 {
-		t.Errorf("revert all: %d, %v", n, err)
-	}
-	if c, _, _ := d.repo.GetInterrogationChange(ctx, keep); c.Desired != repo.ChangeKept {
-		t.Errorf("revert all reverted a kept change: %+v", c)
-	}
-
-	d.exec(t, `DELETE FROM adk.sessions WHERE user_id = 'other'`)
-	if c, ok, err := d.repo.GetInterrogationChange(ctx, web); err != nil || !ok || c.Interrogation != nil || c.Source.Workload() != "ns/Deployment/web" {
-		t.Errorf("a change whose run is gone: %+v ok=%v err=%v", c, ok, err)
 	}
 }

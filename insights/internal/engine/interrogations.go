@@ -112,9 +112,10 @@ func (e *Engine) interrogationOf(tx repo.Transaction) (interrogation.ActiveInter
 //   - round 0, while the run is queued: never.
 //   - round 1: always, as the traffic before any probe of the run.
 //   - later rounds: only when every span of the transaction's own service
-//     invocation carries the run's id with this round in the interrogation
-//     attributes, so the trace ran with the probes this round examines and
-//     none from another round.
+//     invocation carries the run's id with this round as its highest round in
+//     the interrogation attributes, so the trace ran with the changes this
+//     round examines. Each of the run's rules labels the round after the one
+//     that created it, so a span also lists the rounds of older rules.
 func interrogationSampleEligible(t *Trace, run interrogation.ActiveInterrogation) bool {
 	switch {
 	case run.Round < 1:
@@ -125,25 +126,30 @@ func interrogationSampleEligible(t *Trace, run interrogation.ActiveInterrogation
 	if len(t.ServiceInvocationSpans) == 0 {
 		return false
 	}
-	round := strconv.Itoa(run.Round)
 	for _, s := range t.ServiceInvocationSpans {
-		if !spanInterrogationRound(s, run.ID, round) {
+		if spanInterrogationRound(s, run.ID) != run.Round {
 			return false
 		}
 	}
 	return true
 }
 
-// spanInterrogationRound says whether the span's interrogation attributes give
-// the run's id the round, at the same index of the two lists.
-func spanInterrogationRound(s *Span, id, round string) bool {
+// spanInterrogationRound is the highest round the span's interrogation
+// attributes give the run's id, matched by index in the two lists; 0 when
+// they give it none.
+func spanInterrogationRound(s *Span, id string) int {
 	ids := strings.Split(s.Attr(semconv.InterrogationIDs), semconv.InterrogationListSeparator)
-	i := slices.Index(ids, id)
-	if i < 0 {
-		return false
-	}
 	rounds := strings.Split(s.Attr(semconv.InterrogationRounds), semconv.InterrogationListSeparator)
-	return i < len(rounds) && rounds[i] == round
+	highest := 0
+	for i, v := range ids {
+		if v != id || i >= len(rounds) {
+			continue
+		}
+		if r, err := strconv.Atoi(rounds[i]); err == nil {
+			highest = max(highest, r)
+		}
+	}
+	return highest
 }
 
 // interrogationSamplesPerTransaction is each transaction's share of the

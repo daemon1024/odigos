@@ -108,7 +108,7 @@ func (tailBlock) Analyze(req interrogation.Request) (*interrogation.Reply, bool,
 		TransactionIDs: []string{tx.Transaction.ID},
 	})
 	for _, c := range candidates {
-		reply.Recommendations = append(reply.Recommendations, c.probe(apschema.CategoryPerformance, c.tailWhy(top, tailing, entryTail)))
+		reply.Recommendations = append(reply.Recommendations, c.probe(apschema.CategoryPerformance, c.tailReason(top, tailing, entryTail)))
 	}
 	return reply, true, nil
 }
@@ -148,8 +148,8 @@ func tailingProbes(tm *interrogation.RequestTimings, graph callGraph, entryTail 
 	return tailing
 }
 
-// tailWhy is why the candidate gets a probe.
-func (c candidate) tailWhy(top holder, tailing []interrogation.ProbeTiming, entryTail float64) string {
+// tailReason is why the candidate gets a probe.
+func (c candidate) tailReason(top holder, tailing []interrogation.ProbeTiming, entryTail float64) string {
 	switch {
 	case top.kind == inProbedFunction:
 		return fmt.Sprintf("%s → %s: %s averages %s ms with a p95 of at most %s ms and no function with a tail under it has a probe.",

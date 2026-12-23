@@ -160,13 +160,11 @@ func NewRouter(r repo.Repository, log *commonlogger.OdigosLogger) (*gin.Engine, 
 		v1.POST("/interrogations/:interrogation_id/stop", limitInterrogationBody, api.stopInterrogation)
 		v1.POST("/interrogations/:interrogation_id/extend", limitInterrogationBody, api.extendInterrogation)
 		v1.GET("/interrogations/:interrogation_id/changes", api.listInterrogationRunChanges)
+		v1.POST("/interrogations/:interrogation_id/changes/:rule_name/enable", limitInterrogationBody, api.setInterrogationChangeEnabled(true))
+		v1.POST("/interrogations/:interrogation_id/changes/:rule_name/disable", limitInterrogationBody, api.setInterrogationChangeEnabled(false))
 		v1.GET("/interrogation-changes", api.listInterrogationChanges)
 		v1.GET("/interrogation-changes/summary", api.getInterrogationChangesSummary)
-		v1.POST("/interrogation-changes/revert-all", limitInterrogationBody, api.revertAllInterrogationChanges)
-		v1.GET("/interrogation-changes/:change_id", api.getInterrogationChange)
-		v1.POST("/interrogation-changes/:change_id/keep", limitInterrogationBody, api.interrogationChangeAction(repo.ChangeKeep))
-		v1.POST("/interrogation-changes/:change_id/revert", limitInterrogationBody, api.interrogationChangeAction(repo.ChangeRevert))
-		v1.POST("/interrogation-changes/:change_id/remove", limitInterrogationBody, api.interrogationChangeAction(repo.ChangeRemove))
+		v1.POST("/interrogation-changes/disable-all", limitInterrogationBody, api.disableAllInterrogationChanges)
 	}
 
 	return engine, api

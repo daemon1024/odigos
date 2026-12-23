@@ -319,7 +319,6 @@ type InterrogationOptions struct {
 	Changes         InterrogationChangeOptions   `json:"changes"`
 	ScopeBy         []InterrogationScopeByOption `json:"scope_by"`
 	MaxRounds       int                          `json:"max_rounds"`
-	MaxOpen         int                          `json:"max_open"`
 	MaxTxIDs        int                          `json:"max_transaction_ids"`
 	Budget          InterrogationBudgetOptions   `json:"budget"`
 	Extend          InterrogationExtendOptions   `json:"extend"`

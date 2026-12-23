@@ -88,9 +88,9 @@ func TestErrorBlock(t *testing.T) {
 		{
 			name:      "the final round adds no probe and ends with the limit that made it final",
 			req:       errorRequest(12, failing(submitFn, 12)),
-			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndProbeBudget },
+			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndChangeBudget },
 			done:      true,
-			endReason: interrogation.EndProbeBudget,
+			endReason: interrogation.EndChangeBudget,
 			certainty: 100,
 			summary:   "or functions it calls that have no probe",
 		},

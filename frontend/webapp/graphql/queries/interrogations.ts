@@ -181,7 +181,6 @@ export const GET_INTERROGATION_OPTIONS = gql`
         }
         maxRounds
         extend { defaultSeconds maxTotalSeconds }
-        maxOpen
         maxTransactionIds
       }
     }

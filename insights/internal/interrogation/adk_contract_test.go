@@ -28,7 +28,6 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/odigos-io/odigos/insights/internal/db/postgres"
-	apstore "github.com/odigos-io/odigos/insights/internal/interrogation/store"
 )
 
 // testRunner runs a three-node workflow in the shape of the interrogation's
@@ -182,7 +181,7 @@ func TestADKContract_ControlWritesUnderSkew(t *testing.T) {
 	// increment adds 60 to the control session's extend_seconds by the write
 	// rule, and checks every refusal on the way.
 	increment := func(ctx context.Context, s *Sessions, id string) error {
-		return s.inTx(ctx, nil, func(_ *gorm.DB, svc session.Service) error {
+		return s.inTx(ctx, func(_ *gorm.DB, svc session.Service) error {
 			sess, err := getSession(ctx, svc, ControlAppName, id)
 			if err != nil {
 				return err
@@ -244,7 +243,7 @@ func TestADKContract_ControlWritesUnderSkew(t *testing.T) {
 				wg.Go(func() { extendErr = b.Extend(ctx, id, 60, 28800, now) })
 				wg.Go(func() {
 					sleepUpTo(4 * time.Millisecond)
-					stopErr = c.Stop(ctx, id, Stop{Changes: ChangesRevert, Actor: "c", At: now})
+					stopErr = c.Stop(ctx, id, Stop{Changes: ChangesDisable, Actor: "c", At: now})
 				})
 				wg.Wait()
 				if stopErr != nil || extendErr != nil && !errors.Is(extendErr, ErrNotRunning) {
@@ -255,7 +254,7 @@ func TestADKContract_ControlWritesUnderSkew(t *testing.T) {
 					want = 60
 				}
 				got := db.control(t, id)
-				if got.ExtendSeconds != want || got.Stop == nil || got.Stop.Changes != ChangesRevert {
+				if got.ExtendSeconds != want || got.Stop == nil || got.Stop.Changes != ChangesDisable {
 					t.Fatalf("trial %d: control %+v (extend error %v), want extend_seconds %d and the stop", i, got, extendErr, want)
 				}
 			}
@@ -414,16 +413,12 @@ func TestADKContract_RunnerUndisturbedByControl(t *testing.T) {
 func TestADKContract_ExtendAgainstClose(t *testing.T) {
 	db := newTestDB(t)
 	api, leader := db.replica(t), db.replica(t)
-	probes := openProbeStore(t, db.dsn)
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 
 	setup := func(id string) {
 		mustStart(t, ctx, api, id, 600)
 		markStarted(t, api, id, now)
-		if _, err := probes.InsertRequestedProbe(ctx, requestedProbe(id, "a.B.c"), 5, now); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	setup("closed-first")
@@ -433,7 +428,7 @@ func TestADKContract_ExtendAgainstClose(t *testing.T) {
 	if err := api.Extend(ctx, "closed-first", 60, 28800, now); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("extend of a closed run: %v, want ErrNotRunning", err)
 	}
-	if c := db.control(t, "closed-first"); c.ExtendSeconds != 0 || db.wrongExpiries(t, "closed-first") != 0 {
+	if c := db.control(t, "closed-first"); c.ExtendSeconds != 0 {
 		t.Fatalf("a refused extend changed something: control %+v", c)
 	}
 
@@ -472,70 +467,8 @@ func TestADKContract_ExtendAgainstClose(t *testing.T) {
 		if got := db.control(t, id).ExtendSeconds; got != want {
 			t.Fatalf("race %d: extend_seconds = %d, want %d (extend error %v)", i, got, want, extendErr)
 		}
-		if n := db.wrongExpiries(t, id); n != 0 {
-			t.Fatalf("race %d: %d probes off the run's deadline", i, n)
-		}
 	}
 	t.Logf("200 races: extend applied %d, refused %d", applied, refused)
-}
-
-// Extends racing the loop's probe insert leave no probe expiring before the
-// run's deadline, lose no extension, and do not deadlock.
-func TestADKContract_ExtendAgainstProbeInsert(t *testing.T) {
-	db := newTestDB(t)
-	a, b := db.replica(t), db.replica(t)
-	probes := openProbeStore(t, db.dsn)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
-	for _, extenders := range [][]*Sessions{{a}, {a, b}} {
-		t.Run(fmt.Sprintf("%d extends", len(extenders)), func(t *testing.T) {
-			for i := range 200 {
-				id := fmt.Sprintf("run-%d-%d", len(extenders), i)
-				mustStart(t, ctx, a, id, 600)
-				markStarted(t, a, id, now)
-				var mu sync.Mutex
-				var errs []error
-				record := func(err error) {
-					if err != nil {
-						mu.Lock()
-						errs = append(errs, err)
-						mu.Unlock()
-					}
-				}
-				var wg sync.WaitGroup
-				gate := make(chan struct{})
-				for _, s := range extenders {
-					wg.Go(func() {
-						<-gate
-						sleepUpTo(2500 * time.Microsecond)
-						record(s.Extend(ctx, id, 60, 28800, now))
-					})
-				}
-				wg.Go(func() {
-					<-gate
-					sleepUpTo(2500 * time.Microsecond)
-					_, err := probes.InsertRequestedProbe(ctx, requestedProbe(id, "a.B.c"), 5, now)
-					record(err)
-				})
-				close(gate)
-				wg.Wait()
-				for _, err := range errs {
-					code, _ := pgCode(err)
-					t.Fatalf("race %d: %v (SQLSTATE %q)", i, err, code)
-				}
-				if got, want := db.control(t, id).ExtendSeconds, 60*len(extenders); got != want {
-					t.Fatalf("race %d: extend_seconds = %d, want %d", i, got, want)
-				}
-				if n := db.count(t, `SELECT count(*) FROM interrogation_requested_probes WHERE interrogation_id = $1`, id); n != 1 {
-					t.Fatalf("race %d: %d probes stored", i, n)
-				}
-				if n := db.wrongExpiries(t, id); n != 0 {
-					t.Fatalf("race %d: the probe expires off the run's deadline", i)
-				}
-			}
-		})
-	}
 }
 
 // The leader closes a run without the workflow while an old leader still
@@ -691,215 +624,4 @@ func openRepo(t *testing.T, dsn string) *postgres.Repo {
 	}
 	t.Cleanup(func() { _ = r.Close() })
 	return r
-}
-
-// liveApproved counts the run's temporary probes that are live at now.
-func (d testDB) liveApproved(t *testing.T, id string, now time.Time) int {
-	t.Helper()
-	return d.count(t, `SELECT count(*) FROM interrogation_requested_probes WHERE interrogation_id = $1 AND state = 'approved' AND expires_at > $2`, id, now)
-}
-
-// stopHandler is the stop handler with changes=revert: it records the stop,
-// reads the run again, and reverts itself when the run has closed.
-func stopHandler(ctx context.Context, s *Sessions, r *postgres.Repo, id string, now time.Time) error {
-	if err := s.Stop(ctx, id, Stop{Changes: ChangesRevert, Actor: "alice", At: now}); err != nil {
-		return err
-	}
-	in, _, err := r.GetInterrogation(ctx, id, now)
-	if err != nil || in.Open {
-		return err
-	}
-	return r.RevertInterrogationProbes(ctx, id, now)
-}
-
-// The stop with revert is recorded while the run is open, so the handler
-// leaves the revert to the run; the run's closing event commits and its leader
-// stops before doing anything else. The next leader's poll finds no open run,
-// and only the sweep reverts the probe.
-func TestADKContract_RevertSurvivesCloserDeath(t *testing.T) {
-	db := newTestDB(t)
-	api, leader := db.replica(t), db.replica(t)
-	r := openRepo(t, db.dsn)
-	probes := openProbeStore(t, db.dsn)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
-	// run starts a run with one probe.
-	run := func(id string) {
-		mustStart(t, ctx, api, id, 3600)
-		markStarted(t, api, id, now)
-		if _, err := probes.InsertRequestedProbe(ctx, requestedProbe(id, "a.B.c"), 5, now); err != nil {
-			t.Fatal(err)
-		}
-	}
-	stop := func(id, changes string) {
-		if err := api.Stop(ctx, id, Stop{Changes: changes, Actor: "alice", At: now}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	closeRun := func(id string) {
-		if err := runnerAppend(ctx, leader.Service(), id, map[string]any{"run": map[string]any{"status": "stopped"}, "open": false}); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	run("lost")
-	if _, err := probes.InsertRequestedProbe(ctx, requestedProbe("lost", "a.B.expired"), 5, now); err != nil {
-		t.Fatal(err)
-	}
-	db.exec(t, `UPDATE interrogation_requested_probes SET expires_at = $2 WHERE change_id = $1`, "chg_lost_a.B.expired", now.Add(-time.Minute))
-	stop("lost", ChangesRevert)
-	if in, _, err := r.GetInterrogation(ctx, "lost", now); err != nil || !in.Open {
-		t.Fatalf("the handler's second read: open %v, err %v; want the run open", in.Open, err)
-	}
-	closeRun("lost")
-	// Not reverted: a run stopped with keep, an open run stopped with revert.
-	run("keep")
-	stop("keep", ChangesKeep)
-	closeRun("keep")
-	run("open")
-	stop("open", ChangesRevert)
-
-	if open, err := r.ListOpenInterrogations(ctx); err != nil || len(open) != 1 || open[0].ID != "open" {
-		t.Fatalf("the next leader's poll: %+v %v", open, err)
-	}
-	n, err := r.RevertStoppedInterrogationProbes(ctx, now)
-	if err != nil || n != 1 {
-		t.Fatalf("sweep reverted %d (%v), want 1", n, err)
-	}
-	if left := db.liveApproved(t, "lost", now); left != 0 {
-		t.Errorf("%d live temporary probes left on the run stopped with revert", left)
-	}
-	c, _, _ := r.GetInterrogationChange(ctx, "chg_lost_a.B.c")
-	if c.EndReason != "stop" {
-		t.Errorf("reverted change %+v, want end reason stop", c)
-	}
-	if c, _, _ := r.GetInterrogationChange(ctx, "chg_lost_a.B.expired"); c.State(now) != "expired" || c.EndReason != "" {
-		t.Errorf("expired change %+v, want it left expired", c)
-	}
-	for _, id := range []string{"keep", "open"} {
-		if left := db.liveApproved(t, id, now); left != 1 {
-			t.Errorf("run %s: %d live temporary probes, want its 1 untouched", id, left)
-		}
-	}
-	if n, err := r.RevertStoppedInterrogationProbes(ctx, now); err != nil || n != 0 {
-		t.Errorf("a second sweep reverted %d (%v), want 0", n, err)
-	}
-}
-
-// A stop with revert against the run's close, both sides alive. Whichever
-// order they commit in, the handler, the run's conclude or the next poll's
-// sweep reverts the probe.
-func TestStop_RacesClose(t *testing.T) {
-	db := newTestDB(t)
-	api, leader := db.replica(t), db.replica(t)
-	r := openRepo(t, db.dsn)
-	probes := openProbeStore(t, db.dsn)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
-	var swept int64
-	for i := range 200 {
-		id := fmt.Sprintf("run-%d", i)
-		mustStart(t, ctx, api, id, 3600)
-		markStarted(t, api, id, now)
-		if _, err := probes.InsertRequestedProbe(ctx, requestedProbe(id, "a.B.c"), 5, now); err != nil {
-			t.Fatal(err)
-		}
-		var stopErr, closeErr error
-		var wg sync.WaitGroup
-		gate := make(chan struct{})
-		wg.Go(func() {
-			<-gate
-			sleepUpTo(3 * time.Millisecond)
-			stopErr = stopHandler(ctx, api, r, id, now)
-		})
-		wg.Go(func() {
-			<-gate
-			sleepUpTo(3 * time.Millisecond)
-			// conclude reverts when the stop it was handed says so; this one
-			// was handed none, as when the stop came after its last read.
-			closeErr = runnerAppend(ctx, leader.Service(), id, map[string]any{"run": map[string]any{"status": "completed"}, "open": false})
-		})
-		close(gate)
-		wg.Wait()
-		if stopErr != nil || closeErr != nil {
-			t.Fatalf("race %d: stop %v, close %v", i, stopErr, closeErr)
-		}
-		n, err := r.RevertStoppedInterrogationProbes(ctx, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		swept += n
-		if left := db.liveApproved(t, id, now); left != 0 {
-			t.Fatalf("race %d: %d live temporary probes after the sweep", i, left)
-		}
-	}
-	t.Logf("200 races: the sweep reverted what the handler left in %d", swept)
-}
-
-// The probe insert of a second leader, a stop with revert and the run's
-// conclude (its revert, then the closing event), all at once. An insert that
-// commits after conclude's revert and before the stop reached the control
-// session is neither refused nor reverted by conclude; the sweep at the next
-// poll reverts it.
-func TestRequestProbe_RacesClose(t *testing.T) {
-	db := newTestDB(t)
-	api, leader := db.replica(t), db.replica(t)
-	r := openRepo(t, db.dsn)
-	probes := openProbeStore(t, db.dsn)
-	ctx := context.Background()
-	now := time.Now().UTC().Truncate(time.Microsecond)
-
-	var inserted, refused int
-	var swept int64
-	for i := range 200 {
-		id := fmt.Sprintf("run-%d", i)
-		mustStart(t, ctx, api, id, 3600)
-		markStarted(t, api, id, now)
-		var insertErr, stopErr, closeErr error
-		var wg sync.WaitGroup
-		gate := make(chan struct{})
-		wg.Go(func() {
-			<-gate
-			sleepUpTo(3 * time.Millisecond)
-			_, insertErr = probes.InsertRequestedProbe(ctx, requestedProbe(id, "a.B.c"), 5, now)
-		})
-		wg.Go(func() {
-			<-gate
-			sleepUpTo(3 * time.Millisecond)
-			stopErr = api.Stop(ctx, id, Stop{Changes: ChangesRevert, Actor: "alice", At: now})
-		})
-		wg.Go(func() {
-			<-gate
-			sleepUpTo(3 * time.Millisecond)
-			if err := r.RevertInterrogationProbes(ctx, id, now); err != nil {
-				closeErr = err
-				return
-			}
-			sleepUpTo(3 * time.Millisecond)
-			closeErr = runnerAppend(ctx, leader.Service(), id, map[string]any{"run": map[string]any{"status": "stopped"}, "open": false})
-		})
-		close(gate)
-		wg.Wait()
-		switch {
-		case stopErr != nil || closeErr != nil:
-			t.Fatalf("race %d: stop %v, close %v", i, stopErr, closeErr)
-		case insertErr == nil:
-			inserted++
-		case errors.Is(insertErr, apstore.ErrRunNotOpen):
-			refused++
-		default:
-			t.Fatalf("race %d: insert: %v", i, insertErr)
-		}
-		n, err := r.RevertStoppedInterrogationProbes(ctx, now)
-		if err != nil {
-			t.Fatal(err)
-		}
-		swept += n
-		if left := db.liveApproved(t, id, now); left != 0 {
-			t.Fatalf("race %d: %d live temporary probes after the sweep", i, left)
-		}
-	}
-	t.Logf("200 races: inserted %d, refused %d; the sweep reverted %d", inserted, refused, swept)
 }

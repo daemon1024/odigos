@@ -74,9 +74,9 @@ func TestTailBlock(t *testing.T) {
 		{
 			name:      "the final round adds no probe and ends with the limit that made it final",
 			req:       tailRequest(spread(submitFn, 90, 850)),
-			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndProbeBudget },
+			edit:      func(r *interrogation.Request) { r.Final, r.FinalReason = true, interrogation.EndChangeBudget },
 			done:      true,
-			endReason: interrogation.EndProbeBudget,
+			endReason: interrogation.EndChangeBudget,
 			certainty: 95,
 			summary:   "or functions it calls that have no probe",
 		},
