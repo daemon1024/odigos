@@ -12,7 +12,10 @@
 # also run the e2e tests on Kubernetes 1.21.12, 1.29 and 1.37.
 # Otherwise the "build: arm" and "build: no-cache" PR labels pick their build options.
 #
-# "Platform K8s CI" is the single required check: it always runs, and passes when every job succeeded.
+# The unit and e2e tests don't run when only the mitigation agent (mitigation/) changed: no platform image
+# contains it. PRs to release branches always run them.
+#
+# "Platform K8s CI" is the single required check: it always runs, and passes when every job that had to run succeeded.
 name: platform-k8s
 
 on:
@@ -34,6 +37,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Decides whether the test jobs run. The images are built either way: the ruleset of main also requires
+  # some build-<service> checks, which a skipped matrix job never reports.
+  changes:
+    name: Detect platform changes
+    runs-on: depot-ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      platform: ${{ steps.diff.outputs.platform }}
+    steps:
+      # Blobless full history: enough for the merge base and the changed file names.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Diff against the base branch
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          RELEASE: ${{ startsWith(github.base_ref, 'releases/') || startsWith(github.event.merge_group.base_ref, 'refs/heads/releases/') }}
+        run: |
+          # --no-renames also lists the old path of a file moved into mitigation/.
+          changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")
+          if [ "$RELEASE" != "true" ] && [ -n "$changed" ] && ! grep -qv '^mitigation/' <<<"$changed"; then
+            echo "Only the mitigation agent changed; skipping the platform tests."
+            echo "platform=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "platform=true" >> "$GITHUB_OUTPUT"
+          fi
+
   # Each job bakes one target of platform-k8s.docker-bake.hcl on Depot and saves it to Depot's
   # registry as <DEPOT_SAVE_TAG>-<target>.
   build-depot-images:
@@ -353,11 +388,12 @@ jobs:
   e2e:
     name: E2E (${{ matrix.kube-version }}, ${{ matrix.test }}${{ matrix.customer && format(', {0}', matrix.customer) || '' }})
     needs:
+      - changes
       - resolve-kubernetes-versions
       - build-depot-images
     # Dependabot PR runs do not receive repository Actions secrets (ODIGOS_E2E_TESTS_API_KEY,
     # DEPOT_PULL_TOKEN_TEST_IMAGES), so E2E cannot succeed there; merge_group runs full E2E before merge.
-    if: ${{ github.event_name != 'pull_request' || github.actor != 'dependabot[bot]' }}
+    if: ${{ needs.changes.outputs.platform == 'true' && (github.event_name != 'pull_request' || github.actor != 'dependabot[bot]') }}
     # Tests that don't fit on 4 CPUs run on 8: their pods request more CPU than a 4-CPU node has, or
     # (trace-collection, mount-method-csi-driver) their apps start too slowly on it.
     runs-on: >-
@@ -654,6 +690,8 @@ jobs:
 
   test-platform-k8s-modules:
     name: Platform K8s Unit Tests
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
     runs-on: depot-ubuntu-24.04-8
     permissions:
       contents: read
@@ -721,6 +759,8 @@ jobs:
   # The collector modules, in parallel with the other platform modules.
   test-collector-modules:
     name: Collector Unit Tests
+    needs: changes
+    if: needs.changes.outputs.platform == 'true'
     runs-on: depot-ubuntu-24.04-2
     permissions:
       contents: read
@@ -738,10 +778,12 @@ jobs:
         working-directory: ./collector
         run: make -k test
 
-  # The single required check for this workflow. It runs unless the run was cancelled, and passes when every job succeeded.
+  # The single required check for this workflow. It runs unless the run was cancelled, and passes when every job
+  # succeeded, not counting the test jobs that were skipped on purpose.
   platform-k8s-ci:
     name: Platform K8s CI
     needs:
+      - changes
       - build-depot-images
       - scan-depot-images
       - build-frontend
@@ -758,16 +800,19 @@ jobs:
       - name: Check platform job results
         env:
           NEEDS: ${{ toJSON(needs) }}
+          PLATFORM: ${{ needs.changes.outputs.platform }}
           DEPENDABOT_PR: ${{ github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' }}
         run: |
-          if [ "$DEPENDABOT_PR" = "true" ]; then
-            failed=$(jq -r 'to_entries[] | select((.key == "e2e" and .value.result == "skipped") | not) | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
-          else
-            failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          skippable=""
+          if [ "$PLATFORM" = "false" ]; then
+            skippable="e2e test-platform-k8s-modules test-collector-modules"
+          elif [ "$DEPENDABOT_PR" = "true" ]; then
+            skippable="e2e"
           fi
+          failed=$(jq -r --arg skippable "$skippable" 'to_entries[] | select((.value.result == "skipped" and IN(.key; $skippable | split(" ")[])) | not) | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
           if [ -n "$failed" ]; then
             echo "::error::Platform jobs did not succeed:"
             echo "$failed"
             exit 1
           fi
-          echo "All platform jobs succeeded."
+          echo "All required platform jobs succeeded."

@@ -1,4 +1,4 @@
-.PHONY: generate manifests controller-gen legos build test discovery profiles jwt-demo race-agent-first race-control race-reexec clean
+.PHONY: generate manifests controller-gen legos build test discovery profiles jwt-demo race-agent-first race-control race-reexec separate clean
 
 # Run these in a privileged Linux container: loading eBPF programs and attaching uprobes needs one.
 BUILD ?= build
@@ -68,6 +68,9 @@ race-control: build legos
 
 race-reexec: build legos
 	@BUILD=$(BUILD) sh tests/local/race-reexec.sh
+
+separate: build legos
+	@BUILD=$(BUILD) sh tests/local/separate-test.sh
 
 clean:
 	rm -rf $(BUILD)

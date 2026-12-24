@@ -1,0 +1,17 @@
+# Does not compile against the target: it has no such name (make separate).
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: broken
+spec:
+  description: Refused, without a word about the others.
+  mode: enforce
+  match:
+    - binaryPath: /tmp/separate/target
+  rules:
+    - id: 1
+      name: first
+      function: main.First
+      when: missing == 666
+      then:
+        set: { n: 9 }

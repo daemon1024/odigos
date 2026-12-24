@@ -1,0 +1,53 @@
+# One of two Mitigations with the same rule ids (make separate).
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: one
+spec:
+  description: Refuse Meet and Twice, and set what two.yaml does not.
+  mode: enforce
+  match:
+    - binaryPath: /tmp/separate/target
+  rules:
+    - id: 1
+      name: first
+      function: main.First
+      when: n == 666
+      then:
+        set: { n: 1 }
+    - id: 2
+      name: both
+      function: main.Both
+      when: a == 666
+      then:
+        set: { a: 5 }
+    - id: 3
+      name: same
+      function: main.Same
+      when: a == 666
+      then:
+        set: { a: 5 }
+    - id: 4
+      name: meet
+      function: main.Meet
+      when: a == 666
+      then:
+        skip: { return: main.errRefused }
+    - id: 5
+      name: twice
+      function: main.Twice
+      when: a == 666
+      then:
+        skip: { return: main.errRefused }
+    - id: 6
+      name: fields
+      function: main.Fields
+      when: h.a == 666
+      then:
+        set: { h.a: 5 }
+    - id: 7
+      name: const
+      function: main.Const
+      when: a == 666
+      then:
+        skip: { return: 1 }

@@ -234,8 +234,7 @@ func waitFor(t *testing.T, cond func() bool) {
 }
 
 // The enforcer compiles a Mitigation's rules against the facts the profiler
-// read from the process's binary build: the same facts the agent publishes as
-// its BinaryProfile.
+// read from the process's binary build.
 func TestCompileAgainstTheProfile(t *testing.T) {
 	dir := filepath.Join("..", "..", "build", "legos")
 	if objs, _ := filepath.Glob(filepath.Join(dir, "*.o")); len(objs) == 0 {
@@ -256,7 +255,7 @@ func TestCompileAgainstTheProfile(t *testing.T) {
 	m := mitigation("clamp", "/app", "main.target")
 	m.Spec.Rules[0].When = "n > 3"
 	m.Spec.Rules[0].Then = v1alpha1.Action{Set: map[string]v1alpha1.SetValue{"n": {Raw: []byte("0")}}}
-	facts, arch, err := e.facts(discovery.Process{Image: img}, []v1alpha1.Mitigation{m})
+	facts, arch, err := e.facts(discovery.Process{Image: img}, m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +305,7 @@ func TestCompileWaspOnly(t *testing.T) {
 	field := mitigation("field", "/app", "main.touch")
 	field.Spec.Rules[0].When = "h.n > 3"
 	field.Spec.Rules[0].Then = v1alpha1.Action{Set: map[string]v1alpha1.SetValue{"h.n": {Raw: []byte("0")}}}
-	facts, arch, err := e.facts(discovery.Process{Image: img}, []v1alpha1.Mitigation{field})
+	facts, arch, err := e.facts(discovery.Process{Image: img}, field)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +331,7 @@ func TestCompileWaspOnly(t *testing.T) {
 	reg := mitigation("register", "/app", "main.target")
 	reg.Spec.Rules[0].When = "n > 3"
 	reg.Spec.Rules[0].Then = v1alpha1.Action{Set: map[string]v1alpha1.SetValue{"n": {Raw: []byte("0")}}}
-	facts, arch, err = e.facts(discovery.Process{Image: img}, []v1alpha1.Mitigation{reg})
+	facts, arch, err = e.facts(discovery.Process{Image: img}, reg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +378,7 @@ func TestCompileWhatRequestAsksFor(t *testing.T) {
 	leaf := mitigation("leaf", "/app", "main.smallFrame")
 	leaf.Spec.Rules[0].Then = v1alpha1.Action{Set: zero}
 
-	facts, arch, err := e.facts(discovery.Process{Image: img}, []v1alpha1.Mitigation{m, leaf})
+	facts, arch, err := e.facts(discovery.Process{Image: img}, m)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -399,18 +398,30 @@ func TestCompileWhatRequestAsksFor(t *testing.T) {
 	if want := []string{"main.limit[go.shape.int]", "main.limit[go.shape.string]", "main.handler.func1", "main.deep"}; !slices.Equal(symbols, want) {
 		t.Errorf("rules on %v, want %v", symbols, want)
 	}
-	if err := checkWaspEntries(lib, exe, em, engine.ModeEnforce); err != nil {
+	if err := checkWaspEntries(exe, compileAll(t, lib, em, engine.ModeEnforce)); err != nil {
 		t.Errorf("refused: %v", err)
 	}
 
+	if facts, arch, err = e.facts(discovery.Process{Image: img}, leaf); err != nil {
+		t.Fatal(err)
+	}
 	em, err = compile(lib, &leaf, facts, arch, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := checkWaspEntries(lib, exe, em, engine.ModeEnforce); err == nil || !strings.Contains(err.Error(), "no stack check") {
+	if err := checkWaspEntries(exe, compileAll(t, lib, em, engine.ModeEnforce)); err == nil || !strings.Contains(err.Error(), "no stack check") {
 		t.Errorf("got %v, want main.smallFrame refused", err)
 	}
-	if err := checkWaspEntries(lib, exe, em, engine.ModeAudit); err != nil {
+	if err := checkWaspEntries(exe, compileAll(t, lib, em, engine.ModeAudit)); err != nil {
 		t.Errorf("refused in audit mode, which writes nothing: %v", err)
 	}
+}
+
+func compileAll(t *testing.T, lib *engine.Library, m *engine.Mitigation, mode engine.Mode) [][]*engine.Program {
+	t.Helper()
+	programs, err := lib.CompileAll([]*engine.Mitigation{m}, mode)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return programs
 }

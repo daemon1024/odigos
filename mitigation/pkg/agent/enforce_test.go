@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,20 +38,21 @@ func TestNotExistOfALiveProcessIsRetried(t *testing.T) {
 type fakeTarget struct {
 	ready    bool
 	gone     bool
-	fail     error // returned by every attach that is not refused as not ready
+	fail     error  // returned by every attach that is not refused as not ready
+	failOnly string // the one Mitigation fail is for; empty, every one
 	attaches int
-	owners   []v1alpha1.Mitigation // of the last attach
+	last     v1alpha1.Mitigation // of the last attach
 }
 
-func (f *fakeTarget) attach(_ discovery.Process, owners []v1alpha1.Mitigation) (*attachment, error) {
+func (f *fakeTarget) attach(_ discovery.Process, m v1alpha1.Mitigation) (*attachment, error) {
 	f.attaches++
-	f.owners = owners
+	f.last = m
 	switch {
 	case f.gone:
 		return nil, fmt.Errorf("profile: %w", os.ErrNotExist)
 	case !f.ready:
 		return nil, fmt.Errorf("WASP handshake with pid 7: %w", engine.ErrTargetNotReady)
-	case f.fail != nil:
+	case f.fail != nil && (f.failOnly == "" || f.failOnly == m.Name):
 		return nil, f.fail
 	}
 	return &attachment{}, nil
@@ -116,8 +118,8 @@ func TestAttachWaitsForTheRuntime(t *testing.T) {
 
 	f.ready = true
 	advance(e, clock, readyPoll)
-	if f.attaches != 2 || e.on[7] == nil {
-		t.Fatalf("%d attaches, attached=%v; want attached on the first check after ready", f.attaches, e.on[7] != nil)
+	if f.attaches != 2 || e.on[attachKey{7, "m"}] == nil {
+		t.Fatalf("%d attaches, attached=%v; want attached on the first check after ready", f.attaches, e.on[attachKey{7, "m"}] != nil)
 	}
 	if _, ok := e.nextRetry(); ok {
 		t.Error("still waiting after the attach")
@@ -199,7 +201,7 @@ func TestFailedAttachIsRetriedBounded(t *testing.T) {
 	f.fail = nil
 	f.attaches = 0
 	e.ensure(process(9), []v1alpha1.Mitigation{mitigation("m", "/app")})
-	if e.on[9] == nil {
+	if e.on[attachKey{9, "m"}] == nil {
 		t.Error("not attached")
 	}
 }
@@ -218,8 +220,8 @@ func TestRemovedMitigationStopsTheWait(t *testing.T) {
 	}
 	f.ready = true
 	e.retry(clock.Add(time.Second))
-	if f.attaches != 1 || e.on[7] != nil {
-		t.Errorf("%d attaches, attached=%v; want the first attempt only", f.attaches, e.on[7] != nil)
+	if f.attaches != 1 || e.on[attachKey{7, "m"}] != nil {
+		t.Errorf("%d attaches, attached=%v; want the first attempt only", f.attaches, e.on[attachKey{7, "m"}] != nil)
 	}
 }
 
@@ -238,8 +240,8 @@ func TestChangedMitigationReplacesTheWait(t *testing.T) {
 	changed.Spec.Mode = v1alpha1.ModeEnforce
 	ownersOf := func([]string) []v1alpha1.Mitigation { return []v1alpha1.Mitigation{changed} }
 	e.reconcile([]discovery.Process{process(7)}, ownersOf)
-	w := e.waiting[7]
-	if w == nil || w.sig != signature([]v1alpha1.Mitigation{changed}) || w.owners[0].ResourceVersion != "2" {
+	w := e.waiting[attachKey{7, "m"}]
+	if w == nil || w.sig != signature(changed) || w.m.ResourceVersion != "2" {
 		t.Fatalf("waiting entry %+v, want the changed Mitigation", w)
 	}
 
@@ -250,11 +252,11 @@ func TestChangedMitigationReplacesTheWait(t *testing.T) {
 	if got := f.attaches - attachesBefore; got != 1 {
 		t.Errorf("%d attaches once ready, want 1", got)
 	}
-	if e.on[7] == nil || e.on[7].sig != signature([]v1alpha1.Mitigation{changed}) {
+	if e.on[attachKey{7, "m"}] == nil || e.on[attachKey{7, "m"}].sig != signature(changed) {
 		t.Error("not attached with the changed Mitigation")
 	}
-	if len(f.owners) != 1 || f.owners[0].ResourceVersion != "2" || f.owners[0].Spec.Mode != v1alpha1.ModeEnforce {
-		t.Errorf("attached %+v, want the changed Mitigation", f.owners)
+	if f.last.ResourceVersion != "2" || f.last.Spec.Mode != v1alpha1.ModeEnforce {
+		t.Errorf("attached %+v, want the changed Mitigation", f.last)
 	}
 	if _, ok := e.nextRetry(); ok {
 		t.Error("still waiting after the attach")
@@ -269,5 +271,67 @@ func TestCloseAllStopsWaiting(t *testing.T) {
 	e.closeAll()
 	if _, ok := e.nextRetry(); ok {
 		t.Error("still waiting after closeAll")
+	}
+}
+
+// attached are the names of the Mitigations attached to pid, sorted.
+func attached(e *enforcer, pid int) string {
+	var names []string
+	for k := range e.on {
+		if k.pid == pid {
+			names = append(names, k.mitigation)
+		}
+	}
+	slices.Sort(names)
+	return strings.Join(names, ",")
+}
+
+// A Mitigation that fails is retried and given up on its own: the others of
+// the process attach at once and are not attached again.
+func TestFailingMitigationLeavesTheOthersAttached(t *testing.T) {
+	f := &fakeTarget{ready: true, fail: errors.New("refused by the kernel verifier"), failOnly: "bad"}
+	var log bytes.Buffer
+	e, clock := fakeEnforcer(t, f, &log)
+	owners := []v1alpha1.Mitigation{mitigation("a", "/app"), mitigation("bad", "/app"), mitigation("c", "/app")}
+	e.ensure(process(7), owners)
+	if got := attached(e, 7); got != "a,c" {
+		t.Fatalf("attached %q, want a,c", got)
+	}
+	a, c := e.on[attachKey{7, "a"}], e.on[attachKey{7, "c"}]
+
+	advance(e, clock, time.Duration(maxAttempts)*e.retryInterval)
+	if want := 2 + maxAttempts; f.attaches != want {
+		t.Errorf("%d attaches, want %d: one for each that works, %d for the one that fails", f.attaches, want, maxAttempts)
+	}
+	if e.on[attachKey{7, "a"}] != a || e.on[attachKey{7, "c"}] != c {
+		t.Error("the retries attached the others again")
+	}
+	if !strings.Contains(log.String(), "gave up attaching the mitigation\" mitigation=bad pid=7") {
+		t.Errorf("the log does not name the Mitigation given up:\n%s", log.String())
+	}
+}
+
+// Adding, changing or removing one Mitigation of a process attaches or
+// detaches that one only.
+func TestChangingOneMitigationLeavesTheOthersAttached(t *testing.T) {
+	f := &fakeTarget{ready: true}
+	e, _ := fakeEnforcer(t, f, &bytes.Buffer{})
+	a, b := mitigation("a", "/app"), mitigation("b", "/app")
+	e.ensure(process(7), []v1alpha1.Mitigation{a})
+	first := e.on[attachKey{7, "a"}]
+
+	e.ensure(process(7), []v1alpha1.Mitigation{a, b})
+	b.ResourceVersion = "2"
+	e.ensure(process(7), []v1alpha1.Mitigation{a, b})
+	if f.attaches != 3 || attached(e, 7) != "a,b" {
+		t.Errorf("%d attaches with %q attached, want 3 with a,b", f.attaches, attached(e, 7))
+	}
+	e.ensure(process(7), []v1alpha1.Mitigation{a})
+	if f.attaches != 3 || attached(e, 7) != "a" || e.on[attachKey{7, "a"}] != first {
+		t.Errorf("%d attaches with %q attached, want the first attach of a untouched", f.attaches, attached(e, 7))
+	}
+	e.ensure(process(7), nil)
+	if got := attached(e, 7); got != "" {
+		t.Errorf("%q still attached to a process no Mitigation matches", got)
 	}
 }

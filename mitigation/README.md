@@ -115,13 +115,41 @@ seconds with one error naming the process. Until then the process runs
 unmitigated. A process that exits while it waits is dropped.
 
 An attach that fails for another reason is logged once and tried again every
-`-reconcile`, at most 5 times, then given up with one error.
+`-reconcile`, at most 5 times, then given up with one error. Each Mitigation
+waits, is tried again and is given up on its own.
 
 Known gap: a process that execs its own binary again keeps its PID, start
 time and executable, so discovery sees the same image and the agent does
 nothing, while the exec dropped WASP's maps and handler. The rule stops acting
 from then on, with no event and no log line (`make race-reexec` shows it: 59 MB
 before the re-exec, 212 MB after; it exits non-zero until this is fixed).
+
+## Several Mitigations on one process
+
+Each Mitigation of a process is loaded and attached on its own. Rule ids need
+to be unique only within a Mitigation: events name `mitigation/rule`. One that
+is refused, fails to load, changes or goes leaves the others attached. Its
+rules are compiled against facts read for it alone, once per binary build:
+about 0.1 s for a 26 MB binary.
+
+When rules of two Mitigations match the same call, each sees the arguments the
+caller passed, whatever the other sets through WASP, and each reports its own
+event. What the call gets:
+
+| Rules | Result |
+| --- | --- |
+| Set different parameters or fields | both changes |
+| Set the same parameter | one of the values; which one is not controlled |
+| Skip with an error, and a set or a skip with constants | the error |
+| Two skips with constants, or two with errors | one of the results; which one is not controlled |
+
+A rule that loses to a skip reports `acted` when it ran before it, and `action
+failed` with status -114 when it ran after it. The rules on one call share
+WASP's 8 writes, and one that finds no room reports `action failed`: a rule that
+sets many parameters can keep another from skipping the call.
+
+`make separate` checks this, except for two skips with errors and a call out of
+room.
 
 ## Process discovery
 
@@ -188,6 +216,7 @@ docker run --rm --privileged --pid=host -e GITHUB_TOKEN -e GOWORK=off \
 | `make race-agent-first` | `RUNS` fresh servers started after the agent, under CPU starvation; every exploit must be enforced |
 | `make race-control` | the same with the server started first |
 | `make race-reexec` | a process that execs its own binary again after the agent attached |
+| `make separate` | two Mitigations with the same rule ids on one process, meeting on the same calls |
 
 `go.mod` requires a released lego-ebpf version. Never pin a commit of a branch:
 once the branch is squash-merged and deleted, Go can no longer fetch it. After a

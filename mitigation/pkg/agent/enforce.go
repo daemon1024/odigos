@@ -7,8 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -31,12 +29,14 @@ import (
 //
 // A Mitigation carries its rules in the rule language. The enforcer compiles
 // them against the process's binary build (L5), from the facts the profiler
-// read out of its DWARF, the same facts the agent publishes as the build's
-// BinaryProfile; links the steps; and attaches a uprobe to the process's
-// executable at /proc/<pid>/exe. Audit by default, enforce when the
+// read out of its DWARF for them; links the steps; and attaches a uprobe to the
+// process's executable at /proc/<pid>/exe. Audit by default, enforce when the
 // Mitigation says so. A Mitigation whose rules do not compile against the
-// build is refused for that process, with the reason in the log; the others
-// still attach.
+// build is refused for that process, with the reason in the log.
+//
+// Each Mitigation of a process is loaded, retried and detached on its own, so
+// one that fails leaves the others in force, and rule ids need to be unique
+// only within a Mitigation.
 type enforcer struct {
 	lib      *engine.Library
 	profiler *profile.Profiler
@@ -53,16 +53,16 @@ type enforcer struct {
 	wasp wasp.MapsProvider
 
 	mu sync.Mutex
-	on map[int]*attachment // by PID
+	on map[attachKey]*attachment
 
-	// waiting holds the processes an attach is to be tried again for, by
-	// PID. Only the agent's loop touches it.
-	waiting map[int]*waiting
+	// waiting holds the attaches to be tried again. Only the agent's loop
+	// touches it.
+	waiting map[attachKey]*waiting
 	// retryInterval is how long after a failed attach it is tried again.
 	retryInterval time.Duration
 	// Seams for tests.
 	now      func() time.Time
-	attachFn func(p discovery.Process, owners []v1alpha1.Mitigation) (*attachment, error)
+	attachFn func(p discovery.Process, m v1alpha1.Mitigation) (*attachment, error)
 	readyFn  func(pid int) (bool, error)
 }
 
@@ -73,16 +73,22 @@ const (
 	// readyTimeout is how long such a process is waited for: a Go runtime
 	// starved of CPU took 6 s to get there.
 	readyTimeout = 60 * time.Second
-	// maxAttempts bounds the attaches tried for a process that failed for
-	// any other reason, one every retryInterval.
+	// maxAttempts bounds the attaches tried for a Mitigation that failed on a
+	// process for any other reason, one every retryInterval.
 	maxAttempts = 5
 )
 
-// waiting is a process whose Mitigations are not attached yet: its runtime
+// attachKey is one Mitigation on one process.
+type attachKey struct {
+	pid        int
+	mitigation string
+}
+
+// waiting is a Mitigation not attached to a process yet: the process's runtime
 // was not ready for the WASP handshake, or the attach failed.
 type waiting struct {
 	p        discovery.Process
-	owners   []v1alpha1.Mitigation
+	m        v1alpha1.Mitigation
 	sig      string
 	notReady bool      // waits for engine.WaspReady, else for retryInterval
 	since    time.Time // the first attempt
@@ -91,94 +97,116 @@ type waiting struct {
 }
 
 type attachment struct {
-	sig    string           // the Mitigations attached here, so a change re-attaches
-	loaded []*engine.Loaded // one per mode in use
-	stops  []func()         // stop the event readers, before Close
+	sig    string         // the Mitigation attached here, so a change re-attaches
+	loaded *engine.Loaded // nil when the rules were refused for this binary
+	stop   func()         // stops the event reader, before Close
 }
 
 func newEnforcer(lib *engine.Library, profiler *profile.Profiler, procRoot string, log *slog.Logger) *enforcer {
-	e := &enforcer{lib: lib, profiler: profiler, procRoot: procRoot, log: log, on: map[int]*attachment{},
-		wasp: wasp.NewSimpleProvider(procRoot), waiting: map[int]*waiting{},
+	e := &enforcer{lib: lib, profiler: profiler, procRoot: procRoot, log: log, on: map[attachKey]*attachment{},
+		wasp: wasp.NewSimpleProvider(procRoot), waiting: map[attachKey]*waiting{},
 		retryInterval: discovery.DefaultReconcileInterval, now: time.Now}
 	e.attachFn = e.attach
 	e.readyFn = func(pid int) (bool, error) { return engine.WaspReady(procRoot, pid) }
 	return e
 }
 
-// ensure attaches owners to p, or re-attaches if they changed; with no owners
-// it detaches.
+// ensure attaches each of owners to p, re-attaches those that changed, and
+// detaches every other Mitigation from it.
 func (e *enforcer) ensure(p discovery.Process, owners []v1alpha1.Mitigation) {
-	if len(owners) == 0 {
-		e.remove(p.PID)
-		return
+	for _, k := range e.keys(p.PID) {
+		if !slices.ContainsFunc(owners, func(m v1alpha1.Mitigation) bool { return m.Name == k.mitigation }) {
+			e.detach(k)
+		}
 	}
-	sig := signature(owners)
-	e.mu.Lock()
-	cur := e.on[p.PID]
-	e.mu.Unlock()
-	if cur != nil && cur.sig == sig {
-		return
+	for _, m := range owners {
+		k, sig := attachKey{p.PID, m.Name}, signature(m)
+		e.mu.Lock()
+		cur := e.on[k]
+		e.mu.Unlock()
+		if cur != nil && cur.sig == sig {
+			continue
+		}
+		if w := e.waiting[k]; w != nil && w.sig == sig {
+			continue // retry takes care of it
+		}
+		e.detach(k)
+		now := e.now()
+		e.try(&waiting{p: p, m: m, sig: sig, since: now}, now)
 	}
-	if w := e.waiting[p.PID]; w != nil && w.sig == sig {
-		return // retry takes care of it
-	}
-	e.remove(p.PID)
-	now := e.now()
-	e.try(&waiting{p: p, owners: owners, sig: sig, since: now}, now)
 }
 
-// try attaches w's Mitigations, and keeps w waiting when that is to be tried
+// keys are the Mitigations attached to pid or waiting to be.
+func (e *enforcer) keys(pid int) []attachKey {
+	var out []attachKey
+	e.mu.Lock()
+	for k := range e.on {
+		if k.pid == pid {
+			out = append(out, k)
+		}
+	}
+	e.mu.Unlock()
+	for k := range e.waiting {
+		if k.pid == pid {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// try attaches w's Mitigation, and keeps w waiting when that is to be tried
 // again: until its runtime is ready for the WASP handshake, or after a
 // failure, a bounded number of times. It logs a failure once, and giving up.
 func (e *enforcer) try(w *waiting, now time.Time) {
 	pid := w.p.PID
-	a, err := e.attachFn(w.p, w.owners)
+	k := attachKey{pid, w.m.Name}
+	a, err := e.attachFn(w.p, w.m)
 	if err == nil {
-		delete(e.waiting, pid)
+		delete(e.waiting, k)
 		a.sig = w.sig
 		e.mu.Lock()
-		e.on[pid] = a
+		e.on[k] = a
 		e.mu.Unlock()
 		return
 	}
 	switch {
 	case errors.Is(err, engine.ErrTargetNotReady):
 		if !w.notReady {
-			e.log.Info("waiting for the process to install its SIGUSR1 handler before the WASP handshake", "pid", pid, "exe", w.p.ExePath)
+			e.log.Info("waiting for the process to install its SIGUSR1 handler before the WASP handshake", "mitigation", w.m.Name, "pid", pid, "exe", w.p.ExePath)
 		}
 		w.notReady, w.due = true, now.Add(readyPoll)
-		e.waiting[pid] = w
+		e.waiting[k] = w
 		return
 	case e.gone(pid):
-		delete(e.waiting, pid) // its Gone event follows
+		delete(e.waiting, k) // its Gone event follows
 		return
 	}
 	w.notReady = false
 	w.attempts++
 	if w.attempts == 1 {
-		e.log.Error("cannot attach the mitigation", "pid", pid, "exe", w.p.ExePath, "error", err)
+		e.log.Error("cannot attach the mitigation", "mitigation", w.m.Name, "pid", pid, "exe", w.p.ExePath, "error", err)
 	} else {
-		e.log.Debug("cannot attach the mitigation, again", "pid", pid, "exe", w.p.ExePath, "attempt", w.attempts, "error", err)
+		e.log.Debug("cannot attach the mitigation, again", "mitigation", w.m.Name, "pid", pid, "exe", w.p.ExePath, "attempt", w.attempts, "error", err)
 	}
 	if w.attempts >= maxAttempts {
-		e.log.Error("gave up attaching the mitigation", "pid", pid, "exe", w.p.ExePath, "attempts", w.attempts, "error", err)
-		delete(e.waiting, pid)
+		e.log.Error("gave up attaching the mitigation", "mitigation", w.m.Name, "pid", pid, "exe", w.p.ExePath, "attempts", w.attempts, "error", err)
+		delete(e.waiting, k)
 		return
 	}
 	w.due = now.Add(e.retryInterval)
-	e.waiting[pid] = w
+	e.waiting[k] = w
 }
 
-// retry tries again every waiting process that is due at now.
+// retry tries again every waiting attach that is due at now.
 func (e *enforcer) retry(now time.Time) {
-	for pid, w := range e.waiting {
+	for k, w := range e.waiting {
 		if now.Before(w.due) {
 			continue
 		}
 		if w.notReady {
-			ready, err := e.readyFn(pid)
-			if err != nil && e.gone(pid) {
-				delete(e.waiting, pid)
+			ready, err := e.readyFn(k.pid)
+			if err != nil && e.gone(k.pid) {
+				delete(e.waiting, k)
 				continue
 			}
 			if err != nil {
@@ -188,9 +216,9 @@ func (e *enforcer) retry(now time.Time) {
 			}
 			if !ready {
 				if now.Sub(w.since) >= readyTimeout {
-					e.log.Error("gave up attaching the mitigation", "pid", pid, "exe", w.p.ExePath,
+					e.log.Error("gave up attaching the mitigation", "mitigation", w.m.Name, "pid", k.pid, "exe", w.p.ExePath,
 						"error", fmt.Sprintf("the process did not install a SIGUSR1 handler within %s, so the WASP handshake cannot run", readyTimeout))
-					delete(e.waiting, pid)
+					delete(e.waiting, k)
 					continue
 				}
 				w.due = now.Add(readyPoll)
@@ -218,10 +246,23 @@ func (e *enforcer) nextRetry() (time.Time, bool) {
 	return next, !next.IsZero()
 }
 
-func (e *enforcer) attach(p discovery.Process, owners []v1alpha1.Mitigation) (*attachment, error) {
+// attach loads m's programs and attaches them to p. When m's rules do not fit
+// p's binary it logs why and returns an attachment with nothing loaded: trying
+// again would not change that.
+func (e *enforcer) attach(p discovery.Process, m v1alpha1.Mitigation) (*attachment, error) {
 	target := fmt.Sprintf("%s/%d/exe", e.procRoot, p.PID)
 
-	facts, arch, err := e.facts(p, owners)
+	facts, arch, err := e.facts(p, m)
+	if err != nil {
+		return nil, err
+	}
+	em, err := compile(e.lib, &m, facts, arch, e.lacks)
+	if err != nil {
+		e.log.Error("refused: the rules do not compile against this binary", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "error", err)
+		return &attachment{}, nil
+	}
+	ems, mode := []*engine.Mitigation{em}, modeOf(m)
+	programs, err := e.lib.CompileAll(ems, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -230,59 +271,35 @@ func (e *enforcer) attach(p discovery.Process, owners []v1alpha1.Mitigation) (*a
 		return nil, err
 	}
 	defer exe.Close()
-	byMode := map[engine.Mode][]*engine.Mitigation{}
-	for _, m := range owners {
-		em, err := compile(e.lib, &m, facts, arch, e.lacks)
-		if err != nil {
-			e.log.Error("refused: the rules do not compile against this binary", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "error", err)
-			continue
-		}
-		if err := checkWaspEntries(e.lib, exe, em, modeOf(m)); err != nil {
-			e.log.Error("refused: the rules cannot be applied to this binary", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "error", err)
-			continue
-		}
-		byMode[modeOf(m)] = append(byMode[modeOf(m)], em)
+	if err := checkWaspEntries(exe, programs); err != nil {
+		e.log.Error("refused: the rules cannot be applied to this binary", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "error", err)
+		return &attachment{}, nil
 	}
 
-	a := &attachment{}
-	ok := false
-	defer func() {
-		if !ok {
-			a.close(e)
-		}
-	}()
-	for md, ems := range byMode {
-		programs, err := e.lib.CompileAll(ems, md)
-		if err != nil {
-			return nil, err
-		}
-		// p.PID is the PID in procRoot's namespace: the host's, for an agent
-		// with hostPID, which is where WASP's handshake must reach it.
-		l, err := engine.Load(e.lib, ems, programs, engine.LoadOptions{
-			Target:    target,
-			TargetPID: p.PID,
-			Wasp:      e.wasp,
-			ProcRoot:  e.procRoot,
-			OnLoaded: func(m *engine.Mitigation, pr *engine.Program, at []uint64) {
-				e.log.Info("attached", "mitigation", m.Name, "rule", pr.Rule.Name, "pid", p.PID,
-					"symbol", pr.Rule.Attach.Symbol, "mode", pr.Mode)
-			},
-		})
-		if err != nil {
-			return nil, err
-		}
-		if engine.UsesWasp(programs) {
-			e.log.Info("WASP ready: rules write this process's registers and memory through WASP", "pid", p.PID, "mode", md)
-		}
-		a.loaded = append(a.loaded, l)
-		stop, err := l.ReadEvents(func(ev engine.Event) { e.report(l, ev) })
-		if err != nil {
-			return nil, err
-		}
-		a.stops = append(a.stops, stop)
+	// p.PID is the PID in procRoot's namespace: the host's, for an agent
+	// with hostPID, which is where WASP's handshake must reach it.
+	l, err := engine.Load(e.lib, ems, programs, engine.LoadOptions{
+		Target:    target,
+		TargetPID: p.PID,
+		Wasp:      e.wasp,
+		ProcRoot:  e.procRoot,
+		OnLoaded: func(m *engine.Mitigation, pr *engine.Program, _ []uint64) {
+			e.log.Info("attached", "mitigation", m.Name, "rule", pr.Rule.Name, "pid", p.PID,
+				"symbol", pr.Rule.Attach.Symbol, "mode", pr.Mode)
+		},
+	})
+	if err != nil {
+		return nil, err
 	}
-	ok = true
-	return a, nil
+	if engine.UsesWasp(programs) {
+		e.log.Info("WASP ready: rules write this process's registers and memory through WASP", "mitigation", m.Name, "pid", p.PID, "mode", mode)
+	}
+	stop, err := l.ReadEvents(func(ev engine.Event) { e.report(l, ev) })
+	if err != nil {
+		l.Close()
+		return nil, err
+	}
+	return &attachment{loaded: l, stop: stop}, nil
 }
 
 // report logs one mitigation event, so it shows up in the agent's logs.
@@ -300,28 +317,26 @@ func (e *enforcer) report(l *engine.Loaded, ev engine.Event) {
 
 // remove detaches everything attached to pid, and stops waiting for it.
 func (e *enforcer) remove(pid int) {
-	delete(e.waiting, pid)
-	e.mu.Lock()
-	a := e.on[pid]
-	delete(e.on, pid)
-	e.mu.Unlock()
-	if a == nil {
-		return
+	for _, k := range e.keys(pid) {
+		e.detach(k)
 	}
-	for _, l := range a.loaded {
-		l.ForgetProcess(uint32(pid))
-	}
-	a.close(e)
-	e.log.Info("detached", "pid", pid)
 }
 
-func (a *attachment) close(e *enforcer) {
-	for _, stop := range a.stops {
-		stop()
+// detach detaches one Mitigation from one process, or stops waiting to attach
+// it.
+func (e *enforcer) detach(k attachKey) {
+	delete(e.waiting, k)
+	e.mu.Lock()
+	a := e.on[k]
+	delete(e.on, k)
+	e.mu.Unlock()
+	if a == nil || a.loaded == nil {
+		return
 	}
-	for _, l := range a.loaded {
-		l.Close()
-	}
+	a.loaded.ForgetProcess(uint32(k.pid))
+	a.stop()
+	a.loaded.Close()
+	e.log.Info("detached", "mitigation", k.mitigation, "pid", k.pid)
 }
 
 // reconcile attaches to every matching process and detaches any process that
@@ -335,34 +350,31 @@ func (e *enforcer) reconcile(procs []discovery.Process, ownersOf func([]string) 
 			e.ensure(p, owners)
 		}
 	}
-	e.mu.Lock()
-	var stale []int
-	for pid := range e.on {
+	for _, pid := range e.pids() {
 		if !want[pid] {
-			stale = append(stale, pid)
+			e.remove(pid)
 		}
+	}
+}
+
+// pids are the processes with a Mitigation attached or waiting to be.
+func (e *enforcer) pids() []int {
+	var out []int
+	e.mu.Lock()
+	for k := range e.on {
+		out = append(out, k.pid)
 	}
 	e.mu.Unlock()
-	for pid := range e.waiting {
-		if !want[pid] {
-			stale = append(stale, pid)
-		}
+	for k := range e.waiting {
+		out = append(out, k.pid)
 	}
-	for _, pid := range stale {
-		e.remove(pid)
-	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // closeAll detaches everything and stops waiting, for shutdown.
 func (e *enforcer) closeAll() {
-	clear(e.waiting)
-	e.mu.Lock()
-	pids := make([]int, 0, len(e.on))
-	for pid := range e.on {
-		pids = append(pids, pid)
-	}
-	e.mu.Unlock()
-	for _, pid := range pids {
+	for _, pid := range e.pids() {
 		e.remove(pid)
 	}
 }
@@ -375,22 +387,18 @@ func modeOf(m v1alpha1.Mitigation) engine.Mode {
 	return engine.ModeAudit
 }
 
-// signature identifies the set of Mitigations attached to a process, so a
-// changed Mitigation (new rules, a flipped mode) re-attaches.
-func signature(owners []v1alpha1.Mitigation) string {
-	parts := make([]string, len(owners))
-	for i, m := range owners {
-		parts[i] = fmt.Sprintf("%s@%s/%s", m.Name, m.ResourceVersion, m.Spec.Mode)
-	}
-	sort.Strings(parts)
-	return strings.Join(parts, ",")
+// signature identifies a Mitigation as attached, so a changed one (new rules,
+// a flipped mode) re-attaches.
+func signature(m v1alpha1.Mitigation) string {
+	return fmt.Sprintf("%s@%s/%s", m.Name, m.ResourceVersion, m.Spec.Mode)
 }
 
-// facts are what the rules of owners compile against: the facts of p's
-// binary build about what the rules name (Request), read once per build and
-// request (the profile the agent publishes holds the same).
-func (e *enforcer) facts(p discovery.Process, owners []v1alpha1.Mitigation) (*gofacts.Facts, goabi.Arch, error) {
-	spec, _, err := e.profiler.Describe(p.Image, Request(owners))
+// facts are what m's rules compile against: the facts of p's binary build
+// about what they name (Request), read once per build and Mitigation. They are
+// read for m alone: a profile holds a bounded number of types and constants, so
+// in one shared by every Mitigation of p, some could crowd out what m needs.
+func (e *enforcer) facts(p discovery.Process, m v1alpha1.Mitigation) (*gofacts.Facts, goabi.Arch, error) {
+	spec, _, err := e.profiler.Describe(p.Image, Request([]v1alpha1.Mitigation{m}))
 	if err != nil {
 		return nil, goabi.Arch{}, fmt.Errorf("profile the binary: %w", err)
 	}
@@ -402,16 +410,14 @@ func (e *enforcer) facts(p discovery.Process, owners []v1alpha1.Mitigation) (*go
 }
 
 // checkWaspEntries refuses a Mitigation with a rule WASP would lose
-// (engine.CheckWaspEntry). engine.Load refuses it too, but with it every other
-// Mitigation loaded into the process.
-func checkWaspEntries(lib *engine.Library, exe *elf.File, m *engine.Mitigation, mode engine.Mode) error {
-	for i := range m.Rules {
-		p, err := lib.Compile(m, &m.Rules[i], mode)
-		if err != nil {
-			return err
-		}
-		if err := engine.CheckWaspEntry(exe, p); err != nil {
-			return fmt.Errorf("%s: %w", m.Rules[i].Name, err)
+// (engine.CheckWaspEntry). engine.Load refuses it too, but only after the WASP
+// handshake with the process.
+func checkWaspEntries(exe *elf.File, programs [][]*engine.Program) error {
+	for _, progs := range programs {
+		for _, p := range progs {
+			if err := engine.CheckWaspEntry(exe, p); err != nil {
+				return fmt.Errorf("%s: %w", p.Rule.Name, err)
+			}
 		}
 	}
 	return nil

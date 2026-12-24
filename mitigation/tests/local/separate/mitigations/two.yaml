@@ -1,0 +1,53 @@
+# The other of two Mitigations with the same rule ids (make separate).
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: two
+spec:
+  description: Meet every rule of one.yaml but the first on the same call.
+  mode: enforce
+  match:
+    - binaryPath: /tmp/separate/target
+  rules:
+    - id: 1
+      name: second
+      function: main.Second
+      when: n == 666
+      then:
+        set: { n: 2 }
+    - id: 2
+      name: both
+      function: main.Both
+      when: b == 666
+      then:
+        set: { b: 6 }
+    - id: 3
+      name: same
+      function: main.Same
+      when: a == 666
+      then:
+        set: { a: 7 }
+    - id: 4
+      name: meet
+      function: main.Meet
+      when: a == 666
+      then:
+        set: { a: 8, b: 9 }
+    - id: 5
+      name: twice
+      function: main.Twice
+      when: a == 666
+      then:
+        skip: { return: nil }
+    - id: 6
+      name: fields
+      function: main.Fields
+      when: h.b == 666
+      then:
+        set: { h.b: 6 }
+    - id: 7
+      name: const
+      function: main.Const
+      when: a == 666
+      then:
+        skip: { return: 2 }

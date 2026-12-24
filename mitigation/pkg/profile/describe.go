@@ -16,9 +16,10 @@ import (
 	"github.com/odigos-io/odigos/mitigation/pkg/discovery"
 )
 
-// maxDescribed bounds how many requests a binary keeps described. The
-// request changes only when Mitigations change.
-const maxDescribed = 8
+// maxDescribed bounds how many requests a binary keeps described: one per
+// Mitigation that matches it, and the one for its published profile. They
+// change only when Mitigations change.
+const maxDescribed = 64
 
 // Request is what rules need a profile to say about a binary.
 type Request struct {

@@ -1,0 +1,17 @@
+# In audit mode, on a call the enforcing ones change (make separate).
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: watch
+spec:
+  description: Report what it would change in Same.
+  mode: audit
+  match:
+    - binaryPath: /tmp/separate/target
+  rules:
+    - id: 1
+      name: same
+      function: main.Same
+      when: a == 666
+      then:
+        set: { a: 0 }
