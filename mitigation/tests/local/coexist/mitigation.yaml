@@ -1,0 +1,58 @@
+# The rules of the coexist test (tests/local/coexist.sh). BINARY is replaced
+# with the server's path. The tracer hooks main.lookup and
+# net/http.Header.writeSubset too, and writes the traceparent header into the
+# process at the second.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: coexist
+spec:
+  mode: enforce
+  match:
+    - binaryPath: BINARY
+  rules:
+    - id: 1
+      name: set-arg
+      function: main.limit
+      when: n > 100
+      then:
+        set: { n: 100 }
+    - id: 2
+      name: skip
+      function: main.authorize
+      when: user == "mallory"
+      then:
+        skip: { return: false }
+    - id: 3
+      name: set-field
+      function: main.apply
+      when: s.Max > 100
+      then:
+        set: { s.Max: 100 }
+    - id: 4
+      name: same-set
+      function: main.lookup
+      when: key.contains("..")
+      then:
+        set: { key: "" }
+    - id: 5
+      name: same-skip
+      function: main.lookup
+      when: key == "skip"
+      then:
+        skip: { return: "" }
+    # Request.write passes the headers it wrote itself as exclude. Without it
+    # User-Agent goes out twice.
+    - id: 6
+      name: write-set
+      function: net/http.Header.writeSubset
+      when: h["X-Mode"][0] == "set"
+      then:
+        set: { exclude: "nil" }
+    # The request goes out without its other headers, such as X-Mode.
+    - id: 7
+      name: write-skip
+      function: net/http.Header.writeSubset
+      when: h["X-Mode"][0] == "skip"
+      then:
+        skip: { return: nil }

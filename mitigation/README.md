@@ -227,6 +227,64 @@ AGENT_VERSION=vX.Y.Z`. To work on both repositories at once, add a local
 `replace github.com/odigos-io/lego-ebpf => ../../lego-ebpf` and do not commit
 it: it points outside the `Dockerfile`'s build context.
 
+## With odiglet on the same process
+
+`make coexist` runs one Go HTTP service that odiglet's Go instrumentation
+traces and the agent enforces on. The tracer is the library odiglet uses, at
+the versions odiglet's `go.mod` pins, in a program of its own
+(`tests/local/coexist`, a separate module, so each side keeps its own
+ebpf-core version as on a node). It starts the tracer first, the agent first,
+both at once, and the agent again after the tracer; then it stops one of the
+two, all while the service gets requests. After each step it checks the
+service's answers, the spans and the agent's events, also for rules on a
+function the tracer hooks too. All of it runs twice: with
+`bpf_probe_write_user`, and with `ODIGOS_FORCE_WASP=true` and the agent's
+`-lacks bpf_probe_write_user`, which stand for a kernel that refuses that
+helper.
+
+It exits non-zero: 4 of 24 runs pass (arm64, Linux 7.0; tracer on ebpf-core
+v0.43.0, agent on v0.44.0). Attaching or stopping one side under load never
+crashed the service, and the other side went on working as before. With
+`bpf_probe_write_user` both sides work in every order; of the points below,
+only the skipped function and the refused writes showed up. What fails:
+
+- **A skipped function leaves its span open.** The tracer ends a span at the
+  function's return instructions, which a skip never reaches. The rest of the
+  request gets that span as its parent, and the next call on the goroutine
+  gets no span of its own: its return ends the old one, in the old trace.
+- **Forced WASP, tracer first: register writes are lost.** `set` on an
+  argument and `skip` do nothing, while the agent logs `acted`. The first side
+  to attach installs WASP's signal handler, and v0.43.0's does not know
+  register writes. Writes to memory work. The handler stays for the life of
+  the process, so stopping or upgrading the tracer does not help.
+- **Forced WASP, agent attached last, same function: a register write of 0 is
+  lost.** The kernel runs the agent's probe first, and v0.43.0's eBPF code
+  takes a queued write whose value is 0 for a free entry and overwrites it. A
+  skip then returns with garbage in its result registers, which made requests
+  fail with a nil dereference.
+- **Forced WASP: one side overwrites the other's bytes, and the service can
+  crash.** Both put the bytes they write in WASP's direct-write area, each
+  with its own offset into it. The tracer leaves Kafka headers there for the
+  service to read later: the service died with SIGSEGV at address 100, the
+  value a rule had set. Under load, one or two in 100,000 of its HTTP calls
+  got a 400, as the `traceparent` header went out broken.
+- **Under load a write can be refused**, in either mode and also with the
+  agent alone. WASP has room for the writes of two threads per CPU; when both
+  are taken the agent logs `action failed` with status -2 or -28 and the call
+  goes through unchanged.
+- **Forced WASP, long load: the service died, rarely**, also with the agent
+  alone (1 of 24 services in 45 s at full CPU; not part of `make coexist`).
+  ebpf-core fixed a crash that fits after v0.44.0 (e2342bd); with that
+  handler none of 24 died.
+- **Both started at the same moment, one may not attach** (seen once): each
+  briefly traces the process with ptrace, which allows one tracer at a time.
+  The tracer failed with `failed to seize thread: operation not permitted`.
+
+`EBPF_CORE=v0.44.0 make coexist` builds the tracer, its eBPF programs
+included, on that ebpf-core. That fixes the second and the third point.
+Raising ebpf-core in odiglet's `go.mod` alone fixes only the second: the
+library compiles its eBPF programs with the version in its own `go.mod`.
+
 ## CRDs
 
 `config/crd` holds the CRDs of the four `mitigation.odigos.io/v1alpha1`
