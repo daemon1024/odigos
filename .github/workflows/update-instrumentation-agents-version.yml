@@ -57,7 +57,7 @@ jobs:
         with:
           token: ${{ steps.sts.outputs.GH_TOKEN }}
 
-      # upgrade-agent runs `go get` / `go mod tidy` in odiglet, which resolves the private
+      # upgrade-agent runs `go get` / `go mod tidy` in odiglet or mitigation, which resolves the private
       # instrumentation modules, so git needs a read token for each of them.
       - name: Get ro tokens for private module dependencies
         uses: odigos-io/ci-core/sts@main
@@ -106,4 +106,6 @@ jobs:
           instrumentation_agent: ${{ steps.in.outputs.instrumentation_agent }}
           version: ${{ steps.in.outputs.version }}
           make_dir: odiglet
+          # No CI here tests the mitigation agent yet, so a person merges its engine's bumps.
+          automerge: ${{ steps.in.outputs.instrumentation_agent != 'lego-ebpf' }}
           webhook-url: ${{ secrets.ODIGOS_RELEASE_STATUS_WEBHOOK_URL }}

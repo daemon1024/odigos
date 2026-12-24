@@ -219,8 +219,11 @@ docker run --rm --privileged --pid=host -e GITHUB_TOKEN -e GOWORK=off \
 | `make separate` | two Mitigations with the same rule ids on one process, meeting on the same calls |
 
 `go.mod` requires a released lego-ebpf version. Never pin a commit of a branch:
-once the branch is squash-merged and deleted, Go can no longer fetch it. After a
-bump, run `make manifests`. To work on both repositories at once, add a local
+once the branch is squash-merged and deleted, Go can no longer fetch it. A
+lego-ebpf release opens the pull request here that bumps it and regenerates the
+CRDs (`.github/workflows/update-instrumentation-agents-version.yml`); by hand,
+in `odiglet/`: `make -f agent-deps.mk upgrade-agent INSTRUMENTATION_AGENT=lego-ebpf
+AGENT_VERSION=vX.Y.Z`. To work on both repositories at once, add a local
 `replace github.com/odigos-io/lego-ebpf => ../../lego-ebpf` and do not commit
 it: it points outside the `Dockerfile`'s build context.
 

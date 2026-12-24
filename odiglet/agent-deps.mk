@@ -37,6 +37,8 @@ upgrade-agent:
 			$(MAKE) -f $(MK) upgrade-golang-version AGENT_VERSION=$(AGENT_VERSION) ;; \
 		cpp) \
 			$(MAKE) -f $(MK) upgrade-cpp-version AGENT_VERSION=$(AGENT_VERSION) ;; \
+		lego-ebpf) \
+			$(MAKE) -f $(MK) upgrade-lego-ebpf-version AGENT_VERSION=$(AGENT_VERSION) ;; \
 		*) \
 			echo "Instrumentation agent '$(INSTRUMENTATION_AGENT)' is not consumed by odiglet; nothing to do." ;; \
 	esac
@@ -188,3 +190,16 @@ upgrade-cpp-version:
 	@go get github.com/odigos-io/ebpf-core@$(AGENT_VERSION)
 	@go mod tidy
 	@echo "Successfully updated cpp (ebpf-core) version to $(AGENT_VERSION) in odiglet/go.mod"
+
+# lego-ebpf is the mitigation agent's engine, not odiglet's. The mitigation CRDs are generated from its Go
+# types, so they are regenerated with every bump.
+.PHONY: upgrade-lego-ebpf-version
+upgrade-lego-ebpf-version:
+	@if [ -z "$(AGENT_VERSION)" ]; then \
+		echo "ERROR: AGENT_VERSION is required. Usage: make -f agent-deps.mk upgrade-lego-ebpf-version AGENT_VERSION=v0.6.0"; \
+		exit 1; \
+	fi
+	@echo "Updating lego-ebpf go module version to $(AGENT_VERSION) in mitigation/go.mod"
+	@cd ../mitigation && go get github.com/odigos-io/lego-ebpf@$(AGENT_VERSION) && go mod tidy -compat=1.21
+	@$(MAKE) -C ../mitigation manifests
+	@echo "Successfully updated lego-ebpf version to $(AGENT_VERSION) in mitigation/go.mod and the mitigation CRDs"
