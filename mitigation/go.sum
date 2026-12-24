@@ -74,8 +74,8 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/odigos-io/ebpf-core v0.44.0 h1:uMUbMmwJR0gollDYGF/1U8Jy9lWkZvC6QtolcRSOBAU=
 github.com/odigos-io/ebpf-core v0.44.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
-github.com/odigos-io/lego-ebpf v0.6.0 h1:ZcL83w1A6/viGz6K7F2gFVR0Gru/nkxMKIZwRbb4KJY=
-github.com/odigos-io/lego-ebpf v0.6.0/go.mod h1:ylFBLgxIkRJQ9fXVjfvpwFJpEiNq9NSqJAmJs5kY2GU=
+github.com/odigos-io/lego-ebpf v0.7.0 h1:KU/yyVB4xRx+P1zt+m+Ze6TeDl/wc9MR8lgutSMjRl8=
+github.com/odigos-io/lego-ebpf v0.7.0/go.mod h1:ylFBLgxIkRJQ9fXVjfvpwFJpEiNq9NSqJAmJs5kY2GU=
 github.com/odigos-io/runtime-detector v0.0.27 h1:Zf/iDpK42XKzPQoKkJB/G5oeza24ZngOPLSlMlOAb+M=
 github.com/odigos-io/runtime-detector v0.0.27/go.mod h1:Iww/+1F0b1mk8/BDsV9kmAOPVotiqgGhDr2vBP6wwgU=
 github.com/onsi/ginkgo/v2 v2.27.2 h1:LzwLj0b89qtIy6SSASkzlNvX6WktqurSHwkk2ipF/Ns=

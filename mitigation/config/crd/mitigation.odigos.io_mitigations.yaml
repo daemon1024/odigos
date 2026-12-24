@@ -98,8 +98,8 @@ spec:
                 items:
                   description: |-
                     Classifier matches processes by one property. Exactly one field is set.
-                    v1alpha1 has binaryPath only; binary hash, regex, Odigos definitions and
-                    PID lists come later as further fields.
+                    v1alpha1 has binaryPath and workload; binary hash, regex, Odigos definitions
+                    and PID lists come later as further fields.
                   properties:
                     binaryPath:
                       description: |-
@@ -113,10 +113,52 @@ spec:
                       x-kubernetes-validations:
                       - message: binaryPath must not contain . or .. segments
                         rule: '!self.matches(''/[.][.]?(/|$)'')'
+                    workload:
+                      description: |-
+                        Workload matches the processes of one Kubernetes workload, so that two
+                        workloads whose executables share a path can be told apart. Any binary
+                        in it that has a rule's function gets the rule.
+                      properties:
+                        container:
+                          description: |-
+                            Container is the name of the container the process runs in. Left out,
+                            every container of the workload matches.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                        kind:
+                          description: Kind of the workload. A Job that a CronJob
+                            created belongs to the CronJob.
+                          enum:
+                          - Deployment
+                          - DaemonSet
+                          - StatefulSet
+                          - CronJob
+                          - StaticPod
+                          - DeploymentConfig
+                          - Rollout
+                          type: string
+                        name:
+                          description: 'Name of the workload: the Deployment''s, not
+                            its pods''.'
+                          maxLength: 253
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                          type: string
+                        namespace:
+                          description: Namespace the workload is in.
+                          maxLength: 63
+                          pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                          type: string
+                      required:
+                      - kind
+                      - name
+                      - namespace
+                      type: object
                   type: object
                   x-kubernetes-validations:
                   - message: set exactly one classifier type
-                    rule: '[has(self.binaryPath)].filter(x, x).size() == 1'
+                    rule: '[has(self.binaryPath), has(self.workload)].filter(x, x).size()
+                      == 1'
                 maxItems: 16
                 minItems: 1
                 type: array
