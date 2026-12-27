@@ -201,7 +201,7 @@ func TestInEffectPerKind(t *testing.T) {
 		CodeAttributes:    &instrumentationrules.CodeAttributes{Function: &on},
 		TraceVerbosity: &instrumentationrules.TraceVerbosity{EnabledLibraries: []instrumentationrules.InstrumentationLibrary{
 			{Language: "javascript", LibraryName: "fs"},
-		}},
+		}, Dns: &instrumentationrules.DnsTraceVerbosity{Enabled: &on}},
 	}
 	ic := config(traces)
 
@@ -215,6 +215,7 @@ func TestInEffectPerKind(t *testing.T) {
 		{"another round of the run", New("p", javaChange(2, "com.acme.Billing", "charge")), false},
 		{"kernel cpu delay", rule(1, KindKernelSpans, odigosv1.InstrumentationRuleSpec{KernelTraces: &instrumentationrules.KernelTraces{CPUDelay: &instrumentationrules.KernelCPUDelayTraces{}}}), true},
 		{"kernel filesystem missing", rule(1, KindKernelSpans, odigosv1.InstrumentationRuleSpec{KernelTraces: &instrumentationrules.KernelTraces{Filesystem: &instrumentationrules.KernelFilesystemTraces{}}}), false},
+		{"kernel network missing", rule(1, KindKernelSpans, odigosv1.InstrumentationRuleSpec{KernelTraces: &instrumentationrules.KernelTraces{Network: &instrumentationrules.KernelNetworkTraces{}}}), false},
 		{"payload", rule(1, KindPayloadCollection, odigosv1.InstrumentationRuleSpec{PayloadCollection: &instrumentationrules.PayloadCollection{HttpRequest: &instrumentationrules.HttpPayloadCollection{}}}), true},
 		{"payload db missing", rule(1, KindPayloadCollection, odigosv1.InstrumentationRuleSpec{PayloadCollection: &instrumentationrules.PayloadCollection{DbQuery: &instrumentationrules.DbQueryPayloadCollection{}}}), false},
 		{"headers subset", rule(1, KindHeadersCollection, odigosv1.InstrumentationRuleSpec{HeadersCollection: &instrumentationrules.HttpHeadersCollection{HeaderKeys: []string{"X-Tenant"}}}), true},
@@ -223,6 +224,8 @@ func TestInEffectPerKind(t *testing.T) {
 		{"code lineno off", rule(1, KindCodeAttributes, odigosv1.InstrumentationRuleSpec{CodeAttributes: &instrumentationrules.CodeAttributes{LineNumber: &on}}), false},
 		{"library enabled", rule(1, KindTraceVerbosity, odigosv1.InstrumentationRuleSpec{TraceVerbosity: &instrumentationrules.TraceVerbosity{EnabledLibraries: []instrumentationrules.InstrumentationLibrary{{Language: "javascript", LibraryName: "fs"}}}}), true},
 		{"library not enabled", rule(1, KindTraceVerbosity, odigosv1.InstrumentationRuleSpec{TraceVerbosity: &instrumentationrules.TraceVerbosity{EnabledLibraries: []instrumentationrules.InstrumentationLibrary{{Language: "javascript", LibraryName: "dns"}}}}), false},
+		{"dns on", rule(1, KindTraceVerbosity, odigosv1.InstrumentationRuleSpec{TraceVerbosity: &instrumentationrules.TraceVerbosity{Dns: &instrumentationrules.DnsTraceVerbosity{Enabled: &on}}}), true},
+		{"tls not on", rule(1, KindTraceVerbosity, odigosv1.InstrumentationRuleSpec{TraceVerbosity: &instrumentationrules.TraceVerbosity{Tls: &instrumentationrules.TlsTraceVerbosity{Enabled: &on}}}), false},
 	}
 	for _, tc := range cases {
 		if got := InEffect(ic, tc.rule); got != tc.want {

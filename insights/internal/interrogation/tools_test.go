@@ -11,6 +11,10 @@ import (
 	"testing"
 	"time"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	k8sschema "k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/validation/field"
+
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
 
@@ -107,6 +111,20 @@ func TestChanger_Refusals(t *testing.T) {
 		{name: "trace verbosity enabling nothing", kind: rules.KindTraceVerbosity, args: map[string]any{
 			"rule_type": "trace_verbosity", "trace_verbosity_enabled_libraries": []any{},
 		}, reason: RefusedInvalidArguments},
+		{name: "trace verbosity dns off", kind: rules.KindTraceVerbosity, args: map[string]any{
+			"rule_type": "trace_verbosity", "trace_verbosity_dns": false,
+		}, reason: RefusedInvalidArguments},
+		{name: "trace verbosity tls off beside a library", kind: rules.KindTraceVerbosity, args: map[string]any{
+			"rule_type": "trace_verbosity", "trace_verbosity_tls": false,
+			"trace_verbosity_enabled_libraries": []any{map[string]any{"Language": "javascript", "libraryName": "fs"}},
+		}, reason: RefusedInvalidArguments},
+		{name: "trace verbosity language not lowercase", kind: rules.KindTraceVerbosity, args: map[string]any{
+			"rule_type": "trace_verbosity", "trace_verbosity_enabled_libraries": []any{map[string]any{"Language": "Java", "libraryName": "github.com/odigos-io/ebpf-java-instrumentation/java/net/dns"}},
+		}, reason: RefusedInvalidArguments},
+		{name: "trace verbosity java short name", kind: rules.KindTraceVerbosity, args: map[string]any{
+			"rule_type": "trace_verbosity", "trace_verbosity_dns": true,
+			"trace_verbosity_enabled_libraries": []any{map[string]any{"Language": "java", "libraryName": "net"}},
+		}, reason: RefusedInvalidArguments},
 		{name: "trace verbosity library without a name", kind: rules.KindTraceVerbosity, args: map[string]any{
 			"rule_type": "trace_verbosity", "trace_verbosity_enabled_libraries": []any{map[string]any{"Language": "javascript", "library_name": "fs"}},
 		}, reason: RefusedInvalidArguments},
@@ -157,6 +175,46 @@ func headerKeys(n int) []any {
 		out[i] = fmt.Sprintf("X-Key-%d", i)
 	}
 	return out
+}
+
+// An argument of another kind is refused with how to ask for it: one call
+// makes one rule of one kind.
+func TestChanger_ArgumentOfAnotherKind(t *testing.T) {
+	args := func() map[string]any {
+		return map[string]any{"rule_type": "kernel_traces", "kernel_network": true, "trace_verbosity_tls": true,
+			"reason": "it shows where the time goes", "workload_name": "billing"}
+	}
+	ct := newChangerTest(t)
+	c, err := ct.c.make(context.Background(), ct.st, rules.KindKernelSpans, args(), "rule", "refused-rule", testStart)
+	if err != nil || c.Refused != RefusedArgumentNotAllowed || !strings.Contains(c.Detail, "rule_type 'trace_verbosity'") {
+		t.Fatalf("change %+v, err %v; want refused, naming trace_verbosity", c, err)
+	}
+
+	ct = newChangerTest(t)
+	ct.st.Request.Changes.TraceVerbosity = nil
+	c, err = ct.c.make(context.Background(), ct.st, rules.KindKernelSpans, args(), "rule", "refused-rule", testStart)
+	if err != nil || c.Refused != RefusedArgumentNotAllowed || !strings.Contains(c.Detail, "may not make") {
+		t.Fatalf("change %+v, err %v; want refused as a kind the run may not make", c, err)
+	}
+}
+
+// A rule the API server finds invalid is a refusal the model is told about,
+// not an error the run retries with the same call.
+func TestChanger_InvalidRuleIsRefused(t *testing.T) {
+	ct := newChangerTest(t)
+	ct.loop.onCreate = func(context.Context, *odigosv1.InstrumentationRule) error {
+		return fmt.Errorf("create instrumentation rule rule: %w", apierrors.NewInvalid(
+			k8sschema.GroupKind{Group: "odigos.io", Kind: "InstrumentationRule"}, "rule",
+			field.ErrorList{field.NotSupported(field.NewPath("spec", "traceVerbosity", "enabledLibraries").Index(0).Child("Language"), "Kotlin", []string{"java"})}))
+	}
+	args := map[string]any{"rule_type": "kernel_traces", "kernel_cpu_delay": true, "reason": "it shows where the time goes", "workload_name": "billing"}
+	c, err := ct.c.make(context.Background(), ct.st, rules.KindKernelSpans, args, "rule", "refused-rule", testStart)
+	if err != nil {
+		t.Fatalf("err %v, want a refusal", err)
+	}
+	if c.Refused != RefusedInvalidArguments || c.Name != "refused-rule" || !strings.Contains(c.Detail, "Language") {
+		t.Fatalf("change %+v, want refused with the API server's reason", c)
+	}
 }
 
 // A read that fails is an error the call returns, not a refusal: the run
@@ -217,6 +275,10 @@ func TestChanger_CreatesPerKind(t *testing.T) {
 		{rules.KindKernelSpans, map[string]any{"rule_type": "kernel_traces", "kernel_filesystem": true}, func(s odigosv1.InstrumentationRuleSpec) bool {
 			return s.KernelTraces != nil && s.KernelTraces.Filesystem != nil
 		}},
+		{rules.KindKernelSpans, map[string]any{"rule_type": "kernel_traces", "kernel_network": true}, func(s odigosv1.InstrumentationRuleSpec) bool {
+			kt := s.KernelTraces
+			return kt != nil && kt.Network != nil && kt.CPUDelay == nil && kt.Filesystem == nil && kt.Subprocesses == nil
+		}},
 		{rules.KindPayloadCollection, map[string]any{"rule_type": "payload", "http_request": true, "max_payload_length": float64(512)}, func(s odigosv1.InstrumentationRuleSpec) bool {
 			return s.PayloadCollection != nil && s.PayloadCollection.HttpRequest != nil
 		}},
@@ -230,6 +292,18 @@ func TestChanger_CreatesPerKind(t *testing.T) {
 			map[string]any{"Language": "javascript", "libraryName": "fs"},
 		}}, func(s odigosv1.InstrumentationRuleSpec) bool {
 			return s.TraceVerbosity != nil && len(s.TraceVerbosity.EnabledLibraries) == 1 && s.TraceVerbosity.EnabledLibraries[0].LibraryName == "fs"
+		}},
+		{rules.KindTraceVerbosity, map[string]any{"rule_type": "trace_verbosity", "trace_verbosity_enabled_libraries": []any{
+			map[string]any{"Language": "java", "libraryName": "github.com/odigos-io/ebpf-java-instrumentation/java/net/dns"},
+		}}, func(s odigosv1.InstrumentationRuleSpec) bool {
+			return s.TraceVerbosity != nil && len(s.TraceVerbosity.EnabledLibraries) == 1 &&
+				s.TraceVerbosity.EnabledLibraries[0].LibraryName == "github.com/odigos-io/ebpf-java-instrumentation/java/net/dns"
+		}},
+		{rules.KindTraceVerbosity, map[string]any{"rule_type": "trace_verbosity", "trace_verbosity_dns": true, "trace_verbosity_tls": true}, func(s odigosv1.InstrumentationRuleSpec) bool {
+			tv := s.TraceVerbosity
+			return tv != nil && len(tv.EnabledLibraries) == 0 &&
+				tv.Dns != nil && tv.Dns.Enabled != nil && *tv.Dns.Enabled &&
+				tv.Tls != nil && tv.Tls.Enabled != nil && *tv.Tls.Enabled
 		}},
 	}
 	for _, tt := range tests {

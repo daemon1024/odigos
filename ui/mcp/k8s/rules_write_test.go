@@ -142,6 +142,30 @@ func TestApplyRuleAdvancedFieldsTracksMutation(t *testing.T) {
 	}
 }
 
+func TestApplyRuleAdvancedFieldsDnsTls(t *testing.T) {
+	var spec odigosv1.InstrumentationRuleSpec
+	changed := map[string]any{}
+	if err := applyRuleAdvancedFields(mcpArgs(map[string]any{
+		"trace_verbosity_dns": true,
+		"trace_verbosity_tls": false,
+	}), &spec, changed); err != nil {
+		t.Fatalf("dns/tls: %v", err)
+	}
+	tv := spec.TraceVerbosity
+	if tv == nil || tv.Dns == nil || tv.Dns.Enabled == nil || !*tv.Dns.Enabled {
+		t.Fatalf("dns = %#v", tv)
+	}
+	if tv.Tls == nil || tv.Tls.Enabled == nil || *tv.Tls.Enabled {
+		t.Fatalf("tls = %#v", tv.Tls)
+	}
+	if len(tv.EnabledLibraries) != 0 || len(tv.DisabledLibraries) != 0 {
+		t.Fatalf("dns/tls alone must not invent libraries: %#v", tv)
+	}
+	if _, ok := changed["traceVerbosity"]; !ok {
+		t.Fatalf("update must record traceVerbosity, changed=%v", changed)
+	}
+}
+
 func TestDecodeArgAbsentVsInvalid(t *testing.T) {
 	var out map[string]any
 	ok, err := decodeArg(mcpArgs(map[string]any{}), "operation", &out)

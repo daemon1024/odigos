@@ -133,10 +133,10 @@ COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/nodejs-enterprise:v0.
 COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/nodejs-enterprise:v0.21.0@sha256:20ffcdbfa68789b0edc9f8543c9556011087ad9a496040ee78724f3f346e55f2 /instrumentations/nodejs-community /instrumentations/nodejs-community
 
 # java-ebpf-instrumentations
-COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-ebpf-instrumentations:v2.69.0@sha256:792ac0289a5a32e65313d02f0321884bd63494d0c8f871ec85381bfb34c54c10 /instrumentations/java-ebpf /instrumentations/java-ebpf
+COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-ebpf-instrumentations:v2.70.0@sha256:2d88fb6364db3131ee25dffe104cf4dd98c0860cc46e93d5ce2c8634d10dea6d /instrumentations/java-ebpf /instrumentations/java-ebpf
 
 # java-enterprise
-COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-enterprise:v2.69.0@sha256:631d8aa70638a56e55ce362e4eccd2247a939cab9d5c5f694ece44db52766067 /instrumentations/java-ext-ebpf /instrumentations/java-ext-ebpf
+COPY --from=us-central1-docker.pkg.dev/odigos-cloud/agents/java-enterprise:v2.70.0@sha256:e3fb3c4a4d9ecf743b8f9502a3c0619aa2c102d5cb050de963d560d61ff143e1 /instrumentations/java-ext-ebpf /instrumentations/java-ext-ebpf
 
 ######### Go modules #########
 # Module setup shared by the odiglet, CSI driver and deviceplugin builders.

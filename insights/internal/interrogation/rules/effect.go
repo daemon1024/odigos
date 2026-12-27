@@ -66,7 +66,8 @@ func kindInEffect(t *agentsignalconfig.AgentTracesConfig, r *odigosv1.Instrument
 		return want != nil && have != nil &&
 			(want.CPUDelay == nil || have.CPUDelay != nil) &&
 			(want.Filesystem == nil || have.Filesystem != nil) &&
-			(want.Subprocesses == nil || have.Subprocesses != nil)
+			(want.Subprocesses == nil || have.Subprocesses != nil) &&
+			(want.Network == nil || have.Network != nil)
 	case KindPayloadCollection:
 		want, have := s.PayloadCollection, t.PayloadCollection
 		return want != nil && have != nil &&
@@ -103,6 +104,12 @@ func kindInEffect(t *agentsignalconfig.AgentTracesConfig, r *odigosv1.Instrument
 			if !slices.Contains(have.EnabledLibraries, l) {
 				return false
 			}
+		}
+		if want.Dns != nil && (have.Dns == nil || !flagInEffect(want.Dns.Enabled, have.Dns.Enabled)) {
+			return false
+		}
+		if want.Tls != nil && (have.Tls == nil || !flagInEffect(want.Tls.Enabled, have.Tls.Enabled)) {
+			return false
 		}
 		return true
 	}

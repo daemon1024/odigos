@@ -182,14 +182,18 @@ func ApplyRuleType(args map[string]any, ruleType string, spec *odigosv1.Instrume
 		if boolArg(args, "kernel_subprocesses") {
 			kt.Subprocesses = &instrumentationrules.KernelSubprocessTraces{RecordCommandArgs: boolArgPtr(args, "kernel_record_command_args")}
 		}
-		if kt.CPUDelay == nil && kt.Filesystem == nil && kt.Subprocesses == nil {
-			return errors.New("kernel_traces requires at least one of kernel_cpu_delay, kernel_filesystem, kernel_subprocesses")
+		if boolArg(args, "kernel_network") {
+			kt.Network = &instrumentationrules.KernelNetworkTraces{}
+		}
+		if kt.CPUDelay == nil && kt.Filesystem == nil && kt.Subprocesses == nil && kt.Network == nil {
+			return errors.New("kernel_traces requires at least one of kernel_cpu_delay, kernel_filesystem, kernel_subprocesses, kernel_network")
 		}
 		spec.KernelTraces = kt
 	case RuleTypeTraceVerbosity:
-		// ApplyAdvancedFields writes the libraries; the type only names them.
-		if args["trace_verbosity_enabled_libraries"] == nil && args["trace_verbosity_disabled_libraries"] == nil {
-			return errors.New("trace_verbosity requires trace_verbosity_enabled_libraries or trace_verbosity_disabled_libraries")
+		// ApplyAdvancedFields writes the settings; the type only names them.
+		if args["trace_verbosity_enabled_libraries"] == nil && args["trace_verbosity_disabled_libraries"] == nil &&
+			boolArgPtr(args, "trace_verbosity_dns") == nil && boolArgPtr(args, "trace_verbosity_tls") == nil {
+			return errors.New("trace_verbosity requires trace_verbosity_enabled_libraries, trace_verbosity_disabled_libraries, trace_verbosity_dns or trace_verbosity_tls")
 		}
 	default:
 		return fmt.Errorf("unknown rule_type %q", ruleType)
@@ -227,8 +231,17 @@ func ApplyAdvancedFields(args map[string]any, spec *odigosv1.InstrumentationRule
 	if err != nil {
 		return err
 	}
-	if hasDis || hasEna {
-		spec.TraceVerbosity = &instrumentationrules.TraceVerbosity{DisabledLibraries: disabled, EnabledLibraries: enabled}
+	dns := boolArgPtr(args, "trace_verbosity_dns")
+	tls := boolArgPtr(args, "trace_verbosity_tls")
+	if hasDis || hasEna || dns != nil || tls != nil {
+		tv := &instrumentationrules.TraceVerbosity{DisabledLibraries: disabled, EnabledLibraries: enabled}
+		if dns != nil {
+			tv.Dns = &instrumentationrules.DnsTraceVerbosity{Enabled: dns}
+		}
+		if tls != nil {
+			tv.Tls = &instrumentationrules.TlsTraceVerbosity{Enabled: tls}
+		}
+		spec.TraceVerbosity = tv
 		mark("traceVerbosity", true)
 	}
 	return nil

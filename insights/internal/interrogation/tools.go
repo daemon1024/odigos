@@ -18,8 +18,11 @@ import (
 	"google.golang.org/adk/v2/tool"
 	"google.golang.org/adk/v2/tool/functiontool"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+
 	"github.com/odigos-io/odigos/api/k8sconsts"
 	odigosv1 "github.com/odigos-io/odigos/api/odigos/v1alpha1"
+	"github.com/odigos-io/odigos/common"
 	"github.com/odigos-io/odigos/common/api/instrumentationrules"
 	"github.com/odigos-io/odigos/common/interrogation"
 	"github.com/odigos-io/odigos/k8sutils/pkg/rulebuilder"
@@ -47,11 +50,11 @@ var workloadArgs = []string{"workload_namespace", "workload_kind", "workload_nam
 // person did not opt in to, or reaches beyond the run's workload.
 var kindArgs = map[rules.Kind][]string{
 	rules.KindCustomInstrumentation: {"language", "class_name", "method_name"},
-	rules.KindKernelSpans:           {"kernel_cpu_delay", "kernel_filesystem", "kernel_subprocesses"},
+	rules.KindKernelSpans:           {"kernel_cpu_delay", "kernel_filesystem", "kernel_subprocesses", "kernel_network"},
 	rules.KindPayloadCollection:     {"http_request", "http_response", "db_query", "messaging", "max_payload_length"},
 	rules.KindHeadersCollection:     {"header_keys"},
 	rules.KindCodeAttributes:        {"code_column", "code_filepath", "code_function", "code_lineno", "code_namespace", "code_stacktrace"},
-	rules.KindTraceVerbosity:        {"trace_verbosity_enabled_libraries"},
+	rules.KindTraceVerbosity:        {"trace_verbosity_enabled_libraries", "trace_verbosity_dns", "trace_verbosity_tls"},
 }
 
 // Limits on what a call may ask for. The UI's MCP tools, used by people,
@@ -72,11 +75,11 @@ var reasonSchema = &jsonschema.Schema{
 
 // ruleTypeDescriptions describe each kind's rule_type to the model.
 var ruleTypeDescriptions = map[rules.Kind]string{
-	rules.KindKernelSpans:       "'kernel_traces' (add kernel spans under the request being served: CPU throttling/contention waits, file opens, subprocesses)",
+	rules.KindKernelSpans:       "'kernel_traces' (add kernel spans under the request being served: CPU throttling/contention waits, file opens, subprocesses, network operations such as opening TCP connections)",
 	rules.KindPayloadCollection: "'payload' (collect HTTP request/response, DB query, or messaging/Kafka payloads)",
 	rules.KindHeadersCollection: "'headers' (collect HTTP header keys)",
 	rules.KindCodeAttributes:    "'code_attributes' (toggle code.* span attributes)",
-	rules.KindTraceVerbosity:    "'trace_verbosity' (enable or disable instrumentation libraries, with trace_verbosity_enabled_libraries / trace_verbosity_disabled_libraries)",
+	rules.KindTraceVerbosity:    "'trace_verbosity' (turn on spans that are off by default: DNS lookups with trace_verbosity_dns, TLS handshakes with trace_verbosity_tls, other libraries by name with trace_verbosity_enabled_libraries)",
 }
 
 // argSchemas are the schemas of the arguments in kindArgs.
@@ -87,6 +90,7 @@ var argSchemas = map[string]*jsonschema.Schema{
 	"kernel_cpu_delay":                  {Type: "boolean", Description: "kernel_traces: span for each wait of 1 ms or more for a CPU while handling a request (cpu throttling or cpu contention)."},
 	"kernel_filesystem":                 {Type: "boolean", Description: "kernel_traces: span for each file the application opens or changes the permissions of."},
 	"kernel_subprocesses":               {Type: "boolean", Description: "kernel_traces: span for each process the application starts."},
+	"kernel_network":                    {Type: "boolean", Description: "kernel_traces: span for each network operation of the application while handling a request, such as opening a TCP connection."},
 	"http_request":                      {Type: "boolean", Description: "payload: collect HTTP request body."},
 	"http_response":                     {Type: "boolean", Description: "payload: collect HTTP response body."},
 	"db_query":                          {Type: "boolean", Description: "payload: collect DB query payloads."},
@@ -99,14 +103,71 @@ var argSchemas = map[string]*jsonschema.Schema{
 	"code_lineno":                       {Type: "boolean", Description: "code_attributes: record code.lineno."},
 	"code_namespace":                    {Type: "boolean", Description: "code_attributes: record code.namespace."},
 	"code_stacktrace":                   {Type: "boolean", Description: "code_attributes: record code.stacktrace."},
-	"trace_verbosity_enabled_libraries": {Type: "array", Description: "Optional: array of {Language, libraryName} — enable libraries that are disabled by default (e.g. nodejs fs/dns/net).", Items: librarySchema},
+	"trace_verbosity_enabled_libraries": {Type: "array", Description: "Optional: array of {Language, libraryName} — enable libraries that are off by default. Name only a library you know is off by default and whose full scope name you know; libraries already producing spans need nothing. For DNS lookups and TLS handshakes use trace_verbosity_dns / trace_verbosity_tls instead, with no libraries.", Items: librarySchema},
+	"trace_verbosity_dns":               {Type: "boolean", Description: "trace_verbosity: true records a span for each DNS lookup (host name to addresses) in every language, whichever library makes it. Only true is accepted."},
+	"trace_verbosity_tls":               {Type: "boolean", Description: "trace_verbosity: true records a span for each TLS handshake (negotiating an encrypted connection) in every language, whichever library makes it. Only true is accepted."},
+}
+
+// javaScopePrefix begins the instrumentation scope of every java-ebpf library,
+// the only Java agent whose transactions a run reads.
+const javaScopePrefix = "github.com/odigos-io/ebpf-java-instrumentation/"
+
+// libraryLanguages are the languages a trace verbosity library may name: the
+// ones with instrumentation libraries, all in the CRD's enum.
+var libraryLanguages = []common.ProgrammingLanguage{
+	common.JavaProgrammingLanguage,
+	common.PythonProgrammingLanguage,
+	common.GoProgrammingLanguage,
+	common.DotNetProgrammingLanguage,
+	common.JavascriptProgrammingLanguage,
+	common.PhpProgrammingLanguage,
+	common.RubyProgrammingLanguage,
+	common.RustProgrammingLanguage,
+	common.CPlusPlusProgrammingLanguage,
+}
+
+func libraryLanguageNames() []string {
+	out := make([]string, len(libraryLanguages))
+	for i, l := range libraryLanguages {
+		out[i] = string(l)
+	}
+	return out
+}
+
+func libraryLanguageValues() []any {
+	out := make([]any, len(libraryLanguages))
+	for i, l := range libraryLanguageNames() {
+		out[i] = l
+	}
+	return out
 }
 
 // librarySchema is an instrumentationrules.InstrumentationLibrary.
 var librarySchema = &jsonschema.Schema{
-	Type:       "object",
-	Properties: map[string]*jsonschema.Schema{"Language": {Type: "string"}, "libraryName": {Type: "string"}},
+	Type: "object",
+	Properties: map[string]*jsonschema.Schema{
+		"Language":    {Type: "string", Description: "Lowercase.", Enum: libraryLanguageValues()},
+		"libraryName": {Type: "string", Description: "The library's full instrumentation scope name, exactly as on its spans, never a short name. java: starts with " + javaScopePrefix + "."},
+	},
 	Required:   []string{"Language", "libraryName"},
+}
+
+// notAllowedDetail names arg and, when it belongs to another kind of change,
+// how to ask for it: one call makes one rule of one kind.
+func notAllowedDetail(st *State, arg string) string {
+	for _, k := range rules.Kinds {
+		if !slices.Contains(kindArgs[k], arg) {
+			continue
+		}
+		if !allows(st, k) {
+			return fmt.Sprintf("%s makes a %s change, which this run may not make", arg, k)
+		}
+		if k == rules.KindCustomInstrumentation {
+			return fmt.Sprintf("%s belongs to %s: make a separate call to it", arg, toolAddCustomInstrumentation)
+		}
+		return fmt.Sprintf("%s belongs to rule_type '%s': make a separate %s call for it", arg, k.RuleType(), toolCreateRule)
+	}
+	return arg
 }
 
 // refusal is why a change is refused: a Refused* reason and a detail.
@@ -151,7 +212,7 @@ func (c *changer) check(ctx context.Context, st *State, kind rules.Kind, args ma
 	}
 	for _, k := range sortedKeys(args) {
 		if k != "reason" && k != "rule_type" && !slices.Contains(workloadArgs, k) && !slices.Contains(kindArgs[kind], k) {
-			return refuse(RefusedArgumentNotAllowed, k)
+			return refuse(RefusedArgumentNotAllowed, notAllowedDetail(st, k))
 		}
 	}
 	if r := checkValues(kind, args); r != nil {
@@ -216,9 +277,18 @@ func checkValues(kind rules.Kind, args map[string]any) *refusal {
 			return &refusal{RefusedInvalidArguments, fmt.Sprintf("at most %d header_keys", maxHeaderKeys)}
 		}
 	case rules.KindTraceVerbosity:
+		// dns and tls may only turn spans on, like the rest of a run's changes.
+		for _, k := range []string{"trace_verbosity_dns", "trace_verbosity_tls"} {
+			if v, ok := args[k]; ok && v != true {
+				return &refusal{RefusedInvalidArguments, k + " may only be true"}
+			}
+		}
 		libs, _ := args["trace_verbosity_enabled_libraries"].([]any)
 		if len(libs) == 0 {
-			return &refusal{RefusedInvalidArguments, "trace_verbosity_enabled_libraries must name at least one library"}
+			if args["trace_verbosity_dns"] == true || args["trace_verbosity_tls"] == true {
+				return nil
+			}
+			return &refusal{RefusedInvalidArguments, "trace_verbosity needs trace_verbosity_enabled_libraries naming at least one library, trace_verbosity_dns or trace_verbosity_tls"}
 		}
 		// A library without its language or name enables nothing.
 		var named []instrumentationrules.InstrumentationLibrary
@@ -231,6 +301,14 @@ func checkValues(kind rules.Kind, args map[string]any) *refusal {
 		}
 		if err != nil || slices.ContainsFunc(named, unnamed) {
 			return &refusal{RefusedInvalidArguments, "each of trace_verbosity_enabled_libraries must name its Language and libraryName"}
+		}
+		for _, l := range named {
+			if !slices.Contains(libraryLanguages, l.Language) {
+				return &refusal{RefusedInvalidArguments, fmt.Sprintf("Language %q is not one of %s", l.Language, strings.Join(libraryLanguageNames(), ", "))}
+			}
+			if l.Language == common.JavaProgrammingLanguage && !strings.HasPrefix(l.LibraryName, javaScopePrefix) {
+				return &refusal{RefusedInvalidArguments, fmt.Sprintf("java libraryName %q is not a scope name: it starts with %s (for DNS and TLS use trace_verbosity_dns / trace_verbosity_tls)", l.LibraryName, javaScopePrefix)}
+			}
 		}
 	default:
 	}
@@ -308,7 +386,12 @@ func (c *changer) make(ctx context.Context, st *State, kind rules.Kind, args map
 	case ref != nil:
 		rec.Name, rec.Refused, rec.Detail = refusedID, ref.reason, ref.detail
 	case existing == nil:
-		if err := c.loop.CreateRule(ctx, rules.New(name, *ch)); err != nil {
+		err := c.loop.CreateRule(ctx, rules.New(name, *ch))
+		// The API server refuses what checkValues let through: a retry sends
+		// the same rule, so the model is told why instead.
+		if apierrors.IsInvalid(err) {
+			rec.Name, rec.Refused, rec.Detail = refusedID, RefusedInvalidArguments, err.Error()
+		} else if err != nil {
 			return Change{}, err
 		}
 	}
@@ -502,6 +585,7 @@ func (t *changeTools) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
 		}
 		ruleProps["rule_type"] = &jsonschema.Schema{Type: "string", Description: "One of: " + strings.Join(ruleTypes, ", ") + ".", Enum: enum}
 		desc := "Create an InstrumentationRule to collect more data dynamically without changing application code. rule_type: " + strings.Join(ruleTypeDescs, ", ") + "." +
+			" One call makes one rule of one rule_type and takes only that rule_type's arguments; to combine kinds, make one call per rule_type." +
 			" The rule applies to the service under interrogation; the next round reads what it adds. Each call uses one change of probeBudget."
 		if err := add(toolCreateRule, desc, []string{"rule_type", "reason"}, ruleProps, t.call(ruleKind)); err != nil {
 			return nil, err

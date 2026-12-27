@@ -8,8 +8,8 @@ require (
 	github.com/go-logr/logr v1.4.4
 	github.com/odigos-io/ebpf-core v0.45.0
 	github.com/odigos-io/ebpf-generic-instrumentation v0.0.14
-	github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.69.0
-	github.com/odigos-io/ebpf-java-instrumentation/v2 v2.69.0
+	github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.70.0
+	github.com/odigos-io/ebpf-java-instrumentation/v2 v2.70.0
 	github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0
 	github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1
 	github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261220143244-72d26fcc1cff

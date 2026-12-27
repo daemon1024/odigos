@@ -54,6 +54,51 @@ func TestCalculateTraceVerbosityConfigDns(t *testing.T) {
 	}
 }
 
+func tlsRule(enabled bool) odigosv1.InstrumentationRule {
+	return odigosv1.InstrumentationRule{Spec: odigosv1.InstrumentationRuleSpec{
+		TraceVerbosity: &instrumentationrules.TraceVerbosity{
+			Tls: &instrumentationrules.TlsTraceVerbosity{Enabled: &enabled},
+		},
+	}}
+}
+
+func TestCalculateTraceVerbosityConfigTls(t *testing.T) {
+	d := &distro.OtelDistro{
+		Language: common.JavaProgrammingLanguage,
+		Traces:   &distro.Traces{TraceVerbosity: &distro.TraceVerbosity{}},
+	}
+
+	tests := []struct {
+		name    string
+		rules   []odigosv1.InstrumentationRule
+		wantTls *bool
+		wantDns *bool
+	}{
+		{name: "enabled", rules: []odigosv1.InstrumentationRule{tlsRule(true)}, wantTls: ptr(true)},
+		{name: "enabling wins", rules: []odigosv1.InstrumentationRule{tlsRule(false), tlsRule(true)}, wantTls: ptr(true)},
+		{name: "independent of dns", rules: []odigosv1.InstrumentationRule{tlsRule(true), dnsRule(false)}, wantTls: ptr(true), wantDns: ptr(false)},
+		{name: "dns only", rules: []odigosv1.InstrumentationRule{dnsRule(true)}, wantDns: ptr(true)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := CalculateTraceVerbosityConfig(d, &tt.rules)
+			var gotTls, gotDns *bool
+			if got != nil && got.Tls != nil {
+				gotTls = got.Tls.Enabled
+			}
+			if got != nil && got.Dns != nil {
+				gotDns = got.Dns.Enabled
+			}
+			if (gotTls == nil) != (tt.wantTls == nil) || (gotTls != nil && *gotTls != *tt.wantTls) {
+				t.Errorf("tls enabled = %v, want %v", deref(gotTls), deref(tt.wantTls))
+			}
+			if (gotDns == nil) != (tt.wantDns == nil) || (gotDns != nil && *gotDns != *tt.wantDns) {
+				t.Errorf("dns enabled = %v, want %v", deref(gotDns), deref(tt.wantDns))
+			}
+		})
+	}
+}
+
 func ptr(b bool) *bool { return &b }
 
 func deref(b *bool) any {

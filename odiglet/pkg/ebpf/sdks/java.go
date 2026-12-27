@@ -290,8 +290,8 @@ func (g *JavaOtelEbpfSdkEnterprise) ApplyConfig(ctx context.Context, conf instru
 }
 
 // javaTraceVerbosity is the libraries the trace-verbosity rules disable and enable,
-// named by instrumentation scope, and the dns setting, which the agent applies to its
-// dns library.
+// named by instrumentation scope, and the dns and tls settings, which the agent applies
+// to its dns and tls libraries.
 func javaTraceVerbosity(c *odigosv1.ContainerAgentConfig) dynamic.TraceVerbosityConfig {
 	if c.Traces == nil || c.Traces.TraceVerbosity == nil {
 		return dynamic.TraceVerbosityConfig{}
@@ -303,6 +303,9 @@ func javaTraceVerbosity(c *odigosv1.ContainerAgentConfig) dynamic.TraceVerbosity
 	}
 	if tv.Dns != nil {
 		cfg.Dns = &dynamic.DnsTraceVerbosityConfig{Enabled: tv.Dns.Enabled}
+	}
+	if tv.Tls != nil {
+		cfg.Tls = &dynamic.TlsTraceVerbosityConfig{Enabled: tv.Tls.Enabled}
 	}
 	return cfg
 }

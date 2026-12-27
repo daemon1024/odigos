@@ -688,6 +688,17 @@ spec:
                       - libraryName
                       type: object
                     type: array
+                  tls:
+                    description: |-
+                      configures the spans recorded for TLS handshakes (negotiating an encrypted connection),
+                      for any language and whichever library makes the connection, so the library names need not be known.
+                    properties:
+                      enabled:
+                        description: |-
+                          true records a span for each TLS handshake, false drops them.
+                          when unset, the agent default for the language applies (for example, java records no tls spans by default).
+                        type: boolean
+                    type: object
                 type: object
             type: object
           status:

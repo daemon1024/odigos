@@ -50,20 +50,41 @@ func mergeTraceVerbosityConfigs(v1 *instrumentationrules.TraceVerbosity, v2 *ins
 	merged.EnabledLibraries = append(merged.EnabledLibraries, v2.EnabledLibraries...)
 
 	merged.Dns = mergeDnsTraceVerbosity(v1.Dns, v2.Dns)
+	merged.Tls = mergeTlsTraceVerbosity(v1.Tls, v2.Tls)
 
 	return merged
 }
 
-// when rules disagree, enabling wins, the same as a library that is both enabled and disabled.
 func mergeDnsTraceVerbosity(v1 *instrumentationrules.DnsTraceVerbosity, v2 *instrumentationrules.DnsTraceVerbosity) *instrumentationrules.DnsTraceVerbosity {
-	if v1 == nil || v1.Enabled == nil {
+	if v1 == nil {
 		return v2
 	}
-	if v2 == nil || v2.Enabled == nil {
+	if v2 == nil {
 		return v1
 	}
-	enabled := *v1.Enabled || *v2.Enabled
-	return &instrumentationrules.DnsTraceVerbosity{Enabled: &enabled}
+	return &instrumentationrules.DnsTraceVerbosity{Enabled: mergeEnabled(v1.Enabled, v2.Enabled)}
+}
+
+func mergeTlsTraceVerbosity(v1 *instrumentationrules.TlsTraceVerbosity, v2 *instrumentationrules.TlsTraceVerbosity) *instrumentationrules.TlsTraceVerbosity {
+	if v1 == nil {
+		return v2
+	}
+	if v2 == nil {
+		return v1
+	}
+	return &instrumentationrules.TlsTraceVerbosity{Enabled: mergeEnabled(v1.Enabled, v2.Enabled)}
+}
+
+// when rules disagree, enabling wins, the same as a library that is both enabled and disabled.
+func mergeEnabled(e1 *bool, e2 *bool) *bool {
+	if e1 == nil {
+		return e2
+	}
+	if e2 == nil {
+		return e1
+	}
+	enabled := *e1 || *e2
+	return &enabled
 }
 
 func traceVerbosityForLanguage(tv *instrumentationrules.TraceVerbosity, language common.ProgrammingLanguage) *instrumentationrules.TraceVerbosity {
@@ -73,7 +94,7 @@ func traceVerbosityForLanguage(tv *instrumentationrules.TraceVerbosity, language
 
 	filteredDisabled := filterLibrariesForLanguage(tv.DisabledLibraries, language)
 	filteredEnabled := filterLibrariesForLanguage(tv.EnabledLibraries, language)
-	if len(filteredDisabled) == 0 && len(filteredEnabled) == 0 && tv.Dns == nil {
+	if len(filteredDisabled) == 0 && len(filteredEnabled) == 0 && tv.Dns == nil && tv.Tls == nil {
 		return nil
 	}
 
@@ -81,6 +102,7 @@ func traceVerbosityForLanguage(tv *instrumentationrules.TraceVerbosity, language
 		DisabledLibraries: filteredDisabled,
 		EnabledLibraries:  filteredEnabled,
 		Dns:               tv.Dns,
+		Tls:               tv.Tls,
 	}
 }
 

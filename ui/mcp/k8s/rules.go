@@ -86,6 +86,8 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 				mcp.Description("Optional: array of {Language, libraryName} — enable libraries that are disabled by default (e.g. nodejs fs/dns/net)."),
 				mcp.Items(map[string]any{"type": "object"}),
 			),
+			mcp.WithBoolean("trace_verbosity_dns", mcp.Description("Optional: true records DNS lookup spans, false drops them, for every language whichever library makes the lookup.")),
+			mcp.WithBoolean("trace_verbosity_tls", mcp.Description("Optional: true records TLS handshake spans, false drops them, for every language whichever library makes the connection.")),
 			mcp.WithArray("instrumentation_libraries",
 				mcp.Description("Optional: scope this rule to specific instrumentation libraries — array of {name, language, spanKind?}. nil = applies to all libraries."),
 				mcp.Items(map[string]any{"type": "object"}),
@@ -101,7 +103,7 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 	s.AddTool(
 		mcp.NewTool("update_instrumentation_rule",
 			writeAnno(),
-			mcp.WithDescription("Update an existing InstrumentationRule. Pass rule_name plus only the params you want to change. The rule_type acts the same as in create_instrumentation_rule and REPLACES the named sub-config; if rule_type is omitted, only labels/scope/disabled change. To set the advanced fields, pass otel_distros[] or trace_verbosity_disabled_libraries / trace_verbosity_enabled_libraries directly."),
+			mcp.WithDescription("Update an existing InstrumentationRule. Pass rule_name plus only the params you want to change. The rule_type acts the same as in create_instrumentation_rule and REPLACES the named sub-config; if rule_type is omitted, only labels/scope/disabled change. To set the advanced fields, pass otel_distros[], trace_verbosity_disabled_libraries / trace_verbosity_enabled_libraries or trace_verbosity_dns / trace_verbosity_tls directly; the trace_verbosity_* fields together replace the rule's trace verbosity."),
 			mcp.WithString("rule_name", mcp.Required(), mcp.Description("Rule resource name to update.")),
 			mcp.WithString("new_rule_label", mcp.Description("Optional: change the spec.ruleName label.")),
 			mcp.WithBoolean("disabled", mcp.Description("Optional: temporarily disable/enable.")),
@@ -134,6 +136,8 @@ func registerRuleTools(s *server.MCPServer, deps Deps) {
 				mcp.Description("Optional: list of {Language, libraryName} to enable trace collection on libraries disabled by default (e.g. nodejs fs/dns/net)."),
 				mcp.Items(map[string]any{"type": "object"}),
 			),
+			mcp.WithBoolean("trace_verbosity_dns", mcp.Description("Optional: true records DNS lookup spans, false drops them, for every language.")),
+			mcp.WithBoolean("trace_verbosity_tls", mcp.Description("Optional: true records TLS handshake spans, false drops them, for every language.")),
 			// Scoping
 			mcp.WithArray("instrumentation_libraries",
 				mcp.Description("Optional: scope the rule to specific instrumentation libraries — array of {name, language, spanKind?}. nil = all libraries; empty = no libraries (rule effectively off)."),
