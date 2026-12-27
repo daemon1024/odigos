@@ -1,0 +1,100 @@
+---
+title: "Exporter Settings"
+sidebarTitle: "Exporter Settings"
+description: "Tune how the Odigos VM Agent exports telemetry to a destination: the export timeout, the sending queue, batching and retries."
+---
+
+import Fields from "/snippets/enterprise/destination-exporter-settings-fields.mdx";
+
+Every destination is sent through an exporter in the agent's collector (`odigos-otelcol`). Exporter settings tune how that exporter sends: how long it waits for the destination, how much data it holds while the destination is slow or down, whether it groups data into larger exports, and how it retries failed exports.
+
+<Warning>
+  These are advanced settings. They change how much memory the collector uses and how fast it sends, and a wrong value can drop data or slow every destination. The defaults suit most destinations. Change them only for a destination that is slow, rate limited, or receives a very high volume.
+</Warning>
+
+All settings are optional and apply to one destination. A setting you leave empty keeps the collector's default. The agent never changes a setting you did not set.
+
+<Info>Exporter settings are available from VM Agent v0.1.131.</Info>
+
+## Set the exporter settings
+
+<Tabs>
+  <Tab title="odictl">
+    <Steps>
+      <Step title="Open the destination form">
+        In `odictl`, press `d` to focus the Destinations pane. Select `+ Add Destination`, or an existing destination, and press `Enter`.
+      </Step>
+      <Step title="Show the advanced settings">
+        Press `Ctrl+O`. The exporter settings appear under **Advanced Settings** at the bottom of the form.
+
+        <img
+          src="../../../../images/vmagent/destination/odictl-destination-exporter-settings.png"
+          alt="Exporter settings in the odictl destination form"
+          style={{
+            width: "700px",
+            height: "auto",
+            display: "block",
+            margin: "0 auto"
+          }}
+        />
+      </Step>
+      <Step title="Fill the settings you want to change">
+        Move between fields with `Tab` and leave the others empty. The line at the bottom of the form explains the focused field.
+      </Step>
+      <Step title="Save">
+        Press `Ctrl+S`.
+      </Step>
+    </Steps>
+  </Tab>
+  <Tab title="YAML">
+    Add `exporterSettings` to the destination in `/var/lib/odigos-agent/config/destinations.d`:
+
+    ```yaml
+    - name: my-backend
+      type: otlphttp
+      config:
+        OTLP_HTTP_ENDPOINT: https://otlp.example.com:4318
+        OTLP_HTTP_COMPRESSION: zstd
+      signals:
+        - TRACES
+      exporterSettings:
+        exportTimeout: 10s
+        sizer:
+          byMiB:
+            queueSizeMiB: 256
+            batchSizeMinMiB: 1
+            batchSizeMaxMiB: 3
+        numParallelExports: 20
+        flushTimeout: 1s
+        retry:
+          initialInterval: 5s
+          maxInterval: 30s
+          maxElapsedTime: 5m
+          multiplier: 1.5
+    ```
+
+    To count in items instead of MiB, replace the `byMiB` block:
+
+    ```yaml
+    sizer:
+      byItems:
+        queueSizeItems: 100000
+        batchSizeMinItems: 8192
+        batchSizeMaxItems: 10000
+    ```
+
+    The agent applies the file when you save it. No restart is needed.
+  </Tab>
+</Tabs>
+
+The field names are the same as in a Kubernetes `Destination`'s `spec.exporterSettings`. A destination with a value outside the allowed range is rejected with an error that names the field.
+
+## Settings reference
+
+<Fields />
+
+## Sizing the queue
+
+The queue is held in the collector's memory, and queued data takes more memory than its size in the queue. Keep the queue size well below the collector's memory limit (see [Managing Service Resources](/vmagent/setup/configuration/services-mem-limits-configuration)), and remember that each destination has its own queue.
+
+A larger queue lets the collector ride out a longer slowdown of the destination before it drops data. It does not make the destination faster. If a destination is always slower than the incoming data, raise **Parallel exports** or turn on **Batching** first.

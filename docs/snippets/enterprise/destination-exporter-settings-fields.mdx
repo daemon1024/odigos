@@ -1,0 +1,70 @@
+### Export timeout
+
+| Setting | What it does | Allowed values | Default |
+|---|---|---|---|
+| **Export timeout**<br/>`exportTimeout` | How long the collector waits for the destination to accept one export. After that the export counts as failed and is retried. | `1s` to `5m` | The exporter's own default |
+
+### Sending queue
+
+Data waiting to be sent, or waiting for a retry, is held in a queue in the collector's memory. **When the queue is full, new data is dropped.**
+
+| Setting | What it does | Allowed values | Default |
+|---|---|---|---|
+| **Size unit**<br/>`sizer.byItems`<br/>`sizer.byMiB` | The unit the queue size and the batch sizes are counted in. Set one block, not both. **Items** counts spans, data points or log records. **MiB** counts memory. It is the most direct limit on the collector's memory, but measuring it costs extra CPU on every export. | One of the two blocks | Items |
+| **Queue size**<br/>`queueSizeItems`<br/>`queueSizeMiB` | The most data the queue holds. | 1 to 10,000,000 items, or 1 to 2,048 MiB | 1,000 requests |
+| **Parallel exports**<br/>`numParallelExports` | How many exports are sent to the destination at the same time. A higher number sends faster and puts more load on the destination. | 1 to 100 | 10 |
+
+### Batching
+
+Batching groups queued data into larger exports before it is sent. It is off until you set any one of the three fields below.
+
+| Setting | What it does | Allowed values | Default |
+|---|---|---|---|
+| **Send a batch after**<br/>`flushTimeout` | A batch is sent after this long even if it has not reached the minimum size. | `10ms` to `1m` | `200ms` |
+| **Minimum batch size**<br/>`batchSizeMinItems`<br/>`batchSizeMinMiB` | A batch is sent once it reaches this size. Must be at most the queue size. | 1 to 100,000 items, or 1 to 16 MiB | 8,192 items, or 8,192 bytes when the unit is MiB |
+| **Maximum batch size**<br/>`batchSizeMaxItems`<br/>`batchSizeMaxMiB` | Larger batches are split to this size. Must be at least the minimum batch size. | 1 to 100,000 items, or 1 to 16 MiB | Batches are sent whole |
+
+<Note>
+  When the unit is MiB, set the minimum batch size. The default of 8,192 bytes makes very small batches.
+</Note>
+
+### Retry
+
+Failed exports are retried, with a growing wait between tries, until they are sent or the give-up time passes. Retries are on by default.
+
+| Setting | What it does | Allowed values | Default |
+|---|---|---|---|
+| **Retry failed exports**<br/>`retry.enabled` | Set to `false` to turn retries off. A failed export is then dropped. | `true` or `false` | `true` |
+| **First retry after**<br/>`retry.initialInterval` | The wait before the first retry. | `100ms` to `5m` | `5s` |
+| **Longest wait between retries**<br/>`retry.maxInterval` | The wait between retries grows up to this. Must be at least the first retry wait. | `1s` to `10m` | `30s` |
+| **Give up after**<br/>`retry.maxElapsedTime` | An export that still fails after this long is dropped. `0s` retries until the data is sent or dropped from a full queue. Must be at least the longest wait. | `10s` to `24h`, or `0s` | `5m` |
+| **Wait multiplier**<br/>`retry.multiplier` | After each failure the wait is multiplied by this, up to the longest wait. | 1 to 10 | 1.5 |
+
+The retry times are also checked against the defaults of the fields you leave empty. For example, `maxElapsedTime: 20s` alone is rejected, because it is below the default longest wait of `30s`. Set `maxInterval` as well.
+
+Durations are written as a number and a unit, such as `200ms`, `10s` or `1m`.
+
+## How the settings map to the OpenTelemetry Collector
+
+Odigos writes each setting into the configuration of the destination's exporter. Use this table to compare with the [OpenTelemetry Collector exporter documentation](https://github.com/open-telemetry/opentelemetry-collector/blob/main/exporter/exporterhelper/README.md).
+
+| Odigos field | Collector exporter key |
+|---|---|
+| `exportTimeout` | `timeout` |
+| `sizer.byItems` / `sizer.byMiB` | `sending_queue.sizer` (`items` / `bytes`) |
+| `queueSizeItems` / `queueSizeMiB` | `sending_queue.queue_size` (MiB is converted to bytes) |
+| `numParallelExports` | `sending_queue.num_consumers` |
+| `flushTimeout` | `sending_queue.batch.flush_timeout` |
+| `batchSizeMinItems` / `batchSizeMinMiB` | `sending_queue.batch.min_size` |
+| `batchSizeMaxItems` / `batchSizeMaxMiB` | `sending_queue.batch.max_size` |
+| `retry.enabled` | `retry_on_failure.enabled` |
+| `retry.initialInterval` | `retry_on_failure.initial_interval` |
+| `retry.maxInterval` | `retry_on_failure.max_interval` |
+| `retry.maxElapsedTime` | `retry_on_failure.max_elapsed_time` |
+| `retry.multiplier` | `retry_on_failure.multiplier` |
+
+## Which destinations support them
+
+Each destination type offers only the settings its exporter accepts. Most types offer all four groups (timeout, queue, batching and retry). Some offer only part of them, and a few offer none.
+
+The destination form shows only the settings the selected type offers. A setting the type does not offer is rejected with an error such as `this destination type does not support exporterSettings.batch`.

@@ -260,6 +260,7 @@
             "group": "Destinations",
             "pages": [
               "enterprise/backends-overview",
+              "enterprise/destination-exporter-settings",
               {
                 "group": "Supported Backends",
                 "icon": "folder-tree",
@@ -462,7 +463,8 @@
                     "group": "Destinations",
                     "pages": [
                       "vmagent/setup/configuration/destinations/overview",
-                      "vmagent/setup/configuration/destinations/export-compression"
+                      "vmagent/setup/configuration/destinations/export-compression",
+                      "vmagent/setup/configuration/destinations/exporter-settings"
                     ]
                   },
                   "vmagent/setup/configuration/add-sources",

@@ -130,6 +130,8 @@ There are two ways to add [destinations](/vmagent/overview#key-concepts) to the 
 
         <Tip>For production, set `OTLP_HTTP_COMPRESSION` (or `OTLP_GRPC_COMPRESSION`) to `zstd`, or `gzip` if your destination does not support `zstd`. It cuts network traffic by about 10x. See [Export Compression](/vmagent/setup/configuration/destinations/export-compression).</Tip>
 
+        To tune the export timeout, sending queue, batching and retries of a destination, see [Exporter Settings](/vmagent/setup/configuration/destinations/exporter-settings).
+
         For continuous CPU profiling, add a [Pyroscope](/enterprise/backends/pyroscope) destination with `signals: [PROFILES]`. See [Export to Pyroscope](/vmagent/instrumentations/profiling/export-pyroscope).
 
         <Note>You can define multiple destinations in a single YAML file, and you can organize destinations across multiple YAML files.</Note>
