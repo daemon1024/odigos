@@ -11,7 +11,6 @@ import (
 
 	"go.opentelemetry.io/collector/receiver"
 	"go.uber.org/zap"
-	"golang.org/x/sys/unix"
 
 	"github.com/odigos-io/odigos/collector/receivers/odigosebpfreceiver/internal/metadata"
 	"github.com/odigos-io/odigos/common/ebpf/unixfd"
@@ -55,219 +54,95 @@ func (r *ebpfReceiver) Start(ctx context.Context, host component.Host) error {
 	return nil
 }
 
-// startTracesReceiver sets up a single FD client and map manager for traces.
 func (r *ebpfReceiver) startTracesReceiver(ctx context.Context) {
-	updates := make(chan *ebpf.Map, 1)
-
-	/*
-	 * eBPF Receiver Architecture
-	 *
-	 * This receiver operates with two main goroutines that work together to handle
-	 * eBPF maps from odiglet and process trace data:
-	 *
-	 * 1. FD Client Goroutine: Connects to odiglet via Unix socket and receives file
-	 *    descriptors for eBPF maps. When odiglet restarts, it creates a new map and
-	 *    sends us the FD. This goroutine converts FDs to map objects and forwards
-	 *    them to the map manager.
-	 *
-	 * 2. Map Manager Goroutine: Handles the lifecycle of eBPF maps. It receives new
-	 *    maps from the FD client, stops any existing perf readers, closes old maps,
-	 *    and starts new perf readers for incoming maps. This ensures seamless
-	 *    switching between maps during odiglet restarts.
-	 *
-	 * The two goroutines communicate via the 'updates' channel, creating a pipeline
-	 * that maintains continuous trace data flow even when odiglet restarts.
-	 */
-	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
-
-		var (
-			currentMap   *ebpf.Map
-			readerCancel context.CancelFunc
-			readerWg     sync.WaitGroup
-		)
-
-		defer func() {
-			if readerCancel != nil {
-				readerCancel()
-				readerWg.Wait()
-			}
-			if currentMap != nil {
-				currentMap.Close()
-			}
-		}()
-
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case newMap, ok := <-updates:
-				if !ok {
-					return
-				}
-				if readerCancel != nil {
-					readerCancel()
-					readerWg.Wait()
-				}
-				if currentMap != nil {
-					currentMap.Close()
-				}
-
-				currentMap = newMap
-				readerCtx, cancel := context.WithCancel(ctx)
-				readerCancel = cancel
-
-				r.logger.Info("switched to new eBPF traces map", zap.Int("fd", newMap.FD()))
-
-				readerWg.Add(1)
-				go func() {
-					defer func() {
-						r.logger.Info("traces reader stopped")
-						readerWg.Done()
-					}()
-
-					if err := r.tracesReadLoop(readerCtx, newMap); err != nil {
-						r.logger.Error("tracesReadLoop failed", zap.Error(err))
-					}
-				}()
-			}
-		}
-	}()
-
-	// FD client: connects to odiglet and receives FDs for traces eBPF maps.
-	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
-		defer close(updates)
-
-		r.logger.Info("starting traces FD client")
-
-		err := unixfd.ConnectAndListen(ctx, unixfd.DefaultSocketPath, unixfd.ReqGetTracesFD, r.logger, func(fd int) {
-			r.logger.Info("received new traces FD from odiglet", zap.Int("fd", fd))
-
-			newMap, err := ebpf.NewMapFromFD(fd)
-			if err != nil {
-				r.logger.Error("failed to create map from FD", zap.Error(err), zap.Int("fd", fd))
-				unix.Close(fd)
-				return
-			}
-
-			select {
-			case updates <- newMap:
-				r.logger.Info("queued new traces map for processing")
-			case <-ctx.Done():
-				newMap.Close()
-			}
-		})
-
-		if err != nil && ctx.Err() == nil {
-			r.logger.Error("traces FD client failed", zap.Error(err))
-		}
-	}()
+	reader := &mapReader{logger: r.logger, readLoop: r.tracesReadLoop}
+	client := &unixfd.Client{
+		SocketPath: unixfd.DefaultSocketPath,
+		Logger:     r.logger,
+		Request:    unixfd.ReqGetTracesFD,
+		OnConnect: func(maps []*ebpf.Map) {
+			reader.stop()
+			reader.start(ctx, maps)
+		},
+	}
+	r.wg.Go(func() {
+		defer reader.stop()
+		client.Run(ctx)
+	})
 }
 
-// startLogsReceiver connects to odiglet to receive the logs ring buffer FD
-// and stream per-process attribute events.
 func (r *ebpfReceiver) startLogsReceiver(ctx context.Context) {
-	updates := make(chan *ebpf.Map, 1)
 	attrCache := &logsAttrCache{cache: make(map[uint32]string)}
-
-	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
-
-		var (
-			currentRingBuf *ebpf.Map
-			readerCancel   context.CancelFunc
-			readerWg       sync.WaitGroup
-		)
-
-		defer func() {
-			if readerCancel != nil {
-				readerCancel()
-				readerWg.Wait()
+	reader := &mapReader{logger: r.logger, readLoop: func(ctx context.Context, m *ebpf.Map) error {
+		return r.logsReadLoop(ctx, m, attrCache)
+	}}
+	// Read only once the first attributes arrive, as logs that are already queued would miss them.
+	var unreadMaps []*ebpf.Map
+	client := &unixfd.Client{
+		SocketPath: unixfd.DefaultSocketPath,
+		Logger:     r.logger,
+		Request:    unixfd.ReqGetLogsFD,
+		OnConnect: func(maps []*ebpf.Map) {
+			reader.stop()
+			unreadMaps = maps
+		},
+		OnNewLine: func(update string) {
+			r.handleLogsAttrEvent(update, attrCache)
+			if unreadMaps != nil {
+				reader.start(ctx, unreadMaps)
+				unreadMaps = nil
 			}
-			if currentRingBuf != nil {
-				currentRingBuf.Close()
+		},
+		OnDisconnect: func() {
+			for _, m := range unreadMaps {
+				m.Close()
 			}
-		}()
+			unreadMaps = nil
+		},
+	}
+	r.wg.Go(func() {
+		defer reader.stop()
+		client.Run(ctx)
+	})
+}
 
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case newMap, ok := <-updates:
-				if !ok {
-					return
-				}
+// mapReader reads an eBPF map in the background. It keeps reading while the client is disconnected,
+// as the map can still hold data.
+type mapReader struct {
+	logger *zap.Logger
+	// readLoop returns once ctx is canceled.
+	readLoop func(ctx context.Context, m *ebpf.Map) error
 
-				if readerCancel != nil {
-					readerCancel()
-					readerWg.Wait()
-				}
-				if currentRingBuf != nil {
-					currentRingBuf.Close()
-				}
+	cancel  context.CancelFunc
+	running sync.WaitGroup
+}
 
-				currentRingBuf = newMap
-
-				r.logger.Info("received new logs ring buffer",
-					zap.Int("ringBuf_fd", currentRingBuf.FD()))
-
-				readerCtx, cancel := context.WithCancel(ctx)
-				readerCancel = cancel
-
-				ringBuf := currentRingBuf
-				readerWg.Add(1)
-				go func() {
-					defer func() {
-						r.logger.Info("logs reader stopped")
-						readerWg.Done()
-					}()
-
-					if err := r.logsReadLoop(readerCtx, ringBuf, attrCache); err != nil {
-						r.logger.Error("logsReadLoop failed", zap.Error(err))
-					}
-				}()
-			}
+func (r *mapReader) start(ctx context.Context, maps []*ebpf.Map) {
+	if len(maps) != 1 {
+		r.logger.Error("expected one eBPF map", zap.Int("received", len(maps)))
+		for _, m := range maps {
+			m.Close()
 		}
-	}()
+		return
+	}
+	m := maps[0]
+	r.logger.Info("reading a new eBPF map", zap.Stringer("map", m))
 
-	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
-		defer close(updates)
-
-		r.logger.Info("starting logs FD client")
-
-		err := unixfd.ConnectAndListenLogs(ctx, unixfd.DefaultSocketPath, r.logger,
-			func(fd int) {
-				r.logger.Info("received logs ring buffer FD from odiglet", zap.Int("fd", fd))
-
-				ringBuf, err := ebpf.NewMapFromFD(fd)
-				if err != nil {
-					r.logger.Error("failed to create ring buffer map from FD", zap.Error(err), zap.Int("fd", fd))
-					unix.Close(fd)
-					return
-				}
-
-				select {
-				case updates <- ringBuf:
-					r.logger.Info("queued new logs ring buffer for processing")
-				case <-ctx.Done():
-					ringBuf.Close()
-				}
-			},
-			func(line string) {
-				r.handleLogsAttrEvent(line, attrCache)
-			},
-		)
-
-		if err != nil && ctx.Err() == nil {
-			r.logger.Error("logs FD client failed", zap.Error(err))
+	ctx, r.cancel = context.WithCancel(ctx)
+	r.running.Go(func() {
+		defer m.Close()
+		if err := r.readLoop(ctx, m); err != nil {
+			r.logger.Error("failed to read the eBPF map", zap.Error(err))
 		}
-	}()
+	})
+}
+
+// stop waits until the map is closed. It does nothing if no map is being read.
+func (r *mapReader) stop() {
+	if r.cancel != nil {
+		r.cancel()
+	}
+	r.running.Wait()
 }
 
 // handleLogsAttrEvent parses "R<pid>:<attrs>" or "U<pid>" and updates the cache.

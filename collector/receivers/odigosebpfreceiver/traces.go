@@ -19,15 +19,11 @@ func (r *ebpfReceiver) tracesReadLoop(ctx context.Context, m *ebpf.Map) error {
 	if err != nil {
 		return err
 	}
-	defer reader.Close()
 
 	var record BufferRecord
 
 	// Close the reader when context is cancelled to unblock ReadInto()
-	go func() {
-		<-ctx.Done()
-		reader.Close()
-	}()
+	context.AfterFunc(ctx, func() { reader.Close() })
 
 	// Create a proto unmarshaler for the current OpenTelemetry format
 	protoUnmarshaler := ptrace.ProtoUnmarshaler{}

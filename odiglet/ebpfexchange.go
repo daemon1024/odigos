@@ -54,21 +54,20 @@ func newEbpfMapExchange() (*ebpfMapExchange, error) {
 // serve runs the file descriptor server until ctx is canceled. It stays up for odiglet's whole
 // lifetime so a collector that restarts can reconnect and ask for the current descriptors.
 func (e *ebpfMapExchange) serve(ctx context.Context) error {
+	endpoints := map[string]unixfd.Endpoint{
+		unixfd.ReqGetTracesFD: {Maps: []*cilumebpf.Map{e.traces}},
+	}
+	// Kernels without ring buffer support have no logs map.
+	if e.logs != nil {
+		endpoints[unixfd.ReqGetLogsFD] = unixfd.Endpoint{
+			Maps:      []*cilumebpf.Map{e.logs},
+			Subscribe: logcapture.GetInstance().SubscribeAttrs,
+		}
+	}
 	server := &unixfd.Server{
 		SocketPath: unixfd.DefaultSocketPath,
 		Logger:     commonlogger.ToLogr(),
-		TracesFDProvider: func() int {
-			return e.traces.FD()
-		},
-		LogsFDsProvider: func() []int {
-			if e.logs != nil {
-				return []int{e.logs.FD()}
-			}
-			return nil
-		},
-		LogsAttrSubscribe: func() (<-chan string, []string) {
-			return logcapture.GetInstance().SubscribeAttrs()
-		},
+		Endpoints:  endpoints,
 	}
 
 	return server.Run(ctx)

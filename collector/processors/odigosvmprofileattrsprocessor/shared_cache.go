@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/cilium/ebpf"
 	"go.uber.org/zap"
 
 	"github.com/odigos-io/odigos/common/ebpf/unixfd"
@@ -44,13 +45,14 @@ func sharedProfileAttrCache(socketPath string, logger *zap.Logger) *profileAttrC
 		sharedDone = make(chan struct{})
 		go func() {
 			defer close(sharedDone)
-			err := unixfd.ConnectAndListenProfileAttrs(ctx, socketPath, logger,
-				func(line string) { sharedCache.applyEvent(line) },
-				func() { sharedCache.reset() }, // wipe on each new session before snapshot replay
-			)
-			if err != nil && ctx.Err() == nil {
-				logger.Error("shared profiles attr unix client stopped", zap.Error(err))
+			client := &unixfd.Client{
+				SocketPath: socketPath,
+				Logger:     logger,
+				Request:    unixfd.ReqGetProfilesAttr,
+				OnConnect:  func([]*ebpf.Map) { sharedCache.reset() }, // wipe on each new session before snapshot replay
+				OnNewLine:  sharedCache.applyEvent,
 			}
+			client.Run(ctx)
 		}()
 	})
 	return sharedCache

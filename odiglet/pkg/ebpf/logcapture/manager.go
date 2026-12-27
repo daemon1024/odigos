@@ -140,21 +140,22 @@ func pidNSInode() (uint32, error) {
 	return uint32(ino), nil
 }
 
-// SubscribeAttrs returns current attributes and a channel for future updates.
-func (m *Manager) SubscribeAttrs() (<-chan string, []string) {
+// SubscribeAttrs returns a channel with the current attributes, followed by future updates.
+func (m *Manager) SubscribeAttrs() <-chan string {
+	// Held until ch is subscribed, so no update is missed in between.
 	m.mu.Lock()
-	snapshot := make([]string, 0, len(m.currentAttrs))
-	for pid, attrs := range m.currentAttrs {
-		snapshot = append(snapshot, unixfd.EncodeAttrRegister(pid, attrs))
-	}
-	m.mu.Unlock()
+	defer m.mu.Unlock()
 
-	ch := make(chan string, 64)
+	ch := make(chan string, len(m.currentAttrs)+64)
+	for pid, attrs := range m.currentAttrs {
+		ch <- unixfd.EncodeAttrRegister(pid, attrs)
+	}
+
 	m.attrSubsMu.Lock()
 	m.attrSubs = append(m.attrSubs, ch)
 	m.attrSubsMu.Unlock()
 
-	return ch, snapshot
+	return ch
 }
 
 // notifyAttr fans out to all subscribers, closing slow ones.

@@ -105,7 +105,6 @@ func (r *ebpfReceiver) logsReadLoop(ctx context.Context, m *ebpf.Map, attrCache 
 	if err != nil {
 		return err
 	}
-	defer reader.Close()
 
 	r.logger.Debug("logs read loop started, waiting for eBPF log events",
 		zap.Int("ringBuf_fd", m.FD()))
@@ -113,10 +112,7 @@ func (r *ebpfReceiver) logsReadLoop(ctx context.Context, m *ebpf.Map, attrCache 
 	var record BufferRecord
 
 	// Close the reader when context is cancelled to unblock ReadInto()
-	go func() {
-		<-ctx.Done()
-		reader.Close()
-	}()
+	context.AfterFunc(ctx, func() { reader.Close() })
 
 	for {
 		// Check memory pressure before each read attempt

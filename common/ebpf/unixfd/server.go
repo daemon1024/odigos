@@ -3,217 +3,129 @@ package unixfd
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"os"
-	"strings"
+	"sync"
+	"time"
 
+	"github.com/cilium/ebpf"
 	"github.com/go-logr/logr"
 	"golang.org/x/sys/unix"
 
 	commonlogger "github.com/odigos-io/odigos/common/logger"
 )
 
-// Server serves eBPF map file descriptors and attribute streams to clients over a Unix socket.
-// It bridges odiglet / vm-agent (which create eBPF maps and resolve workload attributes)
-// to the collector, which needs the map FDs to read telemetry and the attribute streams
-// to enrich resources with workload identity (service.name, etc.).
+// Server answers each client with the endpoint it asks for, and keeps the connection open so the
+// client notices when the server goes away.
 type Server struct {
-	SocketPath       string
-	Logger           logr.Logger
-	TracesFDProvider func() int   // Function that returns the traces eBPF map file descriptor
-	LogsFDsProvider  func() []int // Function that returns all logs-related eBPF map file descriptors
-
-	// LogsAttrSubscribe returns attribute event lines and a snapshot of current attrs.
-	// When non-nil, the logs connection stays open after FD exchange to stream events.
-	LogsAttrSubscribe func() (updates <-chan string, snapshot []string)
-
-	// ProfilesAttrSubscribe streams PID→resource attribute lines for continuous profiling.
-	// Used by the VM agent; connection stays open after RespOK (no FD exchange).
-	ProfilesAttrSubscribe func() (updates <-chan string, snapshot []string)
+	SocketPath string
+	Logger     logr.Logger
+	Endpoints  map[string]Endpoint
 }
 
-// Run starts the Unix domain socket server, which serves eBPF map file descriptors to connecting clients.
-// This allows data collection to access the eBPF map created by odiglet for reading trace data.
-// The server listens for client requests and, upon receiving a request, sends the current updated eBPF map file descriptor.
-func (s *Server) Run(ctx context.Context) error {
-	// Remove old socket file
-	_ = os.Remove(s.SocketPath)
-	var lc net.ListenConfig
+type Endpoint struct {
+	// Maps are sent to the client in this order. They can't be nil.
+	Maps []*ebpf.Map
+	// Subscribe is called for each client and returns the updates to write to its socket, one per line. Optional.
+	Subscribe func() <-chan string
+}
 
-	listener, err := lc.Listen(ctx, "unix", s.SocketPath)
+// Run returns after ctx is canceled and all connections are closed, so the maps can be closed then.
+func (s *Server) Run(ctx context.Context) error {
+	logger := commonlogger.WrapLogr(s.Logger).WithName("unixfd")
+
+	// A killed process leaves its socket file behind.
+	_ = os.Remove(s.SocketPath)
+	listener, err := net.ListenUnix("unix", &net.UnixAddr{Name: s.SocketPath, Net: "unix"})
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", s.SocketPath, err)
 	}
-	defer func() {
-		_ = listener.Close()
-	}()
-	defer func() {
-		_ = os.Remove(s.SocketPath)
-	}()
-
-	logger := commonlogger.WrapLogr(s.Logger).WithName("unixfd")
+	context.AfterFunc(ctx, func() { _ = listener.Close() })
 	logger.Info("unixfd server started", "socket", s.SocketPath)
 
-	// Close listener when context is canceled
-	go func() {
-		<-ctx.Done()
-		_ = listener.Close()
-	}()
-
+	var connections sync.WaitGroup
+	defer connections.Wait()
 	for {
-		conn, err := listener.Accept()
+		conn, err := listener.AcceptUnix()
 		if err != nil {
 			if ctx.Err() != nil {
-				logger.Info("server shutting down")
 				return nil
 			}
 			logger.Error(err, "accept failed")
+			select {
+			case <-ctx.Done():
+			case <-time.After(retryInterval):
+			}
 			continue
 		}
-
-		uc, ok := conn.(*net.UnixConn)
-		if !ok {
-			logger.Error(fmt.Errorf("unexpected connection type %T", conn), "accept failed")
-			_ = conn.Close()
-			continue
-		}
-		go s.handleRequest(ctx, uc)
+		connections.Go(func() {
+			if err := s.serve(ctx, conn); err != nil {
+				logger.V(1).Info("connection ended", "error", err)
+			}
+		})
 	}
 }
 
-// handleRequest reads one command from the client and dispatches it. Clients send the request
-// in a single send (e.g. "GET_PROF_ATTR"), with or without a trailing newline, then wait for a
-// response — so a single conn.Read is sufficient and avoids any line-based blocking.
-func (s *Server) handleRequest(ctx context.Context, conn *net.UnixConn) {
-	logger := commonlogger.WrapLogr(s.Logger).WithName("unixfd")
+func (s *Server) serve(ctx context.Context, conn *net.UnixConn) error {
+	// Canceled when the server stops, the client leaves or serve returns. Each of them closes conn.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	context.AfterFunc(ctx, func() { _ = conn.Close() })
 
 	buf := make([]byte, 64)
 	n, err := conn.Read(buf)
 	if err != nil {
-		_ = conn.Close()
-		logger.Error(err, "failed to read request")
-		return
+		return fmt.Errorf("read request: %w", err)
 	}
-	request := strings.TrimSpace(string(buf[:n]))
-
-	switch request {
-	case ReqGetFD, ReqGetTracesFD:
-		defer func() { _ = conn.Close() }()
-		// Legacy "GET_FD" defaults to traces for backward compatibility
-		if s.TracesFDProvider == nil {
-			logger.Error(fmt.Errorf("traces FD provider not configured"), "no traces FD provider")
-			return
-		}
-		fd := s.TracesFDProvider()
-		if fd <= 0 {
-			logger.Error(fmt.Errorf("invalid fd %d", fd), "FD provider returned invalid fd", "request", request)
-			return
-		}
-		if err := sendFDs(conn, fd); err != nil {
-			logger.Error(err, "failed to send FD")
-			return
-		}
-		logger.Info("sent FD to client", "fd", fd, "request", request)
-
-	case ReqGetLogsFD:
-		s.handleLogsRequest(ctx, conn)
-
-	case ReqGetProfilesAttr:
-		s.handleProfilesAttrRequest(ctx, conn)
-
-	default:
-		_ = conn.Close()
-		logger.Info("unknown request", "request", request)
-		return
+	request := string(buf[:n])
+	endpoint, ok := s.Endpoints[request]
+	if !ok {
+		return fmt.Errorf("no endpoint for %q", request)
 	}
-}
-
-// handleLogsRequest sends the logs FD and optionally streams attribute events.
-func (s *Server) handleLogsRequest(ctx context.Context, conn *net.UnixConn) {
-	defer func() { _ = conn.Close() }()
-	logger := commonlogger.WrapLogr(s.Logger).WithName("unixfd")
-
-	if s.LogsFDsProvider == nil {
-		logger.Error(fmt.Errorf("logs FDs provider not configured"), "no logs FDs provider")
-		return
-	}
-	fds := s.LogsFDsProvider()
-	if len(fds) == 0 {
-		logger.Error(fmt.Errorf("no logs FDs available"), "logs FDs provider returned empty slice")
-		return
-	}
-	for _, fd := range fds {
-		if fd <= 0 {
-			logger.Error(fmt.Errorf("invalid fd %d", fd), "FD provider returned invalid fd")
-			return
-		}
-	}
-	if err := sendFDs(conn, fds...); err != nil {
-		logger.Error(err, "failed to send logs FDs")
-		return
-	}
-	logger.Info("sent logs FDs to client", "fds", fds, "request", ReqGetLogsFD)
-
-	if s.LogsAttrSubscribe == nil {
-		return
+	if err := sendMaps(conn, endpoint.Maps); err != nil {
+		return fmt.Errorf("answer %s: %w", request, err)
 	}
 
-	streamAttrEvents(ctx, conn, logger, s.LogsAttrSubscribe, "logs attr")
-}
-
-// handleProfilesAttrRequest acknowledges the client and streams profile resource attribute events.
-func (s *Server) handleProfilesAttrRequest(ctx context.Context, conn *net.UnixConn) {
-	defer func() { _ = conn.Close() }()
-	logger := commonlogger.WrapLogr(s.Logger).WithName("unixfd")
-
-	if s.ProfilesAttrSubscribe == nil {
-		logger.Error(fmt.Errorf("profiles attr subscribe not configured"), "no profiles attr subscribe")
-		return
+	go func() {
+		// Clients send nothing after the request, so this returns when the client leaves. Otherwise
+		// that is only noticed when writing the next update, and some endpoints have none.
+		_, _ = io.Copy(io.Discard, conn)
+		cancel()
+	}()
+	var updates <-chan string
+	if endpoint.Subscribe != nil {
+		updates = endpoint.Subscribe()
 	}
-
-	if _, err := conn.Write([]byte(RespOK + "\n")); err != nil {
-		logger.Error(err, "failed to send profiles attr ack")
-		return
-	}
-
-	streamAttrEvents(ctx, conn, logger, s.ProfilesAttrSubscribe, "profiles attr")
-}
-
-func streamAttrEvents(
-	ctx context.Context,
-	conn *net.UnixConn,
-	logger *commonlogger.ContextLogger,
-	subscribe func() (<-chan string, []string),
-	label string,
-) {
-	updates, snapshot := subscribe()
-
-	for _, line := range snapshot {
-		if _, err := conn.Write([]byte(line + "\n")); err != nil {
-			logger.Info(label+" client disconnected during snapshot", "error", err)
-			return
-		}
-	}
-
 	for {
 		select {
 		case <-ctx.Done():
-			return
-		case line, ok := <-updates:
+			return nil
+		case update, ok := <-updates:
 			if !ok {
-				return
+				return nil
 			}
-			if _, err := conn.Write([]byte(line + "\n")); err != nil {
-				logger.Info(label+" client disconnected", "error", err)
-				return
+			// Write everything queued at once, so a new client gets the current state together.
+			for range len(updates) {
+				update += "\n" + <-updates
+			}
+			if _, err := conn.Write([]byte(update + "\n")); err != nil {
+				return fmt.Errorf("write update: %w", err)
 			}
 		}
 	}
 }
 
-// sendFDs sends one or more file descriptors over the Unix socket in a single message.
-func sendFDs(conn *net.UnixConn, fds ...int) error {
-	rights := unix.UnixRights(fds...)
-	_, _, err := conn.WriteMsgUnix([]byte(RespOK), rights, nil)
+func sendMaps(conn *net.UnixConn, maps []*ebpf.Map) error {
+	if len(maps) == 0 {
+		// Without maps, clients read the response as a line.
+		_, err := conn.Write([]byte(respOK + "\n"))
+		return err
+	}
+	fds := make([]int, 0, len(maps))
+	for _, m := range maps {
+		fds = append(fds, m.FD())
+	}
+	_, _, err := conn.WriteMsgUnix([]byte(respOK), unix.UnixRights(fds...), nil)
 	return err
 }
