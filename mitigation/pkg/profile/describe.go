@@ -80,26 +80,11 @@ func (p *Profiler) describe(img discovery.Image, b *Binary, req Request) (*v1alp
 		}
 	}
 
-	f, err := os.Open(filepath.Join(p.procRoot, strconv.Itoa(img.PID), "exe"))
+	f, ef, err := p.open(img, b)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
-			return nil, fmt.Errorf("%w: pid %d exited", ErrProcessChanged, img.PID)
-		}
 		return nil, err
 	}
 	defer f.Close()
-	fi, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if keyOf(fi) != b.key {
-		return nil, fmt.Errorf("%w: pid %d runs another executable now", ErrProcessChanged, img.PID)
-	}
-	ef, err := elf.NewFile(f)
-	if err != nil {
-		return nil, err
-	}
-	defer ef.Close()
 	if b.Symbols == "symtab" {
 		if spec.Functions, err = gofacts.Functions(ef, slices.Compact(slices.Sorted(slices.Values(req.Functions)))); err != nil {
 			return nil, fmt.Errorf("pid %d: %w", img.PID, err)
@@ -128,4 +113,31 @@ func (p *Profiler) describe(img discovery.Image, b *Binary, req Request) (*v1alp
 		}
 	}
 	return spec, nil
+}
+
+// open opens the executable img runs, when it still is the one b was read
+// from. The caller closes the file.
+func (p *Profiler) open(img discovery.Image, b *Binary) (*os.File, *elf.File, error) {
+	f, err := os.Open(filepath.Join(p.procRoot, strconv.Itoa(img.PID), "exe"))
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ESRCH) {
+			return nil, nil, fmt.Errorf("%w: pid %d exited", ErrProcessChanged, img.PID)
+		}
+		return nil, nil, err
+	}
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	if keyOf(fi) != b.key {
+		f.Close()
+		return nil, nil, fmt.Errorf("%w: pid %d runs another executable now", ErrProcessChanged, img.PID)
+	}
+	ef, err := elf.NewFile(f)
+	if err != nil {
+		f.Close()
+		return nil, nil, err
+	}
+	return f, ef, nil
 }

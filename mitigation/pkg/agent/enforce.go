@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,7 +36,9 @@ import (
 // process's executable at /proc/<pid>/exe. Audit by default, enforce when the
 // Mitigation says so. A Mitigation that is not for the version the binary runs
 // (affects.Check), or whose rules do not compile against the build, is refused
-// for that process, with the reason in the log.
+// for that process, with the reason in the log; so is every one for a binary
+// without debug info. Where Go inlined a function a rule is on, the rule misses
+// those calls and the log says the process is not fully protected.
 //
 // Each Mitigation of a process is loaded, retried and detached on its own, so
 // one that fails leaves the others in force, and rule ids need to be unique
@@ -267,12 +270,23 @@ func (e *enforcer) attach(p discovery.Process, m v1alpha1.Mitigation) (*attachme
 		}
 		return &attachment{}, nil
 	}
+	// A rule that names only its function would compile, but which calls of it
+	// Go inlined could not be told.
+	if bin.DebugInfo == v1alpha1.DebugInfoNone {
+		e.log.Error("refused: the binary has no debug info", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "reason", "NoDebugInfo",
+			"error", "no debug info: the binary is stripped (built with -ldflags=-s or -w?), so its functions' arguments and inlined copies cannot be found")
+		return &attachment{}, nil
+	}
 	facts, arch, err := e.facts(p, m)
 	if err != nil {
 		return nil, err
 	}
 	em, err := compile(e.lib, &m, facts, arch, e.lacks)
 	if err != nil {
+		// A function without code of its own is one Go inlined everywhere.
+		if unseen, _ := e.profiler.Unseen(p.Image, m.Spec.Rules); len(unseen) > 0 {
+			err = fmt.Errorf("%w\n%s", err, strings.Join(unseen, "\n"))
+		}
 		e.log.Error("refused: the rules do not compile against this binary", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "error", err)
 		return &attachment{}, nil
 	}
@@ -293,15 +307,13 @@ func (e *enforcer) attach(p discovery.Process, m v1alpha1.Mitigation) (*attachme
 
 	// p.PID is the PID in procRoot's namespace: the host's, for an agent
 	// with hostPID, which is where WASP's handshake must reach it.
+	var attached []*engine.Program
 	l, err := engine.Load(e.lib, ems, programs, engine.LoadOptions{
 		Target:    target,
 		TargetPID: p.PID,
 		Wasp:      e.wasp,
 		ProcRoot:  e.procRoot,
-		OnLoaded: func(m *engine.Mitigation, pr *engine.Program, _ []uint64) {
-			e.log.Info("attached", "mitigation", m.Name, "rule", pr.Rule.Name, "pid", p.PID,
-				"symbol", pr.Rule.Attach.Symbol, "mode", pr.Mode)
-		},
+		OnLoaded:  func(_ *engine.Mitigation, pr *engine.Program, _ []uint64) { attached = append(attached, pr) },
 	})
 	if err != nil {
 		return nil, err
@@ -314,7 +326,29 @@ func (e *enforcer) attach(p discovery.Process, m v1alpha1.Mitigation) (*attachme
 		l.Close()
 		return nil, err
 	}
+	e.reportAttached(p, m, attached)
 	return &attachment{loaded: l, stop: stop}, nil
+}
+
+// reportAttached logs what was attached to p, and whether it covers every
+// call of the functions the rules are on. It runs after the attach, because
+// reading a large binary's inlined calls takes a while.
+func (e *enforcer) reportAttached(p discovery.Process, m v1alpha1.Mitigation, attached []*engine.Program) {
+	unseen, err := e.profiler.Unseen(p.Image, m.Spec.Rules)
+	coverage := "full"
+	if err != nil || len(unseen) > 0 {
+		coverage = "partial"
+	}
+	for _, pr := range attached {
+		e.log.Info("attached", "mitigation", m.Name, "rule", pr.Rule.Name, "pid", p.PID,
+			"symbol", pr.Rule.Attach.Symbol, "mode", pr.Mode, "coverage", coverage)
+	}
+	switch {
+	case err != nil:
+		e.log.Warn("not fully protected: cannot tell which calls the rules miss", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "reason", "InliningUnknown", "error", err)
+	case len(unseen) > 0:
+		e.log.Warn("not fully protected: the rules miss calls that Go inlined", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "reason", "InlinedCalls", "inlined", unseen)
+	}
 }
 
 // report logs one mitigation event, so it shows up in the agent's logs.

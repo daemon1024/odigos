@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime/debug"
 	"slices"
@@ -376,14 +377,10 @@ func TestChangingOneMitigationLeavesTheOthersAttached(t *testing.T) {
 // told, is refused for good, with the reason in the log.
 func TestAttachRefusesOtherVersions(t *testing.T) {
 	proc := t.TempDir()
-	runFake(t, proc, 42, fixture)
-	img, err := discovery.ReadImage(proc, 42)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := imageOf(t, proc, 42, fixture)
 	var log bytes.Buffer
 	e := newEnforcer(nil, profile.NewProfiler(proc), proc, slog.New(slog.NewTextHandler(&log, nil)))
-	bin, err := e.profiler.Profile(img)
+	bin, err := e.profiler.Profile(p.Image)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -402,7 +399,6 @@ func TestAttachRefusesOtherVersions(t *testing.T) {
 	} {
 		log.Reset()
 		bin.BuildInfo = &debug.BuildInfo{Deps: c.deps}
-		p := discovery.Process{Image: img, Mitigations: []string{"m"}}
 		e.ensure(p, []v1alpha1.Mitigation{m})
 		if a := e.on[attachKey{42, "m"}]; a == nil || a.loaded != nil {
 			t.Errorf("attachment %+v, want one with nothing loaded", a)
@@ -416,5 +412,85 @@ func TestAttachRefusesOtherVersions(t *testing.T) {
 			}
 		}
 		e.remove(42)
+	}
+}
+
+func imageOf(t *testing.T, proc string, pid int, exe string) discovery.Process {
+	t.Helper()
+	runFake(t, proc, pid, exe)
+	img, err := discovery.ReadImage(proc, pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return discovery.Process{Image: img, Mitigations: []string{"m"}}
+}
+
+func TestAttachRefusesAStrippedBinary(t *testing.T) {
+	stripped := filepath.Join(t.TempDir(), "stripped")
+	cmd := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-o", stripped, "../profile/testdata/fixture")
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=arm64", "CGO_ENABLED=0")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, out)
+	}
+	proc := t.TempDir()
+	p := imageOf(t, proc, 43, stripped)
+	var log bytes.Buffer
+	e := newEnforcer(nil, profile.NewProfiler(proc), proc, slog.New(slog.NewTextHandler(&log, nil)))
+	// The rule names nothing but its function, which the binary still has.
+	e.ensure(p, []v1alpha1.Mitigation{mitigation("m", stripped, "main.target")})
+	if a := e.on[attachKey{43, "m"}]; a == nil || a.loaded != nil {
+		t.Errorf("attachment %+v, want one with nothing loaded", a)
+	}
+	for _, w := range []string{"refused", "no debug info", "reason=NoDebugInfo", "pid=43"} {
+		if !strings.Contains(log.String(), w) {
+			t.Errorf("the log lacks %q:\n%s", w, log.String())
+		}
+	}
+}
+
+// What the log says about a process whose binary has inlined copies of a
+// rule's function is never that it is fully covered.
+func TestReportAttachedCoverage(t *testing.T) {
+	proc := t.TempDir()
+	p := imageOf(t, proc, 44, fixture)
+	for _, c := range []struct {
+		name      string
+		functions []string
+		coverage  string
+		want      []string
+	}{
+		{"not inlined", []string{"main.target"}, "full", nil},
+		{"inlined", []string{"main.partly"}, "partial", []string{"not fully protected", "reason=InlinedCalls", "main.callsInlined"}},
+		{"one of two rules", []string{"main.target", "main.partly"}, "partial", []string{"not fully protected"}},
+	} {
+		var log bytes.Buffer
+		e := newEnforcer(nil, profile.NewProfiler(proc), proc, slog.New(slog.NewTextHandler(&log, nil)))
+		var attached []*engine.Program
+		for _, f := range c.functions {
+			attached = append(attached, &engine.Program{Rule: &engine.Rule{Name: f, Attach: engine.Attach{Symbol: f}}})
+		}
+		e.reportAttached(p, mitigation("m", fixture, c.functions...), attached)
+		if n := strings.Count(log.String(), "coverage="+c.coverage); n != len(c.functions) {
+			t.Errorf("%s: %d lines with coverage=%s, want %d:\n%s", c.name, n, c.coverage, len(c.functions), log.String())
+		}
+		for _, w := range c.want {
+			if !strings.Contains(log.String(), w) {
+				t.Errorf("%s: the log lacks %q:\n%s", c.name, w, log.String())
+			}
+		}
+		if len(c.want) == 0 && strings.Contains(log.String(), "not fully protected") {
+			t.Errorf("%s: warned:\n%s", c.name, log.String())
+		}
+	}
+
+	// A process that cannot be read any more is not reported as covered.
+	var log bytes.Buffer
+	e := newEnforcer(nil, profile.NewProfiler(proc), proc, slog.New(slog.NewTextHandler(&log, nil)))
+	if err := os.RemoveAll(filepath.Join(proc, "44")); err != nil {
+		t.Fatal(err)
+	}
+	e.reportAttached(p, mitigation("m", fixture, "main.target"), []*engine.Program{{Rule: &engine.Rule{Name: "r"}}})
+	if !strings.Contains(log.String(), "coverage=partial") || !strings.Contains(log.String(), "reason=InliningUnknown") {
+		t.Errorf("want partial coverage and why:\n%s", log.String())
 	}
 }

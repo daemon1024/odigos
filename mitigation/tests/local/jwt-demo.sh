@@ -13,7 +13,9 @@
 #   4. enforce              the oversized token is emptied, the library rejects it
 #   5. removed              detached, the server is vulnerable again
 #   6. fixed library        v5.2.2: the agent refuses to attach the rule, and it is not needed
-#   7. determinism          the same rule links to the same bytes twice
+#   7. stripped binary      no debug info: refused
+#   8. inlined function     a rule on one Go also inlined: attached, reported as partial
+#   9. determinism          the same rule links to the same bytes twice
 set -eu
 
 B=${BUILD:-build}
@@ -23,6 +25,7 @@ LEGOS=$B/legos
 MITIGATION=mitigations/cve-2025-30204.yaml
 ADDR=127.0.0.1:8080
 FIXED_ADDR=127.0.0.1:8081
+STRIPPED_ADDR=127.0.0.1:8082
 
 # Uprobes attach to a file's inode: build onto the container's own
 # filesystem, not the bind mount shared with the host. The path is the one
@@ -66,7 +69,7 @@ reload() {
 		sleep 0.05
 	done
 	took=$((($(date +%s%N) - start) / 1000000))
-	tail -n +"$((before + 1))" "$LOG" | grep -E '"msg":"(attached|detached|cannot|refused|Mitigations)' | agent_lines
+	tail -n +"$((before + 1))" "$LOG" | grep -E '"msg":"(attached|detached|cannot|refused|not fully|Mitigations)' | agent_lines
 	echo "   (${took} ms after the change)"
 }
 
@@ -78,6 +81,13 @@ fields() {
 # agent_lines: the agent's log lines, as fields prints them.
 agent_lines() {
 	fields | sed 's/^/   agent: /'
+}
+
+# check PATTERN PROBLEM: the agent's lines since the last reload match PATTERN.
+check() {
+	tail -n +"$((before + 1))" "$LOG" | grep -qE "$1" && return
+	echo "   FAIL: $2"
+	exit 1
 }
 
 mark() { mark=$(wc -l <"$LOG"); }
@@ -95,6 +105,7 @@ step "build: the service against golang-jwt/jwt v5.2.1 (vulnerable) and v5.2.2 (
 	cd tests/local/jwt-service
 	go build -o "$W/server" ./server
 	go build -modfile=go.fixed.mod -o "$W/server-fixed" ./server
+	go build -ldflags="-s -w" -o "$W/server-stripped" ./server
 	go build -o "$W/client" ./client
 )
 echo "   built with $(go version | cut -d' ' -f3), no special flags"
@@ -152,12 +163,32 @@ events
 step "6. the fixed library (v5.2.2): the same Mitigation, matched to that server, is refused"
 sed "s|binaryPath: $W/server\$|binaryPath: $W/server-fixed|" "$MITIGATION" >"$W/fixed.yaml"
 reload '"msg":"(attached|cannot|refused)' cp "$W/fixed.yaml" "$W/mitigations/mitigation.yaml"
-tail -n 20 "$LOG" | grep -q '"reason":"NotAffected"' || { echo "   FAIL: the agent did not refuse the fixed version"; exit 1; }
+check '"reason":"NotAffected"' "the agent did not refuse the fixed version"
 mark
 attack "$FIXED_ADDR"
 events
 
-step "7. the same rule links to the same bytes"
+step "7. a stripped build of the vulnerable server is refused: no debug info"
+"$W/server-stripped" -addr "$STRIPPED_ADDR" 2>"$W/server-stripped.log" &
+pids="$pids $!"
+sed "s|binaryPath: $W/server\$|binaryPath: $W/server-stripped|" "$MITIGATION" >"$W/stripped.yaml"
+reload '"reason":"NoDebugInfo"' cp "$W/stripped.yaml" "$W/mitigations/mitigation.yaml"
+check '"reason":"NoDebugInfo".*no debug info' "the agent did not refuse the stripped server"
+
+step "8. a rule on a function Go also inlined is reported as partial"
+cat >"$W/partial.yaml" <<EOF
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata: { name: partial }
+spec:
+  match: [{ binaryPath: $W/server }]
+  rules:
+    - { id: 1, name: alg, function: github.com/golang-jwt/jwt/v5.(*SigningMethodHMAC).Alg, then: { audit: {} } }
+EOF
+reload '"reason":"InlinedCalls"' cp "$W/partial.yaml" "$W/mitigations/mitigation.yaml"
+check '"msg":"attached".*"coverage":"partial"' "the agent did not report partial coverage"
+
+step "9. the same rule links to the same bytes"
 for _ in 1 2; do
 	"$ENGINE" build -legos "$LEGOS" -bin "$W/server" "$MITIGATION" | grep sha256 | sed 's/^ */   /'
 done

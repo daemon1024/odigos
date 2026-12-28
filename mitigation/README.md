@@ -38,8 +38,7 @@ init container made from it runs this binary from a shared volume.
 
 With `-legos DIR` the rules compile against the facts the agent read for the
 process's binary build, the ones it publishes as its profile, so the binary
-needs DWARF for any name besides the function's. A Mitigation that does not
-compile against a build, or that WASP could not apply to it, is refused there,
+needs debug info (see "Coverage"). A Mitigation that does not compile against a build, or that WASP could not apply to it, is refused there,
 with the problem in the log, and the others on the process still attach. So is
 one for other versions of the library than the binary's (see "Affected
 versions").
@@ -57,7 +56,7 @@ The log goes to standard output too, as JSON lines from `common/logger`
 (component `mitigation`, subsystem `agent`):
 
 ```
-{"level":"info","ts":"2026-12-16T13:26:48.181Z","caller":"agent/enforce.go:257","msg":"attached","component":"mitigation","subsystem":"agent","mitigation":"golang-jwt-oversized-token","rule":"empty-oversized-token","pid":25617,"symbol":"github.com/golang-jwt/jwt/v5.(*Parser).ParseUnverified","mode":"audit"}
+{"level":"info","ts":"2026-12-16T13:26:48.181Z","caller":"agent/enforce.go:257","msg":"attached","component":"mitigation","subsystem":"agent","mitigation":"golang-jwt-oversized-token","rule":"empty-oversized-token","pid":25617,"symbol":"github.com/golang-jwt/jwt/v5.(*Parser).ParseUnverified","mode":"audit","coverage":"full"}
 ```
 
 ## Flags and environment
@@ -183,6 +182,27 @@ the annotation names the fix by such a version too. A module replaced by another
 version of itself counts as that version.
 
 A Mitigation without the annotation attaches to every binary it matches.
+
+## Coverage
+
+A stripped binary (`-ldflags=-s` or `-w`) has no DWARF debug info. Every
+Mitigation is refused there with `no debug info` (`reason` `NoDebugInfo`), also
+one whose rules name nothing but their function: which of its calls a rule
+would miss could not be told.
+
+Go copies the body of a small function into its callers (inlining), and a probe
+on the function does not fire for those calls. The Mitigation is still attached,
+for the calls that do reach it, but it is never reported as covering all of them:
+its `attached` lines say `"coverage":"partial"` instead of `"full"`, and one
+warning, `not fully protected`, lists the callers. Its `reason` is
+`InlinedCalls`, or `InliningUnknown` when the debug info could not be read. A
+function inlined everywhere has no code to attach to; that refusal lists the
+callers too.
+
+The agent reads this from the whole of the binary's DWARF, once per binary and
+Mitigation and after it attached: 0.65 s for a 72 MB binary. DWARF misses one
+case: a copy in a caller from another package that left no instruction of its
+own.
 
 ## Process discovery
 
@@ -362,6 +382,9 @@ shows what ten 976 KB exploit requests cost the server:
 | Enforce | 59 MB | 10 `acted` |
 | Removed | 212 MB | none |
 | v5.2.2, the Mitigation is refused | 59 MB | none |
+
+It also shows that the agent refuses a stripped build of the server, and
+reports a rule on an inlined function as partial.
 
 Measured on Docker Desktop, arm64, kernel 7.0.14.
 

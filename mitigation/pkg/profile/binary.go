@@ -56,6 +56,7 @@ type Binary struct {
 	mu        sync.Mutex
 	key       fileKey                                // the file it was read from
 	described map[string]*v1alpha1.BinaryProfileSpec // by Request.key
+	unseen    map[string][]string                    // Unseen's results
 }
 
 type function struct{ addr, size uint64 }
