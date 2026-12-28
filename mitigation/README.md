@@ -40,7 +40,9 @@ With `-legos DIR` the rules compile against the facts the agent read for the
 process's binary build, the ones it publishes as its profile, so the binary
 needs DWARF for any name besides the function's. A Mitigation that does not
 compile against a build, or that WASP could not apply to it, is refused there,
-with the problem in the log, and the others on the process still attach.
+with the problem in the log, and the others on the process still attach. So is
+one for other versions of the library than the binary's (see "Affected
+versions").
 
 Every discovery event and, in file mode, every profile is printed on standard
 output, one line each:
@@ -150,6 +152,37 @@ sets many parameters can keep another from skipping the call.
 
 `make separate` checks this, except for two skips with errors and a call out of
 room.
+
+## Affected versions
+
+A Mitigation says which versions of which Go module it is for in an annotation,
+as the catalog writes it:
+
+```yaml
+metadata:
+  annotations:
+    mitigation.odigos.io/affects: '{"module":"github.com/golang-jwt/jwt/v5","versions":[{"introduced":"5.0.0-rc.1","fixed":"5.2.2"}]}'
+```
+
+Before it attaches, the agent compares them with the module version in the
+binary's Go build information. It refuses with one log line, whose `reason` is:
+
+- `NotAffected`: the version is outside every range, so fixed already or from
+  before the flaw.
+- `VersionUnknown`: it cannot be told, and the agent does not guess. The binary
+  has no build information or does not list the module; the module is replaced
+  by a fork or a directory; the version is `(devel)` or was built with
+  uncommitted changes; it is a commit between two releases that the fix may or
+  may not be in; or the annotation does not parse.
+
+Versions compare as semantic versions, the way Go's vulnerability database
+does: v5.2.2-rc.1 comes before v5.2.2, so it counts as affected. A commit
+without a tag (`v5.2.2-0.20250101000000-abcdef123456`) has a known place only
+when the releases on both sides of it are on the same side of the fix, or when
+the annotation names the fix by such a version too. A module replaced by another
+version of itself counts as that version.
+
+A Mitigation without the annotation attaches to every binary it matches.
 
 ## Process discovery
 
@@ -328,7 +361,7 @@ shows what ten 976 KB exploit requests cost the server:
 | Audit (the default) | 212 MB | 10 `would act` |
 | Enforce | 59 MB | 10 `acted` |
 | Removed | 212 MB | none |
-| v5.2.2, no rule | 59 MB | — |
+| v5.2.2, the Mitigation is refused | 59 MB | none |
 
 Measured on Docker Desktop, arm64, kernel 7.0.14.
 

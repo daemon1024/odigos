@@ -19,6 +19,7 @@ import (
 	"github.com/odigos-io/lego-ebpf/pkg/goabi"
 	"github.com/odigos-io/lego-ebpf/pkg/gofacts"
 	"github.com/odigos-io/lego-ebpf/pkg/rulelang"
+	"github.com/odigos-io/odigos/mitigation/pkg/affects"
 	"github.com/odigos-io/odigos/mitigation/pkg/discovery"
 	"github.com/odigos-io/odigos/mitigation/pkg/profile"
 )
@@ -32,8 +33,9 @@ import (
 // them against the process's binary build (L5), from the facts the profiler
 // read out of its DWARF for them; links the steps; and attaches a uprobe to the
 // process's executable at /proc/<pid>/exe. Audit by default, enforce when the
-// Mitigation says so. A Mitigation whose rules do not compile against the
-// build is refused for that process, with the reason in the log.
+// Mitigation says so. A Mitigation that is not for the version the binary runs
+// (affects.Check), or whose rules do not compile against the build, is refused
+// for that process, with the reason in the log.
 //
 // Each Mitigation of a process is loaded, retried and detached on its own, so
 // one that fails leaves the others in force, and rule ids need to be unique
@@ -247,12 +249,24 @@ func (e *enforcer) nextRetry() (time.Time, bool) {
 	return next, !next.IsZero()
 }
 
-// attach loads m's programs and attaches them to p. When m's rules do not fit
-// p's binary it logs why and returns an attachment with nothing loaded: trying
-// again would not change that.
+// attach loads m's programs and attaches them to p. When m is not for the
+// version p's binary runs, or its rules do not fit the binary, it logs why and
+// returns an attachment with nothing loaded: trying again would not change that.
 func (e *enforcer) attach(p discovery.Process, m v1alpha1.Mitigation) (*attachment, error) {
 	target := fmt.Sprintf("%s/%d/exe", e.procRoot, p.PID)
 
+	bin, err := e.profiler.Profile(p.Image)
+	if err != nil {
+		return nil, fmt.Errorf("profile the binary: %w", err)
+	}
+	if err := affects.Check(&m, bin.BuildInfo); err != nil {
+		if errors.Is(err, affects.ErrNotAffected) {
+			e.log.Info("refused: the binary does not run an affected version", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "reason", "NotAffected", "error", err)
+		} else {
+			e.log.Error("refused: cannot tell whether the binary runs an affected version", "mitigation", m.Name, "pid", p.PID, "exe", p.ExePath, "reason", "VersionUnknown", "error", err)
+		}
+		return &attachment{}, nil
+	}
 	facts, arch, err := e.facts(p, m)
 	if err != nil {
 		return nil, err

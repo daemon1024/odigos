@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +15,9 @@ import (
 
 	"github.com/odigos-io/lego-ebpf/pkg/apis/mitigation/v1alpha1"
 	"github.com/odigos-io/lego-ebpf/pkg/engine"
+	"github.com/odigos-io/odigos/mitigation/pkg/affects"
 	"github.com/odigos-io/odigos/mitigation/pkg/discovery"
+	"github.com/odigos-io/odigos/mitigation/pkg/profile"
 )
 
 // An attach error that wraps os.ErrNotExist, for a process that still runs,
@@ -366,5 +369,52 @@ func TestChangingOneMitigationLeavesTheOthersAttached(t *testing.T) {
 	e.ensure(process(7), nil)
 	if got := attached(e, 7); got != "" {
 		t.Errorf("%q still attached to a process no Mitigation matches", got)
+	}
+}
+
+// A binary with a version the Mitigation is not for, or one that cannot be
+// told, is refused for good, with the reason in the log.
+func TestAttachRefusesOtherVersions(t *testing.T) {
+	proc := t.TempDir()
+	runFake(t, proc, 42, fixture)
+	img, err := discovery.ReadImage(proc, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	e := newEnforcer(nil, profile.NewProfiler(proc), proc, slog.New(slog.NewTextHandler(&log, nil)))
+	bin, err := e.profiler.Profile(img)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bin.BuildInfo == nil {
+		t.Fatal("the profile has no build information")
+	}
+
+	m := mitigation("m", fixture, "main.target")
+	m.Annotations = map[string]string{affects.Annotation: `{"module":"example.com/m","versions":[{"fixed":"1.2.3"}]}`}
+	for _, c := range []struct {
+		deps []*debug.Module
+		want []string
+	}{
+		{[]*debug.Module{{Path: "example.com/m", Version: "v1.2.3"}}, []string{"level=INFO", "reason=NotAffected", "v1.2.3"}},
+		{nil, []string{"level=ERROR", "reason=VersionUnknown", "example.com/m"}},
+	} {
+		log.Reset()
+		bin.BuildInfo = &debug.BuildInfo{Deps: c.deps}
+		p := discovery.Process{Image: img, Mitigations: []string{"m"}}
+		e.ensure(p, []v1alpha1.Mitigation{m})
+		if a := e.on[attachKey{42, "m"}]; a == nil || a.loaded != nil {
+			t.Errorf("attachment %+v, want one with nothing loaded", a)
+		}
+		if _, ok := e.nextRetry(); ok {
+			t.Error("a refused Mitigation is tried again")
+		}
+		for _, w := range append(c.want, "refused", "mitigation=m", "pid=42") {
+			if !strings.Contains(log.String(), w) {
+				t.Errorf("the log lacks %q:\n%s", w, log.String())
+			}
+		}
+		e.remove(42)
 	}
 }

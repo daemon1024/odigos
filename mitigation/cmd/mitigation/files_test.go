@@ -1,10 +1,14 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"testing"
+
+	"github.com/odigos-io/odigos/mitigation/pkg/affects"
 )
 
 const testMitigation = `apiVersion: mitigation.odigos.io/v1alpha1
@@ -136,6 +140,47 @@ func TestCatalogRefused(t *testing.T) {
 		writeFile(t, filepath.Join(dir, catalogIndex), index)
 		if ms, err := loadMitigations([]string{dir}); err == nil {
 			t.Errorf("%s: loaded %v, want an error", name, ms)
+		}
+	}
+}
+
+// The Mitigations the image ships say which versions they are for: the last
+// vulnerable release and not the fix.
+func TestShippedMitigationsAffect(t *testing.T) {
+	ms, err := loadMitigations([]string{filepath.Join("..", "..", "mitigations")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	versions := map[string]struct{ module, vulnerable, fixed string }{
+		"archiver-zip-slip":          {"github.com/mholt/archiver/v3", "v3.5.1", ""},
+		"gin-filename-injection":     {"github.com/gin-gonic/gin", "v1.9.0", "v1.9.1"},
+		"gogit-dotgit-overwrite":     {"github.com/go-git/go-git/v5", "v5.10.1", "v5.11.0"},
+		"golang-jwt-oversized-token": {"github.com/golang-jwt/jwt/v5", "v5.2.1", "v5.2.2"},
+	}
+	for _, m := range ms {
+		v, ok := versions[m.Name]
+		if !ok {
+			// Gogs is the main module of its binary, which has a version only
+			// when a recent Go built it from a tagged checkout.
+			if m.Name != "gogs-ssh-env-rce" {
+				t.Errorf("no versions to check %s with", m.Name)
+			}
+			continue
+		}
+		with := func(version string) *debug.BuildInfo {
+			return &debug.BuildInfo{Deps: []*debug.Module{{Path: v.module, Version: version}}}
+		}
+		if m.Annotations[affects.Annotation] == "" {
+			t.Errorf("%s has no %s annotation", m.Name, affects.Annotation)
+		}
+		if err := affects.Check(&m, with(v.vulnerable)); err != nil {
+			t.Errorf("%s, %s: %v", m.Name, v.vulnerable, err)
+		}
+		if v.fixed == "" {
+			continue
+		}
+		if err := affects.Check(&m, with(v.fixed)); !errors.Is(err, affects.ErrNotAffected) {
+			t.Errorf("%s, %s: got %v, want %v", m.Name, v.fixed, err, affects.ErrNotAffected)
 		}
 	}
 }

@@ -12,7 +12,7 @@
 #   3. audit                the agent attaches; the exploit is reported, nothing changes
 #   4. enforce              the oversized token is emptied, the library rejects it
 #   5. removed              detached, the server is vulnerable again
-#   6. fixed library        v5.2.2 without any rule, for comparison
+#   6. fixed library        v5.2.2: the agent refuses to attach the rule, and it is not needed
 #   7. determinism          the same rule links to the same bytes twice
 set -eu
 
@@ -66,7 +66,7 @@ reload() {
 		sleep 0.05
 	done
 	took=$((($(date +%s%N) - start) / 1000000))
-	tail -n +"$((before + 1))" "$LOG" | grep -E '"msg":"(attached|detached|cannot|Mitigations)' | agent_lines
+	tail -n +"$((before + 1))" "$LOG" | grep -E '"msg":"(attached|detached|cannot|refused|Mitigations)' | agent_lines
 	echo "   (${took} ms after the change)"
 }
 
@@ -149,8 +149,13 @@ mark
 attack
 events
 
-step "6. for comparison: the fixed library (v5.2.2), no rule"
+step "6. the fixed library (v5.2.2): the same Mitigation, matched to that server, is refused"
+sed "s|binaryPath: $W/server\$|binaryPath: $W/server-fixed|" "$MITIGATION" >"$W/fixed.yaml"
+reload '"msg":"(attached|cannot|refused)' cp "$W/fixed.yaml" "$W/mitigations/mitigation.yaml"
+tail -n 20 "$LOG" | grep -q '"reason":"NotAffected"' || { echo "   FAIL: the agent did not refuse the fixed version"; exit 1; }
+mark
 attack "$FIXED_ADDR"
+events
 
 step "7. the same rule links to the same bytes"
 for _ in 1 2; do

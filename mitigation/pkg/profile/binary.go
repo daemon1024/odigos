@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -40,6 +41,9 @@ type Binary struct {
 	// GoVersion is the Go release that built it, empty for a binary that is
 	// not Go.
 	GoVersion string
+	// BuildInfo is what the Go linker recorded about the build, the modules
+	// in it among them; nil for a binary without it.
+	BuildInfo *debug.BuildInfo
 	// Symbols says where the function table came from: "symtab", "pclntab"
 	// for a stripped Go binary, or "none".
 	Symbols string
@@ -120,7 +124,7 @@ func Read(r io.ReaderAt) (*Binary, error) {
 		}
 	}
 	if bi, err := buildinfo.Read(r); err == nil {
-		b.GoVersion = bi.GoVersion
+		b.GoVersion, b.BuildInfo = bi.GoVersion, bi
 	}
 	b.DebugInfo = v1alpha1.DebugInfoNone
 	if gofacts.HasDebugInfo(f) {
