@@ -33,6 +33,13 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
+          # The instrumented app exits before it listens, so its pod is never ready and the
+          # rollout never looks done between crashes, which would stop the rollback checks.
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 3000
+            periodSeconds: 2
 ---
 apiVersion: v1
 kind: Service
