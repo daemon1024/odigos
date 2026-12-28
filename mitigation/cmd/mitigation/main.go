@@ -9,6 +9,7 @@
 //	mitigation [flags] FILE|DIR...              Mitigations from YAML files; profiles printed
 //	mitigation profile [flags] PID              the profile of one process, and whether a build fits it
 //	mitigation copy SRC DST                     copy a directory; how the catalog leaves its image
+//	mitigation controller [flags]               odigos-mitigation-controller, one per cluster
 //
 // Every discovery event and, in file mode, every profile is printed on
 // standard output, one line each. In file mode the files are read again when
@@ -61,6 +62,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "copy" {
 		os.Exit(runCopy(os.Args[2:]))
 	}
+	if len(os.Args) > 1 && os.Args[1] == "controller" {
+		os.Exit(runController(os.Args[2:]))
+	}
 	os.Exit(runAgent(os.Args[1:]))
 }
 
@@ -92,7 +96,7 @@ func runAgent(args []string) int {
 	verbose := fs.Bool("v", false, "debug logging; the same as ODIGOS_LOG_LEVEL=debug")
 	healthProbeBindPort := fs.Int("health-probe-bind-port", defaultHealthProbeBindPort, "The port the probe endpoint binds to; 0 serves no probes.")
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "usage: mitigation [flags] -kubeconfig FILE | -in-cluster | FILE|DIR...\n       mitigation profile [flags] PID\n       mitigation copy SRC DST\n\n")
+		fmt.Fprintf(fs.Output(), "usage: mitigation [flags] -kubeconfig FILE | -in-cluster | FILE|DIR...\n       mitigation profile [flags] PID\n       mitigation copy SRC DST\n       mitigation controller [flags]\n\n")
 		fs.PrintDefaults()
 	}
 	_ = fs.Parse(args)

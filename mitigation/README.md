@@ -20,6 +20,7 @@ mitigation [flags] -in-cluster        the same, with the pod's service account
 mitigation [flags] FILE|DIR...        Mitigations from YAML files; profiles printed
 mitigation profile [flags] PID        the profile of one process, and whether a build fits it
 mitigation copy SRC DST               copy a directory; how the catalog leaves its image
+mitigation controller [flags]         odigos-mitigation-controller; see "The controller"
 ```
 
 With `-kubeconfig` or `-in-cluster` the agent watches Mitigations in the
@@ -244,6 +245,28 @@ own.
   DIGEST] PID` shows one process's profile, resolves names the way a rule
   would, and exits 3 when a build for DIGEST is stale for it.
 
+## The controller
+
+`mitigation controller` is odigos-mitigation-controller: a one-replica
+Deployment, on the agent's image, for the work that concerns the cluster and
+not a node. It will own the catalog, the status combined from the agents'
+reports, and cleanup. It does none of these yet: today it holds a leader
+election Lease and serves `/healthz` and `/readyz` on port 8081.
+
+It keeps no state of its own, and no database: state is in Kubernetes objects.
+The agents read Mitigations from the API server and never talk to the
+controller, so they enforce the same while it is stopped.
+
+`config/controller/controller.yaml` deploys it to `odigos-system`, unprivileged.
+Its Role allows its own Lease and leader election events, and nothing else;
+what it comes to own adds its permissions there. The Lease is for the moments
+when two pods run, such as a rolling update.
+
+`tests/local/kind-controller.sh` runs on the host (docker, kind, kubectl, go,
+`GITHUB_TOKEN`): on a throwaway kind cluster it checks the probes, the Lease and
+the permissions, then attacks a vulnerable JWT service with the controller
+running, scaled to 0, and back. `IMAGE=name:tag` uses an image you have built.
+
 ## Build and test
 
 Everything runs in a privileged Linux container: loading eBPF programs and
@@ -399,6 +422,8 @@ Measured on Docker Desktop, arm64, kernel 7.0.14.
   `api/`.
 - No enterprise token check (`odigosauth.AssertEnterpriseOdigosToken`): a
   licensing decision for the owner.
+- Nothing installs `config/controller`: there is no Helm chart for the agent
+  either.
 - No helm chart, bake target, root Makefile target, CI workflow or dependabot
   entry. The CRDs in `config/crd` are not in the Helm chart, and nothing
   syncs them there (as `api/Makefile`'s `sync-helm-crd` does for `api/`).

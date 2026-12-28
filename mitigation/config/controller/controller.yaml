@@ -1,0 +1,106 @@
+# odigos-mitigation-controller, on the agent's image with another command. It
+# may touch its own Lease and record leader election events, in its namespace,
+# and nothing else. Set the image's tag to the Odigos version.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: odigos-mitigation-controller
+  namespace: odigos-system
+  labels:
+    odigos.io/system-object: "true"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: odigos-mitigation-controller
+  namespace: odigos-system
+  labels:
+    odigos.io/system-object: "true"
+rules:
+  # A create names no object, so it cannot be limited to one.
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["create"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["odigos-mitigation-controller"]
+    verbs: ["get", "update"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: odigos-mitigation-controller
+  namespace: odigos-system
+  labels:
+    odigos.io/system-object: "true"
+subjects:
+  - kind: ServiceAccount
+    name: odigos-mitigation-controller
+    namespace: odigos-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: odigos-mitigation-controller
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odigos-mitigation-controller
+  namespace: odigos-system
+  labels:
+    app.kubernetes.io/name: odigos-mitigation-controller
+    odigos.io/system-object: "true"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: odigos-mitigation-controller
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: odigos-mitigation-controller
+    spec:
+      serviceAccountName: odigos-mitigation-controller
+      containers:
+        - name: controller
+          image: registry.odigos.io/odigos-enterprise-mitigation:latest
+          command: ["/usr/local/bin/mitigation", "controller"]
+          ports:
+            - name: health
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      # The image runs as root for the agent, so the user is set here.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 10
