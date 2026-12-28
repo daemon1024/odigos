@@ -157,7 +157,7 @@ func ebpfInstrumentationFactories(suffix uint8, logger *commonlogger.OdigosLogge
 		"nodejs-enterprise":          nodejsEbpfFactory,
 		"nodejs-enterprise-14":       nodejsEbpfFactory,
 		"python-ebpf":                pythonOOPEbpfFactory,
-		sdks.JavaEbpfDistroName:      sdks.NewJavaEbpfInstrumentationFactory(tracesConsumer, metricsConsumer, javaEbpfFactory),
+		sdks.JavaEbpfDistroName:      sdks.NewJavaEbpfInstrumentationFactory(suffix, tracesConsumer, metricsConsumer, javaEbpfFactory),
 		sdks.NodejsEbpfDistroName:    sdks.NewNodejsEbpfInstrumentationFactory(tracesConsumer, metricsConsumer, waspDisabled, wp, nodejsEbpfFactory),
 		// dotnet, ruby and php are using native instrumentation and does not have ebpf instrumentation.
 	}, nil

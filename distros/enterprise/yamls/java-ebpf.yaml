@@ -28,6 +28,10 @@ spec:
   traces:
     headSampling:
       supported: true
+    headersCollection:
+      supported: true
+    payloadCollection:
+      supported: true
     traceVerbosity:
       disablingOdigosAgentLibrariesSupported: true
     customInstrumentations:

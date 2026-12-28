@@ -45,16 +45,18 @@ type JavaEbpfInstrumentationFactory struct {
 	metricsConsumer consumer.Metrics
 	logger          *slog.Logger
 	procDir         string
+	traceIDSuffix   uint8
 	// v1 keeps tracing JVMs that already run the v1 Java agent, which cannot be unloaded.
 	v1 instrumentation.Factory
 }
 
-func NewJavaEbpfInstrumentationFactory(tracesConsumer consumer.Traces, metricsConsumer consumer.Metrics, v1 instrumentation.Factory) instrumentation.Factory {
+func NewJavaEbpfInstrumentationFactory(traceIDSuffix uint8, tracesConsumer consumer.Traces, metricsConsumer consumer.Metrics, v1 instrumentation.Factory) instrumentation.Factory {
 	return &JavaEbpfInstrumentationFactory{
 		tracesConsumer:  tracesConsumer,
 		metricsConsumer: metricsConsumer,
 		logger:          slog.New(commonlogger.NewSlogHandler(JavaEbpfDistroName)),
 		procDir:         process.HostProcDir(),
+		traceIDSuffix:   traceIDSuffix,
 		v1:              v1,
 	}
 }
@@ -85,6 +87,7 @@ func (f *JavaEbpfInstrumentationFactory) CreateInstrumentation(ctx context.Conte
 		javaebpf.WithMetricsConsumer(f.metricsConsumer),
 		javaebpf.WithLogger(f.logger.With("pid", pid)),
 		javaebpf.WithConfigProvider(cp),
+		javaebpf.WithTraceIDSuffix(f.traceIDSuffix),
 	)
 	if err != nil {
 		return nil, err
@@ -152,8 +155,8 @@ func WatchJavaNotReady(ctx context.Context, requests ebpf.K8sInstrumentationRequ
 }
 
 // javaEbpfConfig maps the container's config: head sampling, trace verbosity, custom probes (class and
-// method only), additional span attributes, the DB query payload rule, span metrics and, while the
-// metrics signal is on, JVM runtime metrics.
+// method only), additional span attributes, the headers and payload collection rules, span metrics and,
+// while the metrics signal is on, JVM runtime metrics.
 func javaEbpfConfig(conf instrumentation.Config) (javaebpf.Config, error) {
 	var cfg javaebpf.Config
 	if conf == nil {
@@ -175,12 +178,22 @@ func javaEbpfConfig(conf instrumentation.Config) (javaebpf.Config, error) {
 			}
 		}
 		cfg.AdditionalSpanAttributes = ebpf.SpanAttributeKeyValues(traces.AdditionalSpanAttributes)
-		if pc := traces.PayloadCollection; pc != nil && pc.DbQuery != nil {
-			cfg.DBQueryPayload = &javaebpf.DBQueryPayload{}
-			if pc.DbQuery.MaxPayloadLength != nil {
-				cfg.DBQueryPayload.MaxPayloadLength = *pc.DbQuery.MaxPayloadLength
+		if hc := traces.HeadersCollection; hc != nil && len(hc.HeaderKeys) > 0 {
+			cfg.HTTPHeaders = &javaebpf.HTTPHeaders{RequestKeys: hc.HeaderKeys, ResponseKeys: hc.HeaderKeys}
+		}
+		if pc := traces.PayloadCollection; pc != nil {
+			if p := pc.DbQuery; p != nil {
+				cfg.DBQueryPayload = (*javaebpf.DBQueryPayload)(javaEbpfPayload(p.MaxPayloadLength, p.DropPartialPayloads))
 			}
-			cfg.DBQueryPayload.DropPartialPayloads = booleanValueWithDefault(pc.DbQuery.DropPartialPayloads)
+			if p := pc.Messaging; p != nil {
+				cfg.MessagingPayload = (*javaebpf.MessagingPayload)(javaEbpfPayload(p.MaxPayloadLength, p.DropPartialPayloads))
+			}
+			if p := pc.HttpRequest; p != nil {
+				cfg.HTTPRequestPayload = javaEbpfPayload(p.MaxPayloadLength, p.DropPartialPayloads)
+			}
+			if p := pc.HttpResponse; p != nil {
+				cfg.HTTPResponsePayload = javaEbpfPayload(p.MaxPayloadLength, p.DropPartialPayloads)
+			}
 		}
 	}
 	if metrics := containerConfig.Metrics; metrics != nil {
@@ -196,6 +209,14 @@ func javaEbpfConfig(conf instrumentation.Config) (javaebpf.Config, error) {
 		}
 	}
 	return cfg, nil
+}
+
+func javaEbpfPayload(maxLength *int64, dropPartial *bool) *javaebpf.HTTPPayload {
+	cfg := &javaebpf.HTTPPayload{DropPartialPayloads: booleanValueWithDefault(dropPartial)}
+	if maxLength != nil {
+		cfg.MaxPayloadLength = *maxLength
+	}
+	return cfg
 }
 
 func libraryNames(libs []instrumentationrules.InstrumentationLibrary) []string {

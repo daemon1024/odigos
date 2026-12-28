@@ -70,7 +70,7 @@ func TestJavaEbpfLoadDeadline(t *testing.T) {
 }
 
 func TestJavaEbpfConfigMapping(t *testing.T) {
-	maxLen, rule := int64(2048), "checkout-slow"
+	maxLen, rule, drop := int64(2048), "checkout-slow", true
 	got, err := javaEbpfConfig(&odigosv1.ContainerAgentConfig{
 		Traces: &agentsignalconfig.AgentTracesConfig{
 			TraceVerbosity: &instrumentationrules.TraceVerbosity{
@@ -80,7 +80,13 @@ func TestJavaEbpfConfigMapping(t *testing.T) {
 				Java: []instrumentationrules.JavaCustomProbe{{ClassName: "com.example.Cart", MethodName: "checkout"}},
 			},
 			AdditionalSpanAttributes: []agentsignalconfig.SpanAttribute{{Key: "rule", StringValue: &rule}},
-			PayloadCollection:        &instrumentationrules.PayloadCollection{DbQuery: &instrumentationrules.DbQueryPayloadCollection{MaxPayloadLength: &maxLen}},
+			HeadersCollection:        &instrumentationrules.HttpHeadersCollection{HeaderKeys: []string{"x-tenant"}},
+			PayloadCollection: &instrumentationrules.PayloadCollection{
+				DbQuery:      &instrumentationrules.DbQueryPayloadCollection{MaxPayloadLength: &maxLen},
+				Messaging:    &instrumentationrules.MessagingPayloadCollection{DropPartialPayloads: &drop},
+				HttpRequest:  &instrumentationrules.HttpPayloadCollection{MaxPayloadLength: &maxLen},
+				HttpResponse: &instrumentationrules.HttpPayloadCollection{DropPartialPayloads: &drop},
+			},
 		},
 		Metrics: &agentsignalconfig.AgentMetricsConfig{},
 	})
@@ -91,7 +97,11 @@ func TestJavaEbpfConfigMapping(t *testing.T) {
 		DisabledLibraries:        []string{"jdbc"},
 		Probes:                   []javaebpf.Probe{{Class: "com.example.Cart", Method: "checkout"}},
 		AdditionalSpanAttributes: []attribute.KeyValue{attribute.String("rule", "checkout-slow")},
+		HTTPHeaders:              &javaebpf.HTTPHeaders{RequestKeys: []string{"x-tenant"}, ResponseKeys: []string{"x-tenant"}},
 		DBQueryPayload:           &javaebpf.DBQueryPayload{MaxPayloadLength: 2048},
+		MessagingPayload:         &javaebpf.MessagingPayload{DropPartialPayloads: true},
+		HTTPRequestPayload:       &javaebpf.HTTPPayload{MaxPayloadLength: 2048},
+		HTTPResponsePayload:      &javaebpf.HTTPPayload{DropPartialPayloads: true},
 		RuntimeMetrics:           &javaebpf.RuntimeMetricsConfig{},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -127,7 +137,7 @@ func (f *recordingFactory) CreateInstrumentation(_ context.Context, pid int, _ i
 // another agent is refused.
 func TestJavaEbpfDefersToOtherAgents(t *testing.T) {
 	v1 := &recordingFactory{}
-	f := NewJavaEbpfInstrumentationFactory(nil, nil, v1).(*JavaEbpfInstrumentationFactory)
+	f := NewJavaEbpfInstrumentationFactory(0, nil, nil, v1).(*JavaEbpfInstrumentationFactory)
 	for _, procDir := range []string{
 		fakeProcess(t, "ODIGOS_DISTRO_NAME=java-ebpf-instrumentations\x00", ""),
 		fakeProcess(t, "", "7f00-7f10 r-xp 00000000 08:01 12 /var/odigos/java-ebpf/tracing_probes.so\n"),

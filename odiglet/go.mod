@@ -12,7 +12,7 @@ require (
 	github.com/odigos-io/ebpf-java-instrumentation/v2 v2.70.0
 	github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0
 	github.com/odigos-io/enterprise-go-instrumentation v1.38.0
-	github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261220143244-72d26fcc1cff
+	github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261228111955-7fe9b1d777ac
 	github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261228084113-8a4eeb1081f5
 	github.com/odigos-io/odigos/api v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/odigos/common v0.0.0-00010101000000-000000000000
