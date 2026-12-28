@@ -1,0 +1,22 @@
+# Matches by workload: every container of one Deployment, and one container of
+# a StatefulSet.
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: workload
+spec:
+  match:
+    - workload:
+        namespace: shop
+        kind: Deployment
+        name: cart
+    - workload:
+        namespace: shop
+        kind: StatefulSet
+        name: orders.v2
+        container: app
+  rules:
+    - id: 9004
+      name: audit-only
+      function: main.runTool
+      then: { audit: {} }

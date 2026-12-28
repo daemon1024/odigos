@@ -1,0 +1,16 @@
+# expect: spec.match[0].workload.kind: Unsupported value: "deployment"
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - workload:
+        namespace: shop
+        kind: deployment
+        name: cart
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

@@ -1,0 +1,16 @@
+# expect: spec.match[0].workload.namespace: Invalid value: "Shop"
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - workload:
+        namespace: Shop
+        kind: Deployment
+        name: cart
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

@@ -96,8 +96,8 @@ github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd/go.mod h1:6dJ
 github.com/modern-go/reflect2 v1.0.2/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
 github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee h1:W5t00kpgFdJifH4BDsTlE89Zl93FEloxaWZfGcifgq8=
 github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
-github.com/odigos-io/ebpf-core v0.43.0 h1:yZvkYfd9X+YxYgQoLcFtY6Pw1sBRtm5o+yJXqlnY4gg=
-github.com/odigos-io/ebpf-core v0.43.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
+github.com/odigos-io/ebpf-core v0.45.0 h1:4ibAt8vskDQGxCOa9bAX0PN8fPohnLJU60GmR8rw/og=
+github.com/odigos-io/ebpf-core v0.45.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
 github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1 h1:gJ3UV9tsJGFcZbrNiYCxvIX+63KjRH6lTNZcEtEADJg=
 github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1/go.mod h1:NlmBQ97R7qKF/htWHpoe2m020QsvjkbAKixrMSYwlZY=
 github.com/onsi/ginkgo/v2 v2.27.1 h1:0LJC8MpUSQnfnp4n/3W3GdlmJP3ENGF0ZPzjQGLPP7s=

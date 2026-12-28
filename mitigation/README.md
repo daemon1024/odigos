@@ -242,26 +242,18 @@ function the tracer hooks too. All of it runs twice: with
 `-lacks bpf_probe_write_user`, which stand for a kernel that refuses that
 helper.
 
-It exits non-zero: 4 of 24 runs pass (arm64, Linux 7.0; tracer on ebpf-core
-v0.43.0, agent on v0.44.0). Attaching or stopping one side under load never
-crashed the service, and the other side went on working as before. With
-`bpf_probe_write_user` both sides work in every order; of the points below,
-only the skipped function and the refused writes showed up. What fails:
+It exits non-zero: 8 of 24 runs passed on a busy machine (arm64, Linux 7.0;
+tracer on ebpf-core v0.45.0, agent on v0.44.0). The number changes with the
+machine's load, as refused writes fail a run in either mode. With
+`bpf_probe_write_user` both sides work in every order, and attaching or
+stopping one side under load never crashed the service; of the points below,
+only the refused writes showed up. What fails:
 
-- **A skipped function leaves its span open.** The tracer ends a span at the
-  function's return instructions, which a skip never reaches. The rest of the
-  request gets that span as its parent, and the next call on the goroutine
-  gets no span of its own: its return ends the old one, in the old trace.
-- **Forced WASP, tracer first: register writes are lost.** `set` on an
-  argument and `skip` do nothing, while the agent logs `acted`. The first side
-  to attach installs WASP's signal handler, and v0.43.0's does not know
-  register writes. Writes to memory work. The handler stays for the life of
-  the process, so stopping or upgrading the tracer does not help.
 - **Forced WASP, agent attached last, same function: a register write of 0 is
-  lost.** The kernel runs the agent's probe first, and v0.43.0's eBPF code
-  takes a queued write whose value is 0 for a free entry and overwrites it. A
-  skip then returns with garbage in its result registers, which made requests
-  fail with a nil dereference.
+  lost.** The kernel runs the agent's probe first. The tracer's library still
+  compiles its eBPF code with v0.43.0, which takes a queued write whose value
+  is 0 for a free entry and overwrites it. A skip then returns with garbage in
+  its result registers, which made requests fail with a nil dereference.
 - **Forced WASP: one side overwrites the other's bytes, and the service can
   crash.** Both put the bytes they write in WASP's direct-write area, each
   with its own offset into it. The tracer leaves Kafka headers there for the
@@ -274,16 +266,21 @@ only the skipped function and the refused writes showed up. What fails:
   goes through unchanged.
 - **Forced WASP, long load: the service died, rarely**, also with the agent
   alone (1 of 24 services in 45 s at full CPU; not part of `make coexist`).
-  ebpf-core fixed a crash that fits after v0.44.0 (e2342bd); with that
-  handler none of 24 died.
+  ebpf-core v0.45.0 fixes a crash that fits (e2342bd); with that handler none
+  of 24 died. The agent still installs v0.44.0's when it attaches first.
 - **Both started at the same moment, one may not attach** (seen once): each
   briefly traces the process with ptrace, which allows one tracer at a time.
   The tracer failed with `failed to seize thread: operation not permitted`.
 
-`EBPF_CORE=v0.44.0 make coexist` builds the tracer, its eBPF programs
-included, on that ebpf-core. That fixes the second and the third point.
-Raising ebpf-core in odiglet's `go.mod` alone fixes only the second: the
-library compiles its eBPF programs with the version in its own `go.mod`.
+`EBPF_CORE=v0.45.0 make coexist` builds the tracer, its eBPF programs
+included, on that ebpf-core. That fixes the first point. Raising ebpf-core in
+odiglet's `go.mod` does not: the library compiles its eBPF programs with the
+version in its own `go.mod`.
+
+A process keeps the WASP signal handler of the first side that attached for
+its whole life. One that an odiglet with ebpf-core v0.43.0 or older attached to
+first loses the agent's register writes in forced WASP: `set` on an argument
+and `skip` do nothing, while the agent logs `acted`, until it restarts.
 
 ## CRDs
 

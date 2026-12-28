@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -133,6 +134,19 @@ func TestArtifactCapsMatchCRD(t *testing.T) {
 		if got := field(t, c.s, c.name)["maxItems"]; got != c.want {
 			t.Errorf("%s maxItems = %v, want %d", c.name, got, c.want)
 		}
+	}
+}
+
+func TestWorkloadKindsMatchCRD(t *testing.T) {
+	match := field(t, crdSchema(t, "mitigations"), "spec", "match")
+	items, _ := match["items"].(map[string]any)
+	enum, _ := field(t, items, "workload", "kind")["enum"].([]any)
+	var got []v1alpha1.WorkloadKind
+	for _, k := range enum {
+		got = append(got, v1alpha1.WorkloadKind(k.(string)))
+	}
+	if !slices.Equal(got, v1alpha1.WorkloadKinds) {
+		t.Errorf("workload kinds = %v, want %v", got, v1alpha1.WorkloadKinds)
 	}
 }
 

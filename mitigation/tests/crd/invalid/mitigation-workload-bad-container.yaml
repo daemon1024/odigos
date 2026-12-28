@@ -1,0 +1,17 @@
+# expect: spec.match[0].workload.container: Invalid value: "app.1"
+apiVersion: mitigation.odigos.io/v1alpha1
+kind: Mitigation
+metadata:
+  name: bad
+spec:
+  match:
+    - workload:
+        namespace: shop
+        kind: Deployment
+        name: cart
+        container: app.1
+  rules:
+    - id: 1
+      name: r
+      function: main.runTool
+      then: { audit: {} }

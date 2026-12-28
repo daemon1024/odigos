@@ -3,7 +3,7 @@ module coexist
 go 1.27.0
 
 require (
-	github.com/odigos-io/ebpf-core v0.43.0
+	github.com/odigos-io/ebpf-core v0.45.0
 	github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1
 	github.com/odigos-io/odigos/common v0.0.0-00010101000000-000000000000
 	github.com/segmentio/kafka-go v0.4.49
