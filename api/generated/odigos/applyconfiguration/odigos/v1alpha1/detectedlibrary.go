@@ -22,7 +22,8 @@ package v1alpha1
 //
 // DetectedLibrary is a library found in the inspected process.
 type DetectedLibraryApplyConfiguration struct {
-	// the module path, for example "github.com/gin-gonic/gin", or "std" for the language runtime.
+	// the module path in Go, for example "github.com/gin-gonic/gin", the normalized PyPI name in Python,
+	// for example "typing-extensions", or "std" for the language runtime.
 	Name *string `json:"name,omitempty"`
 	// empty when the version can't be detected.
 	Version *string `json:"version,omitempty"`

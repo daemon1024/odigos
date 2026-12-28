@@ -227,13 +227,14 @@ type RuntimeDetailsByContainer struct {
 	EnvFromContainerRuntime []EnvVar `json:"envFromContainerRuntime,omitempty"`
 	// All libraries detected in the process, whether instrumented or not, including the
 	// language runtime under the reserved name "std".
-	// Only detected for languages whose runtime inspection can list them (currently Go).
+	// Only detected for languages whose runtime inspection can list them (currently Go and Python).
 	DetectedLibraries []DetectedLibrary `json:"detectedLibraries,omitempty"`
 }
 
 // DetectedLibrary is a library found in the inspected process.
 type DetectedLibrary struct {
-	// the module path, for example "github.com/gin-gonic/gin", or "std" for the language runtime.
+	// the module path in Go, for example "github.com/gin-gonic/gin", the normalized PyPI name in Python,
+	// for example "typing-extensions", or "std" for the language runtime.
 	// +required
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1

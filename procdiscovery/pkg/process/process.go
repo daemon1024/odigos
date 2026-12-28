@@ -22,6 +22,12 @@ const (
 )
 
 const (
+	PathConst       = "PATH"
+	HomeConst       = "HOME"
+	PythonPathConst = "PYTHONPATH"
+)
+
+const (
 	// https://elixir.bootlin.com/linux/v6.5.5/source/include/uapi/linux/auxvec.h
 	AT_SECURE = 23
 
@@ -48,6 +54,13 @@ var LangsVersionEnvs = map[string]struct{}{
 	JavaHomeConst:      {},
 	PhpVersionConst:    {},
 	RubyVersionConst:   {},
+}
+
+// librariesPathEnvs are the environment variables used for finding the directories a process imports libraries from
+var librariesPathEnvs = map[string]struct{}{
+	PathConst:       {},
+	HomeConst:       {},
+	PythonPathConst: {},
 }
 
 type Details struct {
@@ -323,6 +336,10 @@ func getRelevantEnvVars(pid int, runtimeDetectionEnvs map[string]struct{}) Proce
 		}
 
 		if _, ok := LangsVersionEnvs[envName]; ok {
+			detailedEnvsResult[envName] = envDetectionValue
+		}
+
+		if _, ok := librariesPathEnvs[envName]; ok {
 			detailedEnvsResult[envName] = envDetectionValue
 		}
 

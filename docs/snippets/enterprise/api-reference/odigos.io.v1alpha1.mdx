@@ -1946,7 +1946,8 @@ exporters. Only settings the destination type supports may be set.</p>
 <code>string</code>
 </td>
 <td>
-   <p>the module path, for example &quot;github.com/gin-gonic/gin&quot;, or &quot;std&quot; for the language runtime.</p>
+   <p>the module path in Go, for example &quot;github.com/gin-gonic/gin&quot;, the normalized PyPI name in Python,
+for example &quot;typing-extensions&quot;, or &quot;std&quot; for the language runtime.</p>
 </td>
 </tr>
 <tr>
@@ -3459,7 +3460,7 @@ Thus, this field is set only when there is:</p>
 <td>
    <p>All libraries detected in the process, whether instrumented or not, including the
 language runtime under the reserved name &quot;std&quot;.
-Only detected for languages whose runtime inspection can list them (currently Go).</p>
+Only detected for languages whose runtime inspection can list them (currently Go and Python).</p>
 </td>
 </tr>
 </tbody>

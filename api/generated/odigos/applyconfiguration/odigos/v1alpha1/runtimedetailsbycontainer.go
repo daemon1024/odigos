@@ -45,7 +45,7 @@ type RuntimeDetailsByContainerApplyConfiguration struct {
 	EnvFromContainerRuntime []EnvVarApplyConfiguration `json:"envFromContainerRuntime,omitempty"`
 	// All libraries detected in the process, whether instrumented or not, including the
 	// language runtime under the reserved name "std".
-	// Only detected for languages whose runtime inspection can list them (currently Go).
+	// Only detected for languages whose runtime inspection can list them (currently Go and Python).
 	DetectedLibraries []DetectedLibraryApplyConfiguration `json:"detectedLibraries,omitempty"`
 }
 
