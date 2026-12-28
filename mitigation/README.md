@@ -341,40 +341,32 @@ function the tracer hooks too. All of it runs twice: with
 `-lacks bpf_probe_write_user`, which stand for a kernel that refuses that
 helper.
 
-It exits non-zero: 8 of 24 runs passed on a busy machine (arm64, Linux 7.0;
-tracer on ebpf-core v0.45.0, agent on v0.44.0). The number changes with the
+It exits non-zero: 11 of 24 runs passed on a busy machine (arm64, Linux 7.0;
+tracer and agent both on ebpf-core v0.46.0). The number changes with the
 machine's load, as refused writes fail a run in either mode. With
 `bpf_probe_write_user` both sides work in every order, and attaching or
 stopping one side under load never crashed the service; of the points below,
 only the refused writes showed up. What fails:
 
-- **Forced WASP, agent attached last, same function: a register write of 0 is
-  lost.** The kernel runs the agent's probe first. The tracer's library still
-  compiles its eBPF code with v0.43.0, which takes a queued write whose value
-  is 0 for a free entry and overwrites it. A skip then returns with garbage in
-  its result registers, which made requests fail with a nil dereference.
-- **Forced WASP: one side overwrites the other's bytes, and the service can
-  crash.** Both put the bytes they write in WASP's direct-write area, each
-  with its own offset into it. The tracer leaves Kafka headers there for the
-  service to read later: the service died with SIGSEGV at address 100, the
-  value a rule had set. Under load, one or two in 100,000 of its HTTP calls
-  got a 400, as the `traceparent` header went out broken.
+- **Forced WASP: a waiting Kafka message can be overwritten, and the service
+  can crash.** Both sides put the bytes they write in WASP's direct-write
+  area and share one offset into it. The tracer leaves Kafka headers there for
+  the service to read later. Once about 32 KB more was written on that CPU,
+  the area wraps and overwrites them: the service died with SIGSEGV at address
+  100, the value a rule had set.
+- **Forced WASP, under load: one HTTP call got a 400** in 3 of 78 runs, while
+  a side attached.
 - **Under load a write can be refused**, in either mode and also with the
   agent alone. WASP has room for the writes of two threads per CPU; when both
   are taken the agent logs `action failed` with status -2 or -28 and the call
   goes through unchanged.
-- **Forced WASP, long load: the service died, rarely**, also with the agent
-  alone (1 of 24 services in 45 s at full CPU; not part of `make coexist`).
-  ebpf-core v0.45.0 fixes a crash that fits (e2342bd); with that handler none
-  of 24 died. The agent still installs v0.44.0's when it attaches first.
-- **Both started at the same moment, one may not attach** (seen once): each
-  briefly traces the process with ptrace, which allows one tracer at a time.
-  The tracer failed with `failed to seize thread: operation not permitted`.
 
-`EBPF_CORE=v0.45.0 make coexist` builds the tracer, its eBPF programs
-included, on that ebpf-core. That fixes the first point. Raising ebpf-core in
-odiglet's `go.mod` does not: the library compiles its eBPF programs with the
-version in its own `go.mod`.
+Keep both sides on the same ebpf-core: versions before v0.46.0 each keep an
+offset of their own into the direct-write area and overwrite each other's
+bytes. `EBPF_CORE=v0.45.0 make coexist` builds the tracer, its eBPF programs
+included, on that ebpf-core. Raising ebpf-core in odiglet's `go.mod` does not
+change them: the library compiles its eBPF programs with the version in its
+own `go.mod`.
 
 A process keeps the WASP signal handler of the first side that attached for
 its whole life. One that an odiglet with ebpf-core v0.43.0 or older attached to
@@ -450,6 +442,5 @@ Measured on Docker Desktop, arm64, kernel 7.0.14.
 - No helm chart or dependabot entry. The CRDs in `config/crd` are not in the
   Helm chart, and nothing syncs them there (as `api/Makefile`'s
   `sync-helm-crd` does for `api/`).
-- Versions differ from odiglet's: ebpf-core v0.44.0 (odiglet v0.43.0),
-  runtime-detector v0.0.27 (odiglet v0.0.28), client-go and apimachinery
-  v0.35.0 (odiglet v0.35.4).
+- Versions differ from odiglet's: runtime-detector v0.0.27 (odiglet v0.0.28),
+  client-go and apimachinery v0.35.0 (odiglet v0.35.4).

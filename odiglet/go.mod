@@ -6,14 +6,14 @@ require (
 	github.com/cilium/ebpf v0.22.0
 	github.com/container-storage-interface/spec v1.10.0
 	github.com/go-logr/logr v1.4.4
-	github.com/odigos-io/ebpf-core v0.45.0
+	github.com/odigos-io/ebpf-core v0.46.0
 	github.com/odigos-io/ebpf-generic-instrumentation v0.0.14
 	github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.70.0
 	github.com/odigos-io/ebpf-java-instrumentation/v2 v2.70.0
 	github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0
-	github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1
+	github.com/odigos-io/enterprise-go-instrumentation v1.38.0
 	github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261220143244-72d26fcc1cff
-	github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261216213800-ad4deb8ae04b
+	github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261228084113-8a4eeb1081f5
 	github.com/odigos-io/odigos/api v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/odigos/common v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/odigos/deviceplugin v0.0.0-00010101000000-000000000000

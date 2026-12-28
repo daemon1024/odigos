@@ -271,8 +271,8 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/nxadm/tail v1.4.8 h1:nPr65rt6Y5JFSKQO7qToXr7pePgD6Gwiw05lkbyAQTE=
 github.com/nxadm/tail v1.4.8/go.mod h1:+ncqLTQzXmGhMZNUePPaPqPvBxHAIsmXswZKocGu+AU=
-github.com/odigos-io/ebpf-core v0.45.0 h1:4ibAt8vskDQGxCOa9bAX0PN8fPohnLJU60GmR8rw/og=
-github.com/odigos-io/ebpf-core v0.45.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
+github.com/odigos-io/ebpf-core v0.46.0 h1:qaJG6cAs6mNdeHMBbaRhenp1YAxqMfhzT5968jbyyNs=
+github.com/odigos-io/ebpf-core v0.46.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
 github.com/odigos-io/ebpf-generic-instrumentation v0.0.14 h1:PttoQoEXWnBR6R4qMO5MjIfqFrtafW7OLKc6c78Ff4Q=
 github.com/odigos-io/ebpf-generic-instrumentation v0.0.14/go.mod h1:rieG2n9qdJLLsgDh1gaC/0XaYJrnxtnPx79zOW3ujqE=
 github.com/odigos-io/ebpf-java-instrumentation/otel_agent_extension/v2 v2.70.0 h1:yzc/cLwFH4kCe4dDIwsrZhDswEOnw3D1bhUgk8K1n9M=
@@ -281,12 +281,12 @@ github.com/odigos-io/ebpf-java-instrumentation/v2 v2.70.0 h1:5giDjxOkfZVrcvulOcy
 github.com/odigos-io/ebpf-java-instrumentation/v2 v2.70.0/go.mod h1:PkCM9pfq6X7msKOTX+WQh0M6fR6iPBZfWTZ7NEKXre8=
 github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0 h1:WIiDN1wRkEeaWmg5Xs0TDMQ0CzXep0AK5jCJDHqMO/U=
 github.com/odigos-io/ebpf-nodejs-instrumentation v0.21.0/go.mod h1:pXCGQ5GpWuu6Rhvyye1qLpXS+loKe5aO4djbr3h7VM0=
-github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1 h1:gJ3UV9tsJGFcZbrNiYCxvIX+63KjRH6lTNZcEtEADJg=
-github.com/odigos-io/enterprise-go-instrumentation v1.0.0-pre.0.0.20261215092014-c4ac22bd02c1/go.mod h1:NlmBQ97R7qKF/htWHpoe2m020QsvjkbAKixrMSYwlZY=
+github.com/odigos-io/enterprise-go-instrumentation v1.38.0 h1:b1r4AG9OKrZZoh0qH4lBpqTQ3idP13ZLgOc+vtnSg3g=
+github.com/odigos-io/enterprise-go-instrumentation v1.38.0/go.mod h1:lnN49JnqP7GM2v/e1JU4J8bD0xnQqFi8mBSv72l8CN8=
 github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261220143244-72d26fcc1cff h1:Bbgo/5z+1jVs6wat0CWNn4wDR6ODjMjwuCnXZfQDIT0=
 github.com/odigos-io/experimental-instrumentations/java-ebpf v0.0.0-20261220143244-72d26fcc1cff/go.mod h1:5ycarvxIOqE409GDBtCZx5eD27enZCRlgE7Uclu4ryA=
-github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261216213800-ad4deb8ae04b h1:DauUt8maS6c7FqaeJyrVz/wUi/T50qEh7nhOIFHUIXI=
-github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261216213800-ad4deb8ae04b/go.mod h1:c8ETQMHhVOFztC8ZcHgbS5MsSwPTG2Ih7ZLg3OWyYgI=
+github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261228084113-8a4eeb1081f5 h1:kB3gp/uVZ8GM29ESl9vMSXggHLenmg5YnEmbfWWYN3w=
+github.com/odigos-io/experimental-instrumentations/nodejs-ebpf v0.0.0-20261228084113-8a4eeb1081f5/go.mod h1:x0bwwH1apmzBG4BhM3WCE8yIfs1XdyMwvqvabBlyzYk=
 github.com/odigos-io/odigos-device-plugin v1.19.8 h1:YsNALk+mZeMVvgvn7FYGUKEPuZizODyJnP17a0ZMgaY=
 github.com/odigos-io/odigos-device-plugin v1.19.8/go.mod h1:hE6uBely/Hblo3G3PbkzMFq0/OUlvE8VEQxZAX+2fro=
 github.com/odigos-io/python-ebpf v0.0.0-20261220141826-5c181b42ff47 h1:HNvF9NcXD+5z0nMZe31u0Ol9Xcw3pVPDIVvlolq6uEY=
