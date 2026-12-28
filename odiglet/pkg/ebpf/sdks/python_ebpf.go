@@ -238,7 +238,8 @@ func pythonEbpfConfig(conf instrumentation.Config) (pyebpf.Config, error) {
 
 // convertPythonEbpfTraceVerbosity passes the libraries of the trace-verbosity rules, which the
 // instrumentor has already kept to Python's, by name: python-ebpf takes its library names and its scope
-// names, as PyPI compares them, and an enabled library wins over a disabled one.
+// names, as PyPI compares them, and an enabled library wins over a disabled one. The rules' dns and tls
+// settings turn python-ebpf's DNS lookup and TLS handshake spans on or off; they are off when unset.
 func convertPythonEbpfTraceVerbosity(tv *instrumentationrules.TraceVerbosity) *pyebpf.TraceVerbosity {
 	if tv == nil {
 		return nil
@@ -250,7 +251,14 @@ func convertPythonEbpfTraceVerbosity(tv *instrumentationrules.TraceVerbosity) *p
 		}
 		return out
 	}
-	return &pyebpf.TraceVerbosity{DisabledLibraries: names(tv.DisabledLibraries), EnabledLibraries: names(tv.EnabledLibraries)}
+	v := &pyebpf.TraceVerbosity{DisabledLibraries: names(tv.DisabledLibraries), EnabledLibraries: names(tv.EnabledLibraries)}
+	if tv.Dns != nil {
+		v.DNS = tv.Dns.Enabled
+	}
+	if tv.Tls != nil {
+		v.TLS = tv.Tls.Enabled
+	}
+	return v
 }
 
 // convertPythonEbpfHeaders passes the headers-collection rules' header keys as both the request

@@ -284,9 +284,10 @@ func TestPythonEbpfHTTPPayloadAndCodeAttributesMapping(t *testing.T) {
 	}
 }
 
-// TestPythonEbpfTraceVerbosityMapping pins that the trace-verbosity rules' library names reach
-// python-ebpf as is, and that no rule traces every library.
+// TestPythonEbpfTraceVerbosityMapping pins that the trace-verbosity rules' library names and dns and
+// tls settings reach python-ebpf as is, and that no rule leaves python-ebpf's defaults.
 func TestPythonEbpfTraceVerbosityMapping(t *testing.T) {
+	dnsOn, tlsOff := true, false
 	got, err := pythonEbpfConfig(&odigosv1.ContainerAgentConfig{
 		Traces: &agentsignalconfig.AgentTracesConfig{
 			TraceVerbosity: &instrumentationrules.TraceVerbosity{
@@ -297,6 +298,8 @@ func TestPythonEbpfTraceVerbosityMapping(t *testing.T) {
 				EnabledLibraries: []instrumentationrules.InstrumentationLibrary{
 					{Language: common.PythonProgrammingLanguage, LibraryName: "redis"},
 				},
+				Dns: &instrumentationrules.DnsTraceVerbosity{Enabled: &dnsOn},
+				Tls: &instrumentationrules.TlsTraceVerbosity{Enabled: &tlsOff},
 			},
 		},
 	})
@@ -306,6 +309,8 @@ func TestPythonEbpfTraceVerbosityMapping(t *testing.T) {
 	want := pyebpf.TraceVerbosity{
 		DisabledLibraries: []string{"requests", "github.com/odigos-io/python-ebpf/redis"},
 		EnabledLibraries:  []string{"redis"},
+		DNS:               &dnsOn,
+		TLS:               &tlsOff,
 	}
 	if got.TraceVerbosity == nil || !reflect.DeepEqual(*got.TraceVerbosity, want) {
 		t.Errorf("trace verbosity = %#v, want %#v", got.TraceVerbosity, want)

@@ -43,7 +43,9 @@ spec:
     headSampling:
       supported: true
     # A trace-verbosity rule turns a python-ebpf library (its Libraries name or scope name) off and
-    # on at runtime. Spans of the app's own tracers carry other scopes, which it cannot turn off.
+    # on at runtime, and its dns and tls settings turn DNS lookup (socket.getaddrinfo) and TLS
+    # handshake (ssl.SSLSocket.do_handshake) spans, off by default, on.
+    # Spans of the app's own tracers carry other scopes, which it cannot turn off.
     traceVerbosity:
       disablingOdigosAgentLibrariesSupported: true
     # A headers-collection rule's keys are recorded on server spans as http.request.header.<key> and
