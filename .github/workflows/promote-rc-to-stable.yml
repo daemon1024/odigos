@@ -101,6 +101,12 @@ jobs:
         run: |
             # All component images (OSS + enterprise), promoted in components-private only.
             GCR_IMAGE_NAMES=("odigos-autoscaler" "odigos-scheduler" "odigos-cli" "odigos-victoria-metrics" "odigos-cache" "odigos-litellm" "odigos-enterprise-central-backend" "odigos-enterprise-central-proxy" "odigos-enterprise-central-ui" "odigos-enterprise-ui" "odigos-enterprise-agents" "odigos-enterprise-collector" "odigos-enterprise-instrumentor" "odigos-enterprise-odiglet" "odigos-enterprise-insights" "odigos-enterprise-connector-runtime" "odigos-enterprise-connector-aws" "odigos-enterprise-connector-azure" "odigos-enterprise-connector-gcp" "odigos-enterprise-connector-mulesoft" "odigos-enterprise-connector-postgres" "odigos-enterprise-connector-opamp-gateway")
+            # publish-modules.yml does not fail a release candidate that lacks this image, so neither does its promotion.
+            if crane digest "${GCR_PRIVATE_REPO}/odigos-enterprise-mitigation:${{ env.RC_TAG }}"; then
+              GCR_IMAGE_NAMES+=("odigos-enterprise-mitigation")
+            else
+              echo "::warning::odigos-enterprise-mitigation:${{ env.RC_TAG }} is not in the registry; it gets no stable tag."
+            fi
 
             # Keep this empty for now to support another image SUFFIXES in the future if needed
             IMAGE_SUFFIXES=("")

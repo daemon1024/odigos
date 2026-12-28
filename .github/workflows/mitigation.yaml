@@ -1,0 +1,223 @@
+# PR checks for the mitigation agent (mitigation/):
+# - Builds the agent image on Depot from mitigation.docker-bake.hcl and scans it for vulnerabilities.
+# - Runs its unit tests, and its tests on real processes, on arm64 and amd64.
+#
+# The jobs run only when the agent, a local module it depends on, or this workflow changed.
+# PRs to release branches always run them, building both platforms without the layer cache.
+# Otherwise the "build: arm" and "build: no-cache" PR labels pick the image build options.
+#
+# "Mitigation CI" is the one check to require: it always runs, and passes when nothing
+# mitigation-related changed or when every job succeeded.
+name: mitigation
+
+on:
+  merge_group:
+    types: [checks_requested]
+  pull_request:
+    branches: [main, "releases/**"]
+    # No labeled/unlabeled: pr-label-rerun.yaml re-runs this workflow when a label it reads changes.
+    types: [opened, synchronize, reopened]
+
+env:
+  IMAGE_NAME: odigos-enterprise-mitigation
+  IMAGE_TAG: pr-${{ github.event.number || github.run_number }}-${{ github.run_id }}
+  # Depot project of this repo (see depot.json); the build is saved to its registry for the scan.
+  DEPOT_PROJECT: 4kjksxtgnd
+  DEPOT_SAVE_TAG: mitigation-pr-${{ github.event.number || github.run_number }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  # Decides whether the rest of the workflow runs.
+  changes:
+    name: Detect mitigation changes
+    runs-on: depot-ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      mitigation: ${{ steps.diff.outputs.mitigation }}
+    steps:
+      # Blobless full history: enough for the merge base and the changed file names.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Diff against the base branch
+        id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          RELEASE: ${{ startsWith(github.base_ref, 'releases/') || startsWith(github.event.merge_group.base_ref, 'refs/heads/releases/') }}
+        run: |
+          paths='^(mitigation|common|procdiscovery)/|^mitigation\.docker-bake\.hcl$|^\.github/workflows/mitigation\.yaml$'
+          # --no-renames also lists the old path of a file moved out of these directories.
+          changed=$(git diff --name-only --no-renames "$BASE_SHA...$HEAD_SHA")
+          if [ "$RELEASE" = "true" ] || grep -E "$paths" <<<"$changed"; then
+            echo "mitigation=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No mitigation-related changes; skipping the mitigation jobs."
+            echo "mitigation=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Bakes the image on Depot, saves it to Depot's registry as <DEPOT_SAVE_TAG>-mitigation, and scans it from there.
+  build-mitigation-image:
+    name: build-mitigation
+    needs: changes
+    if: needs.changes.outputs.mitigation == 'true'
+    runs-on: depot-ubuntu-latest
+    # id-token lets depot/bake-action authenticate to Depot over OIDC;
+    # pull-requests lets resolve-build-labels read the PR's labels.
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Release builds: both platforms without the layer cache, whatever the labels say.
+      - name: Resolve build options from PR labels
+        id: build-opts
+        uses: odigos-io/ci-core/resolve-build-labels@main
+        with:
+          release: ${{ startsWith(github.base_ref, 'releases/') || startsWith(github.event.merge_group.base_ref, 'refs/heads/releases/') }}
+
+      - uses: depot/setup-action@v1
+
+      - name: Build mitigation Image
+        uses: depot/bake-action@v1
+        env:
+          PLATFORMS: ${{ steps.build-opts.outputs.platforms }}
+          # Read by the bake file as the github_token secret. Not an sts token: each reads one repository, and the
+          # image downloads modules from three.
+          GITHUB_TOKEN: ${{ secrets.RELEASE_BOT_TOKEN }}
+        with:
+          files: mitigation.docker-bake.hcl
+          targets: mitigation
+          no-cache: ${{ steps.build-opts.outputs.no-cache }}
+          push: false
+          save: true
+          save-tag: ${{ env.DEPOT_SAVE_TAG }}
+
+      - name: Scan image for vulnerabilities
+        id: scan
+        uses: odigos-io/ci-core/vulnerabilities-scanner@main
+        with:
+          # registry: makes grype read the saved image from Depot instead of the local Docker daemon.
+          image: registry:registry.depot.dev/${{ env.DEPOT_PROJECT }}:${{ env.DEPOT_SAVE_TAG }}-mitigation
+          severity-cutoff: "CRITICAL"
+        continue-on-error: true
+
+      - name: Save scan JSON
+        if: ${{ !cancelled() }}
+        env:
+          RESULTS_FILE: ${{ steps.scan.outputs.results-file }}
+          SCAN_OUTCOME: ${{ steps.scan.outcome }}
+          CUTOFF_EXCEEDED: ${{ steps.scan.outputs.cutoff-exceeded }}
+        run: |
+          # The scanner fails both on findings over the cutoff (allowed here) and when grype
+          # could not scan, e.g. reading the Depot registry; it then writes an empty report.
+          if [ "$SCAN_OUTCOME" = "failure" ] && [ "$CUTOFF_EXCEEDED" != "true" ]; then
+            echo "::error::The vulnerability scan did not run; see the scan step's log."
+            exit 1
+          fi
+          if [ -z "${RESULTS_FILE:-}" ] || [ ! -s "$RESULTS_FILE" ]; then
+            echo "::error::No scan results produced; expected a report at '${RESULTS_FILE:-<unset>}'."
+            exit 1
+          fi
+          mkdir -p /tmp/scan-results
+          jq --arg img "$IMAGE_NAME" --arg tag "$IMAGE_TAG" '. + {imageName: $img, imageTag: $tag}' "$RESULTS_FILE" > "/tmp/scan-results/$IMAGE_NAME.json"
+
+      - name: Upload scan results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mitigation-vulnerability-report
+          path: /tmp/scan-results/${{ env.IMAGE_NAME }}.json
+          retention-days: 90
+
+  # The tests load eBPF programs and attach uprobes, so they run as the README says: in a privileged container in
+  # the host's PID namespace, on the image's own builder and clang.
+  test-mitigation:
+    name: Mitigation Tests (${{ matrix.arch }})
+    needs: changes
+    if: needs.changes.outputs.mitigation == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: depot-ubuntu-24.04-arm
+          - arch: amd64
+            runner: depot-ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Get ro tokens for private module dependencies
+        id: sts
+        uses: odigos-io/ci-core/sts@main
+        with:
+          pairs: |
+            odigos-io/ebpf-core:ro
+            odigos-io/lego-ebpf:ro
+            odigos-io/runtime-detector:ro
+      - name: Start the build container
+        env:
+          GIT_CONFIG_PATH: ${{ steps.sts.outputs.GIT_CONFIG_PATH }}
+        run: |
+          uname -a
+          # safe.directory: the checkout belongs to the runner's user, not to the container's root.
+          docker run -d --name mitigation --privileged --pid=host \
+            -v "$PWD:/src" -w /src/mitigation -v "$GIT_CONFIG_PATH:/root/.gitconfig:ro" \
+            -e GOWORK=off -e GOPRIVATE='github.com/odigos-io/*' \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            "$(sed -n 's/^FROM .* \(golang:[^ ]*\) AS builder$/\1/p' mitigation/Dockerfile)" sleep infinity
+          docker exec mitigation sh -c 'apt-get update && apt-get install -y --no-install-recommends clang llvm libbpf-dev linux-libc-dev make'
+      # They compile the rules and attach nothing, so they block on both architectures.
+      - name: Unit tests
+        run: docker exec mitigation make test
+      # lego-ebpf's programs have been proven on arm64 only, so a failure on amd64 is reported and does not block,
+      # as in lego-ebpf's own CI.
+      - name: Tests on real processes
+        if: ${{ !cancelled() }}
+        continue-on-error: ${{ matrix.arch == 'amd64' }}
+        run: docker exec mitigation make discovery profiles jwt-demo separate
+
+  # It runs unless the run was cancelled, and passes when nothing mitigation-related changed or when every job
+  # succeeded.
+  mitigation-ci:
+    name: Mitigation CI
+    needs: [changes, build-mitigation-image, test-mitigation]
+    if: ${{ !cancelled() }}
+    runs-on: depot-ubuntu-latest
+    steps:
+      - name: Check mitigation job results
+        env:
+          MITIGATION: ${{ needs.changes.outputs.mitigation }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          if [ "$(jq -r '.changes.result' <<<"$NEEDS")" != "success" ]; then
+            echo "::error::Change detection did not succeed."
+            exit 1
+          fi
+          if [ "$MITIGATION" != "true" ]; then
+            echo "No mitigation-related changes; nothing to check."
+            exit 0
+          fi
+          failed=$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<<"$NEEDS")
+          if [ -n "$failed" ]; then
+            echo "::error::Mitigation jobs did not succeed:"
+            echo "$failed"
+            exit 1
+          fi
+          echo "All mitigation jobs succeeded."

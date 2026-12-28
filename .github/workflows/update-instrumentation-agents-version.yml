@@ -106,6 +106,6 @@ jobs:
           instrumentation_agent: ${{ steps.in.outputs.instrumentation_agent }}
           version: ${{ steps.in.outputs.version }}
           make_dir: odiglet
-          # No CI here tests the mitigation agent yet, so a person merges its engine's bumps.
+          # mitigation.yaml tests the agent on these bumps; a person still merges them.
           automerge: ${{ steps.in.outputs.instrumentation_agent != 'lego-ebpf' }}
           webhook-url: ${{ secrets.ODIGOS_RELEASE_STATUS_WEBHOOK_URL }}

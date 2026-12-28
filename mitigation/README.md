@@ -303,6 +303,29 @@ AGENT_VERSION=vX.Y.Z`. To work on both repositories at once, add a local
 `replace github.com/odigos-io/lego-ebpf => ../../lego-ebpf` and do not commit
 it: it points outside the `Dockerfile`'s build context.
 
+### The image, CI and releases
+
+From the repository root, with `GITHUB_TOKEN` set to a token that reads the
+private modules:
+
+```
+make build-mitigation TAG=dev        registry.odigos.io/odigos-enterprise-mitigation:dev
+make load-to-kind-mitigation TAG=dev the same, into the kind cluster
+```
+
+`make build-images` leaves it out: nothing installs the agent yet.
+
+A pull request that touches the agent, `common/` or `procdiscovery/` runs
+`.github/workflows/mitigation.yaml`. It builds the image on Depot
+(`mitigation.docker-bake.hcl`) and scans it, and runs `make test` and
+`make discovery profiles jwt-demo separate` on arm64 and amd64; on amd64 the
+second one does not block.
+
+A release tag publishes the image for amd64 and arm64 and signs it, with the
+other components' (`.github/workflows/publish-modules.yml`). A failure there does
+not hold up the release: promoting a release candidate without this image only
+warns, and the CLI release (`release.yml`) does not wait for it.
+
 ## With odiglet on the same process
 
 `make coexist` runs one Go HTTP service that odiglet's Go instrumentation
@@ -424,9 +447,9 @@ Measured on Docker Desktop, arm64, kernel 7.0.14.
   licensing decision for the owner.
 - Nothing installs `config/controller`: there is no Helm chart for the agent
   either.
-- No helm chart, bake target, root Makefile target, CI workflow or dependabot
-  entry. The CRDs in `config/crd` are not in the Helm chart, and nothing
-  syncs them there (as `api/Makefile`'s `sync-helm-crd` does for `api/`).
+- No helm chart or dependabot entry. The CRDs in `config/crd` are not in the
+  Helm chart, and nothing syncs them there (as `api/Makefile`'s
+  `sync-helm-crd` does for `api/`).
 - Versions differ from odiglet's: ebpf-core v0.44.0 (odiglet v0.43.0),
   runtime-detector v0.0.27 (odiglet v0.0.28), client-go and apimachinery
   v0.35.0 (odiglet v0.35.4).

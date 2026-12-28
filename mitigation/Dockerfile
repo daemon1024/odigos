@@ -42,13 +42,14 @@ COPY mitigation/pkg/ pkg/
 ARG TARGETARCH
 ARG LD_FLAGS
 # The lego-ebpf and ebpf-core sources go to the legos stage: their versions are the ones the agent links.
+# Every command gets the token: with the layer above cached and the /go/pkg cache gone, they download the modules.
 RUN --mount=type=secret,id=github_token,env=GITHUB_TOKEN,required=true \
     --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg \
     test -n "$GITHUB_TOKEN" || { echo "The github_token secret is empty; set GITHUB_TOKEN." >&2; exit 1; } && \
-    GIT_CONFIG_COUNT=1 \
+    export GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0="url.https://x-access-token:${GITHUB_TOKEN}@github.com/.insteadOf" \
-    GIT_CONFIG_VALUE_0="https://github.com/" \
+    GIT_CONFIG_VALUE_0="https://github.com/" && \
     make generate && \
     CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="${LD_FLAGS}" -o /out/mitigation ./cmd/mitigation && \
     rm -rf /lego-ebpf-src /ebpf-core-src && \

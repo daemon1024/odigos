@@ -332,6 +332,14 @@ jobs:
             runner: depot-ubuntu-24.04-4
             summary: 'Managed Collector OpAMP Gateway for Odigos'
             description: 'Authenticates managed Collector OpAMP connections and routes each to the cloud connector its credential is bound to.'
+          # Best-effort while nothing installs it: a failure does not hold up the release.
+          - service: mitigation
+            image: odigos-enterprise-mitigation
+            file: mitigation/Dockerfile
+            runner: depot-ubuntu-24.04-4
+            best-effort: true
+            summary: 'Mitigation for Odigos'
+            description: 'Mitigation blocks exploits of known vulnerabilities in running processes. The agent requires a root user to load and manage eBPF programs.'
           # Cloud connector images are best-effort: a failure does not fail the release or cancel the other images.
           - service: connector-runtime
             image: odigos-enterprise-connector-runtime
@@ -424,7 +432,7 @@ jobs:
           ODIGOS_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || steps.extract_tag.outputs.tag}}
           TAG_SUFFIX: ${{ matrix.extended && '-extended' || '' }}
         with:
-          # github_token: odiglet and agents download private instrumentation repos.
+          # github_token: odiglet and agents download private instrumentation repos, mitigation private modules.
           secrets: |
             github_token=${{ secrets.RELEASE_BOT_TOKEN }}
           secret-files: |

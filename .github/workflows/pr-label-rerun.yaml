@@ -1,6 +1,6 @@
 # Re-runs the PR checks that read a label when a "build: arm", "build: no-cache" or "test-k8s/<version>" label
-# is added to or removed from a PR. central, connectors and platform-k8s read the build labels; platform-k8s
-# also reads the test-k8s labels.
+# is added to or removed from a PR. central, connectors, mitigation and platform-k8s read the build labels;
+# platform-k8s also reads the test-k8s labels.
 #
 # Those workflows don't start on labeled/unlabeled themselves. Labels added together (e.g. by a bot right
 # after it opens a PR) would start several runs that cancel each other in no fixed order, and when the
@@ -27,7 +27,7 @@ jobs:
       actions: write
       pull-requests: read
     # On the job, not the workflow, so a label this skips never cancels a re-run in progress. Every run
-    # re-runs all three workflows, so the last of several label changes covers the ones it cancelled.
+    # re-runs all four workflows, so the last of several label changes covers the ones it cancelled.
     concurrency:
       group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -49,7 +49,7 @@ jobs:
           fi
 
           FAILED=0
-          for workflow in central.yaml connectors.yaml platform-k8s.yaml; do
+          for workflow in central.yaml connectors.yaml mitigation.yaml platform-k8s.yaml; do
             # The PR's checks follow the newest run. Runs created in the same second can be listed in any
             # order, so pick it by ID.
             RUN=$(gh run list --workflow "$workflow" --commit "$HEAD_SHA" --event pull_request --limit 20 \

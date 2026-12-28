@@ -98,7 +98,7 @@ GITHUB_TOKEN_SECRET = $(if $(GITHUB_TOKEN),--secret id=github_token$(comma)env=G
 comma := ,
 
 # Components with separate enterprise images; the rest (autoscaler, scheduler, cli) are shared.
-ENTERPRISE_COMPONENTS := odiglet agents instrumentor collector ui insights \
+ENTERPRISE_COMPONENTS := odiglet agents instrumentor collector ui insights mitigation \
 	central-backend central-proxy central-ui connector-opamp-gateway connector-runtime \
 	connector-aws connector-azure connector-gcp connector-mulesoft connector-postgres
 image_name = $(if $(filter $(ENTERPRISE_COMPONENTS),$(1)),odigos-enterprise-$(1),odigos-$(1))
@@ -161,6 +161,10 @@ build-ui:
 build-insights:
 	$(MAKE) build-image/insights DOCKERFILE=insights/Dockerfile SUMMARY="Insights for Odigos" DESCRIPTION="Insights learns per-transaction baselines from traces and scores deviations." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
 
+.PHONY: build-mitigation
+build-mitigation:
+	$(MAKE) build-image/mitigation DOCKERFILE=mitigation/Dockerfile SUMMARY="Mitigation for Odigos" DESCRIPTION="Mitigation blocks exploits of known vulnerabilities in running processes. The agent requires a root user to load and manage eBPF programs." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
+
 .PHONY: verify-nodejs-agent
 verify-nodejs-agent:
 	@if [ ! -f ../opentelemetry-node/package.json ]; then \
@@ -218,6 +222,10 @@ push-agents:
 .PHONY: push-insights
 push-insights:
 	$(MAKE) push-image/insights DOCKERFILE=insights/Dockerfile SUMMARY="Insights for Odigos" DESCRIPTION="Insights learns per-transaction baselines from traces and scores deviations." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
+
+.PHONY: push-mitigation
+push-mitigation:
+	$(MAKE) push-image/mitigation DOCKERFILE=mitigation/Dockerfile SUMMARY="Mitigation for Odigos" DESCRIPTION="Mitigation blocks exploits of known vulnerabilities in running processes. The agent requires a root user to load and manage eBPF programs." TAG=$(TAG) ORG=$(ORG) IMG_SUFFIX=$(IMG_SUFFIX)
 
 .PHONY: push-images
 push-images:
