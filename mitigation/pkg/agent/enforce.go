@@ -2,6 +2,7 @@ package agent
 
 import (
 	"debug/elf"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -388,9 +389,13 @@ func modeOf(m v1alpha1.Mitigation) engine.Mode {
 }
 
 // signature identifies a Mitigation as attached, so a changed one (new rules,
-// a flipped mode) re-attaches.
+// new mode) is attached again. It is what the Mitigation says, not its resource
+// version: one read from a file has none, and in a cluster a status update
+// changes it.
 func signature(m v1alpha1.Mitigation) string {
-	return fmt.Sprintf("%s@%s/%s", m.Name, m.ResourceVersion, m.Spec.Mode)
+	// Strings, numbers and JSON that was read from JSON: this cannot fail.
+	raw, _ := json.Marshal([]any{m.Annotations, m.Spec})
+	return string(raw)
 }
 
 // facts are what m's rules compile against: the facts of p's binary build

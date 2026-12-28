@@ -286,6 +286,39 @@ func attached(e *enforcer, pid int) string {
 	return strings.Join(names, ",")
 }
 
+// A Mitigation read from a file has no resource version: what it says decides
+// whether a process attached to it is attached again.
+func TestEditedMitigationAttachesAgain(t *testing.T) {
+	rule := func(m *v1alpha1.Mitigation) { m.Spec.Rules[0].When = "n > 3" }
+	annotation := func(m *v1alpha1.Mitigation) { m.Annotations = map[string]string{"a": "b"} }
+	status := func(m *v1alpha1.Mitigation) { m.ResourceVersion, m.Status.ObservedGeneration = "2", 1 }
+	for _, c := range []struct {
+		name     string
+		edit     func(*v1alpha1.Mitigation)
+		attaches int
+	}{
+		{"nothing", func(*v1alpha1.Mitigation) {}, 1},
+		{"a rule", rule, 2},
+		{"an annotation", annotation, 2},
+		{"the status only", status, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := &fakeTarget{ready: true}
+			e, _ := fakeEnforcer(t, f, &bytes.Buffer{})
+			e.ensure(process(7), []v1alpha1.Mitigation{mitigation("m", "/app", "main.target")})
+			edited := mitigation("m", "/app", "main.target")
+			c.edit(&edited)
+			e.ensure(process(7), []v1alpha1.Mitigation{edited})
+			if f.attaches != c.attaches || attached(e, 7) != "m" {
+				t.Errorf("%d attaches with %q attached, want %d with m", f.attaches, attached(e, 7), c.attaches)
+			}
+			if f.attaches == 2 && f.last.Spec.Rules[0].When != edited.Spec.Rules[0].When {
+				t.Errorf("attached the rules from before the edit")
+			}
+		})
+	}
+}
+
 // A Mitigation that fails is retried and given up on its own: the others of
 // the process attach at once and are not attached again.
 func TestFailingMitigationLeavesTheOthersAttached(t *testing.T) {
@@ -321,7 +354,7 @@ func TestChangingOneMitigationLeavesTheOthersAttached(t *testing.T) {
 	first := e.on[attachKey{7, "a"}]
 
 	e.ensure(process(7), []v1alpha1.Mitigation{a, b})
-	b.ResourceVersion = "2"
+	b.Spec.Mode = v1alpha1.ModeEnforce
 	e.ensure(process(7), []v1alpha1.Mitigation{a, b})
 	if f.attaches != 3 || attached(e, 7) != "a,b" {
 		t.Errorf("%d attaches with %q attached, want 3 with a,b", f.attaches, attached(e, 7))
