@@ -3,8 +3,8 @@ module github.com/odigos-io/odigos/mitigation
 go 1.27.0
 
 require (
-	github.com/odigos-io/ebpf-core v0.44.0
-	github.com/odigos-io/lego-ebpf v0.7.0
+	github.com/odigos-io/ebpf-core v0.46.0
+	github.com/odigos-io/lego-ebpf v0.8.0
 	github.com/odigos-io/odigos/common v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/odigos/procdiscovery v0.0.0-00010101000000-000000000000
 	github.com/odigos-io/runtime-detector v0.0.27

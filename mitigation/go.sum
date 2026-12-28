@@ -94,10 +94,10 @@ github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee h1:W5t00kpgFd
 github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee/go.mod h1:yWuevngMOJpCy52FWWMvUC8ws7m/LJsjYzDa0/r8luk=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
-github.com/odigos-io/ebpf-core v0.44.0 h1:uMUbMmwJR0gollDYGF/1U8Jy9lWkZvC6QtolcRSOBAU=
-github.com/odigos-io/ebpf-core v0.44.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
-github.com/odigos-io/lego-ebpf v0.7.0 h1:KU/yyVB4xRx+P1zt+m+Ze6TeDl/wc9MR8lgutSMjRl8=
-github.com/odigos-io/lego-ebpf v0.7.0/go.mod h1:ylFBLgxIkRJQ9fXVjfvpwFJpEiNq9NSqJAmJs5kY2GU=
+github.com/odigos-io/ebpf-core v0.46.0 h1:qaJG6cAs6mNdeHMBbaRhenp1YAxqMfhzT5968jbyyNs=
+github.com/odigos-io/ebpf-core v0.46.0/go.mod h1:8zEH7Tv++ls7h/dzeMv3FMvAeSPaHttM0lRdsM3u0Tk=
+github.com/odigos-io/lego-ebpf v0.8.0 h1:Juv9YjST7dhfsf5nRhYUggKsngfnJGnlz5oSF9h8QuM=
+github.com/odigos-io/lego-ebpf v0.8.0/go.mod h1:XAMW31DZNs/huq0FLDtgkhsEzGcD7/ThaPR85o8Gs4o=
 github.com/odigos-io/runtime-detector v0.0.27 h1:Zf/iDpK42XKzPQoKkJB/G5oeza24ZngOPLSlMlOAb+M=
 github.com/odigos-io/runtime-detector v0.0.27/go.mod h1:Iww/+1F0b1mk8/BDsV9kmAOPVotiqgGhDr2vBP6wwgU=
 github.com/onsi/ginkgo/v2 v2.27.2 h1:LzwLj0b89qtIy6SSASkzlNvX6WktqurSHwkk2ipF/Ns=
