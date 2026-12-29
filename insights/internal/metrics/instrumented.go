@@ -547,6 +547,26 @@ func (m *instrumentedRepo) UpsertSystemSettings(ctx context.Context, s repo.Syst
 	})
 }
 
+func (m *instrumentedRepo) GetInterrogationTriggerSettings(ctx context.Context) (repo.InterrogationTriggerSettings, error) {
+	var out repo.InterrogationTriggerSettings
+	err := observe("GetInterrogationTriggerSettings", func() error {
+		var e error
+		out, e = m.inner.GetInterrogationTriggerSettings(ctx)
+		return e
+	})
+	return out, err
+}
+
+func (m *instrumentedRepo) UpsertInterrogationTriggerSettings(ctx context.Context, s repo.InterrogationTriggerSettings) (repo.InterrogationTriggerSettings, error) {
+	var out repo.InterrogationTriggerSettings
+	err := observe("UpsertInterrogationTriggerSettings", func() error {
+		var e error
+		out, e = m.inner.UpsertInterrogationTriggerSettings(ctx, s)
+		return e
+	})
+	return out, err
+}
+
 func (m *instrumentedRepo) SetObservationRetentionDays(ctx context.Context, days int) error {
 	return observe("SetObservationRetentionDays", func() error {
 		return m.inner.SetObservationRetentionDays(ctx, days)

@@ -1,6 +1,7 @@
 package interrogation
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -45,6 +46,9 @@ const (
 	// openWorkloadIndex is the unique index of migration 000001 on the
 	// workload of every open run.
 	openWorkloadIndex = "interrogation_open_workload_idx"
+	// alertKeyIndex is the unique index of migration 000003 on the alert
+	// firing that started a run.
+	alertKeyIndex = "interrogation_alert_key_idx"
 
 	// writeAttempts bounds how often a write refused by Postgres as a
 	// serialization failure is tried.
@@ -69,6 +73,16 @@ var (
 	// the most allowed.
 	ErrOverTotal = errors.New("interrogation time limit over the total allowed")
 )
+
+// DuplicateError is a start refused because its alert firing already
+// started InterrogationID.
+type DuplicateError struct {
+	InterrogationID string
+}
+
+func (e *DuplicateError) Error() string {
+	return fmt.Sprintf("this alert firing already started interrogation %s", e.InterrogationID)
+}
 
 // Stop is a stop as a run's control session records it. Changes is
 // ChangesKeep or ChangesDisable.
@@ -176,9 +190,18 @@ func (s *Sessions) Service() session.Service {
 
 // Start stores a new run, queued: its control session, then its session with
 // the workload, open and the request, in one transaction. When the workload has
-// an open run it fails with ErrSourceBusy and stores neither session.
+// an open run it fails with ErrSourceBusy, and when the run's alert firing
+// started another run with a *DuplicateError; it then stores neither session.
 func (s *Sessions) Start(ctx context.Context, id string, req repo.InterrogationRequest) error {
-	err := s.inTx(ctx, func(_ *gorm.DB, svc session.Service) error {
+	alert := req.Trigger.Alert
+	err := s.inTx(ctx, func(tx *gorm.DB, svc session.Service) error {
+		// Read before the insert: a firing delivered again usually finds its
+		// run still open, and the workload index would refuse it first.
+		if alert != nil {
+			if held, err := alertRun(tx, alert.Key); err != nil || held != "" {
+				return cmp.Or(err, error(&DuplicateError{InterrogationID: held}))
+			}
+		}
 		// The control session exists from the start because extend locks
 		// its row.
 		if _, err := svc.Create(ctx, &session.CreateRequest{AppName: ControlAppName, UserID: id, SessionID: id}); err != nil {
@@ -191,13 +214,34 @@ func (s *Sessions) Start(ctx context.Context, id string, req repo.InterrogationR
 		return err
 	})
 	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == openWorkloadIndex {
+	var dup *DuplicateError
+	switch {
+	case errors.As(err, &dup):
+		return dup
+	case errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == openWorkloadIndex:
 		return fmt.Errorf("%w: %w", ErrSourceBusy, err)
-	}
-	if err != nil {
+	case errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == alertKeyIndex:
+		// A concurrent delivery of the firing committed first.
+		held, readErr := alertRun(s.db.WithContext(ctx), alert.Key)
+		if readErr != nil || held == "" {
+			return fmt.Errorf("start interrogation %s: %w", id, cmp.Or(readErr, err))
+		}
+		return &DuplicateError{InterrogationID: held}
+	case err != nil:
 		return fmt.Errorf("start interrogation %s: %w", id, err)
 	}
 	return nil
+}
+
+// alertRun is the run the alert firing key started, or "" when there is none.
+func alertRun(db *gorm.DB, key string) (string, error) {
+	var ids []string
+	err := db.Raw(`SELECT id FROM adk.sessions WHERE app_name = ? AND state->'request'->'trigger'->'alert'->>'key' = ?`, AppName, key).
+		Scan(&ids).Error
+	if err != nil || len(ids) == 0 {
+		return "", err
+	}
+	return ids[0], nil
 }
 
 // CloseQueued closes a run no leader has picked up: one that is open and has

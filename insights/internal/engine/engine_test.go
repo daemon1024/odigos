@@ -2127,6 +2127,14 @@ func (f *fakeRepo) GetSystemSettings(_ context.Context) (repo.SystemSettings, er
 	return repo.DefaultSystemSettings(), nil
 }
 
+func (f *fakeRepo) GetInterrogationTriggerSettings(context.Context) (repo.InterrogationTriggerSettings, error) {
+	return repo.InterrogationTriggerSettings{}, nil
+}
+
+func (f *fakeRepo) UpsertInterrogationTriggerSettings(_ context.Context, s repo.InterrogationTriggerSettings) (repo.InterrogationTriggerSettings, error) {
+	return s, nil
+}
+
 func (f *fakeRepo) UpsertSystemSettings(_ context.Context, s repo.SystemSettings) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()

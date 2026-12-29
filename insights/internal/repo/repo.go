@@ -318,6 +318,13 @@ type Repository interface {
 	UpsertSystemSettings(ctx context.Context, s SystemSettings) error
 	SetObservationRetentionDays(ctx context.Context, days int) error
 
+	// ---------- interrogation trigger settings ----------
+
+	// GetInterrogationTriggerSettings returns the zero settings, which start
+	// nothing, when none are stored.
+	GetInterrogationTriggerSettings(ctx context.Context) (InterrogationTriggerSettings, error)
+	UpsertInterrogationTriggerSettings(ctx context.Context, s InterrogationTriggerSettings) (InterrogationTriggerSettings, error)
+
 	// RecordGuardrailViolations appends one aggregate increment per hit to the
 	// guardrail-violation counter. Called from the engine's buffered flush, never
 	// per trace, so a steadily-broken edge costs one insert per flush interval.

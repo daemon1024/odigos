@@ -858,6 +858,29 @@ func (e ListObservationsParamsSampleReason) Valid() bool {
 	}
 }
 
+// AlertNotification One or more alerts as an alerting system's webhook sends them. The Prometheus Alertmanager webhook (version 4) and Grafana alerting's webhook contact point fit as they are; fields not listed are ignored.
+type AlertNotification struct {
+	Alerts []AlertNotificationAlert `json:"alerts"`
+
+	// Receiver The sender's receiver or contact point; the run's trigger actor.
+	Receiver string `json:"receiver,omitempty"`
+}
+
+// AlertNotificationAlert defines model for AlertNotificationAlert.
+type AlertNotificationAlert struct {
+	Annotations map[string]string `json:"annotations,omitempty"`
+	EndsAt      time.Time         `json:"endsAt,omitempty"`
+
+	// Fingerprint Identifies the alert by its labels. When absent, the hash Alertmanager computes from the labels stands in for it.
+	Fingerprint  string            `json:"fingerprint,omitempty"`
+	GeneratorURL string            `json:"generatorURL,omitempty"`
+	Labels       map[string]string `json:"labels"`
+	StartsAt     time.Time         `json:"startsAt"`
+
+	// Status Open set.
+	Status string `json:"status"`
+}
+
 // AnomalyAttrHighlight Attribute on a span worth surfacing (e.g. offending db.statement).
 type AnomalyAttrHighlight struct {
 	Key    string `json:"key"`
@@ -1739,6 +1762,22 @@ type Interrogation struct {
 	// Trigger What started the run (`kind`) and who (`actor`).
 	Trigger InterrogationTrigger `json:"trigger"`
 	Usage   InterrogationUsage   `json:"usage"`
+}
+
+// InterrogationAlert The alert that started the run; present when `kind` is `alert`.
+type InterrogationAlert struct {
+	// Key Identifies the firing; a second delivery of it starts nothing.
+	Key string `json:"key"`
+
+	// Name The alert's `alertname` label.
+	Name      string    `json:"name"`
+	StartedAt time.Time `json:"started_at"`
+
+	// Summary The alert's `summary` annotation, for display. Not sent to the model.
+	Summary string `json:"summary,omitempty"`
+
+	// Url The alert's source (`generatorURL`), when it is an http(s) URL.
+	Url string `json:"url,omitempty"`
 }
 
 // InterrogationAnswer The running answer; replaced as rounds finish, final once the run ends.
@@ -2773,15 +2812,61 @@ type InterrogationTransactionTimings struct {
 
 // InterrogationTrigger What started the run (`kind`) and who (`actor`).
 type InterrogationTrigger struct {
-	// Actor Who started it, as the caller named them. Not authenticated.
-	Actor string `json:"actor,omitempty"`
+	// Actor Who started it, as the caller named them; for `alert`, the sender's receiver. Not authenticated.
+	Actor string              `json:"actor,omitempty"`
+	Alert *InterrogationAlert `json:"alert,omitempty"`
 
-	// Kind What started the run, not who: `manual` is a request to this API, the only kind today. Open set.
+	// Kind What started the run, not who: `manual` is a request to `POST /interrogations`, `alert` one to `POST /interrogation-triggers`. Open set.
 	Kind InterrogationTriggerKind `json:"kind"`
 }
 
-// InterrogationTriggerKind What started the run, not who: `manual` is a request to this API, the only kind today. Open set.
+// InterrogationTriggerKind What started the run, not who: `manual` is a request to `POST /interrogations`, `alert` one to `POST /interrogation-triggers`. Open set.
 type InterrogationTriggerKind = string
+
+// InterrogationTriggerOutcome `started`, or `would_start` on a dry run. Not started: `duplicate` (this firing already started a run), `resolved`, `invalid` (status not `firing` or `resolved`, no `alertname`, no `startsAt`, or a value that cannot be stored), `own_alert` (an Insights alert routed back), `not_allowed` (alert name or namespace not allowed), `no_source_match` and `ambiguous_source` (the labels name no workload, or two), `no_evidence` (no call graph), `no_model`, `source_busy` (the workload has an open run). Open set.
+type InterrogationTriggerOutcome = string
+
+// InterrogationTriggerResult defines model for InterrogationTriggerResult.
+type InterrogationTriggerResult struct {
+	Alertname string `json:"alertname"`
+	DisplayId string `json:"display_id,omitempty"`
+
+	// InterrogationId The run started, or the one that answers `duplicate` or `source_busy`.
+	InterrogationId string `json:"interrogation_id,omitempty"`
+
+	// Key Identifies the firing; set once the alert named an allowed workload.
+	Key string `json:"key,omitempty"`
+
+	// Message Why, for a person.
+	Message string `json:"message,omitempty"`
+
+	// Outcome `started`, or `would_start` on a dry run. Not started: `duplicate` (this firing already started a run), `resolved`, `invalid` (status not `firing` or `resolved`, no `alertname`, no `startsAt`, or a value that cannot be stored), `own_alert` (an Insights alert routed back), `not_allowed` (alert name or namespace not allowed), `no_source_match` and `ambiguous_source` (the labels name no workload, or two), `no_evidence` (no call graph), `no_model`, `source_busy` (the workload has an open run). Open set.
+	Outcome InterrogationTriggerOutcome `json:"outcome"`
+}
+
+// InterrogationTriggerResults defines model for InterrogationTriggerResults.
+type InterrogationTriggerResults struct {
+	// Results One per alert, in the notification's order.
+	Results []InterrogationTriggerResult `json:"results"`
+}
+
+// InterrogationTriggerSettings Which alerts start interrogations, and the changes those runs may make.
+type InterrogationTriggerSettings struct {
+	// AlertNames RE2 regular expression the whole `alertname` must match, such as `HighLatency|.*ErrorRate`. Empty allows none.
+	AlertNames string `json:"alert_names"`
+
+	// Changes The kinds of change a run may make. A kind that is present is allowed; an absent one is not. With none the run is read-only. `budget.max_changes` bounds them together.
+	Changes InterrogationChanges `json:"changes"`
+
+	// Enabled When false, `POST /interrogation-triggers` answers 404. Needs `namespaces` and `alert_names`.
+	Enabled bool `json:"enabled"`
+
+	// Namespaces Namespaces whose workloads alerts may interrogate.
+	Namespaces []string `json:"namespaces"`
+
+	// UpdatedAt When the settings were last stored; absent until then.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
 
 // InterrogationUsage defines model for InterrogationUsage.
 type InterrogationUsage struct {
@@ -3913,6 +3998,12 @@ type ListInterrogationChangesParams struct {
 	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// StartInterrogationsFromAlertsParams defines parameters for StartInterrogationsFromAlerts.
+type StartInterrogationsFromAlertsParams struct {
+	// DryRun Decide every alert up to the start and answer `would_start` instead of starting, to try a sender's configuration. Whether the firing already started a run or the workload is busy is not checked.
+	DryRun bool `form:"dry_run,omitempty" json:"dry_run,omitempty"`
+}
+
 // ListInterrogationCallTreesParams defines parameters for ListInterrogationCallTrees.
 type ListInterrogationCallTreesParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
@@ -4133,6 +4224,12 @@ type RetryIntegrationDeliveriesJSONRequestBody = DeliveryRetryRequest
 
 // DisableAllInterrogationChangesJSONRequestBody defines body for DisableAllInterrogationChanges for application/json ContentType.
 type DisableAllInterrogationChangesJSONRequestBody = InterrogationChangesDisableAll
+
+// StartInterrogationsFromAlertsJSONRequestBody defines body for StartInterrogationsFromAlerts for application/json ContentType.
+type StartInterrogationsFromAlertsJSONRequestBody = AlertNotification
+
+// PutInterrogationTriggerSettingsJSONRequestBody defines body for PutInterrogationTriggerSettings for application/json ContentType.
+type PutInterrogationTriggerSettingsJSONRequestBody = InterrogationTriggerSettings
 
 // StartInterrogationJSONRequestBody defines body for StartInterrogation for application/json ContentType.
 type StartInterrogationJSONRequestBody = InterrogationStart

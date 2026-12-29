@@ -239,6 +239,14 @@ var (
 		Help:      "Wall-clock duration of one notifier poll tick across all integrations.",
 		Buckets:   prometheus.ExponentialBuckets(0.01, 2, 12),
 	})
+	// interrogationTriggers counts what each trigger did, by trigger kind and
+	// outcome; both are closed sets.
+	interrogationTriggers = prometheus.NewCounterVec(prometheus.CounterOpts{
+		Namespace: namespace,
+		Subsystem: "interrogation",
+		Name:      "trigger_outcomes_total",
+		Help:      "Triggers of interrogations (such as alerts), by trigger kind and outcome (started, duplicate, no_source_match, ...).",
+	}, []string{"kind", "outcome"})
 	// leader is 1 on the replica currently holding the leader lease.
 	leader = prometheus.NewGauge(prometheus.GaugeOpts{
 		Namespace: namespace,
@@ -254,13 +262,18 @@ func init() {
 		baselineFlush, baselineFlushDuration, promotionSweeperClasses, baselineClassesSaturated,
 		anomalyDuplicatesSuppressed, samplesDropped,
 		recommendationMiningRuns, recommendationMiningDuration, recommendationMiningCandidates, recommendationShadow,
-		notifierDeliveries, notifierTickDuration, leader,
+		notifierDeliveries, notifierTickDuration, interrogationTriggers, leader,
 	)
 }
 
 // IncNotifierDelivery records one finding delivery outcome ("ok"|"error"|"dead").
 func IncNotifierDelivery(backendType, outcome string) {
 	notifierDeliveries.WithLabelValues(backendType, outcome).Inc()
+}
+
+// IncInterrogationTrigger records what one trigger of an interrogation did.
+func IncInterrogationTrigger(kind, outcome string) {
+	interrogationTriggers.WithLabelValues(kind, outcome).Inc()
 }
 
 // ObserveNotifierTick records one notifier poll tick's duration.

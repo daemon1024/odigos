@@ -156,17 +156,32 @@ type InterrogationBudget struct {
 	MaxChanges int `json:"max_changes"`
 }
 
-// InterrogationTriggerKind is what started a run: only a person (manual)
-// today.
+// InterrogationTriggerKind is what started a run: a person (manual) or an
+// alert.
 type InterrogationTriggerKind string
 
-const InterrogationTriggerManual InterrogationTriggerKind = "manual"
+const (
+	InterrogationTriggerManual InterrogationTriggerKind = "manual"
+	InterrogationTriggerAlert  InterrogationTriggerKind = "alert"
+)
 
 // InterrogationTrigger is what started a run and who did, as the caller gave
 // it: Actor is not authenticated.
 type InterrogationTrigger struct {
 	Kind  InterrogationTriggerKind `json:"kind"`
 	Actor string                   `json:"actor"`
+	// Alert is the alert that started a run of kind alert.
+	Alert *InterrogationAlert `json:"alert,omitempty"`
+}
+
+// InterrogationAlert is the alert that started a run. Key identifies
+// the firing; migration 000003 makes it unique across runs.
+type InterrogationAlert struct {
+	Name      string    `json:"name"`
+	Key       string    `json:"key"`
+	StartedAt time.Time `json:"started_at"`
+	URL       string    `json:"url,omitempty"`
+	Summary   string    `json:"summary,omitempty"`
 }
 
 // InterrogationStatus is how a run is doing or how it ended, as Status

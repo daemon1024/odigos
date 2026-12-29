@@ -49,6 +49,7 @@ A flush writes all three tables in one transaction.
 | `alert_policies` | `(scope_type, scope_key)` | Overwrite. Risk-score threshold, signal weights, enricher lists, delivery, upgrade mode. |
 | `service_guardrails` | `(scope_type, scope_key)` | Overwrite. User-declared allowlists per rule, each in enforce / suggest / off. |
 | `system_settings` | `id` (single row) | Overwrite. Engine-wide operational settings. |
+| `interrogation_trigger_settings` | `id` (single row) | Overwrite. Which alerts start interrogations, and the changes those runs may make. |
 
 ## Findings - what an operator acts on
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Odigos Insights Service API
-  version: 16.0.0
+  version: 16.1.0
   description: >
     HTTP API for the Odigos Insights (security) service. This spec is the source
     of truth for the contract: the Go server wire types (internal/api/http/apitypes)
@@ -98,8 +98,9 @@ tags:
       follow it with `GET /interrogations/{id}` (state, rounds, answer) and
       `GET /interrogations/{id}/events?after=` (append-only log). All
       enumerations in this tag are open sets. Every endpoint except
-      `GET /interrogations/options` answers 503 with `details.reason`
-      `not_enabled` unless `insights.interrogation.enabled` is true.
+      `GET /interrogations/options`, `POST /interrogation-triggers` and
+      `/interrogation-triggers/settings` answers 503 with `details.reason` `not_enabled` unless
+      `insights.interrogation.enabled` is true.
   - name: interrogation-changes
     description: >
       Changes interrogations made to the cluster, across all
@@ -2092,6 +2093,111 @@ paths:
         "422": { $ref: "#/components/responses/InterrogationError" }
         "500": { $ref: "#/components/responses/InterrogationError" }
         "503": { $ref: "#/components/responses/InterrogationError" }
+
+  /api/v1/interrogation-triggers:
+    post:
+      tags: [interrogations]
+      summary: Start interrogations from alerts
+      description: |
+        Webhook for alerting systems: each firing alert that names an allowed
+        workload starts an interrogation of it. The body is the alert webhook
+        that Prometheus Alertmanager and Grafana alerting send as they are;
+        any other system can template its alerts into it.
+
+        The workload comes from the alert's labels, first match wins:
+        `odigos_workload_kind` with `odigos_workload_name`, or one of
+        `k8s_deployment_name`, `k8s_statefulset_name`, `k8s_daemonset_name`,
+        `k8s_cronjob_name`, `k8s_argoproj_rollout_name`, each with
+        `k8s_namespace_name` (dotted names such as `k8s.namespace.name` work
+        too); else `namespace` with one of `deployment`, `statefulset`,
+        `daemonset`. One firing (fingerprint and `startsAt`) starts at most
+        one run while that run is kept, however often it is delivered.
+        Resolved alerts start and stop nothing. Which namespaces and alert
+        names may start a run, and the changes it may make, are the
+        settings at `/interrogation-triggers/settings`.
+
+        Answers 200 with one result per alert once every alert was decided,
+        whatever each outcome. Answers 503 when an alert hit a failure a
+        retry gets past; the alerts started meanwhile answer `duplicate` on
+        the retry. Alertmanager re-sends a notification that got any non-2xx
+        answer at its next `group_interval`. Off unless interrogation is
+        enabled and the settings are: 404 `not_enabled`.
+      operationId: startInterrogationsFromAlerts
+      parameters:
+        - name: dry_run
+          in: query
+          description: >
+            Decide every alert up to the start and answer `would_start`
+            instead of starting, to try a sender's configuration. Whether the
+            firing already started a run or the workload is busy is not
+            checked.
+          schema: { type: boolean }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertNotification" }
+      responses:
+        "200":
+          description: Every alert decided.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterrogationTriggerResults" }
+        "400": { $ref: "#/components/responses/InterrogationError" }
+        "404":
+          description: Alert triggers are not enabled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterrogationErrorResponse" }
+              examples:
+                not_enabled:
+                  value:
+                    error:
+                      code: not_found
+                      message: "alert triggers are off: enable them in /api/v1/interrogation-triggers/settings"
+                      details:
+                        reason: not_enabled
+                        requires: /api/v1/interrogation-triggers/settings
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/InterrogationError" }
+        "500": { $ref: "#/components/responses/InterrogationError" }
+        "503": { $ref: "#/components/responses/InterrogationError" }
+
+  /api/v1/interrogation-triggers/settings:
+    get:
+      tags: [interrogations]
+      summary: Get the alert trigger settings
+      description: Which alerts `POST /interrogation-triggers` starts runs from. Off until set.
+      operationId: getInterrogationTriggerSettings
+      responses:
+        "200":
+          description: Current settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterrogationTriggerSettings" }
+        "500": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [interrogations]
+      summary: Replace the alert trigger settings
+      description: >
+        Replaces the settings whole. The next notification uses them, on
+        every replica. Duplicate namespaces are dropped.
+      operationId: putInterrogationTriggerSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InterrogationTriggerSettings" }
+      responses:
+        "200":
+          description: The settings as stored.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InterrogationTriggerSettings" }
+        "400": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/v1/interrogation-changes:
     get:
@@ -5365,9 +5471,10 @@ components:
     InterrogationTriggerKind:
       type: string
       description: >
-        What started the run, not who: `manual` is a request to this API, the
-        only kind today. Open set.
-      x-extensible-enum: [manual]
+        What started the run, not who: `manual` is a request to
+        `POST /interrogations`, `alert` one to `POST /interrogation-triggers`.
+        Open set.
+      x-extensible-enum: [manual, alert]
 
     InterrogationChangeKind:
       type: string
@@ -5735,8 +5842,150 @@ components:
       description: What started the run (`kind`) and who (`actor`).
       properties:
         kind: { $ref: "#/components/schemas/InterrogationTriggerKind" }
-        actor: { type: string, description: "Who started it, as the caller named them. Not authenticated." }
+        actor:
+          type: string
+          description: >
+            Who started it, as the caller named them; for `alert`, the
+            sender's receiver. Not authenticated.
+        alert:
+          allOf: [{ $ref: "#/components/schemas/InterrogationAlert" }]
+          x-go-type-skip-optional-pointer: false
       required: [kind]
+
+    InterrogationAlert:
+      type: object
+      description: The alert that started the run; present when `kind` is `alert`.
+      properties:
+        name: { type: string, description: The alert's `alertname` label. }
+        key:
+          type: string
+          description: Identifies the firing; a second delivery of it starts nothing.
+        started_at: { type: string, format: date-time }
+        url:
+          type: string
+          description: The alert's source (`generatorURL`), when it is an http(s) URL.
+        summary:
+          type: string
+          description: The alert's `summary` annotation, for display. Not sent to the model.
+      required: [name, key, started_at]
+
+    InterrogationTriggerSettings:
+      type: object
+      description: Which alerts start interrogations, and the changes those runs may make.
+      properties:
+        enabled:
+          type: boolean
+          description: When false, `POST /interrogation-triggers` answers 404. Needs `namespaces` and `alert_names`.
+        namespaces:
+          type: array
+          maxItems: 100
+          items: { type: string, maxLength: 63 }
+          description: Namespaces whose workloads alerts may interrogate.
+        alert_names:
+          type: string
+          maxLength: 1024
+          description: >
+            RE2 regular expression the whole `alertname` must match, such as
+            `HighLatency|.*ErrorRate`. Empty allows none.
+        changes:
+          $ref: "#/components/schemas/InterrogationChanges"
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          x-go-type-skip-optional-pointer: false
+          description: When the settings were last stored; absent until then.
+      required: [enabled, namespaces, alert_names, changes]
+
+    AlertNotification:
+      type: object
+      description: >
+        One or more alerts as an alerting system's webhook sends them. The
+        Prometheus Alertmanager webhook (version 4) and Grafana alerting's
+        webhook contact point fit as they are; fields not listed are ignored.
+      properties:
+        receiver:
+          type: string
+          maxLength: 200
+          description: The sender's receiver or contact point; the run's trigger actor.
+        alerts:
+          type: array
+          minItems: 1
+          items: { $ref: "#/components/schemas/AlertNotificationAlert" }
+      required: [alerts]
+
+    AlertNotificationAlert:
+      type: object
+      properties:
+        status:
+          type: string
+          description: Open set.
+          x-extensible-enum: [firing, resolved]
+        labels:
+          type: object
+          additionalProperties: { type: string }
+        annotations:
+          type: object
+          additionalProperties: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        generatorURL: { type: string }
+        fingerprint:
+          type: string
+          maxLength: 128
+          description: >
+            Identifies the alert by its labels. When absent, the hash
+            Alertmanager computes from the labels stands in for it.
+      required: [status, labels, startsAt]
+
+    InterrogationTriggerResults:
+      type: object
+      properties:
+        results:
+          type: array
+          description: One per alert, in the notification's order.
+          items: { $ref: "#/components/schemas/InterrogationTriggerResult" }
+      required: [results]
+
+    InterrogationTriggerResult:
+      type: object
+      properties:
+        alertname: { type: string }
+        key:
+          type: string
+          description: Identifies the firing; set once the alert named an allowed workload.
+        outcome: { $ref: "#/components/schemas/InterrogationTriggerOutcome" }
+        message: { type: string, description: "Why, for a person." }
+        interrogation_id:
+          type: string
+          description: The run started, or the one that answers `duplicate` or `source_busy`.
+        display_id: { type: string }
+      required: [alertname, outcome]
+
+    InterrogationTriggerOutcome:
+      type: string
+      description: >
+        `started`, or `would_start` on a dry run. Not started: `duplicate`
+        (this firing already started a run), `resolved`, `invalid` (status
+        not `firing` or `resolved`, no `alertname`, no `startsAt`, or a
+        value that cannot be stored), `own_alert` (an Insights alert routed
+        back), `not_allowed` (alert name or namespace not allowed),
+        `no_source_match` and `ambiguous_source` (the labels name no
+        workload, or two), `no_evidence` (no call graph), `no_model`,
+        `source_busy` (the workload has an open run). Open set.
+      x-extensible-enum:
+        - started
+        - would_start
+        - duplicate
+        - resolved
+        - invalid
+        - own_alert
+        - not_allowed
+        - no_source_match
+        - ambiguous_source
+        - no_evidence
+        - no_model
+        - source_busy
 
     InterrogationStopRequest:
       type: object

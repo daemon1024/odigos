@@ -1479,6 +1479,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/interrogation-triggers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start interrogations from alerts
+         * @description Webhook for alerting systems: each firing alert that names an allowed
+         *     workload starts an interrogation of it. The body is the alert webhook
+         *     that Prometheus Alertmanager and Grafana alerting send as they are;
+         *     any other system can template its alerts into it.
+         *
+         *     The workload comes from the alert's labels, first match wins:
+         *     `odigos_workload_kind` with `odigos_workload_name`, or one of
+         *     `k8s_deployment_name`, `k8s_statefulset_name`, `k8s_daemonset_name`,
+         *     `k8s_cronjob_name`, `k8s_argoproj_rollout_name`, each with
+         *     `k8s_namespace_name` (dotted names such as `k8s.namespace.name` work
+         *     too); else `namespace` with one of `deployment`, `statefulset`,
+         *     `daemonset`. One firing (fingerprint and `startsAt`) starts at most
+         *     one run while that run is kept, however often it is delivered.
+         *     Resolved alerts start and stop nothing. Which namespaces and alert
+         *     names may start a run, and the changes it may make, are the
+         *     settings at `/interrogation-triggers/settings`.
+         *
+         *     Answers 200 with one result per alert once every alert was decided,
+         *     whatever each outcome. Answers 503 when an alert hit a failure a
+         *     retry gets past; the alerts started meanwhile answer `duplicate` on
+         *     the retry. Alertmanager re-sends a notification that got any non-2xx
+         *     answer at its next `group_interval`. Off unless interrogation is
+         *     enabled and the settings are: 404 `not_enabled`.
+         */
+        post: operations["startInterrogationsFromAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/interrogation-triggers/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the alert trigger settings
+         * @description Which alerts `POST /interrogation-triggers` starts runs from. Off until set.
+         */
+        get: operations["getInterrogationTriggerSettings"];
+        /**
+         * Replace the alert trigger settings
+         * @description Replaces the settings whole. The next notification uses them, on every replica. Duplicate namespaces are dropped.
+         */
+        put: operations["putInterrogationTriggerSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/interrogation-changes": {
         parameters: {
             query?: never;
@@ -3649,7 +3715,7 @@ export interface components {
         InterrogationEndReason: string;
         /** @description A question that code answers; `GET /interrogations/options` lists them in `cases`. Open set. */
         InterrogationCase: string;
-        /** @description What started the run, not who: `manual` is a request to this API, the only kind today. Open set. */
+        /** @description What started the run, not who: `manual` is a request to `POST /interrogations`, `alert` one to `POST /interrogation-triggers`. Open set. */
         InterrogationTriggerKind: string;
         /** @description A kind of change a run may make, each one InstrumentationRule. `custom_instrumentation`: a probe on one Java function. `kernel_spans`: kernel spans (CPU delay, file system, subprocesses). `payload_collection`: request and response payloads. `headers_collection`: HTTP headers by key. `code_attributes`: code location attributes. `trace_verbosity`: spans of instrumentation libraries that are off by default. Open set. */
         InterrogationChangeKind: string;
@@ -3818,9 +3884,78 @@ export interface components {
         /** @description What started the run (`kind`) and who (`actor`). */
         InterrogationTrigger: {
             kind: components["schemas"]["InterrogationTriggerKind"];
-            /** @description Who started it, as the caller named them. Not authenticated. */
+            /** @description Who started it, as the caller named them; for `alert`, the sender's receiver. Not authenticated. */
             actor?: string;
+            alert?: components["schemas"]["InterrogationAlert"];
         };
+        /** @description The alert that started the run; present when `kind` is `alert`. */
+        InterrogationAlert: {
+            /** @description The alert's `alertname` label. */
+            name: string;
+            /** @description Identifies the firing; a second delivery of it starts nothing. */
+            key: string;
+            /** Format: date-time */
+            started_at: string;
+            /** @description The alert's source (`generatorURL`), when it is an http(s) URL. */
+            url?: string;
+            /** @description The alert's `summary` annotation, for display. Not sent to the model. */
+            summary?: string;
+        };
+        /** @description Which alerts start interrogations, and the changes those runs may make. */
+        InterrogationTriggerSettings: {
+            /** @description When false, `POST /interrogation-triggers` answers 404. Needs `namespaces` and `alert_names`. */
+            enabled: boolean;
+            /** @description Namespaces whose workloads alerts may interrogate. */
+            namespaces: string[];
+            /** @description RE2 regular expression the whole `alertname` must match, such as `HighLatency|.*ErrorRate`. Empty allows none. */
+            alert_names: string;
+            changes: components["schemas"]["InterrogationChanges"];
+            /**
+             * Format: date-time
+             * @description When the settings were last stored; absent until then.
+             */
+            readonly updated_at?: string;
+        };
+        /** @description One or more alerts as an alerting system's webhook sends them. The Prometheus Alertmanager webhook (version 4) and Grafana alerting's webhook contact point fit as they are; fields not listed are ignored. */
+        AlertNotification: {
+            /** @description The sender's receiver or contact point; the run's trigger actor. */
+            receiver?: string;
+            alerts: components["schemas"]["AlertNotificationAlert"][];
+        };
+        AlertNotificationAlert: {
+            /** @description Open set. */
+            status: string;
+            labels: {
+                [key: string]: string;
+            };
+            annotations?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt?: string;
+            generatorURL?: string;
+            /** @description Identifies the alert by its labels. When absent, the hash Alertmanager computes from the labels stands in for it. */
+            fingerprint?: string;
+        };
+        InterrogationTriggerResults: {
+            /** @description One per alert, in the notification's order. */
+            results: components["schemas"]["InterrogationTriggerResult"][];
+        };
+        InterrogationTriggerResult: {
+            alertname: string;
+            /** @description Identifies the firing; set once the alert named an allowed workload. */
+            key?: string;
+            outcome: components["schemas"]["InterrogationTriggerOutcome"];
+            /** @description Why, for a person. */
+            message?: string;
+            /** @description The run started, or the one that answers `duplicate` or `source_busy`. */
+            interrogation_id?: string;
+            display_id?: string;
+        };
+        /** @description `started`, or `would_start` on a dry run. Not started: `duplicate` (this firing already started a run), `resolved`, `invalid` (status not `firing` or `resolved`, no `alertname`, no `startsAt`, or a value that cannot be stored), `own_alert` (an Insights alert routed back), `not_allowed` (alert name or namespace not allowed), `no_source_match` and `ambiguous_source` (the labels name no workload, or two), `no_evidence` (no call graph), `no_model`, `source_busy` (the workload has an open run). Open set. */
+        InterrogationTriggerOutcome: string;
         /** @description Present once a stop was recorded. */
         InterrogationStopRequest: {
             /** Format: date-time */
@@ -6830,6 +6965,96 @@ export interface operations {
             422: components["responses"]["InterrogationError"];
             500: components["responses"]["InterrogationError"];
             503: components["responses"]["InterrogationError"];
+        };
+    };
+    startInterrogationsFromAlerts: {
+        parameters: {
+            query?: {
+                /** @description Decide every alert up to the start and answer `would_start` instead of starting, to try a sender's configuration. Whether the firing already started a run or the workload is busy is not checked. */
+                dry_run?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertNotification"];
+            };
+        };
+        responses: {
+            /** @description Every alert decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterrogationTriggerResults"];
+                };
+            };
+            400: components["responses"]["InterrogationError"];
+            /** @description Alert triggers are not enabled. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterrogationErrorResponse"];
+                };
+            };
+            413: components["responses"]["Error"];
+            422: components["responses"]["InterrogationError"];
+            500: components["responses"]["InterrogationError"];
+            503: components["responses"]["InterrogationError"];
+        };
+    };
+    getInterrogationTriggerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterrogationTriggerSettings"];
+                };
+            };
+            500: components["responses"]["Error"];
+        };
+    };
+    putInterrogationTriggerSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterrogationTriggerSettings"];
+            };
+        };
+        responses: {
+            /** @description The settings as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterrogationTriggerSettings"];
+                };
+            };
+            400: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            500: components["responses"]["Error"];
         };
     };
     listInterrogationChanges: {

@@ -274,7 +274,11 @@ func fromInterrogationChanges(c repo.InterrogationChanges) apitypes.Interrogatio
 }
 
 func fromInterrogationTrigger(t repo.InterrogationTrigger) apitypes.InterrogationTrigger {
-	return apitypes.InterrogationTrigger{Kind: string(t.Kind), Actor: t.Actor}
+	out := apitypes.InterrogationTrigger{Kind: string(t.Kind), Actor: t.Actor}
+	if a := t.Alert; a != nil {
+		out.Alert = &apitypes.InterrogationAlert{Name: a.Name, Key: a.Key, StartedAt: a.StartedAt, Url: a.URL, Summary: a.Summary}
+	}
+	return out
 }
 
 // Change states.
