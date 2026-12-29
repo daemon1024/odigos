@@ -111,12 +111,11 @@ func TestChanger_Refusals(t *testing.T) {
 		{name: "trace verbosity enabling nothing", kind: rules.KindTraceVerbosity, args: map[string]any{
 			"rule_type": "trace_verbosity", "trace_verbosity_enabled_libraries": []any{},
 		}, reason: RefusedInvalidArguments},
-		{name: "trace verbosity dns off", kind: rules.KindTraceVerbosity, args: map[string]any{
+		{name: "trace verbosity dns false alone", kind: rules.KindTraceVerbosity, args: map[string]any{
 			"rule_type": "trace_verbosity", "trace_verbosity_dns": false,
 		}, reason: RefusedInvalidArguments},
-		{name: "trace verbosity tls off beside a library", kind: rules.KindTraceVerbosity, args: map[string]any{
-			"rule_type": "trace_verbosity", "trace_verbosity_tls": false,
-			"trace_verbosity_enabled_libraries": []any{map[string]any{"Language": "javascript", "libraryName": "fs"}},
+		{name: "trace verbosity tls not a bool", kind: rules.KindTraceVerbosity, args: map[string]any{
+			"rule_type": "trace_verbosity", "trace_verbosity_dns": true, "trace_verbosity_tls": "no",
 		}, reason: RefusedInvalidArguments},
 		{name: "trace verbosity language not lowercase", kind: rules.KindTraceVerbosity, args: map[string]any{
 			"rule_type": "trace_verbosity", "trace_verbosity_enabled_libraries": []any{map[string]any{"Language": "Java", "libraryName": "github.com/odigos-io/ebpf-java-instrumentation/java/net/dns"}},
@@ -298,6 +297,11 @@ func TestChanger_CreatesPerKind(t *testing.T) {
 		}}, func(s odigosv1.InstrumentationRuleSpec) bool {
 			return s.TraceVerbosity != nil && len(s.TraceVerbosity.EnabledLibraries) == 1 &&
 				s.TraceVerbosity.EnabledLibraries[0].LibraryName == "github.com/odigos-io/ebpf-java-instrumentation/java/net/dns"
+		}},
+		// false asks for nothing: the rule has DNS spans and no TLS setting.
+		{rules.KindTraceVerbosity, map[string]any{"rule_type": "trace_verbosity", "trace_verbosity_dns": true, "trace_verbosity_tls": false}, func(s odigosv1.InstrumentationRuleSpec) bool {
+			tv := s.TraceVerbosity
+			return tv != nil && tv.Dns != nil && tv.Dns.Enabled != nil && *tv.Dns.Enabled && tv.Tls == nil
 		}},
 		{rules.KindTraceVerbosity, map[string]any{"rule_type": "trace_verbosity", "trace_verbosity_dns": true, "trace_verbosity_tls": true}, func(s odigosv1.InstrumentationRuleSpec) bool {
 			tv := s.TraceVerbosity

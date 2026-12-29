@@ -411,6 +411,11 @@ type scriptedModel struct {
 	// followUpTools counts the tools each call that answers tool results
 	// declared and carried.
 	followUpTools []int
+	// followUpDeclared are the tools each call that answers tool results
+	// declared.
+	followUpDeclared [][]string
+	// instructions are the system instructions of each counted call.
+	instructions []string
 }
 
 type modelReply struct {
@@ -419,6 +424,11 @@ type modelReply struct {
 	calls []*genai.FunctionCall
 	// keepCalling answers every tool result with another tool call.
 	keepCalling bool
+	// then are the calls of the turn after the calls' results: those of them
+	// that request declares a tool for. The turn after them gives the text.
+	then []*genai.FunctionCall
+	// thenErr fails the turn that would give the text after the calls.
+	thenErr error
 }
 
 func (m *scriptedModel) Name() string { return "scripted" }
@@ -455,10 +465,22 @@ func (m *scriptedModel) GenerateContent(ctx context.Context, req *model.LLMReque
 		if followUp && m.current.keepCalling {
 			calls = []*genai.FunctionCall{{ID: fmt.Sprintf("again-%d", served), Name: toolListChanges, Args: map[string]any{}}}
 		}
+		if followUp && len(m.current.then) > 0 {
+			declared := declaredTools(req)
+			for i, c := range m.current.then {
+				if slices.Contains(declared, c.Name) {
+					c := *c
+					c.ID = fmt.Sprintf("then-%d-%d", served, i)
+					calls = append(calls, &c)
+				}
+			}
+			m.current.then = nil
+		}
 		if !followUp {
 			m.requests = append(m.requests, user)
 			declared := declaredTools(req)
 			m.tools = append(m.tools, declared)
+			m.instructions = append(m.instructions, systemText(req))
 			reply = modelReply{err: errors.New("no reply scripted")}
 			if n < len(m.replies) {
 				reply = m.replies[n]
@@ -476,6 +498,10 @@ func (m *scriptedModel) GenerateContent(ctx context.Context, req *model.LLMReque
 		}
 		if followUp {
 			m.followUpTools = append(m.followUpTools, len(declaredTools(req))+len(req.Tools))
+			m.followUpDeclared = append(m.followUpDeclared, declaredTools(req))
+			if len(calls) == 0 && m.current.thenErr != nil {
+				reply.err = m.current.thenErr
+			}
 		}
 		hook := m.onCall
 		m.mu.Unlock()
@@ -508,6 +534,20 @@ func (m *scriptedModel) GenerateContent(ctx context.Context, req *model.LLMReque
 			TurnComplete:  true,
 		}, nil)
 	}
+}
+
+// systemText is the text of req's system instruction.
+func systemText(req *model.LLMRequest) string {
+	if req.Config == nil || req.Config.SystemInstruction == nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, p := range req.Config.SystemInstruction.Parts {
+		if p != nil {
+			b.WriteString(p.Text)
+		}
+	}
+	return b.String()
 }
 
 // declaredTools are the names of the functions req declares.
@@ -1854,7 +1894,7 @@ func TestRun_ToolsOfferedPerKind(t *testing.T) {
 	}}}}, replyJSON(t, done(70)))
 	st := h.run()
 	h.checkEnded(st, StatusCompleted, EndDone)
-	if want := []string{toolCreateRule, toolListChanges}; !slices.Equal(h.model.tools[0], want) {
+	if want := []string{toolCreateRule, toolListChanges, toolLoadSkill, "load_skill_resource"}; !slices.Equal(h.model.tools[0], want) {
 		t.Fatalf("tools %v, want %v", h.model.tools[0], want)
 	}
 	c := st.Changes

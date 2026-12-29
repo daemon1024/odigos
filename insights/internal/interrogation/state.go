@@ -179,6 +179,9 @@ type State struct {
 	// Pending are the probes a block recommended this round, which apply
 	// creates.
 	Pending []apschema.Recommendation `json:"pending,omitempty"`
+	// Skills are the names of the skills the model loaded in earlier rounds.
+	// Each later analyze call carries their instructions.
+	Skills []string `json:"skills,omitempty"`
 	// Final is whether no change can be made in the current round.
 	Final bool `json:"final"`
 

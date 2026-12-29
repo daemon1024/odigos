@@ -75,9 +75,9 @@ const (
 	maxReplyAttempts = 3
 	// maxReplyError bounds why a reply was rejected, as the retry tells it.
 	maxReplyError = 300
-	// maxAnalyzeCalls is how many model calls one analyze may make: its one
-	// turn of tool calls and the reply.
-	maxAnalyzeCalls = 2
+	// maxAnalyzeCalls is how many model calls one analyze may make: a turn
+	// that loads skills, its one turn of tool calls, and the reply.
+	maxAnalyzeCalls = 3
 
 	analyzeNode = "analyze"
 )
@@ -278,6 +278,9 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 			return nil, err
 		}
 		evs := st.syncRules(rs, t)
+		// record notes the skills an analyze run loaded only after its reply: a
+		// reply call that failed after a load_skill left the skill out.
+		st.noteSkills(slices.Collect(ctx.Session().Events().All()))
 		source := workloadSource(st)
 		ok, err := dp.Loop.Instrumented(ctx, source)
 		if err != nil {
@@ -368,7 +371,11 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 	// it, so a bad reply is a route, not a node failure.
 	var tools *changeTools
 	if hasModel {
-		tools = &changeTools{c: changes, now: now}
+		sk, err := newSkills()
+		if err != nil {
+			return nil, fmt.Errorf("load skills: %w", err)
+		}
+		tools = &changeTools{c: changes, now: now, skills: sk}
 	}
 	llm, err := newAnalyzeAgent(dp.Model, tools)
 	if err != nil {
@@ -395,6 +402,7 @@ func BuildWorkflow(dp Deps) (agent.Agent, error) {
 		}
 		// A change is made when its tool runs, whatever the reply.
 		evs := st.recordCalls(calls, t)
+		st.noteSkills(calls)
 		reply, err := parseReply(raw)
 		if err != nil {
 			st.ParseFailures++

@@ -70,7 +70,7 @@ const (
 
 var reasonSchema = &jsonschema.Schema{
 	Type:        "string",
-	Description: "Why this change helps answer the question, in 1-2 sentences grounded in the evidence: the function and a caller→callee edge, or the timings it explains.",
+	Description: "Why this change helps answer the question, in 1-2 sentences grounded in the evidence: for a probe, the function and a caller→callee edge; for a rule, the spans or timings it explains.",
 }
 
 // ruleTypeDescriptions describe each kind's rule_type to the model.
@@ -104,8 +104,8 @@ var argSchemas = map[string]*jsonschema.Schema{
 	"code_namespace":                    {Type: "boolean", Description: "code_attributes: record code.namespace."},
 	"code_stacktrace":                   {Type: "boolean", Description: "code_attributes: record code.stacktrace."},
 	"trace_verbosity_enabled_libraries": {Type: "array", Description: "Optional: array of {Language, libraryName} — enable libraries that are off by default. Name only a library you know is off by default and whose full scope name you know; libraries already producing spans need nothing. For DNS lookups and TLS handshakes use trace_verbosity_dns / trace_verbosity_tls instead, with no libraries.", Items: librarySchema},
-	"trace_verbosity_dns":               {Type: "boolean", Description: "trace_verbosity: true records a span for each DNS lookup (host name to addresses) in every language, whichever library makes it. Only true is accepted."},
-	"trace_verbosity_tls":               {Type: "boolean", Description: "trace_verbosity: true records a span for each TLS handshake (negotiating an encrypted connection) in every language, whichever library makes it. Only true is accepted."},
+	"trace_verbosity_dns":               {Type: "boolean", Description: "trace_verbosity: true records a span for each DNS lookup (host name to addresses) in every language, whichever library makes it. Send true, or leave it out."},
+	"trace_verbosity_tls":               {Type: "boolean", Description: "trace_verbosity: true records a span for each TLS handshake (negotiating an encrypted connection) in every language, whichever library makes it. Send true, or leave it out: an unencrypted call has no handshake."},
 }
 
 // javaScopePrefix begins the instrumentation scope of every java-ebpf library,
@@ -184,6 +184,28 @@ type changer struct {
 	locks   runLocks
 }
 
+// offSwitches are the arguments that turn spans on when true. A run never
+// turns data off, so false asks for nothing.
+var offSwitches = map[rules.Kind][]string{
+	rules.KindTraceVerbosity: {"trace_verbosity_dns", "trace_verbosity_tls"},
+}
+
+// withoutOffSwitches is args without the offSwitches of kind that are false,
+// as if the model had left them out. The rule builder would read false as
+// turning the spans off.
+func withoutOffSwitches(kind rules.Kind, args map[string]any) map[string]any {
+	out, cloned := args, false
+	for _, k := range offSwitches[kind] {
+		if v, ok := args[k]; ok && v == false {
+			if !cloned {
+				out, cloned = maps.Clone(args), true
+			}
+			delete(out, k)
+		}
+	}
+	return out
+}
+
 // check decides whether the run may create a rule of kind from args, named
 // name. It returns the rule to create, or why it is refused. A rule of that
 // name that exists already is the one an earlier attempt of the same call
@@ -210,6 +232,7 @@ func (c *changer) check(ctx context.Context, st *State, kind rules.Kind, args ma
 	if src.Namespace == "" || src.Kind == "" || src.Name == "" {
 		return refuse(RefusedNotAWorkload, "")
 	}
+	args = withoutOffSwitches(kind, args)
 	for _, k := range sortedKeys(args) {
 		if k != "reason" && k != "rule_type" && !slices.Contains(workloadArgs, k) && !slices.Contains(kindArgs[kind], k) {
 			return refuse(RefusedArgumentNotAllowed, notAllowedDetail(st, k))
@@ -277,8 +300,9 @@ func checkValues(kind rules.Kind, args map[string]any) *refusal {
 			return &refusal{RefusedInvalidArguments, fmt.Sprintf("at most %d header_keys", maxHeaderKeys)}
 		}
 	case rules.KindTraceVerbosity:
-		// dns and tls may only turn spans on, like the rest of a run's changes.
-		for _, k := range []string{"trace_verbosity_dns", "trace_verbosity_tls"} {
+		// dns and tls may only turn spans on, like the rest of a run's changes;
+		// check has left out a false one.
+		for _, k := range offSwitches[kind] {
 			if v, ok := args[k]; ok && v != true {
 				return &refusal{RefusedInvalidArguments, k + " may only be true"}
 			}
@@ -505,10 +529,11 @@ func (l *runLocks) lock(id string) func() {
 // in this round already, so a retry after them only replies,
 // add_custom_instrumentation when it may add probes, create_instrumentation_rule
 // for the other kinds it may make, and list_interrogation_changes with
-// either.
+// either. The skills come with them.
 type changeTools struct {
-	c   *changer
-	now func() time.Time
+	c      *changer
+	now    func() time.Time
+	skills *skills
 	// failed holds a tool's error by invocation id. ADK hands a tool's error
 	// to the model as a result; failedCall fails the invocation with it
 	// instead, so the supervisor retries the step.
@@ -557,6 +582,12 @@ func (t *changeTools) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
 		out = append(out, tl)
 		return nil
 	}
+	// skillHint points the model at the skills from the tools it is about to
+	// call, where it decides how to make a change.
+	skillHint := ""
+	if t.skills != nil {
+		skillHint = " " + skillToolHint
+	}
 	var ruleTypes, ruleTypeDescs []string
 	ruleProps := map[string]*jsonschema.Schema{"reason": reasonSchema}
 	for _, k := range kinds {
@@ -566,7 +597,7 @@ func (t *changeTools) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
 				props[a] = argSchemas[a]
 			}
 			desc := "Add a custom probe to instrument a specific function/method without changing application code. Languages: 'java' (class + method)." +
-				" The probe applies to the service under interrogation; the next round measures its spans. Each call uses one change of probeBudget."
+				" The probe applies to the service under interrogation; the next round measures its spans. Each call uses one change of probeBudget." + skillHint
 			if err := add(toolAddCustomInstrumentation, desc, []string{"language", "class_name", "method_name", "reason"}, props, t.call(probeKind)); err != nil {
 				return nil, err
 			}
@@ -586,14 +617,36 @@ func (t *changeTools) Tools(ctx agent.ReadonlyContext) ([]tool.Tool, error) {
 		ruleProps["rule_type"] = &jsonschema.Schema{Type: "string", Description: "One of: " + strings.Join(ruleTypes, ", ") + ".", Enum: enum}
 		desc := "Create an InstrumentationRule to collect more data dynamically without changing application code. rule_type: " + strings.Join(ruleTypeDescs, ", ") + "." +
 			" One call makes one rule of one rule_type and takes only that rule_type's arguments; to combine kinds, make one call per rule_type." +
-			" The rule applies to the service under interrogation; the next round reads what it adds. Each call uses one change of probeBudget."
+			" The rule applies to the service under interrogation; the next round reads what it adds. Each call uses one change of probeBudget." + skillHint
 		if err := add(toolCreateRule, desc, []string{"rule_type", "reason"}, ruleProps, t.call(ruleKind)); err != nil {
 			return nil, err
 		}
 	}
 	err = add(toolListChanges, "List the changes this interrogation made: each rule, its kind, the round that created it, whether it is in effect, and what its spans measured.",
 		nil, map[string]*jsonschema.Schema{}, t.list)
-	return out, err
+	if err != nil || t.skills == nil {
+		return out, err
+	}
+	skillTools, err := t.skills.toolset.Tools(ctx)
+	// The skills are listed in the instructions already.
+	skillTools = slices.DeleteFunc(slices.Clone(skillTools), func(tl tool.Tool) bool { return tl.Name() == toolListSkills })
+	return append(out, skillTools...), err
+}
+
+// ProcessRequest lists the skills in the instructions of a request that
+// offers the change tools, before the model has made calls of them.
+func (t *changeTools) ProcessRequest(ctx agent.Context, req *model.LLMRequest) error {
+	if t.skills == nil {
+		return nil
+	}
+	if _, changed := calledTools(req); changed {
+		return nil
+	}
+	tools, err := t.Tools(ctx)
+	if err != nil || len(tools) == 0 {
+		return err
+	}
+	return t.skills.toolset.ProcessRequest(ctx, req)
 }
 
 func probeKind(map[string]any) (rules.Kind, bool) { return rules.KindCustomInstrumentation, true }

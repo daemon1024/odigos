@@ -67,6 +67,10 @@ type traceNode struct {
 	cutUs int64
 	// removed is whether the size cap removed the node.
 	removed bool
+	// called is whether the node is the server span of another service that
+	// a client span of the invocation called: one line, without its subtree,
+	// not counted in spans.
+	called bool
 }
 
 // invocationText renders the invocation as indented text, one line per span
@@ -115,9 +119,33 @@ func (r *traceRender) build(s *Span, depth int) *traceNode {
 		n.children = append(n.children, cn)
 		n.spans += cn.spans
 	}
+	for _, c := range r.calledServers(s) {
+		cdur := spanMicros(c)
+		cat := int64((c.StartUnix - r.entry.StartUnix) / uint64(time.Microsecond))
+		cn := &traceNode{span: c, depth: depth + 1, count: 1, totalUs: cdur, maxUs: cdur, firstUs: cat, lastUs: cat, called: true}
+		cn.shape = shapeOf(cn)
+		n.children = append(n.children, cn)
+	}
 	n.children = collapse(n.children)
 	n.shape = shapeOf(n)
 	return n
+}
+
+// calledServers are the server spans of other services that s, a client span
+// of the invocation, called directly, within the entry's time: where the
+// call's time went on the other side of it.
+func (r *traceRender) calledServers(s *Span) []*Span {
+	if s.Kind != tracepb.Span_SPAN_KIND_CLIENT {
+		return nil
+	}
+	var out []*Span
+	for _, c := range s.Children {
+		if c.Kind == tracepb.Span_SPAN_KIND_SERVER && c.Service != s.Service && !r.in[c] &&
+			c.StartUnix >= r.entry.StartUnix && c.StartUnix <= r.entry.EndUnix {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // collapse groups the nodes of one shape, in the order each shape first
@@ -192,6 +220,9 @@ func shapeOf(n *traceNode) uint64 {
 		h.Write([]byte{0})
 	}
 	write(s.Kind.String())
+	if n.called {
+		write(s.Service)
+	}
 	write(digitRun.ReplaceAllString(s.Name, "#"))
 	for _, k := range n.keys {
 		write(k)
@@ -214,11 +245,18 @@ func shapeOf(n *traceNode) uint64 {
 	return h.Sum64()
 }
 
+// shownOdigosAttrs are the odigos.* span attributes a trace text shows: they
+// describe what the application did, not Odigos's bookkeeping.
+var shownOdigosAttrs = []string{"odigos.http.connection.reused"}
+
 // traceAttrKeys is the keys of the span attributes a trace text shows, sorted.
-// Odigos's own attributes are bookkeeping, not what the application did.
+// Odigos's own attributes are bookkeeping, not what the application did,
+// except shownOdigosAttrs.
 func traceAttrKeys(s *Span) []string {
 	keys := slices.Sorted(maps.Keys(s.SpanAttrs))
-	return slices.DeleteFunc(keys, func(k string) bool { return strings.HasPrefix(k, "odigos.") })
+	return slices.DeleteFunc(keys, func(k string) bool {
+		return strings.HasPrefix(k, "odigos.") && !slices.Contains(shownOdigosAttrs, k)
+	})
 }
 
 // commonAttrs is the shown attributes all of spans carry with one value, when
@@ -279,6 +317,9 @@ func (r *traceRender) line(n *traceNode) string {
 		fmt.Fprintf(&b, " @%s..%s", formatMs(n.firstUs), formatMs(n.lastUs))
 	} else {
 		fmt.Fprintf(&b, " %sms @%s", formatMs(n.totalUs), formatMs(n.firstUs))
+	}
+	if n.called {
+		b.WriteString(" service=" + traceValue(s.Service))
 	}
 	if s.StatusCode != tracepb.Status_STATUS_CODE_UNSET {
 		b.WriteString(" " + strings.TrimPrefix(s.StatusCode.String(), "STATUS_CODE_"))

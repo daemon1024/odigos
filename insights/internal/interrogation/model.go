@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -191,18 +192,81 @@ func checkResponse(resp *model.LLMResponse) error {
 // an OpenAI-compatible gateway, a model offered tools and a schema together
 // may answer the turn after its calls in free text. A call to a tool it was
 // not offered gets ADK's tool-not-found result and makes no change.
+//
+// Loading skills is a turn of its own before the calls: after it the model
+// keeps the other tools, but not the skill tools.
 func replyAfterCalls(_ agent.Context, req *model.LLMRequest) (*model.LLMResponse, error) {
-	answered := slices.ContainsFunc(req.Contents, func(c *genai.Content) bool {
-		return c != nil && slices.ContainsFunc(c.Parts, func(p *genai.Part) bool { return p != nil && p.FunctionResponse != nil })
-	})
-	if !answered {
-		return nil, nil
-	}
-	req.Tools = nil
-	if req.Config != nil {
-		req.Config.Tools, req.Config.ToolConfig = nil, nil
+	skills, other := calledTools(req)
+	switch {
+	case other:
+		req.Tools = nil
+		if req.Config != nil {
+			req.Config.Tools, req.Config.ToolConfig = nil, nil
+		}
+	case skills:
+		dropTools(req, isSkillTool)
 	}
 	return nil, nil
+}
+
+// calledTools reports whether req carries results of the skill tools and of
+// any other tool.
+func calledTools(req *model.LLMRequest) (skills, other bool) {
+	for _, c := range req.Contents {
+		if c == nil {
+			continue
+		}
+		for _, p := range c.Parts {
+			if p == nil || p.FunctionResponse == nil {
+				continue
+			}
+			if isSkillTool(p.FunctionResponse.Name) {
+				skills = true
+			} else {
+				other = true
+			}
+		}
+	}
+	return skills, other
+}
+
+// dropTools takes the tools drop names out of req.
+func dropTools(req *model.LLMRequest, drop func(name string) bool) {
+	maps.DeleteFunc(req.Tools, func(name string, _ any) bool { return drop(name) })
+	if req.Config == nil {
+		return
+	}
+	var kept []*genai.Tool
+	for _, t := range req.Config.Tools {
+		if t == nil {
+			continue
+		}
+		decls := slices.DeleteFunc(slices.Clone(t.FunctionDeclarations), func(d *genai.FunctionDeclaration) bool { return d != nil && drop(d.Name) })
+		if len(decls) == 0 && len(t.FunctionDeclarations) > 0 {
+			continue
+		}
+		nt := *t
+		nt.FunctionDeclarations = decls
+		kept = append(kept, &nt)
+	}
+	req.Config.Tools = kept
+	if len(kept) == 0 {
+		req.Config.ToolConfig = nil
+	}
+}
+
+// analyzeInstruction is Prompt, followed by the instructions of the skills
+// the run loaded in earlier calls: each call sees only its own request, so a
+// skill loaded once would otherwise be gone in the next.
+func analyzeInstruction(ctx agent.ReadonlyContext, tools *changeTools) (string, error) {
+	if tools == nil || tools.skills == nil {
+		return Prompt, nil
+	}
+	st, err := readonlyRun(ctx)
+	if err != nil {
+		return "", err
+	}
+	return Prompt + tools.skills.loadedInstructions(ctx, st.Skills), nil
 }
 
 // newAnalyzeAgent is the analyze node's agent: the request gather built as
@@ -223,7 +287,7 @@ func newAnalyzeAgent(llm model.LLM, tools *changeTools) (agent.Agent, error) {
 		Model:       llm,
 		Toolsets:    toolsets,
 		// Instruction would substitute the prompt's {...} from session state.
-		InstructionProvider:  func(agent.ReadonlyContext) (string, error) { return Prompt, nil },
+		InstructionProvider:  func(ctx agent.ReadonlyContext) (string, error) { return analyzeInstruction(ctx, tools) },
 		IncludeContents:      llmagent.IncludeContentsNone,
 		BeforeModelCallbacks: callbacks,
 		GenerateContentConfig: &genai.GenerateContentConfig{

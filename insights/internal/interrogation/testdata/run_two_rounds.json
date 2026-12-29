@@ -1,5 +1,5 @@
 {"events": [
-  {"seq":1,"type":"interrogation.started","time":"2026-11-17T09:38:00Z","round":0,"node":"prepare","message":"Interrogation started","payload":{"changes":{"custom_instrumentation":{}},"deadline_at":"2026-11-17T10:38:00Z","max_rounds":5,"revision":"prompt=14/request=5/model=interrogation"}},
+  {"seq":1,"type":"interrogation.started","time":"2026-11-17T09:38:00Z","round":0,"node":"prepare","message":"Interrogation started","payload":{"changes":{"custom_instrumentation":{}},"deadline_at":"2026-11-17T10:38:00Z","max_rounds":5,"revision":"prompt=17/request=5/model=interrogation"}},
   {"seq":2,"type":"round.started","time":"2026-11-17T09:38:00Z","round":1,"node":"prepare","message":"Round 1 started","payload":{"final":false,"round":1}},
   {"seq":3,"type":"node.finished","time":"2026-11-17T09:38:00Z","round":1,"node":"prepare","message":"prepare finished","payload":{"next":"gate","node":"prepare"}},
   {"seq":4,"type":"question.routed","time":"2026-11-17T09:38:00Z","round":1,"node":"gate","message":"Question is no case: the model answers","payload":{"case":"","duration_ms":0,"input_tokens":0,"model":"","output_tokens":0}},
